@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createChat, openQuestions, type ChatTool } from "../src/core";
-import { beatsFor, createRunner, pieces, type Script } from "../src/setups/engine";
+import { beatsFor, createRunner, pieces, type Script } from "../src/example/engine";
 
 const script: Script = {
   history: [{ user: "hello", beats: [{ say: "Morning." }] }],
@@ -26,7 +26,7 @@ const text = (s: ReturnType<ReturnType<typeof createChat>["get"]>) =>
     .map((p) => ("text" in p ? p.text : ""))
     .join("");
 
-describe("setups engine", () => {
+describe("example engine", () => {
   it("splits text into pieces that join back to the text", () => {
     const t = "Shipped **9** changes,\n\nspent $6.80.";
     expect(pieces(t).join("")).toBe(t);

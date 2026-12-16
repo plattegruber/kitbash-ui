@@ -4,8 +4,7 @@
 
 A chat for one session with a coding agent that speaks the Agent Client Protocol (ACP, protocol version 1): what
 the agent streams (text, thinking, tool calls with their diffs and output, a plan, usage) and the questions it stops
-to ask. Both docs pages have a Chat section in which a scripted agent plays one session, and the demo app
-(`/app.html`) has it as a view. The script, `src/docs/chat-sim.json`, is made of the protocol's own messages.
+to ask. Both docs pages have a Chat section in which a scripted agent plays one session. The script, `src/docs/chat-sim.json`, is made of the protocol's own messages.
 
 | Where                                                                  | What                                                                                                                                                                            |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

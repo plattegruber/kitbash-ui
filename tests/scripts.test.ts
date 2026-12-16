@@ -64,7 +64,7 @@ describe("design rule checker", () => {
     expect(names("src/core/ui/x.ts", 'class: "sticky top-0 overflow-x-auto"')).toEqual([]);
     expect(names("src/core/ui/x.ts", 'class: "overflow-hidden"')).toEqual([]);
     // app code outside the library and its docs is the app's own business
-    expect(names("src/factory/app.tsx", 'className="overflow-y-auto"')).toEqual([]);
+    expect(names("src/example/app.tsx", 'className="overflow-y-auto"')).toEqual([]);
   });
   it("catches every font family utility the theme generates, and leaves the type roles alone", () => {
     for (const family of ["font-sans", "font-mono", "font-serif", "font-label"])

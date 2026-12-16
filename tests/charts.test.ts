@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleStrip } from "../src/core/charts/cycle-strip";
+import { cycleStrip, cycleStripLabels } from "../src/core/charts/cycle-strip";
 import { flowRibbon } from "../src/core/charts/flow-ribbon";
 import { quantile, type ChartModel } from "../src/core/charts/kit";
 import { loadMatrix } from "../src/core/charts/load-matrix";
@@ -267,5 +267,47 @@ describe("task graph on a narrow screen", () => {
           expect(inside, `edge segment ${[x0, y0, x1, y1]} crosses node at ${[bx, by]}`).toBe(false);
         }
     }
+  });
+});
+
+describe("cycle strip marker labels", () => {
+  const inside = (labels: readonly { text: string; x: number }[], width: number) =>
+    labels.every((l) => l.x >= 2 && l.x + l.text.length * 7 <= width - 2);
+  const apart = ([a, b]: readonly { text: string; x: number }[]) => a!.x + a!.text.length * 7 < b!.x;
+
+  it("centres both labels over their lines when there is room", () => {
+    const [a, b] = cycleStripLabels(
+      [
+        { text: "p50 4m", at: 100 },
+        { text: "p95 9m", at: 300 },
+      ],
+      400,
+    );
+    expect(a.x + 21).toBeCloseTo(100);
+    expect(b.x + 21).toBeCloseTo(300);
+  });
+
+  it("keeps p50 inside the chart when it sits near the left edge, close to p95", () => {
+    const labels = cycleStripLabels(
+      [
+        { text: "p50 1h 17m", at: 52 },
+        { text: "p95 3h 59m", at: 156 },
+      ],
+      262,
+    );
+    expect(inside(labels, 262)).toBe(true);
+    expect(apart(labels)).toBe(true);
+  });
+
+  it("keeps p95 inside the chart when both sit near the right edge", () => {
+    const labels = cycleStripLabels(
+      [
+        { text: "p50 9m", at: 370 },
+        { text: "p95 10m", at: 395 },
+      ],
+      400,
+    );
+    expect(inside(labels, 400)).toBe(true);
+    expect(apart(labels)).toBe(true);
   });
 });

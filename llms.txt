@@ -21,6 +21,7 @@ Svelte components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Cal
 ## src/core/charts/cycle-strip.ts
 
 - `cycleStrip` — Every unit of work as a dot along a time axis, stacked where they pile up. You see the whole distribution: the typical case (p50), the tail (p95) and each straggler by itself.
+- `cycleStripLabels` — Where the p50 and p95 labels start (both drawn from their left edge): centred over their line when there is room, otherwise p50 to the left of its line and p95 to the right; then kept inside the chart and apart from each other.
 
 ```ts
 export interface CycleStripProps {

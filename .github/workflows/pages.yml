@@ -1,7 +1,7 @@
 name: Pages
 
-# Publishes the demos to GitHub Pages. The site opens on The Shed (factory.html), a personal software factory;
-# the React docs are at docs.html, the Svelte docs at svelte.html and the Line 1 demo at app.html.
+# Publishes the site to GitHub Pages. It opens on the example app (example.html), a simulated software factory;
+# the React docs are at docs.html and the Svelte docs at svelte.html.
 # The build runs on every push so a broken site shows up in review; only the default branch deploys.
 on:
   push:
@@ -27,10 +27,10 @@ jobs:
       - run: npm ci
       # relative asset paths, so the site works under /<repo>/ and on a custom domain alike
       - run: npx vite build --base ./
-      - name: Make The Shed the front page
+      - name: Make the example app the front page
         run: |
           mv dist/index.html dist/docs.html
-          cp dist/setups.html dist/index.html
+          cp dist/example.html dist/index.html
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

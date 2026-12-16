@@ -18,8 +18,16 @@ before you pull.
     two copies will sit side by side.
   - From a checkout: clone `kitbash-ui` and point the alias (and tsconfig `paths`) at `../kitbash-ui/src`. The
     recipe in `docs/checkout.md` uses `@kitbash` as the alias; an app may keep its own alias name.
-  - The docs pages and the demo keep the theme under `kitbash.docs.theme` / `kitbash.demo.theme`, so a reader's
-    theme choice there resets once.
+  - The docs pages keep the theme under `kitbash.docs.theme`, so a reader's theme choice there resets once.
+- **The three demo pages are one example app now.** `app.html` (Line 1), `factory.html` (The Shed) and `setups.html`
+  (the five chat setups) are gone; `example.html` takes their place and is the front page on GitHub Pages. Links to
+  the old pages stop working. To build it as one file, use `vite build --mode single-example`; `single-app` and
+  `single-factory` are gone. It keeps its theme under `kitbash.example.theme`. If you copied code from the old demos,
+  `src/example/` has the same simulation (`sim.ts`), the same script engine (`engine.ts`) driving a new foreman
+  (`foreman.ts`), and the isometric yard (`yard.ts`).
+- **`CycleStrip`: the p50 and p95 labels are drawn from their left edge** (no `text-anchor`) at positions worked out
+  for them, so they stay inside the chart and clear of each other. A style or test that read their anchor needs
+  updating.
 - **`Meter`: name it with `label`.** `ariaLabel` still works but is deprecated. For a meter whose name should not be
   drawn (inside a `Stat`), pass `label` with `hideLabel` (#29).
 - **`Callout` without a `status`** is now a neutral notice (info icon, hairline border, read as a status). If you
@@ -94,6 +102,9 @@ collapsed })` on your "Hide side panels" button for `aria-controls` and `aria-ex
 
 ### Fixed
 
+- `CycleStrip`: a p50 near the left edge, close to the p95, no longer runs its label off the chart. The labels are
+  centred over their lines when there is room, otherwise set either side, and always kept inside the chart and apart
+  (`cycleStripLabels`).
 - React `Tabs` no longer crashes ("Cannot change the id of an item") when a layout with other tabs replaces it in the
   same place; no `key` is needed. Svelte `Tabs` in the same situation showed no panel; fixed too (#27).
 - A `prose` span (inline `Markdown`) takes its size, line height and colour from what holds it, so a title stays a
@@ -101,8 +112,27 @@ collapsed })` on your "Hide side panels" button for `aria-controls` and `aria-ex
 
 ### Docs
 
-- **A new README with pictures**: a light and dark view of The Shed, the factory floor running, two chat setups, the
-  project views and the charts (in `docs/assets/`), then a quick start, usage in each shell and the design rules.
+- **One example app, `example.html`, in place of the three demos.** A simulated software factory in five tabs over
+  one simulation, React only, built from the barrels the way an app would be (`src/example/`):
+  - **Control Room**: headline stats, the fleet in seven views (`FactoryFloor` with the yard, `AgentCard`s, `Board`,
+    `Timeline`, `TaskGraph`, `LoadMatrix` with `UsageList` and `RunTape`, a sortable `DataTable`) switched by a
+    `Segmented` with `max`. One selection (a station, an order or an agent) follows you across views into an
+    inspector. Beside it, a queue of `AttentionCard`s with the view's one primary action.
+  - **Chat**: the foreman, a scripted agent with slash commands, sub-agents, a plan and questions, whose answers
+    approve, send back or file work in the simulation. A pull request it asks about and you settle in Review or the
+    Control Room is withdrawn from the chat.
+  - **Review**: pull requests waiting on you in an `ItemGroup`, each with its `Pipeline`, a `Diff`, checks and notes in
+    `Tabs`, approve as the primary action, and "Send back…" in a `Dialog` with a note.
+  - **Projects**: per repository, its live orders on a `Board`, its roadmap as a `Timeline` and a `TaskGraph`, and its
+    health (`StatRow`, `YieldGauge`, `CycleStrip`, `KeyValues`) in `Panes` whose side panels fold away.
+  - **Settings**: the model tier as `Choice` cards, policies as `Switch`es, a budget in an `InputGroup`, notifications
+    drawn from a JSON Schema with `SchemaForm` and read back with `readSchemaForm`, and a reset behind a `Dialog`.
+  - Tabs are links with `#tab/arg` hashes, so every view can be linked to (`#control-room/board`, `#review/418`).
+    `?pace=0` plays the foreman without pauses.
+  - `npm run a11y` audits every Control Room view and the other four tabs in both themes, with a question open and
+    answered, the dialogs open and a form showing a mistake.
+- **A new README with pictures**: a light and dark view of the example's Control Room, the factory floor running, the
+  example's chat, the project views and the charts (in `docs/assets/`), then a quick start, usage in each shell and the design rules.
   The long sections moved into guides, each linked from the README: `docs/acp-chat.md` (Chat over ACP, and a chat
   without it), `docs/components.md`, `docs/checkout.md` (a checkout or submodule, and the theme helper),
   `docs/tauri.md` and `docs/verification.md`. The tests that hold the chat wiring sample word for word now read
@@ -112,8 +142,8 @@ collapsed })` on your "Hide side panels" button for `aria-controls` and `aria-ex
 - `docs/acp-chat.md`: a draft the app holds.
 - Docs pages: a GitHub rate-limit notice, a one-line Markdown title whose link the app opens, an item group, a usage
   list, a copy button, side panes that collapse, board cards with references and actions, a decision, a composer with
-  commands and dictation into its box, and a segmented control with more views than cells. Both pages and the
-  demo app keep the top bar inside a 320 px screen.
+  commands and dictation into its box, and a segmented control with more views than cells. Both pages keep the top
+  bar inside a 320 px screen.
 
 ## 2026-12-15: round one, `f13966a` (Works feedback #1–#22)
 

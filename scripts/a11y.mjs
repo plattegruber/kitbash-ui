@@ -7,17 +7,16 @@ import { createServer } from "vite";
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 // What each page must show before it is audited. A state that fails to open is an error, never a silent skip.
+const LENSES = ["floor", "crew", "board", "timeline", "graph", "load", "table"];
 const PAGES = [
   { path: "/", overlays: true, tabs: false },
   { path: "/svelte.html", overlays: true, tabs: false },
-  { path: "/app.html", overlays: false, tabs: true, session: true },
-  { path: "/factory.html", overlays: false, tabs: true, review: true },
-  { path: "/setups.html", overlays: false, tabs: false, chat: true },
-  { path: "/setups.html#pocket", overlays: false, tabs: false, chat: true },
-  { path: "/setups.html#terminal", overlays: false, tabs: false, chat: true },
-  { path: "/setups.html#studio", overlays: false, tabs: true, chat: true },
-  { path: "/setups.html#crew", overlays: false, tabs: false, chat: true },
-  { path: "/setups.html#digest", overlays: false, tabs: false, chat: true },
+  // the example app: every way the Control Room shows the fleet, then the other four tabs with what they open
+  ...LENSES.map((lens) => ({ path: `/example.html#control-room/${lens}`, example: lens === "crew" ? "inspect" : "" })),
+  { path: "/example.html#chat", ready: "[data-chat-header]", example: "chat" },
+  { path: "/example.html#review", ready: "[role=tablist]", tabs: true, example: "review" },
+  { path: "/example.html#projects" },
+  { path: "/example.html#settings", ready: "form", example: "settings" },
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 // axe gives up on contrast wherever a pseudo-element overlaps the text (paper grain, panel ticks, card edges), which
@@ -147,7 +146,49 @@ async function auditChat(page, name, show, chat = CHAT) {
   return found;
 }
 
-for (const { path, overlays, tabs, review, chat, session } of PAGES) {
+/** The states the example app's tabs open into: each must appear, then it is audited. */
+async function auditExample(page, name, example) {
+  let found = 0;
+  const closeDialog = async () => {
+    await page.keyboard.press("Escape");
+    await page.locator("dialog[open]").waitFor({ state: "detached" });
+  };
+  if (example === "inspect") {
+    await page
+      .getByRole("button", { name: /^Inspect / })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Clear" }).waitFor();
+    found += await audit(page, `${name} agent inspected`);
+  }
+  if (example === "chat") {
+    // the foreman asks about the oldest pull request waiting on review; answering it settles the card to one line
+    const open = page.locator("[data-question]:not([data-outcome])");
+    await open.waitFor();
+    found += await audit(page, `${name} question open`);
+    await open.getByRole("button", { name: "Tonight" }).click();
+    await page.locator("[data-question][data-outcome]").waitFor();
+    found += await audit(page, `${name} question answered`);
+  }
+  if (example === "review") {
+    await page.getByRole("button", { name: "Send back…" }).click();
+    await page.locator("dialog[open]").waitFor();
+    found += await audit(page, `${name} send back open`);
+    await closeDialog();
+  }
+  if (example === "settings") {
+    await page.getByRole("textbox", { name: /Daily cap/ }).fill("lots");
+    await page.getByText("Between $1 and $200.").waitFor();
+    found += await audit(page, `${name} cap invalid`);
+    await page.getByRole("button", { name: "Reset the simulation" }).click();
+    await page.locator("dialog[open]").waitFor();
+    found += await audit(page, `${name} reset open`);
+    await closeDialog();
+  }
+  return found;
+}
+
+for (const { path, overlays, tabs, ready, example } of PAGES) {
   for (const colorScheme of ["light", "dark"]) {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
@@ -158,11 +199,12 @@ for (const { path, overlays, tabs, review, chat, session } of PAGES) {
     // pace=0: the scripted agent of the docs' chat does not pause between its messages
     const [file, hash] = path.split("#");
     await page.goto(`http://localhost:5311${file}?pace=0${hash ? `#${hash}` : ""}`);
-    // ready = the app has rendered its heading and a scene (or its chat), and the fonts that decide text size have loaded
+    // ready = the page has rendered its heading and a scene (or what it shows instead), and its fonts have loaded
     await page.locator("h1").first().waitFor();
-    // the chat setups have no scene: give the foreman's opening message (and Digest's questions) time to arrive
-    if (chat) await page.waitForTimeout(1500);
-    else await page.locator('svg[role="img"]').first().waitFor();
+    await page
+      .locator(ready ?? 'svg[role="img"]')
+      .first()
+      .waitFor();
     await page.evaluate(() => document.fonts.ready);
     const name = `${path} [${colorScheme}]`;
     let found = await audit(page, name);
@@ -211,16 +253,7 @@ for (const { path, overlays, tabs, review, chat, session } of PAGES) {
         found += await audit(page, `${name} tab “${(await tab.textContent())?.trim()}”`);
       }
     }
-    // the demo app's Chat screen: the same scripted session as the docs pages
-    if (session) found += await auditChat(page, name, () => page.getByRole("tab", { name: "Chat" }).click());
-    if (review) {
-      // the personal factory: a pull request open for review in the side sheet
-      await page.getByRole("button", { name: "Review", exact: true }).first().click();
-      await page.locator("dialog[open]").waitFor();
-      found += await audit(page, `${name} review open`);
-      await page.keyboard.press("Escape");
-      await page.locator("dialog[open]").waitFor({ state: "detached" });
-    }
+    if (example) found += await auditExample(page, name, example);
     console.log(`${found ? "✗" : "✓"} ${name}: ${found} node${found === 1 ? "" : "s"} failing`);
     total += found;
     await context.close();
