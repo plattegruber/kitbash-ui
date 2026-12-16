@@ -267,8 +267,8 @@ describe("sizes a part cannot draw", () => {
       // each lamp starts and ends inside the 0.45-long beam face
       const lamps = [...out.matchAll(/<rect x="([\d.]+)"[^>]*width="5"/g)].map((m) => Number(m[1]));
       for (const x of lamps) expect(x + 5).toBeLessThanOrEqual(0.45 * unit);
-      // the code needs a face 38px wide: it shows only where the post is that wide
-      expect(out.includes("QA-01")).toBe(0.56 * unit >= "QA-01".length * 6.7 + 5);
+      // a scanner this small has no corner of its pad free for its code: it is left out, never spilt onto the arch
+      expect(out).not.toContain("QA-01");
     }
   });
 
@@ -278,5 +278,19 @@ describe("sizes a part cannot draw", () => {
       (toHtml(p.render({ unit: 40, offset: [0, 0, 0], pid: "p" } as never)).match(/iso-spin/g) ?? []).length;
     expect(count(shed(false))).toBe(2);
     expect(count(shed(true))).toBe(1);
+  });
+});
+
+describe("station codes", () => {
+  it("FactoryFloor's arm and scanner stations show their numbers at its default unit", () => {
+    const props = factoryFloor({
+      stations: [
+        { id: "a", label: "A", status: "running" },
+        { id: "b", label: "B", status: "running", variant: "arm" },
+        { id: "c", label: "C", status: "running", variant: "scanner" },
+      ],
+    });
+    const out = toHtml(isoScene(props, "s"));
+    for (const code of ["01", "02", "03"]) expect(out).toContain(`>${code}</text>`);
   });
 });

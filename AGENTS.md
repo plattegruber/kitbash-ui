@@ -153,13 +153,14 @@ stand in for a member of the form.
   wholly below it. Parts that cannot overlap on screen are left free. Only boxes that share space fall back to
   comparing centres, so do not make parts intersect. `drawOrder(parts)` returns the order, for testing a part you wrote.
 - Moving parts stay pure CSS. A part that travels (`isoRover`, an `isoAgent` with a `route`, the crate an `isoArm`
-  carries) implements `travel`: the
-  scene follows it round its cycle, finds each stretch in which it stands in a different place in the order (and
-  each way it faces), and draws one copy per stretch, shown only then. It goes behind and in front of things,
-  under beams and over roofs, without a script. Two movers are not sorted against each other; give their routes room.
+  carries) implements `travel`: the scene follows it round its cycle, finds each stretch in which it stands in a
+  different place in the order (and each way it faces), and draws one copy per stretch, shown only then. It goes behind and in front of things,
+  under beams and over roofs, without a script. Two movers on cycles equally long (a convoy on one circuit, a belt's
+  crates) are ordered as they stand at each moment; any other two only where one moves wholly behind or below the
+  other, so give their routes room. An arm picks from the end of a belt and places on its start, never mid-belt.
   Shells keep a scene's motion right across updates (`attachMotion`): loops on the page's clock, so a part's phase
   depends only on the time and its `delay`, however often the scene updates, and the glide of an element the
-  renderer moved. Write animation timing inside the `animation` shorthand, never as
+  renderer moved or sent on mid-glide. Write animation timing inside the `animation` shorthand, never as
   a longhand beside it: a renderer that updates the shorthand alone resets the longhand.
 - Tracked work is `isoLane`: every lane gets the same list of crates and shows only those inside its own volume.
   A crate whose position changes glides there; between lanes it is hidden, which is how it "enters" a machine.

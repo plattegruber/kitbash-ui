@@ -71,7 +71,8 @@ const parts = [
     running: true,
   }), // a belt that turns corners
   // takes crates off the belt (its top is at 0.4) and puts them down in the staging area
-  isoArm({ at: [4, 6.6, 0], pick: [3.9, 7.8, 0.4], place: [5.2, 6.4, 0], status: "running", carrying: "info" }),
+  // it picks from the staging area and places onto the start of the belt, never into the middle of a running one
+  isoArm({ at: [3.65, 6.6, 0], pick: [4.8, 6.6, 0], place: [3.25, 7.8, 0.4], status: "running", carrying: "info" }),
   isoZone({ at: [4.8, 5.6, 0], size: [1.4, 1.2], fill: "dots", title: "staging" }), // a painted area
   isoZone({ at: [0.5, 9, 0], size: [3, 2], fill: "cross", title: "scrap" }),
   // flies over the roofs: higher than the tower's mast

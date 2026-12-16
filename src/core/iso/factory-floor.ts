@@ -77,6 +77,9 @@ export interface FactoryFloorProps {
 }
 
 const AGENT_HALF = 0.19;
+/** The rovers' lanes: the first, clear of the queue piles, and the step to the next (a cart is 0.46 wide). */
+const LANE0 = 1.32,
+  LANE = 0.5;
 const W = 2,
   D = 2,
   GAP = 2.6,
@@ -145,7 +148,9 @@ export function factoryFloor({
   const cols = Math.max(1, u ? Math.ceil(n / 2) : n);
   const rows = u ? 2 : 1;
   const floorW = MARGIN * 2 + cols * W + (cols - 1) * GAP;
-  const floorD = MARGIN + rows * D + (rows - 1) * GAP + 1.9;
+  // each rover drives a lane of its own across the aisle (see below); a line grows a little for a third
+  const lanes = Math.min(Math.max(0, rovers), 3);
+  const floorD = MARGIN + rows * D + (rows - 1) * GAP + (u ? 1.9 : Math.max(1.9, LANE0 + (lanes - 1) * LANE + 0.43));
   // Back row runs left→right; the front row comes home right→left.
   const cell = (i: number) => (i < cols ? { col: i, row: 0 } : { col: cols - 1 - (i - cols), row: 1 });
   const pos = (i: number): [number, number] => [MARGIN + cell(i).col * (W + GAP), MARGIN + cell(i).row * (D + GAP)];
@@ -315,23 +320,29 @@ export function factoryFloor({
   });
 
   const working = stations.some((s) => STATUS_META[s.status].active);
-  // the aisle, clear of the piles and the crews (which reach 1.04 in front of the stations)
-  const roverY = MARGIN + D + 1.32;
-  for (let r = 0; r < Math.min(rovers, 3); r++) {
+  // The aisle, in front of the piles and the crews (which reach 1.04 in front of the stations). Each rover shuttles a
+  // lane of its own, a cart's width from the next: two movers are ordered against each other only where one stays
+  // wholly beyond the other, so carts that could meet would be drawn in no particular order. In a U the lanes stop
+  // short of the belt that turns the line, and start further left when there is only one column.
+  const lastX = MARGIN + (cols - 1) * (W + GAP);
+  const end = u ? lastX + (W - BELT) / 2 - 0.4 : floorW - MARGIN - 0.3;
+  const start = Math.min(MARGIN + 0.3, end - 1);
+  for (let r = 0; r < lanes; r++) {
     const period = 9 + r * 2.5;
+    const ly = MARGIN + D + LANE0 + r * LANE;
     parts.push(
       isoRover({
         key: `rover${r}`,
         route: [
-          [MARGIN + 0.3, roverY + r * 0.1, 0],
-          [floorW - MARGIN - (u ? W : 0.3), roverY + r * 0.1, 0],
+          [start, ly, 0],
+          [end, ly, 0],
         ],
         loop: "shuttle",
         status: working ? "running" : "idle",
         carrying: r % 2 === 0 ? "info" : undefined,
         period,
-        delay: (r * period) / Math.min(rovers, 3),
-        progress: (r + 0.5) / Math.min(rovers, 3),
+        delay: (r * period) / lanes,
+        progress: (r + 0.5) / lanes,
       }),
     );
   }

@@ -1547,13 +1547,15 @@ export interface ChatAnnouncer {
 ```ts
 export interface IsoArmProps {
   /**
-   * Far corner of its base, which is 0.7 × 0.7. The links swing at the top of a 0.8 pedestal, so keep what stands
-   * within reach lower than that (belts, pads and the crates on them are).
+   * Far corner of its base, which is 0.7 × 0.7. The links swing at the top of its pedestal: 0.8 high, or higher where
+   * the crate it carries must swing over a belt's crates (1.1 when it picks from a belt 0.4 high). Keep what stands
+   * within reach lower than the links (belts, pads and the crates on them are).
    */
   at?: Vec3;
   /**
    * Where it picks work up: the world point the crate rests on (the end of a belt, a pad). Default: to its left. It
-   * reaches 1.15 from the middle of its base; a point further away, it stretches toward.
+   * reaches 1.15 from the middle of its base; a point further away, it stretches toward. Pick from the end of a
+   * belt and place on its start: in the middle of a running belt, the belt's own crates would pass through its dip.
    */
   pick?: Vec3;
   /** Where it puts work down. Default: to its right. */
@@ -1775,7 +1777,7 @@ export interface IsoLaneProps {
 
 ## src/core/iso/motion.ts
 
-- `attachMotion` — Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and the glide of an element the renderer moved. Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
+- `attachMotion` — Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and its glides smooth however the renderer updates them. Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
 
 ## src/core/iso/parts.ts
 
@@ -2042,6 +2044,8 @@ export interface IsoRouteMotion {
   point: (f: number) => { p: Vec3; heading: "x" | "y" };
   /** Where it stands while still: a fraction of the cycle. */
   still: number;
+  /** The clock it moves by, for `IsoTravel.clock`; undefined while it stands still. */
+  clock: { seconds: number; delay: number } | undefined;
   /**
    * The element that carries one drawing of the mover along the route. Draw the mover around the origin
    * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always.
@@ -2142,6 +2146,12 @@ export interface IsoTravel {
    * `key` is the copy's key when the part has one; the scene names unkeyed copies itself.
    */
   copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined) => IsoPart;
+  /**
+   * The clock it moves by, while it moves: `seconds` for one cycle, and `delay`, how far into the cycle it is at the
+   * page's time 0 (so at time t it is at fraction (t + delay) / seconds of it). Movers whose cycles are equally long
+   * are ordered against each other at every moment: two carts on one circuit, a belt's crates.
+   */
+  clock?: { seconds: number; delay: number };
 }
 
 export type ScreenBox = [number, number, number, number];

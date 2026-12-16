@@ -74,6 +74,12 @@ export interface IsoTravel {
    * `key` is the copy's key when the part has one; the scene names unkeyed copies itself.
    */
   copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined) => IsoPart;
+  /**
+   * The clock it moves by, while it moves: `seconds` for one cycle, and `delay`, how far into the cycle it is at the
+   * page's time 0 (so at time t it is at fraction (t + delay) / seconds of it). Movers whose cycles are equally long
+   * are ordered against each other at every moment: two carts on one circuit, a belt's crates.
+   */
+  clock?: { seconds: number; delay: number };
 }
 
 /** A box on screen in pixels: `[minX, minY, maxX, maxY]`. */
@@ -154,6 +160,13 @@ interface Node {
   /** For a copy: the objects (by node index) it must be drawn after, and before. */
   after?: number[];
   before?: number[];
+  /** For a copy: which part it is a copy of, and the space it sweeps through while it is shown. */
+  mover?: number;
+  swept?: IsoBox;
+  /** For a copy: when it is shown, in its part's cycle (null: always). */
+  show?: IsoSpan[] | null;
+  /** For a copy: its order against each partner of its part, by the partner's index in `flat`. */
+  beside?: Map<number, -1 | 0 | 1>;
 }
 
 const byDepth = (a: Node, b: Node) => a.depth - b.depth || a.i - b.i;
@@ -166,6 +179,12 @@ function pairOrder(a: Node, b: Node): -1 | 0 | 1 {
   return byDepth(a, b) <= 0 ? -1 : 1;
 }
 
+/** Another travelling part on a cycle as long as this one's, `shift` of a cycle ahead of it. */
+interface Partner {
+  travel: IsoTravel;
+  shift: number;
+}
+
 /** How many samples of a cycle to take when following a travelling part; boundaries are then found by bisection. */
 const SAMPLES = 360;
 
@@ -176,13 +195,30 @@ const SAMPLES = 360;
 function followTravel(
   travel: IsoTravel,
   objects: Node[],
-): { show: IsoSpan[]; look: string | undefined; after: number[]; before: number[]; depth: number }[] {
+  partners: Partner[] = [],
+): {
+  show: IsoSpan[];
+  look: string | undefined;
+  after: number[];
+  before: number[];
+  depth: number;
+  swept: IsoBox;
+  /** Per partner (by its place in `partners`): 1 = the partner is drawn first, -1 = this one is, 0 = either. */
+  beside: (-1 | 0 | 1)[];
+}[] {
   const at = (f: number) => {
     const pose = travel.pose(Math.min(1, Math.max(0, f)));
     const box = boxOf(pose.at, [pose.size[0], pose.size[1]], pose.size[2]);
     const after: number[] = [],
       before: number[] = [];
     const depth = centreDepth(box);
+    // a partner keeps time with this part: where it is at the same moment
+    const beside = partners.map(({ travel: other, shift }) => {
+      const q = other.pose((((f + shift) % 1) + 1) % 1);
+      const theirs = boxOf(q.at, [q.size[0], q.size[1]], q.size[2]);
+      const r = relate(box, theirs);
+      return r === null ? (centreDepth(theirs) <= depth ? 1 : -1) : r;
+    });
     objects.forEach((o, k) => {
       let r: -1 | 0 | 1 | null;
       if (o.fixed) r = o.depth <= depth ? 1 : -1;
@@ -193,11 +229,34 @@ function followTravel(
       if (r === 1) after.push(k);
       else if (r === -1) before.push(k);
     });
-    return { look: pose.look, after, before, depth, sig: `${pose.look ?? ""}|${after.join(",")}|${before.join(",")}` };
+    return {
+      look: pose.look,
+      after,
+      before,
+      depth,
+      box,
+      beside,
+      sig: `${pose.look ?? ""}|${after.join(",")}|${before.join(",")}|${beside.join(",")}`,
+    };
+  };
+  // the space each place sweeps through while it is shown, so two movers can be ordered where their sweeps allow
+  const swept = new Map<string, IsoBox>();
+  const sweep = (s: ReturnType<typeof at>) => {
+    const b = swept.get(s.sig);
+    swept.set(
+      s.sig,
+      b
+        ? {
+            min: [Math.min(b.min[0], s.box.min[0]), Math.min(b.min[1], s.box.min[1]), Math.min(b.min[2], s.box.min[2])],
+            max: [Math.max(b.max[0], s.box.max[0]), Math.max(b.max[1], s.box.max[1]), Math.max(b.max[2], s.box.max[2])],
+          }
+        : s.box,
+    );
   };
   // walk the cycle; where the place changes between two samples, bisect to the moment it changes
   const cuts: number[] = [0];
   let prev = at(0);
+  sweep(prev);
   for (let n = 1; n <= SAMPLES; n++) {
     const f = n / SAMPLES;
     const here = at(f);
@@ -210,7 +269,11 @@ function followTravel(
         else hi = mid;
       }
       cuts.push(hi);
+      // each side of the cut, as far as it goes
+      sweep(at(lo));
+      sweep(at(hi));
     }
+    sweep(here);
     prev = here;
   }
   cuts.push(1);
@@ -221,11 +284,40 @@ function followTravel(
     const s = at((a + b) / 2);
     const g = groups.get(s.sig);
     if (g) g.show.push([a, b]);
-    else groups.set(s.sig, { show: [[a, b]], look: s.look, after: s.after, before: s.before, depth: s.depth });
+    else
+      groups.set(s.sig, {
+        show: [[a, b]],
+        look: s.look,
+        after: s.after,
+        before: s.before,
+        depth: s.depth,
+        swept: swept.get(s.sig) ?? s.box,
+        beside: s.beside,
+      });
   }
   // neighbouring stretches of one place join up, including across the end of the cycle
   for (const g of groups.values()) g.show = joinSpans(g.show);
   return [...groups.values()];
+}
+
+/**
+ * Whether a copy shown during `a` and one shown during `b` are ever shown at once, when the second's cycle runs
+ * `shift` of a cycle ahead of the first's. Null spans: always shown.
+ */
+function together(a: IsoSpan[] | null, b: IsoSpan[] | null, shift: number): boolean {
+  const all: IsoSpan[] = [[0, 1]];
+  // b's spans, in a's time: a moment f of a is moment f + shift of b
+  const moved = (b ?? all).flatMap(([s, e]): IsoSpan[] => {
+    const lo = s - shift - Math.floor(s - shift),
+      len = e - s;
+    return lo + len <= 1
+      ? [[lo, lo + len]]
+      : [
+          [lo, 1],
+          [0, lo + len - 1],
+        ];
+  });
+  return (a ?? all).some(([s, e]) => moved.some(([p, q]) => Math.min(e, q) - Math.max(s, p) > 1e-9));
 }
 
 /** Merge touching spans, in order. */
@@ -297,9 +389,26 @@ function sortParts(parts: IsoChild[]): Node[] {
     .sort((a, b) => a.p.layer - b.p.layer || a.depth - b.depth || a.i - b.i);
   const objects = still.filter((s) => s.p.layer === 0);
   const copies: Node[] = [];
-  for (const mover of flat.filter((s) => s.p.travel && s.p.depth === undefined)) {
+  const movers = flat.filter((s) => s.p.travel && s.p.depth === undefined);
+  // movers on cycles equally long keep time with each other, so each is followed against the others too
+  const clocks = new Map(movers.map((m) => [m.i, m.p.travel!.clock]));
+  const partnersOf = (m: Node) => {
+    const mine = clocks.get(m.i);
+    if (!mine || !(mine.seconds > 0)) return [];
+    return movers.filter((o) => {
+      const theirs = clocks.get(o.i);
+      return o !== m && !!theirs && Math.abs(theirs.seconds - mine.seconds) < 1e-9;
+    });
+  };
+  const shiftOf = (a: Node, b: Node) => (clocks.get(b.i)!.delay - clocks.get(a.i)!.delay) / clocks.get(a.i)!.seconds;
+  for (const mover of movers) {
     const travel = mover.p.travel!;
-    followTravel(travel, objects).forEach((g, n, all) => {
+    const partners = partnersOf(mover);
+    followTravel(
+      travel,
+      objects,
+      partners.map((o) => ({ travel: o.p.travel!, shift: shiftOf(mover, o) })),
+    ).forEach((g, n, all) => {
       const show = all.length === 1 ? null : g.show;
       const key = mover.p.key === undefined ? undefined : all.length === 1 ? mover.p.key : `${mover.p.key}-${n}`;
       const part = travel.copy(show, g.look, key);
@@ -312,10 +421,31 @@ function sortParts(parts: IsoChild[]): Node[] {
         // a copy without a key of its own is named after its part and its place, so it survives re-sorting
         name: `${mover.i}@${n}`,
         after: g.after,
-        before: g.before,
+        before: [...g.before],
+        mover: mover.i,
+        swept: g.swept,
+        show,
+        beside: new Map(partners.map((o, k) => [o.i, g.beside[k]])),
       });
     });
   }
+  // Two copies of different movers. Partners keep time: two of their copies shown at the same moment are ordered as
+  // they stand then. Other movers keep their own time, so their order cannot follow it: their copies are ordered
+  // only where one sweeps through space wholly behind or below the other's, which holds whenever both are shown.
+  const byMover = new Map(movers.map((m) => [m.i, m]));
+  for (let a = 0; a < copies.length; a++)
+    for (let b = a + 1; b < copies.length; b++) {
+      const A = copies[a],
+        B = copies[b];
+      if (A.mover === B.mover) continue;
+      let r: -1 | 0 | 1 | null;
+      if (A.beside!.has(B.mover!)) {
+        const shift = shiftOf(byMover.get(A.mover!)!, byMover.get(B.mover!)!);
+        r = together(A.show!, B.show!, shift) ? A.beside!.get(B.mover!)! : 0;
+      } else r = relate(A.swept!, B.swept!);
+      if (r === -1) A.before!.push(objects.length + b);
+      else if (r === 1) B.before!.push(objects.length + a);
+    }
   return [...below, ...orderObjects([...objects, ...copies]), ...above];
 }
 
@@ -360,6 +490,9 @@ export function isoGroup(
     .filter((p) => p.layer !== 0)
     .map((p): IsoPart => ({
       ...p,
+      // drawn beside the group's siblings now, so a key of its own is made the group's: two of one machine in a
+      // scene would otherwise give two labels one key
+      key: p.key === undefined ? undefined : `${key ?? at.join(",")}/${p.key}`,
       at: add(p.at, at),
       render: (ctx) => p.render(shift(ctx)),
       screen: p.screen && ((ctx) => p.screen!(shift(ctx))),

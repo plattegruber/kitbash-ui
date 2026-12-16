@@ -19,17 +19,20 @@ before you pull.
 - **`isoCrane` returns five parts** (two frames, the trolley, the beam and the lamp) instead of two. Spread it into
   `parts` as before; a test that counted its parts needs the new number.
 - **`isoArm` returns three parts while it runs with `carrying`** (its pedestal, its swing and the crate it carries,
-  which travels), two otherwise. Spread it into `parts` as before.
+  which travels), two otherwise. Spread it into `parts` as before. It is taller where it serves a belt: the crate it
+  carries swings clear of a belt's crates, so its pedestal is 1.1 high when it picks or places at 0.4 (0.8 from the
+  floor). Check what stands within its reach against the higher links.
 - **`isoStation({ variant: "scanner" })` needs a height of at least 0.9** (its bar sweeps between the belt and the
-  arch), and every station at least 0.1. A station's `code` is drawn only on a face it fits: the scanner's on its near
-  post, the arm station's on the arm's pedestal; a code too long for the face at the scene's `unit` is left out.
+  arch), and every station at least 0.1. The scanner and arm stations draw their `code` on the top of the pad, in the
+  near left corner; a code that does not fit there at the scene's `unit` is left out.
 - **`isoZone` throws for a `size` without area**, instead of drawing negative shapes. (`isoRack` with a `NaN` in
   `bays` or `levels` now uses the default 3 instead of drawing `NaN`.)
 - **Every scene is a little taller**: the frame now holds the floor slab's bottom edge, which was cut off. Pinned
   snapshots of a scene need re-pinning.
 - **`isoGroup` draws its labels and zones in their own layers.** A label or a zone inside a group used to be drawn
   with the group's machines, so a machine could be drawn over its own label. Code that read a group's `render`
-  output finds those in the group's `apart` parts now.
+  output finds those in the group's `apart` parts now, keyed `<group key>/<their key>`, so two of one machine in a
+  scene do not give two labels one key.
 - **A part that cannot draw now says so**: `isoStation` throws when `size` is too small for its variant (a press
   needs 0.8 × 0.7), `isoCrane` when `span` is under 1.06 (the trolley has no room), and `isoConveyor` when `length`
   or `period` is not above 0. A straight belt carries at most as many crates as fit 0.7 apart, so its crates never
@@ -37,8 +40,8 @@ before you pull.
 - **`isoStation` lives in `iso/station.ts`** (it was in `iso/parts.ts`). From the barrel nothing changes; a direct
   import (`../core/iso/parts`) changes to `../core/iso/station`.
 - **`FactoryFloor` draws differently**: crews at running stations walk, the front row is turned (`reverse`), and a
-  lane sorts as the crates in it (0.36 high) rather than as its whole volume. Pinned snapshots of a floor need
-  re-pinning.
+  lane sorts as the crates in it (0.36 high) rather than as its whole volume. Each rover drives a lane of its own, so
+  a line with two rovers is 0.35 deeper, and with three 0.85. Pinned snapshots of a floor need re-pinning.
 - **`isoRover` faces the way it drives**: along y the cart is drawn turned, with its wheels on the right-hand face.
   Rovers that drove along y and were keyed by slot (`key-slot3`) are now keyed `key-0`, `key-1` …
 
@@ -59,8 +62,13 @@ before you pull.
   `FactoryFloor` drew a floor of negative width.
 - Keyboard focus on a tracked item now follows it when it moves to another station, or when a renderer moves its
   element to keep the crates in depth order, instead of falling to the page.
-- A crate that moved in a lane in the same update as the lane reordered its crates jumped instead of gliding:
-  `attachMotion` now plays the glide an element missed because the renderer moved it.
+- A crate that moved in a lane in the same update as the lane reordered its crates jumped instead of gliding, and a
+  crate sent on while it was still gliding jumped to where it was headed first: `attachMotion` now plays every glide
+  under a scene itself, from where the crate is at that moment.
+- Two movers were drawn in no particular order: a cart over the cart in front of it, an arm's crate under the belt
+  crates it swung over. The scene now orders two movers whose cycles are equally long (a convoy on one circuit, a
+  belt's crates) as they stand at each moment, and any two others wherever one moves wholly behind or below the other.
+  `FactoryFloor`'s rovers drove through each other in lanes 0.1 apart; on a U of one column they did not move.
 - An arm's carried crate was sorted with the links above it, so a short bin in front of the pick was drawn under the
   crate there. The crate now travels: the scene follows it round the arm's cycle, down into each dip and across.
 - In `FactoryFloor`, two of a crew could be drawn in the wrong order when they walked out of step: they now walk one
@@ -69,7 +77,8 @@ before you pull.
 - A flat-roofed shed with a chimney stood the stack in its first roof fan; that bay now has no fan. The scanner's
   lamps ran off its beam at small sizes and units, and its code was hidden under its own post.
 - A `NaN` load, level or progress drew `NaN` into the scene; it now counts as 0. `isoArm` with a `NaN` in `pick` or
-  `place` threw an unrelated error; it now names the prop.
+  `place` threw an unrelated error; it now names the prop. The crate an arm carries was sorted by a box lower than
+  it is drawn while it rose from the pick.
 - A rover, a walking agent or any mover could be drawn over something it had gone behind: its place in the order
   was the last object it was in front of, which could come after an object it was behind; it was a point, not a box,
   so its nose crossed corners first; and it switched copies only every 1/240 of its cycle. It now joins the same
@@ -83,10 +92,12 @@ before you pull.
 - **`isoAgent({ route })`**: a worker that walks a route (station to station, to a rack and back) while it runs, with
   the rover's `loop`, `period`, `delay` and `progress`.
 - **`attachMotion(root)`**: keeps the motion of the scenes under `root` right across updates: their loops on one
-  clock, and the glide of an element the renderer moved. The shells call it for you; call it yourself when you render
+  clock, and their glides smooth however often and however the renderer updates them. The shells call it for you; call it yourself when you render
   scenes with `toHtml` and update them in place.
 - **`IsoPart.apart`**: parts that come with a part but are sorted on their own (a dock's lamp, a hall's chimney, a
   group's labels). Use it in a machine you write when a piece of it stands above or beside the rest.
+- **`IsoTravel.clock`** (`{ seconds, delay }`): the clock a part you wrote moves by. Movers on cycles equally long are
+  ordered against each other at every moment; the built-in movers set it.
 - **`relate(a, b)`** and **`IsoBox`**: which of two boxes the scene draws first, for testing parts you write.
 - **`isoArm`**: a robot arm that picks from one point and places at another while it runs (`pick`, `place`, within
   1.15 of its base). It returns its pedestal and its swing as two parts, so it can reach over a belt.

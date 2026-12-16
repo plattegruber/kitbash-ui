@@ -513,6 +513,7 @@ function conveyorPath({
           return { at: [p[0] - CRATE / 2, p[1] - CRATE / 2, p[2]], size: [CRATE, CRATE, CRATE] };
         },
         copy: (show, _look, copyKey) => crate(show, copyKey),
+        clock: motion.clock,
       },
     });
   }
@@ -913,6 +914,7 @@ export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...wa
         return { at: [p[0] - s / 2, p[1] - s / 2, p[2]], size: [s, s, height] };
       },
       copy: (show, _look, copyKey) => copy(show, copyKey),
+      clock: motion.clock,
     },
   };
 }

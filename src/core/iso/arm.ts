@@ -16,13 +16,15 @@ const SURFACE = "var(--color-surface)";
 
 export interface IsoArmProps {
   /**
-   * Far corner of its base, which is 0.7 × 0.7. The links swing at the top of a 0.8 pedestal, so keep what stands
-   * within reach lower than that (belts, pads and the crates on them are).
+   * Far corner of its base, which is 0.7 × 0.7. The links swing at the top of its pedestal: 0.8 high, or higher where
+   * the crate it carries must swing over a belt's crates (1.1 when it picks from a belt 0.4 high). Keep what stands
+   * within reach lower than the links (belts, pads and the crates on them are).
    */
   at?: Vec3;
   /**
    * Where it picks work up: the world point the crate rests on (the end of a belt, a pad). Default: to its left. It
-   * reaches 1.15 from the middle of its base; a point further away, it stretches toward.
+   * reaches 1.15 from the middle of its base; a point further away, it stretches toward. Pick from the end of a
+   * belt and place on its start: in the middle of a running belt, the belt's own crates would pass through its dip.
    */
   pick?: Vec3;
   /** Where it puts work down. Default: to its right. */
@@ -41,6 +43,8 @@ export interface IsoArmProps {
 
 const BASE = 0.7;
 const PEDESTAL = 0.8;
+/** What the crate it carries clears as it swings: a belt's crates are 0.36 high. */
+const CLEAR = 0.4;
 const L1 = 0.62,
   L2 = 0.55;
 const LINK_W = 0.2,
@@ -96,7 +100,6 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
  * `isoArm` makes them two parts; `isoStation({ variant: "arm" })` draws both on its pad.
  */
 export function armDrawing({
-  code,
   at = [0, 0, 0],
   pick,
   place,
@@ -104,7 +107,7 @@ export function armDrawing({
   carrying,
   period = 3.6,
   delay = 0,
-}: IsoArmProps & { code?: string }) {
+}: IsoArmProps) {
   if (!(period > 0)) throw new Error("isoArm: `period` must be more than 0 seconds");
   for (const [name, p] of [
     ["at", at],
@@ -117,10 +120,12 @@ export function armDrawing({
   const centre: Vec3 = [x + BASE / 2, y + BASE / 2, z];
   const from = pick ?? [centre[0] - 0.95, centre[1], z + 0.4];
   const to = place ?? [centre[0] + 0.95, centre[1], z + 0.4];
-  const z1 = z + PEDESTAL + 0.06 + LINK_T; // top of link 1, on the turret
+  // the quill's tip hangs above whichever surface is higher, so the crate it carries swings clear of a belt's
+  // crates (0.36) riding under it; the pedestal is tall enough to keep the links above that
+  const rest = Math.max(from[2], to[2]) + CLEAR + CRATE + 0.02;
+  const ped = Math.max(PEDESTAL, rest - z - 0.02);
+  const z1 = z + ped + 0.06 + LINK_T; // top of link 1, on the turret
   const z2 = z1 + LINK_T; // top of link 2
-  // the quill's tip hangs above whichever surface is higher, with room for the crate
-  const rest = Math.max(from[2], to[2]) + CRATE + 0.25;
   const drops = [from[2], to[2]].map((s) => rest - (s + CRATE) - 0.02);
   // keep the elbow on the far side, where it hides nothing
   const pose = (p: Vec3, elbow: 1 | -1) => reach(p[0] - centre[0], p[1] - centre[1], elbow);
@@ -143,7 +148,7 @@ export function armDrawing({
   const meta = STATUS_META[status];
   const active = meta.active;
   const reachOut = L1 + L2 + LINK_W;
-  const swingFrom = z + PEDESTAL + 0.06;
+  const swingFrom = z + ped + 0.06;
 
   // the delay goes in the shorthand: a renderer that updates the shorthand alone would reset a longhand
   const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
@@ -257,11 +262,14 @@ export function armDrawing({
         ? 0
         : f < from + 0.06
           ? d * easeIn((f - from) / 0.06)
-          : d * easeOut(1 - (f - from - 0.06) / 0.06);
+          : d * (1 - easeOut((f - from - 0.06) / 0.06));
     const bottom = rest - CRATE - 0.02 - dip(0, drops[0]) - dip(0.42, drops[1]);
     // its top is kept under the links, which hang just over it: the links are always drawn after it
     const top = Math.max(bottom + 0.01, Math.min(bottom + CRATE, swingFrom));
-    return { at: [tx - CRATE / 2, ty - CRATE / 2, bottom], size: [CRATE, CRATE, top - bottom] };
+    // a dip is a look of its own, so the swing between is ordered on its own: high over a belt's crates, it is
+    // always drawn after them, while in a dip it meets them where it picks and places
+    const look = (f >= 0 && f < 0.12) || (f >= 0.42 && f < 0.54) ? "dip" : "swing";
+    return { at: [tx - CRATE / 2, ty - CRATE / 2, bottom], size: [CRATE, CRATE, top - bottom], look };
   };
   /** The crate it carries: shown from the bottom of the first dip to the bottom of the second. */
   const drawLoad = (ctx: IsoCtx) => {
@@ -331,6 +339,7 @@ export function armDrawing({
                 );
               },
             }),
+            clock: { seconds: period, delay: Number.isFinite(delay) ? delay : 0 },
           },
         }
       : null;
@@ -341,7 +350,7 @@ export function armDrawing({
     pedestal: {
       at: [x + 0.12, y + 0.12, z] as Vec3,
       footprint: [BASE - 0.24, BASE - 0.24] as [number, number],
-      height: PEDESTAL + 0.06,
+      height: ped + 0.06,
     },
     swing: {
       at: [centre[0] - reachOut, centre[1] - reachOut, swingFrom] as Vec3,
@@ -367,28 +376,24 @@ export function armDrawing({
         }),
         drawBox(ctx, {
           at: [x + 0.12, y + 0.12, z],
-          size: [BASE - 0.24, BASE - 0.24, PEDESTAL],
+          size: [BASE - 0.24, BASE - 0.24, ped],
           tone: meta.tone,
           left: status === "idle" ? "paper" : "tint",
           right: "hatch",
           decals: {
-            // a station's code where it fits on the pedestal's face, else its vents
-            left:
-              code && code.length * 6.7 + 5 <= (BASE - 0.24) * unit
-                ? h("text", { x: 2.5, y: 13, class: "num fill-ink text-[11px] font-medium" }, code)
-                : h(
-                    "g",
-                    { stroke: INK, "stroke-width": 1.25 },
-                    [0, 1, 2].map((i) => h("line", { x1: 6, x2: 14, y1: 10 + i * 4, y2: 10 + i * 4 })),
-                  ),
+            left: h(
+              "g",
+              { stroke: INK, "stroke-width": 1.25 },
+              [0, 1, 2].map((i) => h("line", { x1: 6, x2: 14, y1: 10 + i * 4, y2: 10 + i * 4 })),
+            ),
           },
         }),
         drawBox(ctx, {
-          at: [centre[0] - 0.17, centre[1] - 0.17, z + PEDESTAL],
+          at: [centre[0] - 0.17, centre[1] - 0.17, z + ped],
           size: [0.34, 0.34, 0.06],
           right: "solid",
         }),
-        drawBeacon(ctx, { at: [x + 0.2, y + 0.2, z + PEDESTAL], status, height: 0.32 }),
+        drawBeacon(ctx, { at: [x + 0.2, y + 0.2, z + ped], status, height: 0.32 }),
       );
     },
     // everything that turns, above the pedestal: sorted as one box over all it reaches across

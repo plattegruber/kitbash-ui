@@ -52,12 +52,13 @@ const MIN_SIZE: Record<NonNullable<IsoStationProps["variant"]>, Vec3> = {
 };
 
 /**
- * A station's code, stencilled on a face `width` × `height` pixels, or nothing where it would not fit: a code that
- * spills off its face, or under the part in front of it, reads as a mistake.
+ * A station's code, stencilled on the top of its pad in the near left corner, for the stations whose machine leaves
+ * no face large enough for it (the scanner, the arm). `room` is the free corner, [along x, along y] in world units;
+ * a code that does not fit at this `unit` is left out rather than spilling onto the machine.
  */
-function codeOn(code: string | undefined, width: number, height: number): VNode | null {
-  if (!code || code.length * 6.7 + 5 > width || height < 15) return null;
-  return h("text", { x: 2.5, y: 13, class: "num fill-ink text-[11px] font-medium" }, code);
+function padCode(code: string | undefined, unit: number, depth: number, room: [number, number]): VNode | null {
+  if (!code || code.length * 6.7 + 8 > room[0] * unit || room[1] * unit < 12) return null;
+  return h("text", { x: 4, y: depth * unit - 5, class: "num fill-ink text-[11px] font-medium" }, code);
 }
 
 /**
@@ -90,7 +91,6 @@ export function isoStation({
           status,
           carrying: status === "running" ? "signal" : undefined,
           period: 3.2,
-          code,
         })
       : null;
   return part(
@@ -144,7 +144,8 @@ export function isoStation({
             top: "dots",
             left: wash,
             right: "hatch",
-            // the pad is too thin for the code: the arm's pedestal carries it
+            // the code along the near edge, in front of the arm and its pick
+            decals: { top: padCode(code, unit, d, [w - 0.2, d / 2 - 0.4]) },
           }),
           arm.drawPedestal(ctx),
           arm.drawLoad(ctx),
@@ -326,15 +327,8 @@ function drawScanner(
       right: "dense",
     });
   const resting = status === "done" ? barTop : status === "failed" || status === "blocked" ? barBottom : barTop;
-  const post = (py: number, decal?: VNode | null) =>
-    drawBox(ctx, {
-      at: [ax, py, z + PAD],
-      size: [0.56, POST, inner - PAD],
-      tone,
-      left: "paper",
-      right: "dense",
-      decals: { left: decal },
-    });
+  const post = (py: number) =>
+    drawBox(ctx, { at: [ax, py, z + PAD], size: [0.56, POST, inner - PAD], tone, left: "paper", right: "dense" });
   return h(
     "g",
     null,
@@ -345,6 +339,8 @@ function drawScanner(
       top: status === "idle" ? "dots" : "tint",
       left: "hatch",
       right: "solid",
+      // the code in the corner in front of the belt, left of the arch
+      decals: { top: padCode(code, unit, d, [w / 2 - 0.28, d / 2 - 0.4]) },
     }),
     // the belt strip through the arch
     drawBox(ctx, {
@@ -396,8 +392,7 @@ function drawScanner(
         ),
       },
     }),
-    // the code goes on the near post, the one face in front of everything else
-    post(y0 + span - POST, codeOn(code, 0.56 * unit, (inner - PAD) * unit)),
+    post(y0 + span - POST),
     drawBeacon(ctx, { at: [ax + 0.28, y0 + span - POST / 2, z + hgt], status }),
   );
 }

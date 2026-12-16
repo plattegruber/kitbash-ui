@@ -37,32 +37,96 @@ describe("attachMotion", () => {
     root.remove();
   });
 
+  /** A gliding element, as a lane draws a crate, with a stand-in for `animate` that records each glide. */
+  const glider = () => {
+    const el = document.createElement("span");
+    el.style.transform = "translate(10px, 5px)";
+    el.style.transition = "transform 460ms cubic-bezier(0.45, 0, 0.55, 1) 230ms";
+    const played: { frames: unknown; timing: unknown; anim: { playState: string; cancel: () => void } }[] = [];
+    Object.assign(el, {
+      animate: (frames: unknown, timing: unknown) => {
+        const anim = {
+          playState: "running",
+          cancel() {
+            this.playState = "idle";
+          },
+        };
+        played.push({ frames, timing, anim });
+        return anim;
+      },
+    });
+    return { el, played };
+  };
+  const settle = () => new Promise((r) => setTimeout(r));
+  const timing = { duration: 460, delay: 230, easing: "cubic-bezier(0.45, 0, 0.55, 1)", fill: "backwards" };
+
   it("plays the glide of an element a renderer moved in the same update, from where it was", async () => {
     const root = document.createElement("div");
     document.body.append(root);
     Object.assign(root, { getAnimations: () => [] });
-    const a = document.createElement("span"),
-      b = document.createElement("span");
-    b.style.transform = "translate(10px, 5px)";
-    b.style.transition = "transform 460ms cubic-bezier(0.45, 0, 0.55, 1) 230ms";
-    const played: unknown[][] = [];
-    Object.assign(b, { animate: (...args: unknown[]) => played.push(args) });
-    root.append(a, b);
+    const other = document.createElement("span");
+    const { el, played } = glider();
+    root.append(other, el);
     const off = attachMotion(root);
-    // a renderer moves b in front of a and sends it on: the move loses the transition
-    b.style.transform = "translate(40px, 20px)";
-    root.insertBefore(b, a);
-    await new Promise((r) => setTimeout(r));
-    expect(played).toEqual([
-      [
-        [{ transform: "translate(10px, 5px)" }, { transform: "translate(40px, 20px)" }],
-        { duration: 460, delay: 230, easing: "cubic-bezier(0.45, 0, 0.55, 1)", fill: "backwards" },
-      ],
+    // a renderer moves the crate in front of another and sends it on: the move loses the browser's transition
+    el.style.transform = "translate(40px, 20px)";
+    root.insertBefore(el, other);
+    await settle();
+    expect(played.map(({ frames, timing }) => [frames, timing])).toEqual([
+      [[{ transform: "translate(10px, 5px)" }, { transform: "translate(40px, 20px)" }], timing],
     ]);
-    // a change without a move is the browser's own transition: nothing more to play
-    b.style.transform = "translate(80px, 40px)";
-    await new Promise((r) => setTimeout(r));
-    expect(played).toHaveLength(1);
+    off();
+    root.remove();
+  });
+
+  it("a second change while a glide plays starts from where the element is, and replaces that glide", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const { el, played } = glider();
+    root.append(el);
+    const off = attachMotion(root);
+    el.style.transform = "translate(40px, 20px)";
+    await settle();
+    // part way along the first glide, the item goes on again
+    const real = window.getComputedStyle;
+    window.getComputedStyle = ((target: Element) =>
+      target === el ? { getPropertyValue: () => "matrix(1, 0, 0, 1, 25, 12)" } : real(target)) as typeof real;
+    el.style.transform = "translate(80px, 40px)";
+    await settle();
+    window.getComputedStyle = real;
+    expect(played).toHaveLength(2);
+    expect(played[0].anim.playState).toBe("idle");
+    expect(played[1].frames).toEqual([
+      { transform: "matrix(1, 0, 0, 1, 25, 12)" },
+      { transform: "translate(80px, 40px)" },
+    ]);
+    // once a glide has ended, the next starts from where it rested
+    played[1].anim.playState = "finished";
+    el.style.transform = "translate(5px, 2px)";
+    await settle();
+    expect(played[2].frames).toEqual([{ transform: "translate(80px, 40px)" }, { transform: "translate(5px, 2px)" }]);
+    off();
+    root.remove();
+  });
+
+  it("leaves an unchanged element, a new one and a reader who asks for less motion alone", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const off = attachMotion(root);
+    const { el, played } = glider();
+    root.append(el); // new: it appears where it is, as with the browser's transitions
+    await settle();
+    root.append(document.createElement("i")); // an update elsewhere
+    await settle();
+    expect(played).toHaveLength(0);
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("reduce") })) as typeof real;
+    el.style.transform = "translate(40px, 20px)";
+    await settle();
+    window.matchMedia = real;
+    expect(played).toHaveLength(0);
     off();
     root.remove();
   });

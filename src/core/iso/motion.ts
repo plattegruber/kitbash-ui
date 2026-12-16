@@ -3,8 +3,8 @@
 // on their own clock: two carts at once, or none. And a transition is lost when its element is moved: a renderer that
 // keeps a lane's crates in depth order moves a crate in the same update that sends it along the belt, so the crate
 // would jump instead of gliding. attachMotion pins every looping animation under `root` to the document's clock, so
-// where a part is in its cycle depends only on the time and its own `delay`, and plays the transition a moved element
-// missed.
+// where a part is in its cycle depends only on the time and its own `delay`, and plays every glide itself, from where
+// the element is at that moment.
 
 /** The transitions of an element's inline style, by property: duration, delay and easing. */
 type Glide = { duration: number; delay: number; easing: string };
@@ -30,36 +30,42 @@ function readTransition(value: string, resolve: (v: string) => string = (v) => v
 }
 
 /**
- * Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and the
- * glide of an element the renderer moved. Shells call it from an effect; without a shell, call it once on the element
- * you render scenes into. Returns a cleanup function.
+ * Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and its
+ * glides smooth however the renderer updates them. Shells call it from an effect; without a shell, call it once on the
+ * element you render scenes into. Returns a cleanup function.
  */
 export function attachMotion(root: Element): () => void {
   if (typeof root.getAnimations !== "function" || typeof MutationObserver === "undefined") return () => {};
-  // where each gliding element was at the last look, so a moved one can be sent from there
+  type Glider = HTMLElement | SVGElement;
+  // Every glide under root is played here, as a Web Animation, from where the element is when its value changes. A
+  // CSS transition is lost when its element is moved (a renderer keeping crates in depth order moves them), and a
+  // second change that comes while the first glide runs must start from where the crate is, not where it was headed.
+  // A Web Animation lives through a move, and it covers the browser's own transition where that one runs too.
   const seen = new WeakMap<Element, Map<string, string>>();
-  const gliders = () => root.querySelectorAll<HTMLElement | SVGElement>('[style*="transition"]');
-  const record = (el: HTMLElement | SVGElement) => {
-    const props = readTransition(el.style.getPropertyValue("transition"));
-    seen.set(el, new Map([...props.keys()].map((p) => [p, el.style.getPropertyValue(p)])));
-  };
+  const playing = new WeakMap<Element, Map<string, Animation>>();
+  const gliders = () => root.querySelectorAll<Glider>('[style*="transition"]');
   const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const resolve = (v: string) => {
     const name = /^var\((--[\w-]+)/.exec(v)?.[1];
     return name ? getComputedStyle(root).getPropertyValue(name).trim() || "ease" : v;
   };
-  const glide = (moved: Set<Element>) => {
-    if (still()) return;
-    for (const el of moved) {
-      const before = seen.get(el);
-      if (!before || !(el instanceof HTMLElement || el instanceof SVGElement) || typeof el.animate !== "function")
-        continue;
-      for (const [prop, g] of readTransition(el.style.getPropertyValue("transition"), resolve)) {
-        const from = before.get(prop),
-          to = el.style.getPropertyValue(prop);
-        if (from === undefined || from === to || !g.duration) continue;
-        el.animate([{ [prop]: from }, { [prop]: to }], { ...g, fill: "backwards" });
-      }
+  const glide = (el: Glider) => {
+    const before = seen.get(el);
+    const props = readTransition(el.style.getPropertyValue("transition"), resolve);
+    seen.set(el, new Map([...props.keys()].map((p) => [p, el.style.getPropertyValue(p)])));
+    if (!before || typeof el.animate !== "function" || still()) return;
+    for (const [prop, g] of props) {
+      const was = before.get(prop),
+        to = el.style.getPropertyValue(prop);
+      if (was === undefined || was === to || !g.duration) continue;
+      const mine = playing.get(el) ?? new Map<string, Animation>();
+      playing.set(el, mine);
+      const running = mine.get(prop);
+      // from where it is now: part way along a glide still playing, else where it rested
+      const from =
+        running && running.playState === "running" ? getComputedStyle(el).getPropertyValue(prop) || was : was;
+      running?.cancel();
+      mine.set(prop, el.animate([{ [prop]: from }, { [prop]: to }], { ...g, fill: "backwards" }));
     }
   };
   const sync = () => {
@@ -69,19 +75,11 @@ export function attachMotion(root: Element): () => void {
       if (a.startTime !== 0) a.startTime = 0;
     }
   };
-  const update = (changes: MutationRecord[]) => {
-    // an element taken out and put back in the same update was moved: its transitions never ran
-    const moved = new Set<Element>();
-    for (const c of changes)
-      for (const n of c.removedNodes)
-        if (n instanceof Element && n.isConnected && root.contains(n))
-          for (const el of [n, ...n.querySelectorAll('[style*="transition"]')]) moved.add(el);
-    glide(moved);
-    gliders().forEach(record);
+  const update = () => {
+    gliders().forEach(glide);
     sync();
   };
-  gliders().forEach(record);
-  sync();
+  update();
   const watch = new MutationObserver(update);
   watch.observe(root, {
     subtree: true,

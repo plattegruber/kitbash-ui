@@ -49,7 +49,8 @@ export function yardScene({
           [10.9, 7.4, 0],
           [6.9, 7.4, 0],
         ],
-        status: run,
+        // both stop during an incident: one parked on the other's circuit would be driven through
+        status: blocked ? "blocked" : run,
         carrying: "signal",
         period: 11,
       }),

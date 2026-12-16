@@ -33,6 +33,8 @@ export interface IsoRouteMotion {
   point: (f: number) => { p: Vec3; heading: "x" | "y" };
   /** Where it stands while still: a fraction of the cycle. */
   still: number;
+  /** The clock it moves by, for `IsoTravel.clock`; undefined while it stands still. */
+  clock: { seconds: number; delay: number } | undefined;
   /**
    * The element that carries one drawing of the mover along the route. Draw the mover around the origin
    * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always.
@@ -114,7 +116,8 @@ export function routeMotion(
       style.animation = `iso-route ${total}s linear ${lag} infinite${vis.animation ? `, ${vis.animation}` : ""}`;
     return h("g", { key, style }, vis.rule, children);
   };
-  return { active, point, still, carrier };
+  const clock = active ? { seconds: total, delay: Number.isFinite(delay) ? delay : 0 } : undefined;
+  return { active, point, still, clock, carrier };
 }
 
 /**

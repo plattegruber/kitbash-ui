@@ -80,6 +80,7 @@ export function isoRover(props: IsoRoverProps): IsoPart {
         return pose(p, heading);
       },
       copy: (show, look, copyKey) => copy(show, look, copyKey),
+      clock: motion.clock,
     },
   };
 }

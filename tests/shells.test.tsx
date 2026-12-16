@@ -248,3 +248,28 @@ describe("keys", () => {
     expect([...el.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["keyed", "plain", "last"]);
   });
 });
+
+describe.each(["react", "svelte"] as const)("%s IsoScene with two of one machine", (shell) => {
+  it("draws both, with their keyed labels, without a key clash", async () => {
+    const { isoBox, isoFloor, isoGroup, isoLabel } = await import("../src/core");
+    const { IsoScene } = await import("../src/react/iso-scene");
+    const SvelteIsoScene = (await import("../src/svelte/IsoScene.svelte")).default;
+    // a machine an app builds once and places twice: its label keyed inside it
+    const machine = (at: [number, number, number], key: string) =>
+      isoGroup({ at, size: [1, 1], height: 1, key }, [
+        isoBox({ at: [0, 0, 0], size: [1, 1, 1] }),
+        isoLabel({ key: "tag", at: [0.5, 0.5, 1.2], title: key }),
+      ]);
+    const props = {
+      extent: [5, 3, 2] as [number, number, number],
+      label: "Two machines",
+      parts: [isoFloor({ size: [5, 3] }), machine([0.5, 0.5, 0], "m1"), machine([3, 0.5, 0], "m2")],
+    };
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { el } = shell === "react" ? react(<IsoScene {...props} />) : svelte(SvelteIsoScene, props);
+    expect(el.textContent).toContain("m1");
+    expect(el.textContent).toContain("m2");
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+});

@@ -6,6 +6,7 @@
 import {
   isoAgent,
   isoArm,
+  isoBox,
   isoConveyor,
   isoFloor,
   isoLabel,
@@ -45,10 +46,13 @@ export function worksScene({ run, failing, stored }: { run: Status; failing: boo
         running: moving,
       }),
       isoStation({ at: [6.2, 3.2, 0], variant: "scanner", status: verify, code: "QA" }),
+      // rejects come off the line into a tray beside it, and the arm picks from the tray: a pick in the middle of the
+      // running belt would dip through the belt's own crates
+      isoBox({ key: "tray", at: [4.6, 5.35, 0], size: [0.45, 0.5, 0.4], tone: "fail", top: "cross", left: "tint" }),
       isoArm({
         key: "arm",
         at: [3.95, 5.25, 0],
-        pick: [5.4, 5.6, 0.4],
+        pick: [4.83, 5.6, 0.4],
         place: [2.4, 6.9, 0],
         status: failing ? "running" : "idle",
         carrying: "fail",
