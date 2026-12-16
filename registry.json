@@ -99,6 +99,24 @@
       ]
     },
     {
+      "name": "core-arm",
+      "type": "registry:item",
+      "title": "core-arm",
+      "description": "Framework-free drawing and logic for arm.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-iso"
+      ],
+      "files": [
+        {
+          "path": "src/core/iso/arm.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/arm.ts"
+        }
+      ]
+    },
+    {
       "name": "core-attention-card",
       "type": "registry:item",
       "title": "core-attention-card",
@@ -725,7 +743,8 @@
         "@kitbash/core-iso",
         "@kitbash/core-lane",
         "@kitbash/core-rover",
-        "@kitbash/core-selectable"
+        "@kitbash/core-selectable",
+        "@kitbash/core-station"
       ],
       "files": [
         {
@@ -1170,6 +1189,24 @@
       ]
     },
     {
+      "name": "core-rack",
+      "type": "registry:item",
+      "title": "core-rack",
+      "description": "Framework-free drawing and logic for rack.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-iso"
+      ],
+      "files": [
+        {
+          "path": "src/core/iso/rack.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/rack.ts"
+        }
+      ]
+    },
+    {
       "name": "core-radio",
       "type": "registry:item",
       "title": "core-radio",
@@ -1383,6 +1420,25 @@
           "path": "src/core/ui/stat-row.ts",
           "type": "registry:file",
           "target": "kitbash/core/ui/stat-row.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-station",
+      "type": "registry:item",
+      "title": "core-station",
+      "description": "Framework-free drawing and logic for station.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-arm",
+        "@kitbash/core-iso"
+      ],
+      "files": [
+        {
+          "path": "src/core/iso/station.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/station.ts"
         }
       ]
     },
@@ -1642,6 +1698,7 @@
         "@kitbash/core-acp",
         "@kitbash/core-acp-chat",
         "@kitbash/core-agent-card",
+        "@kitbash/core-arm",
         "@kitbash/core-attention-card",
         "@kitbash/core-badge",
         "@kitbash/core-board",
@@ -1698,6 +1755,7 @@
         "@kitbash/core-panes",
         "@kitbash/core-pipeline",
         "@kitbash/core-prose",
+        "@kitbash/core-rack",
         "@kitbash/core-radio",
         "@kitbash/core-route",
         "@kitbash/core-rover",
@@ -1710,6 +1768,7 @@
         "@kitbash/core-stamp",
         "@kitbash/core-stat",
         "@kitbash/core-stat-row",
+        "@kitbash/core-station",
         "@kitbash/core-status-lamp",
         "@kitbash/core-switch",
         "@kitbash/core-tabs",
@@ -3168,6 +3227,7 @@
         "@kitbash/core-acp",
         "@kitbash/core-acp-chat",
         "@kitbash/core-agent-card",
+        "@kitbash/core-arm",
         "@kitbash/core-attention-card",
         "@kitbash/core-badge",
         "@kitbash/core-board",
@@ -3224,6 +3284,7 @@
         "@kitbash/core-panes",
         "@kitbash/core-pipeline",
         "@kitbash/core-prose",
+        "@kitbash/core-rack",
         "@kitbash/core-radio",
         "@kitbash/core-route",
         "@kitbash/core-rover",
@@ -3236,6 +3297,7 @@
         "@kitbash/core-stamp",
         "@kitbash/core-stat",
         "@kitbash/core-stat-row",
+        "@kitbash/core-station",
         "@kitbash/core-status-lamp",
         "@kitbash/core-switch",
         "@kitbash/core-tabs",

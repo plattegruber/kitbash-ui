@@ -454,7 +454,7 @@ export function stations(s: FactoryState): FloorStation[] {
       id,
       label,
       status,
-      variant: id === "build" ? "press" : "machine",
+      variant: id === "build" ? "arm" : id === "test" ? "scanner" : "machine",
       load: working / slots,
       agents: slots,
       detail: here.length ? `${here.length} here` : "empty",

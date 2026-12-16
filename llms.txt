@@ -1538,9 +1538,41 @@ export interface ChatAnnouncer {
 - `formatDuration` — 95 → "1m 35s" · 3700 → "1h 01m" · 12 → "12s"
 - `formatPercent` — `formatPercent(0.934)` → "93%" · `formatPercent(0.934, 1)` → "93.4%"
 
+## src/core/iso/arm.ts
+
+- `isoArm` — A pick-and-place arm: work being handled by an agent. While running it swings from `pick` to `place`, lowers its quill at each end and carries a crate across; blocked, failed or idle, it rests over `pick`. Place it between two belts, or beside a rack.
+- `armDrawing` — The arm's two pieces as boxes (for sorting) and as drawings: the pedestal, and everything that turns above it. `isoArm` makes them two parts; `isoStation({ variant: "arm" })` draws both on its pad.
+
+```ts
+export interface IsoArmProps {
+  /**
+   * Far corner of its base, which is 0.7 × 0.7. The links swing at the top of a 0.8 pedestal, so keep what stands
+   * within reach lower than that (belts, pads and the crates on them are).
+   */
+  at?: Vec3;
+  /**
+   * Where it picks work up: the world point the crate rests on (the end of a belt, a pad). Default: to its left. It
+   * reaches 1.15 from the middle of its base; a point further away, it stretches toward.
+   */
+  pick?: Vec3;
+  /** Where it puts work down. Default: to its right. */
+  place?: Vec3;
+  /** It swings only while running; otherwise it rests over `pick`. */
+  status?: Status;
+  /** Tone of the crate it carries across. Omit for an empty gripper. */
+  carrying?: Tone;
+  /** Seconds for one pick and place, there and back. Default 3.6. */
+  period?: number;
+  /** Seconds into the cycle to start at, so arms side by side do not move as one. */
+  delay?: number;
+  depth?: number;
+  key?: string;
+}
+```
+
 ## src/core/iso/buildings.ts
 
-- `isoShed` — A factory hall with a sawtooth roof. The roof glazing lights up in the status tone; the chimney smokes while it runs.
+- `isoShed` — A factory hall. A sawtooth roof's glazing lights up in the status tone; a flat roof's fans spin while it runs; the chimney smokes while it runs.
 - `isoTank` — A storage tank: a cache, a queue, a database, a budget. The sight glass shows how full it is.
 - `isoTower` — A control tower: the scheduler, the orchestrator, whatever oversees the line. Floors light up with load.
 
@@ -1549,7 +1581,12 @@ export interface IsoShedProps {
   at?: Vec3;
   /** [width, depth, wall height]. The sawtooth roof adds to the height. Default [3, 2, 0.9]. */
   size?: Vec3;
-  /** Number of roof teeth along x. Default: one per world unit of width. */
+  /**
+   * sawtooth = a production hall: its roof glazing lights in the status tone. flat = a plant room or a server
+   * hall: fans on the roof spin while it runs. Default sawtooth.
+   */
+  roof?: "sawtooth" | "flat";
+  /** Roof teeth (or roof fans) along x. Default: one per world unit of width. */
   bays?: number;
   status?: Status;
   /** Short reference painted on the left wall. */
@@ -1742,15 +1779,15 @@ export interface IsoLaneProps {
 - `drawBox` — Draw a box. (A drawing helper for building parts: returns a VNode.)
 - `isoBox` — The basic solid. Everything else in the kit is made of these.
 - `isoFloor` — The ground slab. Always drawn first. The grid is the same one you position parts on.
+- `isoZone` — A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor.
 - `isoCrate` — One unit of work: a ticket, a PR, a build artifact.
 - `isoStack` — A pile of waiting work on a pallet: queue depth you can see from across the room.
-- `isoConveyor` — A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by `period`.
+- `isoConveyor` — A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its turntables and its crates as separate parts, so whatever stands in the bend sorts correctly.
 - `drawBeacon` — Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.)
 - `isoBeacon` — A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still.
 - `isoLabel` — A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are.
 - `isoPipe` — A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead.
 - `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes behind and in front of things as a rover does.
-- `isoStation` — A place where work is done. State is encoded three ways at once (colour wash, beacon and motion), and only a running station moves.
 
 ```ts
 export type IsoFill = "paper" | "tint" | "solid" | "hatch" | "dense" | "cross" | "dots";
@@ -1809,6 +1846,22 @@ export interface IsoFloorProps {
   title?: string;
 }
 
+export interface IsoZoneProps {
+  /** Far corner, on the floor. */
+  at?: Vec3;
+  /** [width along x, depth along y]. */
+  size: [number, number];
+  /**
+   * What the area is for, by its texture. dots = a place where work waits (staging, a buffer). hatch = work in
+   * progress, provisional (a trial line). cross = scrap, quarantine, keep out. Default dots.
+   */
+  fill?: "dots" | "hatch" | "cross";
+  tone?: Tone;
+  /** Painted along its near-left edge, like a floor stencil. Decoration: say anything essential in a label. */
+  title?: string;
+  key?: string;
+}
+
 export interface IsoCrateProps {
   at?: Vec3;
   /** Edge length in world units. Default 0.36. */
@@ -1853,6 +1906,14 @@ export interface IsoConveyorProps {
   crateFill?: IsoFill;
   depth?: number;
   key?: string;
+}
+
+export interface IsoConveyorPathProps extends Omit<IsoConveyorProps, "at" | "axis" | "length" | "reverse" | "depth"> {
+  /**
+   * The belt's centre line on the floor, in order of travel: each leg runs along x or along y, and the belt turns on a
+   * turntable at each corner. Crates ride the whole path and go round the corners.
+   */
+  points: [Vec3, Vec3, ...Vec3[]];
 }
 
 export interface IsoBeaconProps {
@@ -1902,25 +1963,6 @@ export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
   depth?: number;
   key?: string;
 }
-
-export interface IsoStationProps {
-  at?: Vec3;
-  /** [width, depth, height]. Default [2, 2, 1.3]. */
-  size?: Vec3;
-  /**
-   * machine = general processing (build, test, review).
-   * press = a forming step with a moving head (compile, package, deploy).
-   * dock = a low pad where work enters or leaves (intake, release).
-   */
-  variant?: "machine" | "press" | "dock";
-  status?: Status;
-  /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
-  load?: number;
-  /** Short reference painted on the left face, e.g. "B-02". */
-  code?: string;
-  depth?: number;
-  key?: string;
-}
 ```
 
 ## src/core/iso/projection.ts
@@ -1940,6 +1982,31 @@ export type Vec2 = [x: number, y: number];
 export type IsoPlaneName = "top" | "left" | "right";
 ```
 
+## src/core/iso/rack.ts
+
+- `isoRack` — Storage you can count from across the room: an artifact store, a backlog, a cache of built images. Slots fill from the bottom shelf up; an empty slot is dotted (capacity waiting to be used).
+
+```ts
+export interface IsoRackProps {
+  /** Far corner. */
+  at?: Vec3;
+  /** Which way its long side runs. Default "x". */
+  axis?: "x" | "y";
+  /** Slots along its length. Default 3. */
+  bays?: number;
+  /** Shelves. Default 3. */
+  levels?: number;
+  /** How many slots hold a crate, filled from the bottom shelf up. More than fit: the top row turns dense ("and more"). */
+  count: number;
+  /** Tone of the crates. Default info. */
+  tone?: Tone;
+  /** Adds a beacon on top: the store's own state (full, blocked …). */
+  status?: Status;
+  depth?: number;
+  key?: string;
+}
+```
+
 ## src/core/iso/route.ts
 
 - `routeMotion` — Follow a route. `name` is used in errors: the part that asked.
@@ -1949,8 +2016,11 @@ export type IsoPlaneName = "top" | "left" | "right";
 export interface IsoRouteProps {
   /** Waypoints in world units (the mover's centre, on the ground or at a height). It travels them in order. One waypoint = parked there. */
   route: [Vec3, ...Vec3[]];
-  /** circuit = after the last waypoint, back to the first. shuttle = to the end and back the same way. */
-  loop?: "circuit" | "shuttle";
+  /**
+   * circuit = after the last waypoint, back to the first. shuttle = to the end and back the same way. once = to the
+   * end, then start again at the first (a belt's crates).
+   */
+  loop?: "circuit" | "shuttle" | "once";
   /** It moves only while running. Blocked and failed movers stop where `progress` puts them. */
   status?: Status;
   /** Seconds for one trip along the route (a shuttle takes this long each way). */
@@ -2023,7 +2093,7 @@ export interface IsoPart {
    * Leave it out and the part is treated as reaching all the way up.
    */
   height?: number;
-  /** -2 = floor, -1 = ground markings, 0 = objects, 1 = overlay (labels). */
+  /** -2 = floor, -1.5 = painted areas, -1 = ground markings, 0 = objects, 1 = overlay (labels). */
   layer: number;
   /** Explicit sort key; overrides the one derived from `at` and `footprint`. */
   depth?: number;
@@ -2104,6 +2174,35 @@ export interface IsoSceneProps {
    */
   selectable?: boolean;
   class?: string;
+}
+```
+
+## src/core/iso/station.ts
+
+- `isoStation` — A place where work is done. State is encoded three ways at once (colour wash, beacon and motion), and only a running station moves.
+
+```ts
+export interface IsoStationProps {
+  at?: Vec3;
+  /** [width, depth, height]. Default [2, 2, 1.3]. */
+  size?: Vec3;
+  /**
+   * machine = general processing (plan, build).
+   * press = a forming step with a moving head (compile, package, deploy).
+   * scanner = an inspection arch over a belt: a light sweeps what passes (test, review, verify).
+   * arm = a robot arm that moves work across its pad (an agent doing the step by hand: implement, fix).
+   * dock = a low pad where work enters or leaves (intake, release).
+   */
+  variant?: "machine" | "press" | "scanner" | "arm" | "dock";
+  status?: Status;
+  /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
+  load?: number;
+  /** Short reference painted on the left face, e.g. "B-02". */
+  code?: string;
+  /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
+  reverse?: boolean;
+  depth?: number;
+  key?: string;
 }
 ```
 

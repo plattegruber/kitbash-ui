@@ -18,6 +18,11 @@ before you pull.
   during `show` from `copy`. `depthBands` is gone; `visibilityFrames` now writes three decimals.
 - **`isoCrane` returns five parts** (two frames, the trolley, the beam and the lamp) instead of two. Spread it into
   `parts` as before; a test that counted its parts needs the new number.
+- **`isoStation` lives in `iso/station.ts`** (it was in `iso/parts.ts`). From the barrel nothing changes; a direct
+  import (`../core/iso/parts`) changes to `../core/iso/station`.
+- **`FactoryFloor` draws differently**: crews at running stations walk, the front row is turned (`reverse`), and a
+  lane sorts as the crates in it (0.36 high) rather than as its whole volume. Pinned snapshots of a floor need
+  re-pinning.
 - **`isoRover` faces the way it drives**: along y the cart is drawn turned, with its wheels on the right-hand face.
   Rovers that drove along y and were keyed by slot (`key-slot3`) are now keyed `key-0`, `key-1` …
 
@@ -36,6 +41,19 @@ before you pull.
 - **`isoAgent({ route })`**: a worker that walks a route (station to station, to a rack and back) while it runs, with
   the rover's `loop`, `period`, `delay` and `progress`.
 - **`relate(a, b)`** and **`IsoBox`**: which of two boxes the scene draws first, for testing parts you write.
+- **`isoArm`**: a robot arm that picks from one point and places at another while it runs (`pick`, `place`, within
+  1.15 of its base). It returns its pedestal and its swing as two parts, so it can reach over a belt.
+- **`isoStation({ variant: "scanner" })`** (a gantry that sweeps what passes under it, with pass and fail lamps) and
+  **`variant: "arm"`** (an arm on a pad that moves work across the station), and **`reverse`**, which turns a
+  station's flow (the arm places the other way, the dock's arrows point back).
+- **`isoRack`**: a storage rack whose slots fill with `count` crates, bottom up; empty slots read as capacity
+  (dotted), and more than it holds shows as a dense top row. An optional `status` adds a beacon.
+- **`isoZone`**: a painted floor area (`fill: "dots" | "hatch" | "cross"`) with an optional `title`, drawn under
+  everything but the floor.
+- **`isoConveyor({ points })`**: a belt that turns corners. Legs run along x or y; it returns the legs, a turntable at
+  each bend and its crates as separate parts.
+- **`isoShed({ roof: "flat" })`**: a flat roof with fans per bay that spin while the shed runs.
+- **`FactoryFloor`**: the crew at a running station walks its stretch of floor; front-row stations face the reader.
 
 ## Unreleased: round two (Works feedback #23–#39)
 

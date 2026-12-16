@@ -521,6 +521,54 @@
     offset-distance: 100%;
   }
 }
+/* A robot arm: rest over the pick, swing to the place, rest, swing back. --iso-a / --iso-b are the two angles. */
+@keyframes iso-arm {
+  0%,
+  12% {
+    transform: rotate(var(--iso-a));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
+  }
+  42%,
+  62% {
+    transform: rotate(var(--iso-b));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
+  }
+  92%,
+  100% {
+    transform: rotate(var(--iso-a));
+  }
+}
+/* Its quill: down and up at the pick, down and up at the place. */
+@keyframes iso-quill {
+  0%,
+  12%,
+  42%,
+  54%,
+  100% {
+    transform: translateY(0);
+    animation-timing-function: ease-in;
+  }
+  6% {
+    transform: translateY(var(--iso-drop-a));
+    animation-timing-function: ease-out;
+  }
+  48% {
+    transform: translateY(var(--iso-drop-b));
+    animation-timing-function: ease-out;
+  }
+}
+/* What it holds: picked up at the bottom of the first dip, let go at the bottom of the second. */
+@keyframes iso-grip {
+  0% {
+    visibility: hidden;
+  }
+  6% {
+    visibility: visible;
+  }
+  48% {
+    visibility: hidden;
+  }
+}
 @keyframes iso-spin {
   to {
     transform: rotate(360deg);

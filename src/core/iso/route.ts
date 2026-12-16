@@ -11,8 +11,11 @@ import type { IsoCtx, IsoSpan } from "./scene";
 export interface IsoRouteProps {
   /** Waypoints in world units (the mover's centre, on the ground or at a height). It travels them in order. One waypoint = parked there. */
   route: [Vec3, ...Vec3[]];
-  /** circuit = after the last waypoint, back to the first. shuttle = to the end and back the same way. */
-  loop?: "circuit" | "shuttle";
+  /**
+   * circuit = after the last waypoint, back to the first. shuttle = to the end and back the same way. once = to the
+   * end, then start again at the first (a belt's crates).
+   */
+  loop?: "circuit" | "shuttle" | "once";
   /** It moves only while running. Blocked and failed movers stop where `progress` puts them. */
   status?: Status;
   /** Seconds for one trip along the route (a shuttle takes this long each way). */
@@ -57,9 +60,11 @@ export function routeMotion(
       ? [route[0], route[0]] // parked: a path of no length
       : loop === "circuit"
         ? [...route, route[0]]
-        : [...route, ...route.slice(0, -1).reverse()];
-  const total = (loop === "circuit" ? 1 : 2) * period;
-  const still = Math.min(1, Math.max(0, progress)) * (loop === "circuit" ? 1 : 0.5);
+        : loop === "once"
+          ? route
+          : [...route, ...route.slice(0, -1).reverse()];
+  const total = (loop === "shuttle" ? 2 : 1) * period;
+  const still = Math.min(1, Math.max(0, progress)) * (loop === "shuttle" ? 0.5 : 1);
   // Distance along the path is measured on screen (that is what offset-distance uses).
   const lengths = cycle
     .slice(1)

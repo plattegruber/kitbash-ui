@@ -6,6 +6,7 @@ import {
   formatDuration,
   formatNumber,
   isoAgent,
+  isoArm,
   isoBeacon,
   isoBox,
   isoConveyor,
@@ -13,12 +14,14 @@ import {
   isoFloor,
   isoLabel,
   isoPipe,
+  isoRack,
   isoRover,
   isoShed,
   isoStack,
   isoStation,
   isoTank,
   isoTower,
+  isoZone,
   moveCard,
   nextSort,
   quantile,
@@ -83,6 +86,7 @@ import { DecideSection } from "./decide-section";
 import { ContentSection, FormsSection, LayoutSection } from "./kit-sections";
 import { Section } from "./parts";
 import { AttentionQueueDemo, CollapsibleDemo, StatRowDemo, WorkspaceCardDemo } from "./work-demos";
+import { worksScene } from "./works";
 import { yardScene } from "./yard";
 
 const toaster = createToaster();
@@ -710,16 +714,24 @@ export function App() {
                 ]}
               />
             </Part>
-            <Part name="isoStation" note="machine · press · dock">
+            <Part
+              name="isoStation"
+              note="machine · press · scanner (test, review) · arm (work by hand) · dock. Only a running one moves."
+              wide
+            >
               <IsoScene
-                extent={[5.6, 2.4, 1.7]}
-                unit={22}
-                label="Station variants"
-                parts={[
-                  isoStation({ at: [0, 0, 0], size: [1.6, 2, 1.3], status: run, load: 0.7, code: "01" }),
-                  isoStation({ at: [2, 0, 0], size: [1.6, 2, 1.3], variant: "press", status: run }),
-                  isoStation({ at: [4, 0, 0], size: [1.6, 2, 1.3], variant: "dock", status: "done" }),
-                ]}
+                extent={[10.8, 2.2, 1.8]}
+                unit={21}
+                label="Station variants: machine, press, scanner, arm and dock"
+                parts={(["machine", "press", "scanner", "arm", "dock"] as const).map((variant, i) =>
+                  isoStation({
+                    at: [i * 2.2, 0.1, 0],
+                    variant,
+                    status: variant === "dock" ? "done" : run,
+                    load: 0.7,
+                    code: `0${i + 1}`,
+                  }),
+                )}
               />
             </Part>
             <Part name="isoConveyor" note="Flow between stations. `period` sets speed.">
@@ -740,36 +752,85 @@ export function App() {
                 ]}
               />
             </Part>
-            <Part name="isoStack · isoCrate" note="Queue depth as a pile of work.">
+            <Part
+              name="isoConveyor · points"
+              note="A belt that turns corners. Crates ride round the turntables and sort past whatever stands in the bend."
+              wide
+            >
               <IsoScene
-                extent={[3.4, 2, 1.6]}
+                extent={[8, 3.4, 1]}
+                unit={26}
+                label="A belt with two corners"
+                parts={[
+                  isoBox({ at: [3.05, 0.2, 0], size: [1.3, 1.2, 1], tone: "info", left: "tint" }),
+                  isoConveyor({
+                    points: [
+                      [0.4, 0.6, 0],
+                      [2.4, 0.6, 0],
+                      [2.4, 2.8, 0],
+                      [5, 2.8, 0],
+                      [5, 0.6, 0],
+                      [7.6, 0.6, 0],
+                    ],
+                    running: live,
+                    items: 7,
+                    period: 12,
+                  }),
+                ]}
+              />
+            </Part>
+            <Part name="isoArm" note="Picks work up and puts it down. It swings only while running.">
+              <IsoScene
+                extent={[3.6, 2.4, 1.9]}
                 unit={30}
-                label="Stacks of 3, 9 and 14"
+                label="A robot arm between two belts"
                 parts={[
-                  isoStack({ at: [0, 0.6, 0], count: 3 }),
-                  isoStack({ at: [1.2, 0.6, 0], count: 9, tone: "signal" }),
-                  isoStack({ at: [2.4, 0.6, 0], count: 14, tone: "warn" }),
+                  isoConveyor({ at: [0, 1.4, 0], length: 1.1, items: 0, running: live }),
+                  isoConveyor({ at: [2.5, 1.4, 0], length: 1.1, items: 0, running: live }),
+                  isoArm({
+                    at: [1.45, 1.35, 0],
+                    pick: [0.8, 1.75, 0.4],
+                    place: [2.8, 1.75, 0.4],
+                    status: run,
+                    carrying: "signal",
+                  }),
                 ]}
               />
             </Part>
-            <Part name="isoAgent" note="Workers. Hover while working.">
+            <Part name="isoRack" note="Storage that fills from the bottom shelf. Dotted slots are room to spare.">
               <IsoScene
-                extent={[2.6, 1.6, 1.3]}
-                unit={34}
-                label="Three agents"
+                extent={[3.4, 1.6, 1.8]}
+                unit={30}
+                label="A rack with 5 of 9 slots full, and a short one"
                 parts={[
-                  isoAgent({ at: [0.2, 0.6, 0], status: run }),
-                  isoAgent({ at: [1.1, 0.6, 0], status: "blocked" }),
-                  isoAgent({ at: [2, 0.6, 0], status: "idle" }),
+                  isoRack({ at: [0.1, 0.4, 0], count: 5 }),
+                  isoRack({ at: [2.3, 0.2, 0], axis: "y", bays: 2, levels: 2, count: 4, tone: "ok", status: "done" }),
                 ]}
               />
             </Part>
-            <Part name="isoRover" note="Carts that drive a route. They move only while running.">
+            <Part
+              name="isoRover"
+              note="cart · drone. A cart faces the way it drives; a drone flies at the height of its route. They move only while running."
+              wide
+            >
               <IsoScene
-                extent={[3.4, 2, 1]}
-                unit={34}
-                label="Two rovers on a loop"
+                extent={[7.4, 2.2, 2.4]}
+                unit={30}
+                label="Two carts on a loop round a machine, and a drone flying over it"
                 parts={[
+                  isoBox({ at: [1.3, 0.75, 0], size: [0.8, 0.5, 0.9], tone: "info", left: "tint" }),
+                  isoBox({ at: [4.9, 0.4, 0], size: [1.6, 1.4, 1.2], tone: "neutral" }),
+                  isoRover({
+                    variant: "drone",
+                    route: [
+                      [4.2, 1.1, 1.9],
+                      [7.1, 1.1, 1.9],
+                    ],
+                    loop: "shuttle",
+                    status: run,
+                    carrying: "info",
+                    period: 4,
+                  }),
                   isoRover({
                     route: [
                       [0.5, 0.4, 0],
@@ -805,12 +866,39 @@ export function App() {
                 ]}
               />
             </Part>
-            <Part name="isoShed" note="A hall. Roof glazing lights up; it smokes while running.">
+            <Part name="isoZone" note="Painted floor. dots = staging, hatch = provisional, cross = quarantine.">
               <IsoScene
-                extent={[3, 2, 2]}
+                extent={[4.4, 2.4, 0.4]}
+                unit={28}
+                label="Three floor zones"
+                parts={[
+                  isoFloor({ size: [4.4, 2.4], grid: "none" }),
+                  isoZone({ at: [0.2, 0.2, 0], size: [1.2, 2], fill: "dots", tone: "info", title: "STAGE" }),
+                  isoZone({ at: [1.6, 0.2, 0], size: [1.2, 2], fill: "hatch", tone: "warn", title: "TRIAL" }),
+                  isoZone({ at: [3, 0.2, 0], size: [1.2, 2], fill: "cross", tone: "fail", title: "SCRAP" }),
+                ]}
+              />
+            </Part>
+            <Part
+              name="isoShed"
+              note="sawtooth: the roof glazing lights up · flat: the roof fans spin. It smokes while running."
+              wide
+            >
+              <IsoScene
+                extent={[6.4, 2, 2]}
                 unit={26}
-                label="A factory hall"
-                parts={[isoShed({ at: [0.2, 0.1, 0], size: [2.6, 1.8, 0.8], status: run, code: "H1" })]}
+                label="Two halls: a sawtooth roof and a flat roof with fans"
+                parts={[
+                  isoShed({ at: [0.2, 0.1, 0], size: [2.6, 1.8, 0.8], status: run, code: "H1" }),
+                  isoShed({
+                    at: [3.5, 0.1, 0],
+                    size: [2.7, 1.8, 0.8],
+                    roof: "flat",
+                    status: run,
+                    code: "SV",
+                    chimney: false,
+                  }),
+                ]}
               />
             </Part>
             <Part name="isoTank · isoTower" note="Something that fills up; something that oversees.">
@@ -833,6 +921,30 @@ export function App() {
                     status: run,
                     load: sim.stations[2].load ?? 0.6,
                   }),
+                ]}
+              />
+            </Part>
+            <Part name="isoStack · isoCrate" note="Queue depth as a pile of work.">
+              <IsoScene
+                extent={[3.4, 2, 1.6]}
+                unit={30}
+                label="Stacks of 3, 9 and 14"
+                parts={[
+                  isoStack({ at: [0, 0.6, 0], count: 3 }),
+                  isoStack({ at: [1.2, 0.6, 0], count: 9, tone: "signal" }),
+                  isoStack({ at: [2.4, 0.6, 0], count: 14, tone: "warn" }),
+                ]}
+              />
+            </Part>
+            <Part name="isoAgent" note="Workers. Hover while working; give one a `route` and it walks.">
+              <IsoScene
+                extent={[2.6, 1.6, 1.3]}
+                unit={34}
+                label="Three agents"
+                parts={[
+                  isoAgent({ at: [0.2, 0.6, 0], status: run }),
+                  isoAgent({ at: [1.1, 0.6, 0], status: "blocked" }),
+                  isoAgent({ at: [2, 0.6, 0], status: "idle" }),
                 ]}
               />
             </Part>
@@ -989,6 +1101,23 @@ export function App() {
               />
             </div>
           </Panel>
+          <Panel
+            code="I-13"
+            title="Kitbashed: a bent belt, an arm, a scanner, racks, zones, a drone"
+            flush
+            className="mt-4"
+          >
+            <div className="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
+              <IsoScene
+                {...worksScene({
+                  run,
+                  failing: sim.incident?.kind === "failed",
+                  stored: 3 + (sim.shipped % 7),
+                })}
+                className="shrink-0"
+              />
+            </div>
+          </Panel>
           {/* ── Things to click on a floor that fits its width ── */}
           <div className="mt-4">
             <SelectableFloorPanel sim={sim} />
@@ -1060,9 +1189,20 @@ function Mark() {
   );
 }
 
-function Part({ name, note, children }: { name: string; note: string; children: React.ReactNode }) {
+function Part({
+  name,
+  note,
+  wide,
+  children,
+}: {
+  name: string;
+  note: string;
+  /** Two columns wide: for a part shown in its variants side by side. */
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <Panel flush>
+    <Panel flush className={wide ? "md:col-span-2" : undefined}>
       <div className="tx-grid flex h-44 items-center justify-center p-2 text-ink">{children}</div>
       <div className="border-t border-line px-3 py-2">
         <div className="num text-xs font-medium text-ink">{name}</div>

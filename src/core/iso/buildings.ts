@@ -18,7 +18,12 @@ export interface IsoShedProps {
   at?: Vec3;
   /** [width, depth, wall height]. The sawtooth roof adds to the height. Default [3, 2, 0.9]. */
   size?: Vec3;
-  /** Number of roof teeth along x. Default: one per world unit of width. */
+  /**
+   * sawtooth = a production hall: its roof glazing lights in the status tone. flat = a plant room or a server
+   * hall: fans on the roof spin while it runs. Default sawtooth.
+   */
+  roof?: "sawtooth" | "flat";
+  /** Roof teeth (or roof fans) along x. Default: one per world unit of width. */
   bays?: number;
   status?: Status;
   /** Short reference painted on the left wall. */
@@ -29,7 +34,10 @@ export interface IsoShedProps {
   key?: string;
 }
 
-/** A factory hall with a sawtooth roof. The roof glazing lights up in the status tone; the chimney smokes while it runs. */
+/**
+ * A factory hall. A sawtooth roof's glazing lights up in the status tone; a flat roof's fans spin while it runs; the
+ * chimney smokes while it runs.
+ */
 export function isoShed({
   at = [0, 0, 0],
   size = [3, 2, 0.9],
@@ -37,6 +45,7 @@ export function isoShed({
   status = "idle",
   code,
   chimney = true,
+  roof: roofKind = "sawtooth",
   depth,
   key,
 }: IsoShedProps = {}): IsoPart {
@@ -44,7 +53,8 @@ export function isoShed({
   const [w, d, hgt] = size;
   const n = Math.max(1, bays ?? Math.round(w));
   const bw = w / n,
-    rise = Math.min(0.42, bw * 0.45);
+    flat = roofKind === "flat",
+    rise = flat ? 0.1 : Math.min(0.42, bw * 0.45);
   return {
     at,
     footprint: [w, d],
@@ -63,7 +73,64 @@ export function isoShed({
         doorX = w * unit - doorW - 10;
       const [sx, sy] = project(add(ctx.offset, [x + 0.35, y + 0.35, top + rise + 0.75]), unit);
       const roof: VNode[] = [];
-      for (let i = 0; i < n; i++) {
+      if (flat) {
+        // a parapet round the roof, and a fan unit per bay
+        roof.push(
+          drawBox(ctx, {
+            at: [x, y, top],
+            size: [w, d, rise],
+            top: lit ? "tint" : "paper",
+            tone: meta.tone,
+            right: "dense",
+          }),
+        );
+        const fan = Math.min(0.62, bw * 0.62, d * 0.45);
+        for (let i = 0; i < n; i++) {
+          const fx = x + i * bw + (bw - fan) / 2,
+            fy = y + (d - fan) / 2;
+          const r = (fan * unit) / 2 - 3;
+          roof.push(
+            drawBox(ctx, {
+              key: `fan${i}`,
+              at: [fx, fy, top + rise],
+              size: [fan, fan, 0.16],
+              right: "dense",
+              decals: {
+                top: [
+                  h("circle", {
+                    cx: (fan * unit) / 2,
+                    cy: (fan * unit) / 2,
+                    r,
+                    fill: "none",
+                    stroke: INK,
+                    "stroke-width": 1,
+                  }),
+                  h(
+                    "g",
+                    {
+                      key: "blades",
+                      style: {
+                        "transform-origin": `${((fan * unit) / 2).toFixed(1)}px ${((fan * unit) / 2).toFixed(1)}px`,
+                        animation: meta.active ? `iso-spin ${(0.9 + i * 0.13).toFixed(2)}s linear infinite` : undefined,
+                      },
+                    },
+                    [0, 120, 240].map((a) =>
+                      h("path", {
+                        d: `M${(fan * unit) / 2} ${(fan * unit) / 2}l${r - 1} -3v6Z`,
+                        transform: `rotate(${a} ${((fan * unit) / 2).toFixed(1)} ${((fan * unit) / 2).toFixed(1)})`,
+                        fill: lit ? TONE_VAR[meta.tone] : "var(--color-ink-2)",
+                        stroke: INK,
+                        "stroke-width": 0.75,
+                      }),
+                    ),
+                  ),
+                ],
+              },
+            }),
+          );
+        }
+      }
+      for (let i = 0; i < (flat ? 0 : n); i++) {
         const x0 = x + i * bw,
           x1 = x0 + bw;
         roof.push(

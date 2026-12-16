@@ -196,6 +196,74 @@ export function isoFloor({ at = [0, 0, 0], size, grid = "grid", thickness = 0.18
   );
 }
 
+/* ── Zone ────────────────────────────────────────────────────────────────── */
+
+export interface IsoZoneProps {
+  /** Far corner, on the floor. */
+  at?: Vec3;
+  /** [width along x, depth along y]. */
+  size: [number, number];
+  /**
+   * What the area is for, by its texture. dots = a place where work waits (staging, a buffer). hatch = work in
+   * progress, provisional (a trial line). cross = scrap, quarantine, keep out. Default dots.
+   */
+  fill?: "dots" | "hatch" | "cross";
+  tone?: Tone;
+  /** Painted along its near-left edge, like a floor stencil. Decoration: say anything essential in a label. */
+  title?: string;
+  key?: string;
+}
+
+/** A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor. */
+export function isoZone({ at = [0, 0, 0], size, fill = "dots", tone = "neutral", title, key }: IsoZoneProps): IsoPart {
+  const [w, d] = size;
+  return part(
+    at,
+    size,
+    (ctx) => {
+      const u = ctx.unit;
+      const color = TONE_VAR[tone];
+      return drawPlane(ctx, {
+        plane: "top",
+        at,
+        size,
+        outline: false,
+        fill: "paper",
+        decal: [
+          h("rect", { key: "wash", width: w * u, height: d * u, fill: color, opacity: tone === "neutral" ? 0 : 0.08 }),
+          h("rect", { key: "tx", width: w * u, height: d * u, fill: `url(#${ctx.pid}-${fill}-${tone})`, opacity: 0.8 }),
+          h("rect", {
+            key: "edge",
+            x: 1,
+            y: 1,
+            width: w * u - 2,
+            height: d * u - 2,
+            fill: "none",
+            stroke: color,
+            "stroke-width": 2,
+            "stroke-dasharray": "6 4",
+          }),
+          title &&
+            h(
+              "text",
+              {
+                key: "title",
+                x: 8,
+                y: d * u - 8,
+                stroke: "var(--color-surface)",
+                "stroke-width": 3,
+                "paint-order": "stroke",
+                class: "label fill-ink-2 text-[10px]",
+              },
+              title,
+            ),
+        ],
+      });
+    },
+    { layer: -1.5, key },
+  );
+}
+
 /* ── Crate and stack ─────────────────────────────────────────────────────── */
 
 const CRATE = 0.36;
@@ -295,8 +363,145 @@ export interface IsoConveyorProps {
   key?: string;
 }
 
-/** A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by `period`. */
-export function isoConveyor({
+export interface IsoConveyorPathProps extends Omit<IsoConveyorProps, "at" | "axis" | "length" | "reverse" | "depth"> {
+  /**
+   * The belt's centre line on the floor, in order of travel: each leg runs along x or along y, and the belt turns on a
+   * turntable at each corner. Crates ride the whole path and go round the corners.
+   */
+  points: [Vec3, Vec3, ...Vec3[]];
+}
+
+/**
+ * A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by
+ * `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its
+ * turntables and its crates as separate parts, so whatever stands in the bend sorts correctly.
+ */
+export function isoConveyor(props: IsoConveyorPathProps): IsoPart[];
+export function isoConveyor(props: IsoConveyorProps): IsoPart;
+export function isoConveyor(props: IsoConveyorProps | IsoConveyorPathProps): IsoPart | IsoPart[] {
+  return "points" in props ? conveyorPath(props) : straightConveyor(props);
+}
+
+function conveyorPath({
+  points,
+  width = 0.7,
+  height = 0.4,
+  running = true,
+  items,
+  period,
+  tone = "signal",
+  crateFill = "tint",
+  key,
+}: IsoConveyorPathProps): IsoPart[] {
+  if (!points || points.length < 2) throw new Error("isoConveyor: `points` needs at least two points");
+  const legs = points.slice(1).map((b, i) => {
+    const a = points[i];
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1];
+    if (Math.abs(dx) > 1e-9 === Math.abs(dy) > 1e-9 || Math.abs(b[2] - a[2]) > 1e-9)
+      throw new Error(
+        `isoConveyor: each leg of \`points\` must run along x or along y on one level (leg ${i + 1} does not)`,
+      );
+    return { a, b, axis: Math.abs(dx) > 1e-9 ? ("x" as const) : ("y" as const), reverse: dx + dy < 0 };
+  });
+  const half = width / 2;
+  const total = legs.reduce((sum, l) => sum + Math.abs(l.b[0] - l.a[0]) + Math.abs(l.b[1] - l.a[1]), 0);
+  const parts: IsoPart[] = [];
+  legs.forEach(({ a, b, axis, reverse }, i) => {
+    const k = axis === "x" ? 0 : 1;
+    // trim each end that is a corner by half the belt: the turntable fills it
+    const lo = Math.min(a[k], b[k]) + ((reverse ? i < legs.length - 1 : i > 0) ? half : 0);
+    const hi = Math.max(a[k], b[k]) - ((reverse ? i > 0 : i < legs.length - 1) ? half : 0);
+    if (hi - lo < 0.05) return;
+    const at: Vec3 = axis === "x" ? [lo, a[1] - half, a[2]] : [a[0] - half, lo, a[2]];
+    const leg = Math.abs(hi - lo);
+    parts.push(
+      straightConveyor({
+        at,
+        axis,
+        length: leg,
+        width,
+        height,
+        reverse,
+        running,
+        items: 0,
+        // the rollers turn at the speed the crates travel
+        period: ((period ?? Math.max(2, total * 1.1)) * leg) / total,
+        key: key && `${key}-leg${i}`,
+      }),
+    );
+  });
+  // a turntable at each corner
+  points.slice(1, -1).forEach((p, i) => {
+    const at: Vec3 = [p[0] - half, p[1] - half, p[2]];
+    parts.push(
+      part(
+        at,
+        [width, width],
+        (ctx) =>
+          drawBox(ctx, {
+            at,
+            size: [width, width, height],
+            left: "dots",
+            right: "hatch",
+            decals: {
+              top: h("circle", {
+                cx: half * ctx.unit,
+                cy: half * ctx.unit,
+                r: half * ctx.unit - 4,
+                fill: "none",
+                stroke: "var(--color-ink-3)",
+                "stroke-width": 1,
+              }),
+            },
+          }),
+        { height, key: key && `${key}-turn${i}` },
+      ),
+    );
+  });
+  // the crates, each riding the centre line round the corners
+  const n = Math.max(0, Math.round(items ?? Math.max(1, Math.round(total / 1.3))));
+  const seconds = period ?? Math.max(2, total * 1.1);
+  const route = points.map((p): Vec3 => [p[0], p[1], p[2] + height]) as [Vec3, ...Vec3[]];
+  for (let c = 0; c < n; c++) {
+    const motion = routeMotion(
+      {
+        route,
+        loop: "once",
+        status: running ? "running" : "blocked",
+        period: seconds,
+        delay: ((c + 0.5) / n) * seconds,
+        progress: (c + 0.5) / n,
+      },
+      "isoConveyor",
+    );
+    const crate = (show: IsoSpan[] | null, copyKey: string | undefined): IsoPart => {
+      const p = motion.point(motion.still).p;
+      return part(
+        [p[0] - CRATE / 2, p[1] - CRATE / 2, p[2]],
+        [CRATE, CRATE],
+        (ctx) =>
+          motion.carrier(ctx, show, [
+            drawCrate({ ...ctx, offset: [0, 0, 0] }, { at: [-CRATE / 2, -CRATE / 2, 0], tone, fill: crateFill }),
+          ]),
+        { height: CRATE, key: copyKey },
+      );
+    };
+    parts.push({
+      ...crate(null, key && `${key}-crate${c}`),
+      travel: {
+        pose: (f) => {
+          const p = motion.point(f).p;
+          return { at: [p[0] - CRATE / 2, p[1] - CRATE / 2, p[2]], size: [CRATE, CRATE, CRATE] };
+        },
+        copy: (show, _look, copyKey) => crate(show, copyKey),
+      },
+    });
+  }
+  return parts;
+}
+
+function straightConveyor({
   at = [0, 0, 0],
   axis = "x",
   length,
@@ -683,200 +888,4 @@ export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...wa
       copy: (show, _look, copyKey) => copy(show, copyKey),
     },
   };
-}
-
-/* ── Station ─────────────────────────────────────────────────────────────── */
-
-export interface IsoStationProps {
-  at?: Vec3;
-  /** [width, depth, height]. Default [2, 2, 1.3]. */
-  size?: Vec3;
-  /**
-   * machine = general processing (build, test, review).
-   * press = a forming step with a moving head (compile, package, deploy).
-   * dock = a low pad where work enters or leaves (intake, release).
-   */
-  variant?: "machine" | "press" | "dock";
-  status?: Status;
-  /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
-  load?: number;
-  /** Short reference painted on the left face, e.g. "B-02". */
-  code?: string;
-  depth?: number;
-  key?: string;
-}
-
-/**
- * A place where work is done. State is encoded three ways at once (colour wash, beacon and motion),
- * and only a running station moves.
- */
-export function isoStation({
-  at = [0, 0, 0],
-  size = [2, 2, 1.3],
-  variant = "machine",
-  status = "idle",
-  load,
-  code,
-  depth,
-  key,
-}: IsoStationProps = {}): IsoPart {
-  return part(
-    at,
-    [size[0], size[1]],
-    (ctx) => {
-      const { unit } = ctx;
-      const [x, y, z] = at;
-      const [w, d, hgt] = size;
-      const meta = STATUS_META[status];
-      const tone = meta.tone;
-      const wash = status === "idle" ? "paper" : "tint";
-      const color = TONE_VAR[tone];
-      const codeDecal = code ? h("text", { x: 8, y: 16, class: "num fill-ink text-[11px] font-medium" }, code) : null;
-
-      if (variant === "dock") {
-        const cx = (w * unit) / 2,
-          cy = (d * unit) / 2;
-        return h(
-          "g",
-          null,
-          drawBox(ctx, {
-            at,
-            size: [w, d, 0.22],
-            tone,
-            top: status === "idle" ? "dots" : "tint",
-            right: "solid",
-            left: "hatch",
-            decals: {
-              top: h(
-                "g",
-                { fill: "none", stroke: status === "idle" ? "var(--color-ink-3)" : color, "stroke-width": 2 },
-                [-10, 0, 10].map((o) => h("path", { d: `M${cx + o - 5} ${cy - 9}l8 9-8 9` })),
-              ),
-            },
-          }),
-          drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + 0.22], status }),
-        );
-      }
-
-      if (variant === "press") {
-        const baseH = hgt * 0.3,
-          headH = hgt * 0.26;
-        const post = (px: number) =>
-          drawBox(ctx, { at: [px, y + d / 2 - 0.1, z + baseH], size: [0.2, 0.2, hgt - baseH], right: "dense" });
-        return h(
-          "g",
-          null,
-          drawBox(ctx, {
-            at,
-            size: [w, d, baseH],
-            tone,
-            left: wash,
-            right: "hatch",
-            top: "dots",
-            decals: { left: codeDecal },
-          }),
-          post(x + 0.1),
-          h(
-            "g",
-            {
-              style: meta.active
-                ? {
-                    animation: "iso-press 1.4s cubic-bezier(.7,0,.3,1) infinite",
-                    "--iso-stroke": `${(hgt * 0.3 * unit).toFixed(1)}px`,
-                  }
-                : undefined,
-            },
-            drawBox(ctx, {
-              at: [x + 0.4, y + 0.35, z + hgt - headH - 0.1],
-              size: [w - 0.8, d - 0.7, headH],
-              tone,
-              top: status === "idle" ? "paper" : "solid",
-              left: wash,
-              right: "dense",
-            }),
-          ),
-          post(x + w - 0.3),
-          drawBox(ctx, { at: [x, y + d / 2 - 0.18, z + hgt], size: [w, 0.36, 0.16], right: "solid" }),
-          drawBeacon(ctx, { at: [x + w - 0.2, y + d / 2, z + hgt + 0.16], status }),
-        );
-      }
-
-      const baseH = hgt * 0.62,
-        capH = hgt - baseH,
-        inset = 0.3;
-      const faceD = d * unit;
-      const v = Math.min(1, Math.max(0, load ?? 0));
-      return h(
-        "g",
-        null,
-        drawBox(ctx, {
-          at,
-          size: [w, d, baseH],
-          tone,
-          left: wash,
-          right: "hatch",
-          decals: {
-            left: [
-              codeDecal,
-              h(
-                "g",
-                { stroke: INK, "stroke-width": 1.25 },
-                [0, 1, 2].map((i) =>
-                  h("line", {
-                    x1: w * unit - 26,
-                    x2: w * unit - 8,
-                    y1: baseH * unit - 8 - i * 5,
-                    y2: baseH * unit - 8 - i * 5,
-                  }),
-                ),
-              ),
-            ],
-            right:
-              load !== undefined &&
-              h(
-                "g",
-                null,
-                h("rect", {
-                  x: 7,
-                  y: 7,
-                  width: faceD - 14,
-                  height: 7,
-                  fill: "var(--color-surface)",
-                  stroke: INK,
-                  "stroke-width": 1,
-                }),
-                h("rect", {
-                  x: 7,
-                  y: 7,
-                  width: (faceD - 14) * v,
-                  height: 7,
-                  fill: v >= 0.9 ? "var(--color-signal)" : INK,
-                  style: { transition: "width 500ms var(--ease-snap)" },
-                }),
-              ),
-          },
-        }),
-        drawBox(ctx, {
-          at: [x + inset, y + inset, z + baseH],
-          size: [w - inset * 2, d - inset * 2, capH],
-          tone,
-          top: status === "running" ? "hatch" : status === "failed" ? "cross" : status === "idle" ? "paper" : "tint",
-          left: "paper",
-          right: "dense",
-        }),
-        drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + baseH], status }),
-      );
-    },
-    {
-      // with the beacon on top
-      height:
-        variant === "dock"
-          ? 0.22 + 0.6
-          : variant === "press"
-            ? size[2] + 0.16 + 0.6
-            : Math.max(size[2], size[2] * 0.62 + 0.6),
-      depth,
-      key,
-    },
-  );
 }

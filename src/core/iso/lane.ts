@@ -55,7 +55,8 @@ export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key
   return {
     at,
     footprint: size,
-    height,
+    // what is really there is a row of crates; the taller volume only clips them
+    height: Math.min(height, 0.36),
     layer: 0,
     depth,
     key,

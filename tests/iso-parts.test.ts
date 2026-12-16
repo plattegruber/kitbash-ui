@@ -1,0 +1,250 @@
+import { describe, expect, it } from "vitest";
+import { toHtml, type VNode } from "../src/core/vnode";
+import { STATUSES } from "../src/core/status";
+import { isoArm } from "../src/core/iso/arm";
+import { isoShed } from "../src/core/iso/buildings";
+import { factoryFloor } from "../src/core/iso/factory-floor";
+import { isoConveyor, isoPipe, isoZone } from "../src/core/iso/parts";
+import { isoRack } from "../src/core/iso/rack";
+import { routeMotion } from "../src/core/iso/route";
+import { drawOrder, isoScene, type IsoChild, type IsoPart } from "../src/core/iso/scene";
+import { isoStation } from "../src/core/iso/station";
+import type { Vec3 } from "../src/core/iso/projection";
+
+const html = (parts: IsoChild[]) => toHtml(isoScene({ extent: [8, 8, 3], label: "x", parts }, "s"));
+const walk = (node: VNode, visit: (n: VNode) => void) => {
+  visit(node);
+  for (const c of node.children) if (typeof c !== "string") walk(c, visit);
+};
+const ctx = { unit: 40, pid: "s", offset: [0, 0, 0] as Vec3 };
+
+describe("isoArm", () => {
+  /** The two angles a turning group is drawn at, in order: link 1, link 2. */
+  const angles = (part: IsoPart, which: "--iso-a" | "--iso-b") => {
+    const out: number[] = [];
+    walk(part.render(ctx), (n) => {
+      const v = n.style?.[which];
+      if (typeof v === "string") out.push(parseFloat(v));
+    });
+    // every copy of link 2 also carries link 1's turn: the distinct angles, in order, are link 1's then link 2's
+    return [...new Set(out)];
+  };
+
+  it("reaches over the pick and the place: the joint angles put its tip there", () => {
+    const at: Vec3 = [2, 2, 0];
+    const pick: Vec3 = [1.4, 2.9, 0.4],
+      place: Vec3 = [3.3, 2.7, 0.4];
+    const [, swing] = isoArm({ at, pick, place, status: "running" });
+    const centre = [at[0] + 0.35, at[1] + 0.35];
+    const tip = (a1: number, a2: number) => {
+      const r = Math.PI / 180;
+      return [
+        centre[0] + 0.62 * Math.cos(a1 * r) + 0.55 * Math.cos((a1 + a2) * r),
+        centre[1] + 0.62 * Math.sin(a1 * r) + 0.55 * Math.sin((a1 + a2) * r),
+      ];
+    };
+    const [a1, a2] = angles(swing, "--iso-a");
+    const [b1, b2] = angles(swing, "--iso-b");
+    expect(tip(a1, a2)[0]).toBeCloseTo(pick[0], 3);
+    expect(tip(a1, a2)[1]).toBeCloseTo(pick[1], 3);
+    expect(tip(b1, b2)[0]).toBeCloseTo(place[0], 3);
+    expect(tip(b1, b2)[1]).toBeCloseTo(place[1], 3);
+    // it swings less than a full turn, and its elbow keeps one side
+    expect(Math.abs(b1 - a1)).toBeLessThan(360);
+    expect(Math.sign(a2)).toBe(Math.sign(b2));
+  });
+
+  it("swings round the back, never across the reader", () => {
+    const [, swing] = isoArm({ at: [2, 2, 0], pick: [1.4, 2.35, 0.4], place: [3.3, 2.35, 0.4] });
+    const [a1] = angles(swing, "--iso-a");
+    const [b1] = angles(swing, "--iso-b");
+    const mid = ((((a1 + b1) / 2) % 360) + 360) % 360;
+    // the middle of the swing points away from the reader: toward −x or −y
+    const r = (mid * Math.PI) / 180;
+    expect(Math.cos(r) + Math.sin(r)).toBeLessThan(0);
+  });
+
+  it("is two parts: the pedestal on the floor, the swing above whatever it reaches over", () => {
+    const [base, swing] = isoArm({ key: "a", at: [2, 2, 0] });
+    expect(base.key).toBe("a-base");
+    expect(swing.at[2]).toBeGreaterThanOrEqual(base.at[2] + base.height!);
+    // a belt (0.4 high) carrying crates in a lane (0.36) stays below the swing
+    expect(swing.at[2]).toBeGreaterThan(0.76);
+    const belt = isoConveyor({ key: "belt", at: [0.5, 2.1, 0], length: 1.6 });
+    const order = drawOrder([swing, base, belt]).map((p) => p.key);
+    expect(order.indexOf("belt")).toBeLessThan(order.indexOf("a"));
+  });
+
+  it("moves only while running; a target out of reach or on its axis draws without NaN", () => {
+    for (const status of STATUSES) {
+      const out = html(isoArm({ at: [2, 2, 0], status, carrying: "info" }));
+      expect(out).not.toMatch(/NaN/);
+      expect(out.includes("iso-arm")).toBe(status === "running");
+    }
+    expect(html(isoArm({ at: [2, 2, 0], pick: [2.35, 2.35, 0], place: [9, 9, 0] }))).not.toMatch(/NaN|Infinity/);
+    expect(() => isoArm({ period: 0 })).toThrow(/isoArm.*period/);
+  });
+});
+
+describe("isoRack", () => {
+  const crates = (part: IsoPart) => {
+    let n = 0;
+    walk(part.render(ctx), (node) => {
+      // a crate is a box whose lit faces carry the crate tone's wash
+      if (node.tag === "rect" && node.attrs.fill === "var(--color-info)" && node.attrs.opacity === 0.18) n++;
+    });
+    return n / 2; // two lit faces each
+  };
+  it("draws one crate per filled slot, and never more than it holds", () => {
+    expect(crates(isoRack({ count: 0 }))).toBe(0);
+    expect(crates(isoRack({ count: 4 }))).toBe(4);
+    expect(crates(isoRack({ count: 9 }))).toBe(9);
+    // over capacity: full, the top row dense ("and more")
+    expect(crates(isoRack({ count: 40 }))).toBe(6);
+    expect(html([isoRack({ count: 40 })])).toMatch(/dense-info/);
+  });
+  it("takes odd input without NaN", () => {
+    for (const props of [
+      { count: Number.NaN },
+      { count: -3 },
+      { count: 2, bays: 0, levels: 0 },
+      { count: 2.6, axis: "y" as const },
+    ])
+      expect(html([isoRack(props)])).not.toMatch(/NaN/);
+  });
+});
+
+describe("isoZone", () => {
+  it("is painted under ground markings and objects, over the floor", () => {
+    const order = drawOrder([
+      isoPipe({
+        key: "pipe",
+        points: [
+          [0, 0, 0],
+          [3, 0, 0],
+        ],
+      }),
+      isoZone({ key: "zone", at: [0, 0, 0], size: [3, 3] }),
+      isoRack({ key: "rack", count: 1 }),
+    ]).map((p) => p.key);
+    expect(order).toEqual(["zone", "pipe", "rack"]);
+  });
+});
+
+describe("isoConveyor with points", () => {
+  const path: [Vec3, Vec3, ...Vec3[]] = [
+    [0, 0.5, 0],
+    [3, 0.5, 0],
+    [3, 3, 0],
+    [6, 3, 0],
+  ];
+  it("is its legs, a turntable at each corner, and its crates", () => {
+    const parts = isoConveyor({ key: "b", points: path, items: 4 });
+    const keys = parts.map((p) => p.key);
+    expect(keys.filter((k) => k?.startsWith("b-leg"))).toHaveLength(3);
+    expect(keys.filter((k) => k?.startsWith("b-turn"))).toHaveLength(2);
+    expect(keys.filter((k) => k?.startsWith("b-crate"))).toHaveLength(4);
+    expect(html(parts)).not.toMatch(/NaN/);
+  });
+  it("the legs and turntables do not overlap, so they sort exactly", () => {
+    const solid = isoConveyor({ points: path, items: 0 });
+    for (const a of solid)
+      for (const b of solid) {
+        if (a === b) continue;
+        const apart =
+          a.at[0] + a.footprint[0] <= b.at[0] + 1e-9 ||
+          b.at[0] + b.footprint[0] <= a.at[0] + 1e-9 ||
+          a.at[1] + a.footprint[1] <= b.at[1] + 1e-9 ||
+          b.at[1] + b.footprint[1] <= a.at[1] + 1e-9;
+        expect(apart).toBe(true);
+      }
+  });
+  it("a crate rides on top of the belt round every corner", () => {
+    const crate = isoConveyor({ points: path, items: 1 }).find((p) => p.travel)!;
+    for (let f = 0; f <= 1; f += 0.05) {
+      const pose = crate.travel!.pose(f);
+      expect(pose.at[2]).toBeCloseTo(0.4);
+    }
+  });
+  it("refuses a diagonal leg or a short path, naming itself", () => {
+    expect(() =>
+      isoConveyor({
+        points: [
+          [0, 0, 0],
+          [2, 2, 0],
+        ],
+      }),
+    ).toThrow(/isoConveyor.*leg 1/);
+    expect(() => isoConveyor({ points: [[0, 0, 0]] as never })).toThrow(/isoConveyor.*two points/);
+  });
+});
+
+describe("route", () => {
+  it("once: to the end, then from the start again; parked when it has one point", () => {
+    const m = routeMotion(
+      {
+        route: [
+          [0, 0, 0],
+          [4, 0, 0],
+        ],
+        loop: "once",
+      },
+      "t",
+    );
+    expect(m.point(0.5).p).toEqual([2, 0, 0]);
+    expect(m.point(1).p).toEqual([4, 0, 0]);
+    const parked = routeMotion({ route: [[1, 2, 0]] }, "t");
+    expect(parked.active).toBe(false);
+    expect(parked.point(0.7).p).toEqual([1, 2, 0]);
+  });
+  it("names the part when a waypoint is not a number", () => {
+    expect(() => routeMotion({ route: [[0, Number.NaN, 0]] }, "isoAgent")).toThrow(/isoAgent.*finite/);
+  });
+});
+
+describe("isoStation variants", () => {
+  it("every variant in every status draws without NaN, and only running ones move", () => {
+    for (const variant of ["machine", "press", "scanner", "arm", "dock"] as const)
+      for (const status of STATUSES) {
+        const out = html([isoStation({ variant, status, load: 0.5, code: "01" })]);
+        expect(out).not.toMatch(/NaN/);
+        if (variant === "scanner") expect(out.includes("iso-press")).toBe(status === "running");
+        if (variant === "arm") expect(out.includes("iso-arm")).toBe(status === "running");
+      }
+  });
+  it("reverse turns the dock's arrows and the arm's pick and place round", () => {
+    const forward = html([isoStation({ variant: "dock", status: "done" })]);
+    const back = html([isoStation({ variant: "dock", status: "done", reverse: true })]);
+    expect(forward).not.toEqual(back);
+    expect(back).toMatch(/l-8 9 8 9/);
+  });
+});
+
+describe("factoryFloor crews", () => {
+  const stations = [
+    { id: "a", label: "A", status: "running" as const, agents: 2 },
+    { id: "b", label: "B", status: "idle" as const, agents: 2 },
+  ];
+  it("agents at a running station walk their own stretch; at an idle one they stay put", () => {
+    const parts = factoryFloor({ stations }).parts.flat(3) as IsoPart[];
+    const crew = (id: string) => parts.filter((p) => p && p.key?.startsWith(`${id}-agent`));
+    expect(crew("a").every((p) => p.travel)).toBe(true);
+    expect(crew("b").some((p) => p.travel)).toBe(false);
+    // their beats do not overlap
+    const [one, two] = crew("a").map((p) => {
+      const xs = [0, 0.25, 0.5].map((f) => p.travel!.pose(f).at[0]);
+      return [Math.min(...xs), Math.max(...xs) + 0.38];
+    });
+    expect(one[1]).toBeLessThanOrEqual(two[0]);
+  });
+});
+
+describe("buildings", () => {
+  it("a flat roof spins its fans only while running", () => {
+    for (const status of STATUSES) {
+      const out = html([isoShed({ roof: "flat", status, bays: 3 })]);
+      expect(out).not.toMatch(/NaN/);
+      expect((out.match(/iso-spin/g) ?? []).length).toBe(status === "running" ? 3 : 0);
+    }
+  });
+});

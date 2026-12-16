@@ -88,10 +88,13 @@ export * from "./charts/task-graph";
 export * from "./iso/projection";
 export * from "./iso/scene";
 export * from "./iso/parts";
+export * from "./iso/station";
 export * from "./iso/lane";
 export * from "./iso/route";
 export * from "./iso/rover";
 export * from "./iso/crane";
+export * from "./iso/arm";
+export * from "./iso/rack";
 export * from "./iso/buildings";
 export * from "./iso/factory-floor";
 

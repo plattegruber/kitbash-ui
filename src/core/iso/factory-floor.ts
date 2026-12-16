@@ -3,18 +3,10 @@ import { STATUS_META, type Status } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h } from "../vnode";
 import { isoLane, type IsoLaneCrate } from "./lane";
-import {
-  isoAgent,
-  isoConveyor,
-  isoFloor,
-  isoLabel,
-  isoPipe,
-  isoStack,
-  isoStation,
-  type IsoStationProps,
-} from "./parts";
+import { isoAgent, isoConveyor, isoFloor, isoLabel, isoPipe, isoStack } from "./parts";
 import { add, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
+import { isoStation, type IsoStationProps } from "./station";
 import type { IsoChild, IsoSceneProps } from "./scene";
 
 export interface FloorStation {
@@ -228,6 +220,7 @@ export function factoryFloor({
       status: s.status,
       load: s.load,
       code: String(i + 1).padStart(2, "0"),
+      reverse: row === 1,
     });
     parts.push(
       selectable || chosen
@@ -284,12 +277,25 @@ export function factoryFloor({
     else if (i === 0) lane(s.id, [x - GAP, y + (D - BELT) / 2, 0], [GAP, BELT]);
     if (s.queue && !items)
       parts.push(isoStack({ key: `${s.id}-queue`, at: [x - 0.2, y + D + 0.4, 0], count: s.queue }));
-    for (let a = 0; a < Math.min(s.agents ?? 0, 3); a++) {
+    // the station's agents: at work they walk a beat along its front, otherwise they sit by it
+    const crew = Math.min(s.agents ?? 0, 3);
+    for (let a = 0; a < crew; a++) {
+      const home: Vec3 = [x + 1.5 + a * 0.5, y + D + 0.3, 0];
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,
-          at: [x + 1.5 + a * 0.5, y + D + 0.35 + (a % 2) * 0.4, 0],
+          at: home,
           status: active ? "running" : "idle",
+          ...(active && {
+            // each its own stretch of the front, so they never walk through each other
+            route: [
+              [x + 0.35 + a * 0.66, home[1] + 0.19, 0],
+              [x + 0.35 + a * 0.66 + 0.26, home[1] + 0.19, 0],
+            ],
+            loop: "shuttle" as const,
+            period: 3.2 + a * 0.9,
+            delay: a * 1.3,
+          }),
         }),
       );
     }
