@@ -107,11 +107,15 @@ export function routeMotion(
       "offset-path": path,
       "offset-rotate": "0deg",
       "offset-distance": pct(still),
-      visibility: !show || within(show, still) ? "visible" : "hidden",
+      // spans meet at shared cuts: count a cut in the span that starts there, so a mover stopped on a corner
+      // shows one copy, not two
+      visibility:
+        !show || show.some(([a, b]) => still >= a - EPS && (still < b - EPS || b >= 1 - EPS)) ? "visible" : "hidden",
     };
     if (active) {
-      style.animation = `iso-route ${total}s linear infinite${anim ? `, ${anim} ${total}s step-end infinite` : ""}`;
-      style["animation-delay"] = `${(-delay).toFixed(3)}s`;
+      // one shorthand, delay included: a renderer that updates the shorthand alone would reset a longhand
+      const lag = `${(-delay).toFixed(3)}s`;
+      style.animation = `iso-route ${total}s linear ${lag} infinite${anim ? `, ${anim} ${total}s step-end ${lag} infinite` : ""}`;
     }
     return h(
       "g",

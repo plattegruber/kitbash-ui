@@ -153,6 +153,9 @@ stand in for a member of the form.
   scene follows it round its cycle, finds each stretch in which it stands in a different place in the order (and
   each way it faces), and draws one copy per stretch, shown only then. It goes behind and in front of things,
   under beams and over roofs, without a script. Two movers are not sorted against each other; give their routes room.
+  Shells keep a scene's loops on the page's clock (`attachClock`), so a part's phase depends only on the time and
+  its `delay`, however often the scene updates. Write animation timing inside the `animation` shorthand, never as
+  a longhand beside it: a renderer that updates the shorthand alone resets the longhand.
 - Tracked work is `isoLane`: every lane gets the same list of crates and shows only those inside its own volume.
   A crate whose position changes glides there; between lanes it is hidden, which is how it "enters" a machine.
   `FactoryFloor` does this for you from `items` (`{ id, at: stationId, status }`).

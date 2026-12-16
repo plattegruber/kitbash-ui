@@ -480,6 +480,21 @@
       ]
     },
     {
+      "name": "core-clock",
+      "type": "registry:item",
+      "title": "core-clock",
+      "description": "Framework-free drawing and logic for clock.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "src/core/iso/clock.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/clock.ts"
+        }
+      ]
+    },
+    {
       "name": "core-code-block",
       "type": "registry:item",
       "title": "core-code-block",
@@ -1716,6 +1731,7 @@
         "@kitbash/core-chat-thread",
         "@kitbash/core-chat-tool",
         "@kitbash/core-choice",
+        "@kitbash/core-clock",
         "@kitbash/core-code-block",
         "@kitbash/core-collapsible",
         "@kitbash/core-commands",
@@ -2515,6 +2531,7 @@
       "description": "iso-scene for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
+        "@kitbash/core-clock",
         "@kitbash/core-iso",
         "@kitbash/core-selectable",
         "@kitbash/react-view"
@@ -3245,6 +3262,7 @@
         "@kitbash/core-chat-thread",
         "@kitbash/core-chat-tool",
         "@kitbash/core-choice",
+        "@kitbash/core-clock",
         "@kitbash/core-code-block",
         "@kitbash/core-collapsible",
         "@kitbash/core-commands",
@@ -4057,6 +4075,7 @@
       "description": "iso-scene for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
+        "@kitbash/core-clock",
         "@kitbash/core-iso",
         "@kitbash/core-selectable",
         "@kitbash/svelte-view"

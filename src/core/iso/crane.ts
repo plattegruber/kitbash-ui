@@ -44,7 +44,8 @@ export function isoCrane({
   progress = 0.5,
   key,
 }: IsoCraneProps): IsoPart[] {
-  if (!(span > 0.8)) throw new Error("isoCrane: `span` must be more than 0.8 world units");
+  // room for both frames and the trolley between them
+  if (!(span >= 1.06)) throw new Error("isoCrane: `span` must be at least 1.06 world units");
   const [x, y, z] = at;
   const alongX = axis === "x";
   const POST = 0.16;

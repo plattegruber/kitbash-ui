@@ -22,9 +22,12 @@ pin.
 
 ### Isometric kit
 
-Line-drawn parts on a shared grid: stations, conveyors, crates, stacks, agents, routed rovers, gantry cranes,
-buildings (hall, tank, tower), beacons, labels and pipes. `FactoryFloor` draws a whole production line from data:
-give it stations and tracked work items, change an item's `at`, and its crate rides the belt into the next machine.
+Line-drawn parts on a shared grid: stations (machine, press, scanner, robot arm, dock), conveyors that turn corners,
+crates, stacks, racks, floor zones, walking agents, carts and drones on routes, gantry cranes, buildings (hall, tank,
+tower), beacons, labels and pipes. The scene sorts them in three dimensions, so a cart drives under a crane beam and
+a drone flies over a roof, and all motion is plain CSS that runs only while something is working. `FactoryFloor`
+draws a whole production line from data: give it stations and tracked work items, change an item's `at`, and its
+crate rides the belt into the next machine.
 
 ![The Shed's floor at night: crates of work ride the conveyors from the inbox through spec, build and test while the running stations glow](./docs/assets/floor.gif)
 
@@ -232,7 +235,8 @@ Contracts, edge cases and integration patterns live outside this file:
   `connectAcpChat`), how each permission and elicitation ends, `SchemaForm` conventions, a chat fed by polling
   (`upsertMessages`), and what the chat does not cover.
 - **[Components and patterns](./docs/components.md)**: the controlled `Board` and `DataTable` helpers, tracked
-  crates (`placeItems`), more isometric parts (`isoRover`, `isoCrane`, `isoShed`, `isoTank`, `isoTower`), forms and
+  crates (`placeItems`), more isometric parts (`isoRover`, `isoCrane`, `isoArm`, `isoRack`, `isoZone`, buildings) and
+  how to kitbash a floor that holds together, forms and
   layout, decisions and slash commands, toasts versus callouts, and the security rules of streaming `Markdown`.
 - **[Using Kitbash from a local checkout or git submodule](./docs/checkout.md)**: Vite, Electron and Tauri aliases,
   React or Svelte dedupe, `tsconfig.json` paths, and the theme helper.

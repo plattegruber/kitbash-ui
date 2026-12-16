@@ -41,6 +41,12 @@ function unanchoredScrollers(line) {
 export const RULES = [
   ["raw-colour", (f) => !f.endsWith("kitbash.css"), rawColours, "Rule 1: colours live in kitbash.css; use a token"],
   [
+    "animation-longhand",
+    (f) => /^src\/core\/.*\.ts$/.test(f),
+    /["'](?:animation|transition)-(?:delay|play-state|duration|timing-function|name|iteration-count)["']\s*:/g,
+    "Put it in the `animation` or `transition` shorthand: a renderer that updates the shorthand alone resets the longhand",
+  ],
+  [
     "palette-class",
     () => true,
     new RegExp(`\\b(?:${UTIL})-(?:${PALETTE})-\\d{2,3}\\b|\\b(?:${UTIL})-(?:white|black)\\b`, "g"),

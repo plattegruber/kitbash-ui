@@ -27,6 +27,12 @@ describe("design rule checker", () => {
     expect(names("src/svelte/X.svelte", line)).toContain("slow-motion");
     expect(names("src/styles/kitbash.css", "--animate-x: bl-x 2s both;")).toContain("slow-motion");
   });
+  it("keeps animation timing in the shorthand in the core", () => {
+    expect(names("src/core/iso/x.ts", '"animation-delay": `${d}s`,')).toContain("animation-longhand");
+    expect(names("src/core/iso/x.ts", '"animation-play-state": play,')).toContain("animation-longhand");
+    expect(names("src/core/iso/x.ts", "animation: `iso-route 4s linear -1s infinite paused`,")).toEqual([]);
+    expect(names("src/core/iso/x.ts", '"transform-origin": "center",')).toEqual([]);
+  });
   it("catches raw colours, palette classes, built class names, glass and framework imports in the core", () => {
     expect(names("src/core/ui/x.ts", 'fill: "#ff0000"')).toContain("raw-colour");
     expect(names("src/styles/kitbash.css", "--bl-ink: #15171c;")).toEqual([]);

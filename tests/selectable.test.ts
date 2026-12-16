@@ -58,11 +58,12 @@ describe("without the new props, the drawings are exactly as before", () => {
   });
   it("factory floor: with and without tracked items", () => {
     const pinned = [
-      // re-pinned when crews began to walk at running stations and front-row stations to face the reader
-      "df7f828e8ae79b1a2426d8ecd09ef8db4ebd0434e54d7a556b855db37f2cf67f",
+      // re-pinned when crews began to walk at running stations, front-row stations to face the reader, and the aisle
+      // was laid out so that nothing in it shares space
+      "05295254403810d7aacc73b9f25571f6155957e927fe4a4d87cef507cd6b89e6",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
-      // began to walk and front-row stations to face the reader
-      "175d4e2635bf24923b6da9c6ff46842e9dd4c6060b6045e3d065603a6a26a30d",
+      // began to walk, front-row stations to face the reader, and the aisle to keep its parts apart
+      "d6fb3f859aa30a945d4fbf3d35fbd0b182b0a8a643a3d8d68b34e4b89cb0bb0e",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])
@@ -208,6 +209,35 @@ describe("factoryFloor with onSelect", () => {
       for (const el of reachable(root)) expect(el.getAttribute("role")).toBe("button");
     });
   }
+
+  it("keeps the keyboard on an item when it moves to another station", async () => {
+    const root = floor({ selectable: true });
+    disposers.push(attachSelect(root, {}));
+    const id = items[0].id;
+    const before = root.querySelector<SVGElement>(`[role="button"][data-select="${id}"]`)!;
+    before.focus();
+    expect(document.activeElement).toBe(before);
+    // what a renderer does when the item's `at` changes: this copy stops being a button, one in another lane starts
+    const after = [...root.querySelectorAll(`[data-select="${id}"]`)].find((el) => el !== before)!;
+    before.removeAttribute("role");
+    before.removeAttribute("tabindex");
+    after.setAttribute("role", "button");
+    after.setAttribute("tabindex", "0");
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(after);
+  });
+
+  it("leaves focus alone when the reader moved it away", async () => {
+    const root = floor({ selectable: true });
+    disposers.push(attachSelect(root, {}));
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    root.querySelector<SVGElement>('[role="button"][data-select]')!.focus();
+    outside.focus();
+    root.querySelector('[role="button"][data-select]')!.removeAttribute("tabindex");
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(outside);
+  });
 
   it("names a station by its label and status, an item by its id, status and place", () => {
     const root = floor({ selectable: true });

@@ -18,6 +18,12 @@ before you pull.
   during `show` from `copy`. `depthBands` is gone; `visibilityFrames` now writes three decimals.
 - **`isoCrane` returns five parts** (two frames, the trolley, the beam and the lamp) instead of two. Spread it into
   `parts` as before; a test that counted its parts needs the new number.
+- **`isoShed` returns three parts** (its chimney, the hall and its lamp) instead of one, so a drone flies over the
+  roof and past the chimney. Spread it into `parts` as before; code typed `IsoPart` takes `IsoPart[]`.
+- **A part that cannot draw now says so**: `isoStation` throws when `size` is too small for its variant (a press
+  needs 0.8 × 0.7), `isoCrane` when `span` is under 1.06 (the trolley has no room), and `isoConveyor` when `length`
+  or `period` is not above 0. A straight belt carries at most as many crates as fit 0.7 apart, so its crates never
+  overlap; a belt too short for one carries none.
 - **`isoStation` lives in `iso/station.ts`** (it was in `iso/parts.ts`). From the barrel nothing changes; a direct
   import (`../core/iso/parts`) changes to `../core/iso/station`.
 - **`FactoryFloor` draws differently**: crews at running stations walk, the front row is turned (`reverse`), and a
@@ -28,6 +34,20 @@ before you pull.
 
 ### Fixed
 
+- After an update, a mover's copies could run on different clocks: two carts at once, or none, until the scene was
+  remounted. The shells now keep a scene's loops on the page's clock (`attachClock`), and every iso animation keeps
+  its delay and play state inside the `animation` shorthand, which React would otherwise reset (the rule checker now
+  refuses an animation longhand in the core).
+- A mover stopped exactly on a corner (`progress` on a waypoint) showed two copies.
+- Crates in a lane, and on a reversed belt, were drawn far over near; under reduced motion a belt's crates all stood
+  in one place.
+- In `FactoryFloor`, rovers drove through the queue piles, an agent stood inside its station's pile, and the crew
+  where the line turns walked through the belt; the belt into a stopped station kept signal-orange crates. A dock
+  sorted as tall as its lamp, so crates on its pad could be drawn under it.
+- Conveyor rollers on a short belt or a short leg turned backwards or not at all; a short tower or tank drew its
+  windows and sight glass at negative sizes; `isoShed` drew roof teeth past its wall for fractional `bays`; an empty
+  `FactoryFloor` drew a floor of negative width.
+- Keyboard focus on a tracked item now follows it when it moves to another station, instead of falling to the page.
 - A rover, a walking agent or any mover could be drawn over something it had gone behind: its place in the order
   was the last object it was in front of, which could come after an object it was behind; it was a point, not a box,
   so its nose crossed corners first; and it switched copies only every 1/240 of its cycle. It now joins the same
@@ -40,6 +60,8 @@ before you pull.
   spinning while it runs, with an optional slung crate (`carrying`).
 - **`isoAgent({ route })`**: a worker that walks a route (station to station, to a rack and back) while it runs, with
   the rover's `loop`, `period`, `delay` and `progress`.
+- **`attachClock(root)`**: keeps the looping motion of the scenes under `root` on one clock across updates. The
+  shells call it for you; call it yourself when you render scenes with `toHtml` and update them in place.
 - **`relate(a, b)`** and **`IsoBox`**: which of two boxes the scene draws first, for testing parts you write.
 - **`isoArm`**: a robot arm that picks from one point and places at another while it runs (`pick`, `place`, within
   1.15 of its base). It returns its pedestal and its swing as two parts, so it can reach over a belt.

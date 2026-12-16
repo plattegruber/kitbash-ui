@@ -352,7 +352,10 @@ export interface IsoConveyorProps {
   reverse?: boolean;
   /** Is work moving? A stopped belt keeps its crates but freezes them. Default true. */
   running?: boolean;
-  /** Crates on the belt (work in transit). Default 3. */
+  /**
+   * Crates on the belt (work in transit). Default 3. A belt carries at most as many as fit about two crate lengths
+   * apart, so they never overlap.
+   */
   items?: number;
   /** Seconds for a crate to travel the belt. Lower = higher throughput. Default 4. */
   period?: number;
@@ -406,6 +409,8 @@ function conveyorPath({
   });
   const half = width / 2;
   const total = legs.reduce((sum, l) => sum + Math.abs(l.b[0] - l.a[0]) + Math.abs(l.b[1] - l.a[1]), 0);
+  const seconds = period ?? Math.max(2, total * 1.1);
+  if (!(seconds > 0)) throw new Error("isoConveyor: `period` must be more than 0");
   const parts: IsoPart[] = [];
   legs.forEach(({ a, b, axis, reverse }, i) => {
     const k = axis === "x" ? 0 : 1;
@@ -416,19 +421,11 @@ function conveyorPath({
     const at: Vec3 = axis === "x" ? [lo, a[1] - half, a[2]] : [a[0] - half, lo, a[2]];
     const leg = Math.abs(hi - lo);
     parts.push(
-      straightConveyor({
-        at,
-        axis,
-        length: leg,
-        width,
-        height,
-        reverse,
-        running,
-        items: 0,
+      straightConveyor(
+        { at, axis, length: leg, width, height, reverse, running, items: 0, key: key && `${key}-leg${i}` },
         // the rollers turn at the speed the crates travel
-        period: ((period ?? Math.max(2, total * 1.1)) * leg) / total,
-        key: key && `${key}-leg${i}`,
-      }),
+        total / seconds,
+      ),
     );
   });
   // a turntable at each corner
@@ -461,7 +458,6 @@ function conveyorPath({
   });
   // the crates, each riding the centre line round the corners
   const n = Math.max(0, Math.round(items ?? Math.max(1, Math.round(total / 1.3))));
-  const seconds = period ?? Math.max(2, total * 1.1);
   const route = points.map((p): Vec3 => [p[0], p[1], p[2] + height]) as [Vec3, ...Vec3[]];
   for (let c = 0; c < n; c++) {
     const motion = routeMotion(
@@ -501,22 +497,33 @@ function conveyorPath({
   return parts;
 }
 
-function straightConveyor({
-  at = [0, 0, 0],
-  axis = "x",
-  length,
-  width = 0.7,
-  height = 0.4,
-  reverse,
-  running = true,
-  items = 3,
-  period = 4,
-  tone = "signal",
-  crateFill = "tint",
-  depth,
-  key,
-}: IsoConveyorProps): IsoPart {
+/** `pace`: how fast the rollers' surface moves, in world units a second; by default that of the crates. */
+function straightConveyor(
+  {
+    at = [0, 0, 0],
+    axis = "x",
+    length,
+    width = 0.7,
+    height = 0.4,
+    reverse,
+    running = true,
+    items = 3,
+    period = 4,
+    tone = "signal",
+    crateFill = "tint",
+    depth,
+    key,
+  }: IsoConveyorProps,
+  pace?: number,
+): IsoPart {
+  if (!(length > 0) || !(period > 0))
+    throw new Error(`isoConveyor: \`${length > 0 ? "period" : "length"}\` must be more than 0`);
   const alongX = axis === "x";
+  // the run a crate rides; a belt too short to carry one carries none. Crates ride far enough apart never to
+  // overlap on screen, so the order they are drawn in cannot matter, whichever way the belt runs.
+  const travel = Math.max(0, length - CRATE - 0.1);
+  const crates = travel > 0 ? Math.max(0, Math.min(Math.round(items), Math.max(1, Math.floor(travel / 0.7)))) : 0;
+  const speed = pace ?? (travel || length) / period;
   const size: Vec3 = alongX ? [length, width, height] : [width, length, height];
   return part(
     at,
@@ -524,7 +531,6 @@ function straightConveyor({
     (ctx) => {
       const { unit, offset } = ctx;
       const [x, y, z] = at;
-      const travel = length - CRATE - 0.1;
       const step = unit * 0.3;
       const W = size[0] * unit,
         D = size[1] * unit;
@@ -565,8 +571,7 @@ function straightConveyor({
                     style: {
                       "--iso-dx": alongX ? `${step * dir}px` : "0px",
                       "--iso-dy": alongX ? "0px" : `${step * dir}px`,
-                      animation: `iso-travel ${((period * step) / (travel * unit)).toFixed(3)}s linear infinite`,
-                      "animation-play-state": play,
+                      animation: `iso-travel ${(0.3 / speed).toFixed(3)}s linear infinite ${play}`,
                     },
                   },
                   rollers,
@@ -575,17 +580,17 @@ function straightConveyor({
             ],
           },
         }),
-        Array.from({ length: items }, (_, i) =>
+        Array.from({ length: crates }, (_, i) =>
           h(
             "g",
             {
               key: `crate${i}`,
               style: {
+                // where it stands when nothing moves (reduced motion): its place in the cycle
+                transform: `translate(${(((b[0] - a[0]) * (i + 0.5)) / crates).toFixed(1)}px, ${(((b[1] - a[1]) * (i + 0.5)) / crates).toFixed(1)}px)`,
                 "--iso-dx": `${(b[0] - a[0]).toFixed(1)}px`,
                 "--iso-dy": `${(b[1] - a[1]).toFixed(1)}px`,
-                animation: `iso-travel ${period}s linear infinite`,
-                "animation-delay": `${((-(i + 0.5) / items) * period).toFixed(3)}s`,
-                "animation-play-state": play,
+                animation: `iso-travel ${period}s linear ${((-(i + 0.5) / crates) * period).toFixed(3)}s infinite ${play}`,
               },
             },
             drawCrate(ctx, { at: from, tone, fill: crateFill }),
@@ -593,7 +598,7 @@ function straightConveyor({
         ),
       );
     },
-    { height: height + (items > 0 ? CRATE : 0), depth, key },
+    { height: height + (crates > 0 ? CRATE : 0), depth, key },
   );
 }
 

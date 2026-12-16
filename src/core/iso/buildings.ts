@@ -36,7 +36,8 @@ export interface IsoShedProps {
 
 /**
  * A factory hall. A sawtooth roof's glazing lights up in the status tone; a flat roof's fans spin while it runs; the
- * chimney smokes while it runs.
+ * chimney smokes while it runs. Returns the chimney, the hall and its lamp as separate parts, so a drone flies over
+ * the roof and past the chimney.
  */
 export function isoShed({
   at = [0, 0, 0],
@@ -48,30 +49,81 @@ export function isoShed({
   roof: roofKind = "sawtooth",
   depth,
   key,
-}: IsoShedProps = {}): IsoPart {
+}: IsoShedProps = {}): IsoPart[] {
   const [x, y, z] = at;
   const [w, d, hgt] = size;
-  const n = Math.max(1, bays ?? Math.round(w));
+  const n = Math.max(1, Math.round(bays ?? w));
   const bw = w / n,
     flat = roofKind === "flat",
     rise = flat ? 0.1 : Math.min(0.42, bw * 0.45);
-  return {
+  const meta = STATUS_META[status];
+  const top = z + hgt;
+  const stack: IsoPart | null = chimney
+    ? {
+        at: [x + 0.2, y + 0.2, top],
+        footprint: [0.3, 0.3],
+        // the stack and its smoke
+        height: rise + 1.25,
+        layer: 0,
+        depth,
+        key: key && `${key}-chimney`,
+        render: (ctx) => {
+          const [sx, sy] = project(add(ctx.offset, [x + 0.35, y + 0.35, top + rise + 0.75]), ctx.unit);
+          return h(
+            "g",
+            null,
+            drawBox(ctx, {
+              key: "stack",
+              at: [x + 0.2, y + 0.2, top],
+              size: [0.3, 0.3, rise + 0.75],
+              right: "dense",
+              top: "solid",
+            }),
+            meta.active &&
+              h(
+                "g",
+                { key: "smoke", fill: "var(--color-surface)", stroke: INK, "stroke-width": 1 },
+                [0, 1, 2].map((i) =>
+                  h("circle", {
+                    cx: sx + (i - 1) * 2,
+                    cy: sy - 5,
+                    r: 3.5,
+                    style: {
+                      "transform-box": "fill-box",
+                      "transform-origin": "center",
+                      animation: `iso-puff 2.4s ease-out ${-i * 0.8}s infinite`,
+                    },
+                  }),
+                ),
+              ),
+          );
+        },
+      }
+    : null;
+  const lamp: IsoPart = {
+    // sorted from above the roof fans, so it always draws over the roof it stands on
+    at: [x + w - 0.27, y - 0.03, top + rise + (flat ? 0.16 : 0)],
+    footprint: [0.3, 0.3],
+    height: flat ? 0.44 : 0.6,
+    layer: 0,
+    depth,
+    key: key && `${key}-lamp`,
+    render: (ctx) => drawBeacon(ctx, { at: [x + w - 0.12, y + 0.12, top + rise], status }),
+  };
+  const hall: IsoPart = {
     at,
     footprint: [w, d],
-    // the roof, then the chimney and its smoke, or the beacon
-    height: hgt + rise + (chimney ? 1.3 : 0.6),
+    // the walls and the roof (with its fans); the chimney and the lamp are parts of their own
+    height: hgt + rise + (flat ? 0.16 : 0),
     layer: 0,
     depth,
     key,
     render: (ctx) => {
       const { unit } = ctx;
-      const meta = STATUS_META[status];
       const lit = status !== "idle";
-      const top = z + hgt;
       const doorW = Math.min(w * 0.28, 0.9) * unit,
         doorH = hgt * 0.62 * unit,
         doorX = w * unit - doorW - 10;
-      const [sx, sy] = project(add(ctx.offset, [x + 0.35, y + 0.35, top + rise + 0.75]), unit);
       const roof: VNode[] = [];
       if (flat) {
         // a parapet round the roof, and a fan unit per bay
@@ -96,7 +148,7 @@ export function isoShed({
               size: [fan, fan, 0.16],
               right: "dense",
               decals: {
-                top: [
+                top: r >= 3 && [
                   h("circle", {
                     cx: (fan * unit) / 2,
                     cy: (fan * unit) / 2,
@@ -162,33 +214,6 @@ export function isoShed({
       return h(
         "g",
         null,
-        chimney &&
-          drawBox(ctx, {
-            key: "stack",
-            at: [x + 0.2, y + 0.2, top],
-            size: [0.3, 0.3, rise + 0.75],
-            right: "dense",
-            top: "solid",
-          }),
-        chimney &&
-          meta.active &&
-          h(
-            "g",
-            { key: "smoke", fill: "var(--color-surface)", stroke: INK, "stroke-width": 1 },
-            [0, 1, 2].map((i) =>
-              h("circle", {
-                cx: sx + (i - 1) * 2,
-                cy: sy - 5,
-                r: 3.5,
-                style: {
-                  "transform-box": "fill-box",
-                  "transform-origin": "center",
-                  animation: "iso-puff 2.4s ease-out infinite",
-                  "animation-delay": `${-i * 0.8}s`,
-                },
-              }),
-            ),
-          ),
         drawBox(ctx, {
           at,
           size: [w, d, hgt],
@@ -223,10 +248,10 @@ export function isoShed({
           },
         }),
         roof,
-        drawBeacon(ctx, { at: [x + w - 0.12, y + 0.12, top + rise], status }),
       );
     },
   };
+  return [stack, hall, lamp].filter((p): p is IsoPart => !!p);
 }
 
 export interface IsoTankProps {
@@ -282,8 +307,8 @@ export function isoTank({
         });
       const v = Math.min(1, Math.max(0, level ?? 0));
       const gx = cx - rx * 0.5,
-        g0 = ty + edge(0.5) + 8,
-        g1 = by + edge(0.5) - 6;
+        g0 = ty + edge(0.5) + Math.min(8, (by - ty) * 0.2),
+        g1 = by + edge(0.5) - Math.min(6, (by - ty) * 0.15);
       return h(
         "g",
         null,
@@ -304,6 +329,7 @@ export function isoTank({
           "stroke-width": 1,
         }),
         level !== undefined &&
+          g1 - g0 >= 4 &&
           h(
             "g",
             { key: "glass" },
@@ -374,16 +400,19 @@ export function isoTower({
       const color = TONE_VAR[meta.tone];
       const cab = 0.42,
         shaft = hgt - cab;
-      const litFloors = status === "idle" ? 0 : Math.round(Math.min(1, Math.max(0, load ?? 1)) * floors);
+      // a short or small tower shows fewer floors, never windows too small to read
+      const top = Math.min(24, shaft * unit * 0.25),
+        rows = Math.max(0, Math.min(Math.round(floors), Math.floor((shaft * unit - top - 6) / 6))),
+        rowH = rows ? (shaft * unit - top - 6) / rows : 0;
+      const litFloors = status === "idle" ? 0 : Math.round(Math.min(1, Math.max(0, load ?? 1)) * rows);
       const windows = (faceW: number) => {
-        const cols = Math.max(2, Math.round(faceW / 0.36));
-        const top = 24,
-          rowH = (shaft * unit - top - 6) / floors,
-          cw = (faceW * unit - 12) / cols;
+        const cols = Math.max(1, Math.min(Math.max(2, Math.round(faceW / 0.36)), Math.floor((faceW * unit - 12) / 5)));
+        const cw = (faceW * unit - 12) / cols;
         const out: VNode[] = [];
-        for (let r = 0; r < floors; r++)
+        if (cw < 5) return out;
+        for (let r = 0; r < rows; r++)
           for (let c = 0; c < cols; c++) {
-            const on = floors - 1 - r < litFloors;
+            const on = rows - 1 - r < litFloors;
             out.push(
               h("rect", {
                 x: 6 + c * cw + 1.5,

@@ -87,6 +87,7 @@ export * from "./charts/task-graph";
 
 export * from "./iso/projection";
 export * from "./iso/scene";
+export * from "./iso/clock";
 export * from "./iso/parts";
 export * from "./iso/station";
 export * from "./iso/lane";

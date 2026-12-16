@@ -76,6 +76,7 @@ export interface FactoryFloorProps {
   class?: string;
 }
 
+const AGENT_HALF = 0.19;
 const W = 2,
   D = 2,
   GAP = 2.6,
@@ -140,7 +141,8 @@ export function factoryFloor({
 }: FactoryFloorProps): IsoSceneProps {
   const n = stations.length;
   const u = (layout ?? (n > 4 ? "u" : "line")) === "u";
-  const cols = u ? Math.ceil(n / 2) : n;
+  // an empty line is a normal input: the floor of one empty bay
+  const cols = Math.max(1, u ? Math.ceil(n / 2) : n);
   const rows = u ? 2 : 1;
   const floorW = MARGIN * 2 + cols * W + (cols - 1) * GAP;
   const floorD = MARGIN + rows * D + (rows - 1) * GAP + 1.9;
@@ -264,8 +266,8 @@ export function factoryFloor({
         length: GAP,
         running: STATUS_META[next.status].active,
         items: items || next.status === "idle" ? 0 : 2,
-        tone:
-          next.status === "failed" || next.status === "blocked" ? STATUS_META[next.status].tone : ("signal" as const),
+        // signal only on a belt that moves
+        tone: STATUS_META[next.status].tone,
         period: 3.2,
       };
       const alongY = cell(i + 1).row !== row;
@@ -275,22 +277,25 @@ export function factoryFloor({
     }
     if (s.variant === "dock") lane(s.id, [x, y, PAD_H], [W, D]);
     else if (i === 0) lane(s.id, [x - GAP, y + (D - BELT) / 2, 0], [GAP, BELT]);
+    // In front of each station, nothing shares space (shared space has no right drawing order): the queue's pile
+    // on the left, the crew in lanes of their own to its right, and the rovers' aisle beyond both.
     if (s.queue && !items)
-      parts.push(isoStack({ key: `${s.id}-queue`, at: [x - 0.2, y + D + 0.4, 0], count: s.queue }));
-    // the station's agents: at work they walk a beat along its front, otherwise they sit by it
+      parts.push(isoStack({ key: `${s.id}-queue`, at: [x - 0.3, y + D + 0.12, 0], count: s.queue }));
+    // the crew: at work each walks to the machine and back in its own lane, otherwise they wait by it. Where the
+    // line turns, a belt runs down the middle of the front, so the lanes move past it.
     const crew = Math.min(s.agents ?? 0, 3);
+    const turns = !!next && cell(i + 1).row !== row;
     for (let a = 0; a < crew; a++) {
-      const home: Vec3 = [x + 1.5 + a * 0.5, y + D + 0.3, 0];
+      const cx = x + (turns ? 1.62 : 0.95) + a * 0.42;
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,
-          at: home,
+          at: [cx - AGENT_HALF, y + D + 0.06, 0],
           status: active ? "running" : "idle",
           ...(active && {
-            // each its own stretch of the front, so they never walk through each other
             route: [
-              [x + 0.35 + a * 0.66, home[1] + 0.19, 0],
-              [x + 0.35 + a * 0.66 + 0.26, home[1] + 0.19, 0],
+              [cx, y + D + 0.25, 0],
+              [cx, y + D + 0.8, 0],
             ],
             loop: "shuttle" as const,
             period: 3.2 + a * 0.9,
@@ -302,7 +307,8 @@ export function factoryFloor({
   });
 
   const working = stations.some((s) => STATUS_META[s.status].active);
-  const roverY = MARGIN + D + 1.3;
+  // the aisle, clear of the piles and the crews (which reach 1.04 in front of the stations)
+  const roverY = MARGIN + D + 1.32;
   for (let r = 0; r < Math.min(rovers, 3); r++) {
     const period = 9 + r * 2.5;
     parts.push(
@@ -325,7 +331,7 @@ export function factoryFloor({
   return {
     extent: [floorW, floorD, 2.7],
     unit,
-    label: `Factory floor. ${summary}.`,
+    label: n ? `Factory floor. ${summary}.` : "Factory floor, no stations.",
     parts,
     fit,
     selectable,

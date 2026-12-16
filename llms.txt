@@ -1572,7 +1572,7 @@ export interface IsoArmProps {
 
 ## src/core/iso/buildings.ts
 
-- `isoShed` — A factory hall. A sawtooth roof's glazing lights up in the status tone; a flat roof's fans spin while it runs; the chimney smokes while it runs.
+- `isoShed` — A factory hall. A sawtooth roof's glazing lights up in the status tone; a flat roof's fans spin while it runs; the chimney smokes while it runs. Returns the chimney, the hall and its lamp as separate parts, so a drone flies over the roof and past the chimney.
 - `isoTank` — A storage tank: a cache, a queue, a database, a budget. The sight glass shows how full it is.
 - `isoTower` — A control tower: the scheduler, the orchestrator, whatever oversees the line. Floors light up with load.
 
@@ -1625,6 +1625,10 @@ export interface IsoTowerProps {
   key?: string;
 }
 ```
+
+## src/core/iso/clock.ts
+
+- `attachClock` — Keep the looping motion under `root` (an isometric scene) on the page's clock across updates. Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
 
 ## src/core/iso/crane.ts
 
@@ -1897,7 +1901,10 @@ export interface IsoConveyorProps {
   reverse?: boolean;
   /** Is work moving? A stopped belt keeps its crates but freezes them. Default true. */
   running?: boolean;
-  /** Crates on the belt (work in transit). Default 3. */
+  /**
+   * Crates on the belt (work in transit). Default 3. A belt carries at most as many as fit about two crate lengths
+   * apart, so they never overlap.
+   */
   items?: number;
   /** Seconds for a crate to travel the belt. Lower = higher throughput. Default 4. */
   period?: number;

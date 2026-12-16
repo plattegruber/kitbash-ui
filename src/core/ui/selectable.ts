@@ -91,10 +91,38 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
     e.preventDefault();
     on.onSelect?.(target.getAttribute("data-select")!);
   };
+  // A button can move: a crate is a button only in the lane it rests in, so when its item goes to another station
+  // the focused element stops being one. Focus then follows the id to its new button instead of falling to the page.
+  const isButton = (el: Element) => el.isConnected && root.contains(el) && el.matches(BUTTON);
+  let lost: string | null = null;
+  const focusout = (e: Event) => {
+    const t = e.target;
+    lost =
+      !(e as FocusEvent).relatedTarget && t instanceof Element && t.hasAttribute("data-select") && !isButton(t)
+        ? t.getAttribute("data-select")
+        : null;
+  };
+  const follow = () => {
+    const active = document.activeElement;
+    let id = lost;
+    lost = null;
+    if (active instanceof Element && root.contains(active) && active.hasAttribute("data-select") && !isButton(active))
+      id = active.getAttribute("data-select");
+    else if (active && active !== document.body) return; // focus is somewhere on purpose
+    const next = id && [...root.querySelectorAll(BUTTON)].find((el) => el.getAttribute("data-select") === id);
+    if (next) (next as HTMLElement | SVGElement).focus({ preventScroll: true });
+  };
+  const watch = typeof MutationObserver === "undefined" ? null : new MutationObserver(follow);
+  watch?.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["role", "tabindex"] });
   root.addEventListener("click", click);
   root.addEventListener("keydown", keydown);
+  root.addEventListener("focusout", focusout);
   return () => {
+    watch?.disconnect();
     root.removeEventListener("click", click);
     root.removeEventListener("keydown", keydown);
+    root.removeEventListener("focusout", focusout);
   };
 }
+
+const BUTTON = '[data-select][role="button"][tabindex]';

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { attachClock } from "../core/iso/clock";
 import { isoScene, type IsoSceneProps as CoreIsoSceneProps } from "../core/iso/scene";
 import { attachSelect, type SelectHandlers } from "../core/ui/selectable";
 import { render, type ReactProps } from "./view";
@@ -11,6 +12,7 @@ export function IsoScene({ className, onSelect, ...props }: IsoSceneProps) {
   const handlers = useRef<SelectHandlers>({});
   handlers.current = { onSelect };
   useEffect(() => attachSelect(ref.current!, { onSelect: (id) => handlers.current.onSelect?.(id) }), []);
+  useEffect(() => attachClock(ref.current!), []);
   return (
     <div ref={ref} className="contents">
       {render(isoScene({ ...props, selectable: !!onSelect, class: className }, `bl${id}`))}

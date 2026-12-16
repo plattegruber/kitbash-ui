@@ -83,102 +83,111 @@ export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key
         "g",
         { "clip-path": `url(#${clip})` },
         h("clipPath", { id: clip }, h("polygon", { points: outline })),
-        crates.map((c) => {
-          const [cx, cy, cz] = add(offset, c.at);
-          const alongX = (c.arrive ?? "x") === "x";
-          const meta = STATUS_META[c.status ?? "queued"];
-          const tone = meta.tone;
-          const button = selectable && !c.hidden && home([cx, cy, cz]);
-          const name = c.label ?? `${c.id}, ${meta.label.toLowerCase()}${c.more ? `, and ${c.more} more` : ""}`;
-          // Three nested moves, one per world axis, so a crate turns corners instead of cutting across.
-          return h(
-            "g",
-            {
-              key: c.id,
-              ...(selectable && !c.hidden ? (button ? selectButton(c.id, name, c.selected) : selectTarget(c.id)) : {}),
-              style: {
-                transform: shift(project([cx, 0, 0], unit)),
-                transition: alongX ? move(STEP, STEP * 2) : move(0, STEP),
-              },
-            },
-            h(
+        // nearest last, so a crate further back in a queue never covers the one in front of it. In a flowing line
+        // the order hardly changes (the front crate of one queue becomes the back crate of the next), which keeps
+        // the elements in place, and so their glides.
+        [...crates]
+          .sort((a, b) => a.at[0] + a.at[1] + a.at[2] - (b.at[0] + b.at[1] + b.at[2]))
+          .map((c) => {
+            const [cx, cy, cz] = add(offset, c.at);
+            const alongX = (c.arrive ?? "x") === "x";
+            const meta = STATUS_META[c.status ?? "queued"];
+            const tone = meta.tone;
+            const button = selectable && !c.hidden && home([cx, cy, cz]);
+            const name = c.label ?? `${c.id}, ${meta.label.toLowerCase()}${c.more ? `, and ${c.more} more` : ""}`;
+            // Three nested moves, one per world axis, so a crate turns corners instead of cutting across.
+            return h(
               "g",
               {
+                key: c.id,
+                ...(selectable && !c.hidden
+                  ? button
+                    ? selectButton(c.id, name, c.selected)
+                    : selectTarget(c.id)
+                  : {}),
                 style: {
-                  transform: shift(project([0, cy, 0], unit)),
-                  transition: alongX ? move(0, STEP) : move(STEP, STEP * 2),
+                  transform: shift(project([cx, 0, 0], unit)),
+                  transition: alongX ? move(STEP, STEP * 2) : move(0, STEP),
                 },
               },
               h(
                 "g",
-                { style: { transform: shift(project([0, 0, cz], unit)), transition: move(STEP, STEP * 2) } },
-                !c.hidden && {
-                  ...drawBox(local, {
-                    size: [SIZE, SIZE, SIZE],
-                    tone: c.highlight ? "signal" : tone,
-                    top: c.highlight ? "solid" : "tint",
-                    left: c.highlight ? "solid" : "tint",
-                    right: "hatch",
-                  }),
-                  key: "box",
+                {
+                  style: {
+                    transform: shift(project([0, cy, 0], unit)),
+                    transition: alongX ? move(0, STEP) : move(STEP, STEP * 2),
+                  },
                 },
-                !c.hidden &&
-                  !!c.more &&
-                  h(
-                    "text",
-                    {
-                      key: "more",
-                      x: tx,
-                      y: ty - 5,
-                      "text-anchor": "middle",
-                      stroke: "var(--color-surface)",
-                      "stroke-width": 3,
-                      "paint-order": "stroke",
-                      class: "num fill-ink text-[9px] font-medium",
-                    },
-                    `+${c.more}`,
-                  ),
-                c.highlight &&
-                  h(
-                    "g",
-                    { key: "pennant" },
-                    h("line", {
-                      x1: tx,
-                      y1: ty,
-                      x2: tx,
-                      y2: ty - 13,
-                      stroke: "var(--color-ink)",
-                      "stroke-width": 1.25,
+                h(
+                  "g",
+                  { style: { transform: shift(project([0, 0, cz], unit)), transition: move(STEP, STEP * 2) } },
+                  !c.hidden && {
+                    ...drawBox(local, {
+                      size: [SIZE, SIZE, SIZE],
+                      tone: c.highlight ? "signal" : tone,
+                      top: c.highlight ? "solid" : "tint",
+                      left: c.highlight ? "solid" : "tint",
+                      right: "hatch",
                     }),
-                    h("path", {
-                      d: `M${tx} ${ty - 13}l8 3.5-8 3.5Z`,
-                      fill: "var(--color-signal)",
+                    key: "box",
+                  },
+                  !c.hidden &&
+                    !!c.more &&
+                    h(
+                      "text",
+                      {
+                        key: "more",
+                        x: tx,
+                        y: ty - 5,
+                        "text-anchor": "middle",
+                        stroke: "var(--color-surface)",
+                        "stroke-width": 3,
+                        "paint-order": "stroke",
+                        class: "num fill-ink text-[9px] font-medium",
+                      },
+                      `+${c.more}`,
+                    ),
+                  c.highlight &&
+                    h(
+                      "g",
+                      { key: "pennant" },
+                      h("line", {
+                        x1: tx,
+                        y1: ty,
+                        x2: tx,
+                        y2: ty - 13,
+                        stroke: "var(--color-ink)",
+                        "stroke-width": 1.25,
+                      }),
+                      h("path", {
+                        d: `M${tx} ${ty - 13}l8 3.5-8 3.5Z`,
+                        fill: "var(--color-signal)",
+                        stroke: "var(--color-ink)",
+                        "stroke-width": 1,
+                      }),
+                    ),
+                  !c.hidden &&
+                    c.selected &&
+                    h("polygon", {
+                      key: "selected",
+                      points: frame(0.07),
+                      fill: "none",
                       stroke: "var(--color-ink)",
-                      "stroke-width": 1,
+                      "stroke-width": 1.5,
                     }),
-                  ),
-                !c.hidden &&
-                  c.selected &&
-                  h("polygon", {
-                    key: "selected",
-                    points: frame(0.07),
-                    fill: "none",
-                    stroke: "var(--color-ink)",
-                    "stroke-width": 1.5,
-                  }),
-                button &&
-                  h("polygon", {
-                    key: "ring",
-                    points: frame(0.15),
-                    fill: "none",
-                    stroke: "var(--color-info)",
-                    "stroke-width": 2,
-                    class: SELECT_RING_CLASS,
-                  }),
+                  button &&
+                    h("polygon", {
+                      key: "ring",
+                      points: frame(0.15),
+                      fill: "none",
+                      stroke: "var(--color-info)",
+                      "stroke-width": 2,
+                      class: SELECT_RING_CLASS,
+                    }),
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
       );
     },
   };

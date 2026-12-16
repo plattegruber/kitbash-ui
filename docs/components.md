@@ -46,7 +46,54 @@ isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }); // 
 isoShed({ at: [1, 1, 0], status: "running", code: "H1" }); // a hall: lit glazing, smokes while running
 isoTank({ at: [7, 1, 0], level: 0.6 }); // something that fills up
 isoTower({ at: [5, 1, 0], status: "running", load: 0.8 }); // something that oversees; floors light with load
+isoRack({ at: [1, 6, 0], count: 7 }); // stored work: slots fill bottom up, empty ones read as capacity
+isoArm({ at: [4, 6, 0], pick: [3.6, 6.3, 0.4], place: [5.1, 6.3, 0.4], status: "running", carrying: "info" });
+isoZone({ at: [0.5, 8, 0], size: [3, 2], fill: "cross", title: "scrap" }); // a painted area; machines stand on it
+isoConveyor({
+  points: [
+    [1, 9, 0],
+    [5, 9, 0],
+    [5, 12, 0],
+  ],
+  status: "running",
+  items: 3,
+}); // a belt that turns corners
+isoRover({
+  variant: "drone",
+  route: [
+    [1, 1, 2.6],
+    [8, 3, 2.6],
+  ],
+  loop: "shuttle",
+  status: "running",
+}); // flies over roofs
+isoAgent({
+  at: [2, 4, 0],
+  route: [
+    [2, 4, 0],
+    [2, 6, 0],
+  ],
+  loop: "shuttle",
+  status: "running",
+}); // walks between places
 ```
+
+Stations come in five variants, by what the stage does: `machine`, `press` (build, transform), `scanner` (test,
+inspect: a gantry sweeps what passes under it), `arm` (pick and place across the station) and `dock` (ship). Give
+`reverse` to one whose work flows the other way. `isoShed({ roof: "flat" })` swaps the sawtooth roof for fans that
+spin while it runs.
+
+### Kitbashing a floor that holds together
+
+- Put parts side by side, not inside each other. The scene sorts every part as a box in three dimensions, so a cart
+  drives under a crane beam, a crate rides under a raised belt and a drone flies over a roof; two boxes that share
+  space fall back to comparing centres, which is where wrong overlaps come from.
+- A part's `at` is its far corner, on the floor. Movers (`isoRover`, a routed `isoAgent`, conveyor crates) take
+  `route` waypoints instead, at the height they travel. Give two movers' routes room: they are not sorted against
+  each other.
+- An arm reaches 1.15 from the middle of its base, and its links swing at 0.8: what it reaches over must be lower.
+- Zones and pipes lie on the floor under everything, so draw areas first in your head and put machines on them.
+- Motion is CSS and follows `status`: a part that is not running stands still, so a quiet floor looks quiet.
 
 `<FactoryFloor rovers={1} />` adds a cart shuttling along the aisle. A rover's `route` needs at least one waypoint
 (one means parked) and a pipe at least two points; fewer is an error that names the part.

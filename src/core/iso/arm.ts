@@ -170,18 +170,19 @@ export function armDrawing({
     // everything that turns, above the pedestal: sorted as one box over all it reaches across
     drawSwing: (ctx: IsoCtx) => {
       const { unit } = ctx;
-      const timing = { "animation-delay": `${(-delay).toFixed(3)}s` };
+      // the delay goes in the shorthand: a renderer that updates the shorthand alone would reset a longhand
+      const lag = `${(-delay).toFixed(3)}s`;
       const turn1 = {
         "--iso-a": `${a1.toFixed(2)}deg`,
         "--iso-b": `${b1.toFixed(2)}deg`,
         transform: `rotate(${a1.toFixed(2)}deg)`,
-        ...(active && { animation: `iso-arm ${period}s infinite`, ...timing }),
+        ...(active && { animation: `iso-arm ${period}s ${lag} infinite` }),
       };
       const turn2 = {
         "--iso-a": `${a2.toFixed(2)}deg`,
         "--iso-b": `${b2.toFixed(2)}deg`,
         transform: `rotate(${a2.toFixed(2)}deg)`,
-        ...(active && { animation: `iso-arm ${period}s infinite`, ...timing }),
+        ...(active && { animation: `iso-arm ${period}s ${lag} infinite` }),
       };
       /** Something drawn in the level plane at height `hz`, turned with link 1 (and link 2 if `outer`). */
       const level = (hz: number, outer: boolean, content: VInput, k: string) =>
@@ -254,7 +255,7 @@ export function armDrawing({
           style: {
             "--iso-drop-a": `${(drops[0] * unit).toFixed(1)}px`,
             "--iso-drop-b": `${(drops[1] * unit).toFixed(1)}px`,
-            ...(active && { animation: `iso-quill ${period}s infinite`, ...timing }),
+            ...(active && { animation: `iso-quill ${period}s ${lag} infinite` }),
           },
         },
         carrying &&
@@ -264,7 +265,7 @@ export function armDrawing({
               key: "load",
               style: {
                 visibility: "hidden",
-                ...(active && { animation: `iso-grip ${period}s step-end infinite`, ...timing }),
+                ...(active && { animation: `iso-grip ${period}s step-end ${lag} infinite` }),
               },
             },
             slab(

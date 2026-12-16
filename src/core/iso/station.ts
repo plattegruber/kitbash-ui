@@ -41,6 +41,15 @@ export interface IsoStationProps {
   key?: string;
 }
 
+/** The smallest footprint each variant can draw (its pad, posts and insets need the room). */
+const MIN_SIZE: Record<NonNullable<IsoStationProps["variant"]>, [number, number]> = {
+  machine: [0.6, 0.6],
+  press: [0.8, 0.7],
+  scanner: [0.6, 0.75],
+  arm: [0.8, 0.8],
+  dock: [0.4, 0.4],
+};
+
 /**
  * A place where work is done. State is encoded three ways at once (colour wash, beacon and motion),
  * and only a running station moves.
@@ -56,13 +65,29 @@ export function isoStation({
   depth,
   key,
 }: IsoStationProps = {}): IsoPart {
+  const min = MIN_SIZE[variant];
+  if (!(size[0] >= min[0] && size[1] >= min[1] && size[2] > 0))
+    throw new Error(`isoStation: \`size\` must be at least [${min.join(", ")}] for variant "${variant}"`);
+  const [x, y, z] = at;
+  const [w, d] = size;
+  // the arm variant: an arm on the pad, moving work across the station
+  const arm =
+    variant === "arm"
+      ? armDrawing({
+          at: [x + w / 2 - 0.35, y + d / 2 - 0.35, z + 0.22],
+          pick: [reverse ? x + w - 0.38 : x + 0.38, y + d / 2, z + 0.22],
+          place: [reverse ? x + 0.38 : x + w - 0.38, y + d / 2, z + 0.22],
+          status,
+          carrying: status === "running" ? "signal" : undefined,
+          period: 3.2,
+        })
+      : null;
   return part(
     at,
     [size[0], size[1]],
     (ctx) => {
       const { unit } = ctx;
-      const [x, y, z] = at;
-      const [w, d, hgt] = size;
+      const hgt = size[2];
       const meta = STATUS_META[status];
       const tone = meta.tone;
       const wash = status === "idle" ? "paper" : "tint";
@@ -98,15 +123,7 @@ export function isoStation({
 
       if (variant === "scanner") return drawScanner(ctx, { at, size, status, code });
 
-      if (variant === "arm") {
-        const arm = armDrawing({
-          at: [x + w / 2 - 0.35, y + d / 2 - 0.35, z + 0.22],
-          pick: [reverse ? x + w - 0.38 : x + 0.38, y + d / 2, z + 0.22],
-          place: [reverse ? x + 0.38 : x + w - 0.38, y + d / 2, z + 0.22],
-          status,
-          carrying: status === "running" ? "signal" : undefined,
-          period: 3.2,
-        });
+      if (arm)
         return h(
           "g",
           null,
@@ -122,7 +139,6 @@ export function isoStation({
           arm.drawPedestal(ctx),
           arm.drawSwing(ctx),
         );
-      }
 
       if (variant === "press") {
         const baseH = hgt * 0.3,
@@ -235,10 +251,13 @@ export function isoStation({
     },
     {
       // with the beacon on top
-      height:
-        variant === "dock"
-          ? 0.22 + 0.6
-          : variant === "press"
+      height: arm
+        ? arm.swing.at[2] - z + (arm.swing.height ?? 0)
+        : variant === "dock"
+          ? // the pad: work stands on it (a lane of crates), and its lamp is in the far corner, where nothing on the
+            // pad can be behind it
+            0.22
+          : variant === "press" || variant === "scanner"
             ? size[2] + 0.16 + 0.6
             : Math.max(size[2], size[2] * 0.62 + 0.6),
       depth,
