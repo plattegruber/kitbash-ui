@@ -149,7 +149,8 @@ stand in for a member of the form.
   `render(ctx)` using `drawBox` / `drawPlane` / `drawPolygon` / `drawBeacon`. Set `footprint` and `height` so
   sorting works. Return an array of parts when pieces must sort separately (`isoCrane` returns its frames, its beam
   and its trolley, so a cart drives under the beam and between the legs), or put the pieces that stand apart in the
-  part's `apart` (a shed's chimney and lamp). Labels and zones in an `isoGroup` are drawn in their own layers.
+  part's `apart` (a shed's chimney and lamp). Labels and zones in an `isoGroup` are drawn in their own layers. A part
+  whose box is the space it moves through rather than where it stands (an arm's links) sets `loose`.
 - The scene sorts in three dimensions: a part is behind another when it lies wholly beyond it along x or y, or
   wholly below it. Parts that cannot overlap on screen are left free. Only boxes that share space fall back to
   comparing centres, so do not make parts intersect. `drawOrder(parts)` returns the order, for testing a part you wrote.

@@ -64,13 +64,27 @@ const boxAt = (p: IsoPart, f: number): IsoBox => {
 /**
  * Which of two boxes is drawn first, as `relate` says, but only where they stand clear of each other: two that touch
  * (closer than 0.01 along every axis that parts them) are colliding, as an arm's crate set down on a belt crate that
- * keeps its own time, and no order is right for them.
+ * keeps its own time, and no order is right for them. Two whose outlines on screen overlap by less than 0.01 (a
+ * tenth of a pixel at a unit of 40, as a crate grazes another's corner for a few milliseconds) show no order either.
  */
 function clearOrder(a: IsoBox, b: IsoBox): -1 | 0 | 1 | null {
   const r = relate(a, b);
   if (!r) return r;
   const gap = Math.max(...[0, 1, 2].map((k) => Math.max(a.min[k] - b.max[k], b.min[k] - a.max[k])));
-  return gap < 0.01 ? 0 : r;
+  // how far the outlines overlap along each of the three directions a box's outline is bounded in on screen
+  const span = (p: IsoBox, i: number, j: number) => [p.min[i] - p.max[j], p.max[i] - p.min[j]];
+  const overlap = Math.min(
+    ...[
+      [0, 1],
+      [2, 1],
+      [2, 0],
+    ].map(([i, j]) => {
+      const [lo1, hi1] = span(a, i, j),
+        [lo2, hi2] = span(b, i, j);
+      return Math.min(hi1, hi2) - Math.max(lo1, lo2);
+    }),
+  );
+  return gap < 0.01 || overlap < 0.01 ? 0 : r;
 }
 
 /** Moments at which two movers' copies on screen are drawn in the wrong order. */
@@ -426,6 +440,64 @@ describe("movers against movers", () => {
           }
         }
     expect([...wrong]).toEqual([]);
+  });
+
+  it("an arm's crate stays under its links when a tall part stands just outside its reach", () => {
+    const cell = (tall: IsoChild) => [
+      isoFloor({ size: [10, 9] }),
+      tall,
+      isoConveyor({
+        points: [
+          [8, 1.75, 0],
+          [8, 3.5, 0],
+        ],
+        running: true,
+        items: 3,
+        period: 4,
+      }),
+      isoArm({
+        at: [7.1, 3.5, 0],
+        pick: [8, 3.35, 0.4],
+        place: [8, 4.9, 0.4],
+        carrying: "info",
+        period: 3.6,
+        delay: 2.5,
+      }),
+      isoConveyor({
+        points: [
+          [8, 4.75, 0],
+          [8, 7.25, 0],
+        ],
+        running: true,
+        items: 1,
+        period: 3,
+      }),
+    ];
+    expect(wrongOrders(cell(isoBox({ at: [6.25, 5.25, 0], size: [1.25, 1.5, 1.75] })), 36, 0.01)).toEqual([]);
+    expect(wrongOrders(cell(null), 36, 0.01)).toEqual([]);
+  });
+
+  it("an arm setting its crate down on a bent belt's start, on the belt's period, is drawn over the belt's crates", () => {
+    const parts = [
+      isoConveyor({ at: [1.25, 5.65, 0], axis: "x", length: 2.25, items: 2 }),
+      isoArm({
+        at: [3.5, 5.1, 0],
+        pick: [3.35, 6, 0.4],
+        place: [4.9, 6, 0.4],
+        carrying: "info",
+        period: 6,
+        delay: 11.5,
+      }),
+      isoConveyor({
+        points: [
+          [4.75, 6, 0],
+          [6.75, 6, 0],
+        ],
+        items: 2,
+        period: 6,
+      }),
+    ];
+    expect(wrongOrders(parts, 12, 0.01)).toEqual([]);
   });
 
   it("a belt's crates pass under a crane's load, drawn under it", () => {

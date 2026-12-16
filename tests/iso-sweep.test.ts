@@ -424,3 +424,19 @@ describe("round five", () => {
     }
   });
 });
+
+describe("round six", () => {
+  it("a building's code is painted only where it fits, clear of the wall's edge and of a shed's door", () => {
+    const text = (out: string) => [...out.matchAll(/>([\w-]+)<\/text>/g)].map((m) => m[1]);
+    // a default tower is 1.1 wide: 35px at unit 32, room for four characters
+    expect(text(html([isoTower({ at: [0, 0, 0], code: "CTL-1" })], 32))).toEqual([]);
+    expect(text(html([isoTower({ at: [0, 0, 0], code: "CTL" })], 32))).toEqual(["CTL"]);
+    expect(text(html([isoTower({ at: [0, 0, 0], code: "OPS" })], 24))).toEqual([]);
+    // the door of a default shed reaches the code's line at unit 24: the code must end before it
+    expect(text(html([isoShed({ at: [0, 0, 0], code: "HALL-2" })], 24))).toEqual([]);
+    expect(text(html([isoShed({ at: [0, 0, 0], code: "H2" })], 24))).toEqual(["H2"]);
+    expect(text(html([isoShed({ at: [0, 0, 0], code: "HALL-2" })], 40))).toEqual(["HALL-2"]);
+    // a wall too low for the text
+    expect(text(html([isoShed({ at: [0, 0, 0], size: [1.5, 1.5, 0.6], code: "H2" })], 24))).toEqual([]);
+  });
+});

@@ -102,7 +102,7 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
   const { depth, key } = props;
   return [
     { ...arm.pedestal, layer: 0, depth, key: key && `${key}-base`, render: arm.drawPedestal },
-    { ...arm.swing, layer: 0, depth, key, render: arm.drawSwing },
+    { ...arm.swing, layer: 0, depth, key, loose: true, render: arm.drawSwing },
     arm.load(depth, key && `${key}-load`),
   ].filter((p): p is IsoPart => !!p);
 }
@@ -159,7 +159,18 @@ export function armDrawing({
   if (Math.abs(b2 - a2) > 180) b2 += b2 < a2 ? 360 : -360;
   const meta = STATUS_META[status];
   const active = meta.active;
-  const reachOut = L1 + L2 + LINK_W;
+  // The space the links sweep between pick and place (both joints turn together, from a to b and back), not the
+  // whole circle they could reach: a part that stands beside the arm but outside its swing is not behind it.
+  const swept = Array.from({ length: 65 }, (_, k) => k / 64).flatMap((t) => {
+    const t1 = ((a1 + (b1 - a1) * t) * Math.PI) / 180,
+      t2 = t1 + ((a2 + (b2 - a2) * t) * Math.PI) / 180;
+    const elbowAt = [centre[0] + L1 * Math.cos(t1), centre[1] + L1 * Math.sin(t1)];
+    return [[centre[0], centre[1]], elbowAt, [elbowAt[0] + L2 * Math.cos(t2), elbowAt[1] + L2 * Math.sin(t2)]];
+  });
+  // round each joint and the gripper at the tip: half a link's width and its end cap
+  const SWEPT_PAD = LINK_W + 0.05;
+  const lo = [0, 1].map((k) => Math.min(...swept.map((p) => p[k])) - SWEPT_PAD),
+    hi = [0, 1].map((k) => Math.max(...swept.map((p) => p[k])) + SWEPT_PAD);
   const swingFrom = z + ped + 0.06;
 
   // the delay goes in the shorthand: a renderer that updates the shorthand alone would reset a longhand
@@ -367,8 +378,8 @@ export function armDrawing({
       height: ped + 0.06,
     },
     swing: {
-      at: [centre[0] - reachOut, centre[1] - reachOut, swingFrom] as Vec3,
-      footprint: [reachOut * 2, reachOut * 2] as [number, number],
+      at: [lo[0], lo[1], swingFrom] as Vec3,
+      footprint: [hi[0] - lo[0], hi[1] - lo[1]] as [number, number],
       height: z2 + 0.35 - swingFrom,
     },
     drawPedestal: (ctx: IsoCtx) => {

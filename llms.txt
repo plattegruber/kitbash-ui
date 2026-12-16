@@ -1018,6 +1018,9 @@ export interface ChatTextAnswer {
   text: string;
 }
 
+export type ChatAnswer =
+  ChatOptionAnswer | ChatFormAnswer | ChatAcceptAnswer | ChatDeclineAnswer | ChatCancelAnswer | ChatTextAnswer;
+
 export type ChatOutcome = "answered" | "declined" | "cancelled" | "withdrawn" | "awaiting";
 
 export interface ChatQuestion {
@@ -1592,7 +1595,7 @@ export interface IsoShedProps {
   /** Roof teeth (or roof fans) along x. Default: one per world unit of width. */
   bays?: number;
   status?: Status;
-  /** Short reference painted on the left wall. */
+  /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
   /** Draw the chimney. It smokes while running. Default true. */
   chimney?: boolean;
@@ -1622,7 +1625,7 @@ export interface IsoTowerProps {
   status?: Status;
   /** 0–1. The share of floors that are lit, from the bottom up. */
   load?: number;
-  /** Short reference painted on the left wall. */
+  /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
   depth?: number;
   key?: string;
@@ -1662,7 +1665,7 @@ export interface IsoCraneProps {
 ## src/core/iso/factory-floor.ts
 
 - `FLOOR_SLOTS` — How many crates a station shows side by side. The last place becomes a pile when more are waiting.
-- `placeItems` — Decide where each tracked item sits at its station. Up to `FLOOR_SLOTS` stand in a row in arrival order. Beyond that the last place is a pile: its top crate carries the count of those under it (`more`) and the rest are `hidden`. The highlighted item and the selected one always get a place in the row, so neither the one being followed nor the reader's choice is ever buried; the row stays in arrival order. Items at an unknown station are dropped.
+- `placeItems` — Decide where each tracked item sits at its station. Up to `FLOOR_SLOTS` stand in a row in arrival order (or as many as `slots` gives that station, by its index). Beyond that the last place is a pile: its top crate carries the count of those under it (`more`) and the rest are `hidden`. The highlighted item and the selected one always get a place in the row, so neither the one being followed nor the reader's choice is ever buried; the row stays in arrival order. Items at an unknown station are dropped.
 - `factoryFloor` — A whole production line from data: one station per stage, belts between them, queues in front, workers alongside. A belt runs when the station it feeds is running; everything else derives from each station's `status`. Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
 
 ```ts
@@ -1923,6 +1926,24 @@ export interface IsoConveyorProps {
   key?: string;
 }
 
+export interface IsoConveyorPathProps extends Omit<
+  IsoConveyorProps,
+  "at" | "axis" | "length" | "reverse" | "depth" | "items" | "period"
+> {
+  /**
+   * Crates riding the path, from just inside its start to just inside its end, at least 0.75 apart so they never
+   * cover each other: more than fit are left out. Default: one per 1.3 world units of it.
+   */
+  items?: number;
+  /** Seconds for a crate to ride the whole path. Default 1.1 per world unit of it, at least 2. */
+  period?: number;
+  /**
+   * The belt's centre line on the floor, in order of travel: each leg runs along x or along y, and the belt turns on a
+   * turntable at each corner. Crates ride the whole path and go round the corners.
+   */
+  points: [Vec3, Vec3, ...Vec3[]];
+}
+
 export interface IsoBeaconProps {
   /** World position of the base of the pole. */
   at: Vec3;
@@ -2135,6 +2156,12 @@ export interface IsoPart {
    * painted areas in a group (which then draw in their own layers). The scene adds them to the parts it sorts.
    */
   apart?: IsoPart[];
+  /**
+   * Its box is the space it moves through rather than where it stands (an arm's links, swinging): along x and y the
+   * scene reads its order from that box only as far as it can. Where the order closes a loop, those give way first.
+   * Along z the box is exact, and holds.
+   */
+  loose?: boolean;
 }
 
 export interface IsoPose {

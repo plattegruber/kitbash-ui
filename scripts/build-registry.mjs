@@ -28,7 +28,12 @@ function parse(path) {
   const exports = [...src.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?export (?:function|const) (\w+)/g)]
     .map((m) => ({ name: m[2], doc: m[1] ? clean(m[1].trim()) : "" }))
     .filter((e, i, all) => all.findIndex((o) => o.name === e.name) === i);
-  const types = [...src.matchAll(/export (?:interface|type) (\w+)[^\n]*(?:\{\n[\s\S]*?\n\}|;)/g)].map((m) => m[0]);
+  // a heading may run over several lines (`extends Omit<…>`, a union broken after `=`), never past a blank one
+  const types = [
+    ...src.matchAll(
+      /export (?:interface|type) (\w+)(?:[^\n]*(?:\{\n[\s\S]*?\n\}|;)|[^\n{;]*(?:\n[^\n{;]+)*?(?:\{\n[\s\S]*?\n\}|;))/g,
+    ),
+  ].map((m) => m[0]);
   return { path, exports, types };
 }
 
@@ -155,6 +160,14 @@ for (const f of core.map(parse)) {
   for (const e of f.exports) llms += `- \`${e.name}\`${e.doc ? ` — ${e.doc}` : ""}\n`;
   if (f.types.length) llms += `\n\`\`\`ts\n${f.types.join("\n\n")}\n\`\`\`\n`;
   llms += "\n";
+}
+// every exported type of the core is in it: a heading the pattern above cannot read fails the build, not the reader
+for (const f of core) {
+  const named = [...readFileSync(f, "utf8").matchAll(/^export (?:interface|type) (\w+)/gm)].map((m) => m[1]);
+  const read = parse(f).types.join("\n");
+  for (const name of named)
+    if (!new RegExp(`export (?:interface|type) ${name}\\b`).test(read))
+      throw new Error(`llms.txt: ${f} \`${name}\` was not read`);
 }
 writeFileSync("llms.txt", llms);
 console.log(`registry.json: ${registry.items.length} items · llms.txt: ${llms.split("\n").length} lines`);

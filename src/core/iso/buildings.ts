@@ -11,8 +11,14 @@ import { ISO_COS, add, project, ratio, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
 
 const INK = "var(--color-ink)";
-const codeText = (code?: string) =>
-  code ? h("text", { x: 8, y: 16, class: "num fill-ink text-[11px] font-medium" }, code) : null;
+/**
+ * A code painted at the top left of a wall, as a station's is: left out where it does not fit, `room` pixels wide (to
+ * the wall's edge, or to a door below it) on a wall `high` pixels tall.
+ */
+const codeText = (code: string | undefined, room: number, high: number) =>
+  code && code.length * 6.7 + 8 <= room && high >= 20
+    ? h("text", { x: 8, y: 16, class: "num fill-ink text-[11px] font-medium" }, code)
+    : null;
 
 export interface IsoShedProps {
   at?: Vec3;
@@ -26,7 +32,7 @@ export interface IsoShedProps {
   /** Roof teeth (or roof fans) along x. Default: one per world unit of width. */
   bays?: number;
   status?: Status;
-  /** Short reference painted on the left wall. */
+  /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
   /** Draw the chimney. It smokes while running. Default true. */
   chimney?: boolean;
@@ -231,7 +237,8 @@ export function isoShed({
           right: "hatch",
           decals: {
             left: [
-              codeText(code),
+              // the door stands under the code once its top comes up to the code's line
+              codeText(code, hgt * unit - doorH < 20 ? doorX - 4 : w * unit - 4, hgt * unit),
               h("rect", {
                 x: doorX,
                 y: hgt * unit - doorH,
@@ -376,7 +383,7 @@ export interface IsoTowerProps {
   status?: Status;
   /** 0–1. The share of floors that are lit, from the bottom up. */
   load?: number;
-  /** Short reference painted on the left wall. */
+  /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
   depth?: number;
   key?: string;
@@ -411,7 +418,8 @@ export function isoTower({
         shaft = hgt - cab;
       // a short or small tower shows fewer floors, never windows too small to read
       // the first floor starts under the code, when there is one
-      const top = Math.max(code ? 20 : 0, Math.min(24, shaft * unit * 0.25)),
+      const painted = codeText(code, w * unit - 4, shaft * unit);
+      const top = Math.max(painted ? 20 : 0, Math.min(24, shaft * unit * 0.25)),
         rows = Math.max(0, Math.min(Math.round(floors), Math.floor((shaft * unit - top - 6) / 6))),
         rowH = rows ? (shaft * unit - top - 6) / rows : 0;
       const litFloors = status === "idle" ? 0 : Math.round(Math.min(1, Math.max(0, load ?? 1)) * rows);
@@ -446,7 +454,7 @@ export function isoTower({
           size: [w, d, shaft],
           tone: meta.tone,
           right: "hatch",
-          decals: { left: [codeText(code), windows(w)], right: windows(d) },
+          decals: { left: [painted, windows(w)], right: windows(d) },
         }),
         drawBox(ctx, {
           at: [x - 0.12, y - 0.12, z + shaft],

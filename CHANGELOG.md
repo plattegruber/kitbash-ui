@@ -9,6 +9,10 @@ before you pull.
 
 ### Upgrade notes
 
+- **`FactoryFloor` with `items` is wider** when its first station is not a dock: 1.7 more on the left, where the work
+  waiting there stands. A page that sized a box around the floor by hand should let it take the scene's width.
+- **A stopped belt's crates stand where they were when it stopped**, or where the page's clock had them when it was
+  drawn stopped: no longer at fixed places along it.
 - **Scenes sort in three dimensions.** `IsoPart` has a new `height`; every built-in part sets it, so a cart under a
   crane beam, a crate under a raised conveyor and a drone over a roof are drawn in the right order. A part you wrote
   without `height` is treated as reaching all the way up, which is how it sorted before; give it a `height` to let
@@ -92,6 +96,20 @@ before you pull.
   they draw one each again. Carts whose periods differ only by rounding (`6.6 / 1.1`) were not taken for a convoy.
   A stopped bent belt's crates, paused wherever they stood, were ordered as if they still moved against a mover on the
   same period; they now keep time only with each other (`IsoTravel.clock.held`, for a part of your own that pauses).
+- A bent belt that stopped snapped its crates to the same places whenever it stopped: `attachMotion` now holds a
+  paused loop at the moment it paused, also for a copy the renderer moves or makes while it is paused.
+- An arm's carried crate was drawn over the arm's own links when a tall part stood beside the arm: the links were
+  sorted by the whole circle they could reach. They are now sorted by the space they sweep between `pick` and `place`,
+  and as `loose` (new on `IsoPart`, for a part of your own whose box is the space it moves through): where the order
+  closes a loop, what was read from that box along x and y gives way first.
+- In `FactoryFloor`, work waiting at a first station that is not a dock stood off the floor; the floor now makes room
+  for it (with `items` only). A dock in the front row piled its crates under its own label; they now start at its far
+  end, as in the back row. After the line turns, the queue holds three places (`placeItems` takes `slots`), so its
+  pile stands clear of the code of the station it turned at.
+- `isoShed` and `isoTower` painted a `code` too long for the wall over its edge or under the shed's door; it is now
+  left out where it does not fit, as a station's is.
+- `llms.txt` left out `IsoConveyorPathProps` (a bent belt's `points`, `items` and `period`) and `ChatAnswer`; the
+  registry build now fails if any exported type is missing.
 - An arm's carried crate was sorted with the links above it, so a short bin in front of the pick was drawn under the
   crate there. The crate now travels: the scene follows it round the arm's cycle, down into each dip and across.
 - In `FactoryFloor`, two of a crew could be drawn in the wrong order when they walked out of step: they now walk one

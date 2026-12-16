@@ -90,22 +90,29 @@ const W = 2,
 export const FLOOR_SLOTS = 4;
 
 /**
- * Decide where each tracked item sits at its station. Up to `FLOOR_SLOTS` stand in a row in arrival order.
+ * Decide where each tracked item sits at its station. Up to `FLOOR_SLOTS` stand in a row in arrival order (or as
+ * many as `slots` gives that station, by its index).
  * Beyond that the last place is a pile: its top crate carries the count of those under it (`more`) and the rest
  * are `hidden`. The highlighted item and the selected one always get a place in the row, so neither the one being
  * followed nor the reader's choice is ever buried; the row stays in arrival order. Items at an unknown station
  * are dropped.
  */
-export function placeItems(items: FloorItem[], stationIds: string[], highlight?: string, selected?: string) {
+export function placeItems(
+  items: FloorItem[],
+  stationIds: string[],
+  highlight?: string,
+  selected?: string,
+  slots: number[] = [],
+) {
   const queues = stationIds.map((): FloorItem[] => []);
   for (const item of items) queues[stationIds.indexOf(item.at)]?.push(item);
   const kept = (item: FloorItem) =>
     (highlight !== undefined && item.id === highlight) || (selected !== undefined && item.id === selected);
   return queues.flatMap((queue, station) => {
-    if (queue.length <= FLOOR_SLOTS)
-      return queue.map((item, slot) => ({ item, station, slot, more: 0, hidden: false }));
+    const room = Math.max(1, slots[station] ?? FLOOR_SLOTS);
+    if (queue.length <= room) return queue.map((item, slot) => ({ item, station, slot, more: 0, hidden: false }));
     // the places in the row: the items that must not be buried, then the earliest arrivals, in arrival order
-    const places = FLOOR_SLOTS - 1;
+    const places = room - 1;
     const must = queue.filter(kept).slice(0, places);
     const early = queue.filter((item) => !must.includes(item)).slice(0, places - must.length);
     const row = queue.filter((item) => must.includes(item) || early.includes(item));
@@ -115,7 +122,7 @@ export function placeItems(items: FloorItem[], stationIds: string[], highlight?:
       ...pile.map((item, k) => ({
         item,
         station,
-        slot: FLOOR_SLOTS - 1,
+        slot: room - 1,
         more: k === 0 ? pile.length - 1 : 0,
         hidden: k > 0,
       })),
@@ -147,14 +154,16 @@ export function factoryFloor({
   // an empty line is a normal input: the floor of one empty bay
   const cols = Math.max(1, u ? Math.ceil(n / 2) : n);
   const rows = u ? 2 : 1;
-  const floorW = MARGIN * 2 + cols * W + (cols - 1) * GAP;
+  // work waiting at a first station that is not a dock queues on the floor before it: the floor makes room
+  const left = items && n && stations[0].variant !== "dock" ? GAP + 0.3 : MARGIN;
+  const floorW = left + MARGIN + cols * W + (cols - 1) * GAP;
   // each rover drives a lane of its own across the aisle (see below); a line grows a little for a third
   // whole rovers, at most three: a count that is not a number draws none
   const lanes = Math.min(3, Math.max(0, Math.floor(rovers) || 0));
   const floorD = MARGIN + rows * D + (rows - 1) * GAP + (u ? 1.9 : Math.max(1.9, LANE0 + (lanes - 1) * LANE + 0.43));
   // Back row runs left→right; the front row comes home right→left.
   const cell = (i: number) => (i < cols ? { col: i, row: 0 } : { col: cols - 1 - (i - cols), row: 1 });
-  const pos = (i: number): [number, number] => [MARGIN + cell(i).col * (W + GAP), MARGIN + cell(i).row * (D + GAP)];
+  const pos = (i: number): [number, number] => [left + cell(i).col * (W + GAP), MARGIN + cell(i).row * (D + GAP)];
   const aisle = MARGIN + D + 2.05;
   const summary = stations
     .map((s) => `${s.label} ${STATUS_META[s.status].label.toLowerCase()}${s.queue ? `, ${s.queue} queued` : ""}`)
@@ -183,6 +192,8 @@ export function factoryFloor({
     PITCH = 0.45,
     BELT_H = 0.4,
     PAD_H = 0.22;
+  // the station the line turns into: its work arrives along y, on the belt from the station behind it
+  const turnsInto = (i: number) => i > 0 && cell(i - 1).row !== cell(i).row;
   const rest = (i: number, k: number): Pick<IsoLaneCrate, "at" | "arrive"> => {
     const [x, y] = pos(i);
     const { row } = cell(i);
@@ -190,8 +201,9 @@ export function factoryFloor({
     const n = k * PITCH,
       BACK = 0.55,
       mid = y + (D - C) / 2;
-    if (stations[i].variant === "dock") return { at: [row === 0 ? x + W - 0.5 - n : x + 0.15 + n, mid, PAD_H] };
-    if (i > 0 && cell(i - 1).row !== row) return { at: [x + (W - C) / 2, y - BACK - C - n, BELT_H], arrive: "y" };
+    // on a dock, from its far end in either row: the front row's label stands at the near end
+    if (stations[i].variant === "dock") return { at: [x + W - 0.5 - n, mid, PAD_H] };
+    if (turnsInto(i)) return { at: [x + (W - C) / 2, y - BACK - C - n, BELT_H], arrive: "y" };
     return { at: [row === 0 ? x - BACK - C - n : x + W + 0.2 + n, mid, i === 0 ? 0 : BELT_H] };
   };
   const crates = placeItems(
@@ -199,6 +211,8 @@ export function factoryFloor({
     stations.map((s) => s.id),
     highlight,
     selected,
+    // after the turn, one place fewer: a fourth would stand on the code painted on the face of the turn station
+    stations.map((_, i) => (turnsInto(i) ? FLOOR_SLOTS - 1 : FLOOR_SLOTS)),
   ).map(({ item, station, slot, more, hidden }): IsoLaneCrate => ({
     id: item.id,
     status: item.status,
@@ -325,7 +339,7 @@ export function factoryFloor({
   // lane of its own, a cart's width from the next: movers on different clocks are ordered against each other only
   // where one passes wholly beyond the other, so carts that could meet would be drawn in no particular order. In a U the lanes stop
   // short of the belt that turns the line, and start further left when there is only one column.
-  const lastX = MARGIN + (cols - 1) * (W + GAP);
+  const lastX = left + (cols - 1) * (W + GAP);
   const end = u ? lastX + (W - BELT) / 2 - 0.4 : floorW - MARGIN - 0.3;
   const start = Math.min(MARGIN + 0.3, end - 1);
   for (let r = 0; r < lanes; r++) {

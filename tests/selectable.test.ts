@@ -62,8 +62,9 @@ describe("without the new props, the drawings are exactly as before", () => {
       // was laid out so that nothing in it shares space
       "9344a15e63620b55a128943ce875e4e1f4d7ed7e2226eaed083aaf991a819564",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
-      // began to walk, front-row stations to face the reader, and the aisle to keep its parts apart
-      "5fb1e01b552aded3627bcdd315f83938009663b64d9a18c7f2ad6339826b7321",
+      // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
+      // make room for the work waiting at its first station
+      "bc7ce4c8932061c4a2af3f42fd92e01ebbf375bc4e07430e80c59a1f18f54d40",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

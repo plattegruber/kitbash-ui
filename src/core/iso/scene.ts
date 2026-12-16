@@ -54,6 +54,12 @@ export interface IsoPart {
    * painted areas in a group (which then draw in their own layers). The scene adds them to the parts it sorts.
    */
   apart?: IsoPart[];
+  /**
+   * Its box is the space it moves through rather than where it stands (an arm's links, swinging): along x and y the
+   * scene reads its order from that box only as far as it can. Where the order closes a loop, those give way first.
+   * Along z the box is exact, and holds.
+   */
+  loose?: boolean;
 }
 
 /** Where a travelling part is at one moment: the box it fills, and how it looks (a cart faces the way it drives). */
@@ -325,7 +331,10 @@ function followTravel(
       return { look: pose.look, after, before, depth, box, beside: partners.map((): Beside => 0), sig: "hidden" };
     // a partner keeps time with this part: where it is at the same moment
     const beside = partners.map(({ travel: other, shift }): Beside => {
-      const theirs = poseBox(other, (((f + shift) % 1) + 1) % 1);
+      const g = (((f + shift) % 1) + 1) % 1;
+      // a partner that is not there then (an arm's crate before it is picked up) is in no order with it
+      if (other.pose(g).hidden) return 0;
+      const theirs = poseBox(other, g);
       const r = relate(box, theirs);
       return r === null ? (centreDepth(theirs) <= depth ? 1 : -1) : r;
     });
@@ -464,22 +473,31 @@ function orderObjects(nodes: Node[]): Node[] {
   const n = nodes.length;
   const waits = nodes.map(() => 0);
   const next = nodes.map((): number[] => []);
-  const edge = (first: number, second: number) => {
+  // the edges each node waits on that may give way, by the node they come from
+  const softFrom = nodes.map((): number[] => []);
+  const edge = (first: number, second: number, soft = false) => {
     next[first].push(second);
     waits[second]++;
+    if (soft) softFrom[second].push(first);
+  };
+  // an order read from a loose part's box along x or y (for a copy, from the space it sweeps)
+  const loosely = (a: Node, b: Node) => {
+    if (!a.p.loose && !b.p.loose) return false;
+    const [p, q] = [a.swept ?? a.box, b.swept ?? b.box];
+    return !(p.max[2] <= q.min[2] + EPS || q.max[2] <= p.min[2] + EPS);
   };
   for (let a = 0; a < n; a++) {
     const A = nodes[a];
     if (A.after) {
-      for (const k of A.after) edge(k, a);
-      for (const k of A.before!) edge(a, k);
+      for (const k of A.after) edge(k, a, loosely(A, nodes[k]));
+      for (const k of A.before!) edge(a, k, loosely(A, nodes[k]));
       continue;
     }
     for (let b = a + 1; b < n; b++) {
       if (nodes[b].after) continue;
       const r = pairOrder(A, nodes[b]);
-      if (r === -1) edge(a, b);
-      else if (r === 1) edge(b, a);
+      if (r === -1) edge(a, b, loosely(A, nodes[b]));
+      else if (r === 1) edge(b, a, loosely(A, nodes[b]));
     }
   }
   const out: Node[] = [];
@@ -487,6 +505,12 @@ function orderObjects(nodes: Node[]): Node[] {
   while (left.size) {
     let pick = -1;
     for (const k of left) if (waits[k] === 0 && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
+    // a loop: first let the orders read from a loose part's box give way, at the furthest node that waits on no other
+    if (pick < 0)
+      for (const k of left) {
+        const soft = softFrom[k].filter((f) => left.has(f)).length;
+        if (soft && waits[k] === soft && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
+      }
     // a cycle (three objects each partly in front of the next) has no right answer: take the furthest
     if (pick < 0) for (const k of left) if (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0) pick = k;
     left.delete(pick);

@@ -37,6 +37,47 @@ describe("attachMotion", () => {
     root.remove();
   });
 
+  it("holds a paused loop at the page's time it paused, and puts one a renderer remade while paused back there", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const crate = document.createElement("span"),
+      other = document.createElement("span");
+    root.append(crate, other);
+    const loop = (target: Element, playState: string) => ({
+      playState,
+      startTime: 0 as number | null,
+      currentTime: 0,
+      animationName: "iso-route",
+      effect: { target, getTiming: () => ({ iterations: Infinity }) },
+    });
+    const list = [loop(crate, "running"), loop(other, "running")];
+    Object.assign(root, { getAnimations: () => list });
+    const off = attachMotion(root);
+    // the belt stops: both pause, at the moment they stood
+    list.forEach((a) => (a.playState = "paused"));
+    root.append(document.createElement("i"));
+    await new Promise((r) => setTimeout(r));
+    const at = list[0].currentTime;
+    expect(list[1].currentTime).toBe(at);
+    // later the renderer moves the crate: its animation starts again, paused at 0, and is put back
+    await new Promise((r) => setTimeout(r, 20));
+    list[0] = loop(crate, "paused");
+    root.insertBefore(crate, null);
+    await new Promise((r) => setTimeout(r));
+    expect(list[0].currentTime).toBe(at);
+    // the belt runs again: back on the page's clock, and a later stop holds the new moment
+    list.forEach((a) => (a.playState = "running"));
+    root.append(document.createElement("i"));
+    await new Promise((r) => setTimeout(r, 20));
+    list.forEach((a) => (a.playState = "paused"));
+    root.append(document.createElement("i"));
+    await new Promise((r) => setTimeout(r));
+    expect(list[0].currentTime).toBeGreaterThan(at);
+    expect(list[1].currentTime).toBe(list[0].currentTime);
+    off();
+    root.remove();
+  });
+
   /** A gliding element, as a lane draws a crate, with a stand-in for `animate` that records each glide. */
   const glider = () => {
     const el = document.createElement("span");

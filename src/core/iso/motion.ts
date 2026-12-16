@@ -68,11 +68,31 @@ export function attachMotion(root: Element): () => void {
       mine.set(prop, el.animate([{ [prop]: from }, { [prop]: to }], { ...g, fill: "backwards" }));
     }
   };
+  // A paused loop (a stopped belt's crates) holds the page's time at which it paused, kept for each element and
+  // animation: a copy the renderer moves or makes while it is paused starts its animation again, and is put back to
+  // the same moment, so it stands where its siblings do rather than at the start of its cycle.
+  const held = new WeakMap<Element, Map<string, number>>();
+  const now = () => {
+    const t = root.ownerDocument.timeline?.currentTime;
+    return typeof t === "number" ? t : performance.now();
+  };
   const sync = () => {
+    // one moment for all that paused since the last look: they paused together
+    const moment = now();
     for (const a of root.getAnimations({ subtree: true })) {
       // only loops: a one-off (a crate gliding, a stamp landing) should play from when it starts
-      if (a.playState !== "running" || a.effect?.getTiming().iterations !== Infinity) continue;
-      if (a.startTime !== 0) a.startTime = 0;
+      if (a.effect?.getTiming().iterations !== Infinity) continue;
+      const el = (a.effect as KeyframeEffect | null)?.target;
+      const name = (a as CSSAnimation).animationName ?? "";
+      if (a.playState === "running") {
+        held.get(el!)?.delete(name);
+        if (a.startTime !== 0) a.startTime = 0;
+      } else if (a.playState === "paused" && el) {
+        const mine = held.get(el) ?? new Map<string, number>();
+        held.set(el, mine);
+        if (!mine.has(name)) mine.set(name, moment);
+        if (a.currentTime !== mine.get(name)) a.currentTime = mine.get(name)!;
+      }
     }
   };
   const update = () => {
