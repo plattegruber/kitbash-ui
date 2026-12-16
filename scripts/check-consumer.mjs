@@ -71,6 +71,9 @@ const TARGETS = [
   // round two, chat input: a text area with commands, and a composer that takes them
   { name: "svelte-textarea", check: "svelte-check" },
   { name: "react-chat-composer", check: "tsc" },
+  // critters: a worker drawn from its name, with the whole default kit behind it
+  { name: "react-critter", check: "tsc" },
+  { name: "svelte-critter", check: "svelte-check" },
 ];
 
 rmSync(out, { recursive: true, force: true });

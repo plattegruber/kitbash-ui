@@ -16,6 +16,7 @@ export { default as ChatThread } from "./ChatThread.svelte";
 export { default as Checkbox } from "./Checkbox.svelte";
 export { default as Choice } from "./Choice.svelte";
 export { default as CodeBlock } from "./CodeBlock.svelte";
+export { default as Critter } from "./Critter.svelte";
 export { default as CycleStrip } from "./CycleStrip.svelte";
 export { default as DataTable } from "./DataTable.svelte";
 export { default as Dialog } from "./Dialog.svelte";

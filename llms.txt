@@ -14,9 +14,9 @@ Read AGENTS.md first: it holds the rules (tokens, status vocabulary, texture mea
   React uses `className`, `children` and `onClick`; Svelte uses `class`, snippets and `onclick`.
 - Isometric scenes take data, not children: `<IsoScene extent={[w, d, h]} label="…" parts={[isoFloor({…}), isoStation({…})]} />`.
 
-React components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TaskGraph, Textarea, Texture, Timeline, Toaster, Tooltip, TrendChart, UsageList, WorkOrderList, YieldGauge
+React components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TaskGraph, Textarea, Texture, Timeline, Toaster, Tooltip, TrendChart, UsageList, WorkOrderList, YieldGauge
 
-Svelte components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TaskGraph, Textarea, Texture, Timeline, Toaster, Tooltip, TrendChart, UsageList, View, WorkOrderList, YieldGauge
+Svelte components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TaskGraph, Textarea, Texture, Timeline, Toaster, Tooltip, TrendChart, UsageList, View, WorkOrderList, YieldGauge
 
 ## src/core/charts/cycle-strip.ts
 
@@ -640,6 +640,21 @@ export interface AcpAsked {
 export interface AcpElicitationOptions {
   /** Fold a `<key>_custom` text field into its choice field as "Other" (see `foldOther`). Default true. */
   otherField?: boolean;
+}
+```
+
+## src/core/chat/chat-activity.ts
+
+- `chatActivity` — Pure, memoised per state like chatSummary: what the agent is doing right now, ready for a critter's `pose`.
+
+```ts
+export interface ChatActivity {
+  /** As chatSummary gives it. */
+  status: Status;
+  /** A pose word: "ask", the newest running tool's kind, "think", "speak" or "work"; undefined lets the status pick. */
+  pose?: string;
+  /** The question's or tool's title, or the plan step, with marks written out (showMarks). */
+  detail?: string;
 }
 ```
 
@@ -1322,6 +1337,44 @@ export interface ChatStore {
 }
 ```
 
+## src/core/chat/chat-summary.ts
+
+- `chatSummary` — Pure helper: the few facts the frame around a transcript shows, read from the state. The same state gives the same object, so views drawn from it are the same too. Words the agent supplied (titles, the cost) come back with direction marks written out (`showMarks`).
+
+```ts
+export interface ChatSummaryUsage {
+  /** How full the context is, 0–1. */
+  value: number;
+  /** The same as text: "42%". */
+  valueLabel: string;
+  /** `warn` from 80 %, `fail` from 95 %, else `neutral`. */
+  tone: Tone;
+  /** In words, for a tooltip or a screen reader: "84,000 of 200,000 tokens". */
+  detail: string;
+  /** What the session has cost so far, when the agent says ("$0.42"). */
+  cost?: string;
+}
+
+export interface ChatSummary {
+  /** `blocked` while a question is open, else the turn's status. */
+  status: Status;
+  /** The word for it: "Ready", "Working", "Needs you", "Failed". */
+  label: string;
+  /** The session's title, when it has one. */
+  title?: string;
+  /** Null when the agent has not said how large its context is. */
+  usage: ChatSummaryUsage | null;
+  /** Null when there is no plan. `current` is the title of the entry being worked on. */
+  plan: { done: number; total: number; current?: string } | null;
+  /** How many questions are waiting on the reader. */
+  questions: number;
+  /** The question that has waited longest: the one the jump buttons go to. */
+  oldestQuestionId: string | null;
+  /** Its title on one line, as the row above the composer shows it. */
+  oldestQuestionTitle: string | null;
+}
+```
+
 ## src/core/chat/chat-thread.ts
 
 - `createThreadCache` — The memory of one thread: which VNode it drew for which item, so `chatThread` can hand back the identical one while the item, and the few things around it that its drawing reads, are unchanged. One per mounted thread: two threads that shared one would take turns throwing each other's rows away. It also knows which rows the reader has already seen, so only a row that arrives later enters with `animate-enter`.
@@ -1436,7 +1489,6 @@ export interface ChatToolSlots {
 
 - `CHAT` — Classes for a chat built on a `Panel` with `fill`, `flush` and a `footer`. `root` goes on the Panel; the Panel's header takes the title and, as its actions, `chatHeader(…)` and the option menus. Inside the Panel's body: `scroll` on the `ScrollFollow` (which holds the `chatThread`, with `thread` as its class) and, after it, a `<div>` with `jump` that holds `chatJump(…)`. Inside the Panel's footer: one `<div>` with `footer` that stacks `chatAttention(…)`, the plan strip and the composer.
 - `chatCommands` — The commands the agent advertises (`state.commands`), as the composer lists them when the reader types "/": `Chat` offers these when the app passes no `commands` of its own. Undefined while the agent advertises none, so the box does not announce a list that cannot open. Choosing one types `/name ` into the box; sending it is sending a prompt, which is how an agent receives a command.
-- `chatSummary` — Pure helper: the few facts the frame around a transcript shows, read from the state. The same state gives the same object, so views drawn from it are the same too. Words the agent supplied (titles, the cost) come back with direction marks written out (`showMarks`).
 - `chatHeader` — What a chat's header shows beside its title: the status lamp with its word, how far the plan is ("Plan 2 / 5") and how full the context is. It goes in the Panel's actions, before the option menus (`chatOptionMenus`). Only a running turn moves the lamp; the usage gauge never moves. In a narrow panel the plan count, the gauge's bar and the cost step aside (the plan strip and the percentage say the rest).
 - `chatOptionMenus` — Pure helper: the session options a header offers as menus (the select options whose category is `mode` or `model`), as props for the shell's `Menu`. Choosing an item is `onOptionChange(menu.id, item.id)`.
 - `chatAttention` — The row above the composer while questions are open: "Waiting on you", the oldest question's title, and a button that takes the reader to it (`data-jump-question`, answered by `attachJump`). `null` when nobody is waited on.
@@ -1456,38 +1508,6 @@ export interface ChatToolSlots {
 - `attachAnnouncer` — Two visually hidden live regions inside `root`, one polite and one assertive, there from the moment this is called (a region that arrives together with its first message is not read). `announce` adds each message as a new element and takes it out again after `ANNOUNCE_MS`. Give it an empty element of its own (`<div>`) that the shell draws nothing else into; `cleanup` removes the regions.
 
 ```ts
-export interface ChatSummaryUsage {
-  /** How full the context is, 0–1. */
-  value: number;
-  /** The same as text: "42%". */
-  valueLabel: string;
-  /** `warn` from 80 %, `fail` from 95 %, else `neutral`. */
-  tone: Tone;
-  /** In words, for a tooltip or a screen reader: "84,000 of 200,000 tokens". */
-  detail: string;
-  /** What the session has cost so far, when the agent says ("$0.42"). */
-  cost?: string;
-}
-
-export interface ChatSummary {
-  /** `blocked` while a question is open, else the turn's status. */
-  status: Status;
-  /** The word for it: "Ready", "Working", "Needs you", "Failed". */
-  label: string;
-  /** The session's title, when it has one. */
-  title?: string;
-  /** Null when the agent has not said how large its context is. */
-  usage: ChatSummaryUsage | null;
-  /** Null when there is no plan. `current` is the title of the entry being worked on. */
-  plan: { done: number; total: number; current?: string } | null;
-  /** How many questions are waiting on the reader. */
-  questions: number;
-  /** The question that has waited longest: the one the jump buttons go to. */
-  oldestQuestionId: string | null;
-  /** Its title on one line, as the row above the composer shows it. */
-  oldestQuestionTitle: string | null;
-}
-
 export interface ChatHeaderOptions {
   class?: string;
 }
@@ -1535,6 +1555,428 @@ export interface ChatAnnouncer {
 ## src/core/cn.ts
 
 - `cn` — Merge class names; later Tailwind utilities win over earlier ones.
+
+## src/core/critter/critter-default.ts
+
+- `CRITTER_KIT` — The kit you get by default.
+
+## src/core/critter/critter-genome.ts
+
+- `pickStable` — Weighted rendezvous pick: the option that wins for (seed, slot). Adding an option moves only the seeds that now prefer it.
+- `critterPlanParts` — The parts a plan accepts in a slot, in kit order: its list, or every part when it has none.
+- `defaultCritterGenome` — The built-in deal: a plan of the kind, then each slot from the parts the plan accepts, a build, a side and a tool.
+- `critterTraits` — The traits a name draws: pure, instant, memoised per kit. Throws naming the slot when a pinned id is not in the kit.
+
+```ts
+export interface CritterTraitOptions {
+  /** `agent` (default) draws machines and creatures, `human` draws people, `runner` draws carts and crawlers. */
+  kind?: CritterKind;
+  kit?: CritterKit;
+  /** Seed from this instead of the name, so a renamed worker keeps its look. */
+  seed?: string;
+  /** Pin any trait; the rest still come from the seed. Pass a whole stored CritterTraits to freeze a look. */
+  traits?: Partial<CritterTraits>;
+}
+```
+
+## src/core/critter/critter-kit.ts
+
+- `CRITTER_SLOTS` — Every slot, in the order a kit lists them.
+- `CRITTER_JOINTS` — Every joint of the rig.
+- `CRITTER_PX` — Pixels for each size: `sm` beside a line of text, `md` where an identity plate stands, `lg` on a card, `xl` on its own.
+- `CRITTER_PAINT` — The paint every critter draws with: four tokens, so a critter follows the theme.
+- `critterFix` — Rounds to 0.01; throws `critter: <where> is not a finite number` otherwise.
+- `critterHash` — FNV-1a of a string: the hash identityPlate seeds from. "" hashes like any other string.
+- `critterRng` — A seeded stream of numbers in [0, 1) (mulberry32). The same seed always gives the same stream.
+- `CRITTER_MOTION` — The keyframe each built-in motion plays (defined in kitbash.css), with its default period, reach, unit and easing.
+- `critterMotionSpec` — What a motion name plays: a built-in, or a custom keyframe name your CSS defines (period 1, no reach).
+- `CRITTER_KEYFRAME_NAME` — A custom motion name is a keyframe name your own CSS defines: lower-case letters, digits and dashes.
+- `isCritterLoopStyle` — Whether a style object came from a critter loop (a pose's or `ctx.loop`), not written by hand.
+- `critterLoopStyle` — The one gate for motion: the inline style of a loop, or undefined unless `active`. The phase is hashed from `seed` and `key`, so each critter's phase is its own and the same critter always has the same phase; loops that share a key (a pose's joints, a part's dots) share it, and their `beat` places them against each other. `unit` is one screen pixel in drawing units.
+- `critterCtx` — Internal, exported for lint and for tests: the context a part draws with.
+- `extendCritterKit` — A new kit from a base and a patch; the base is untouched. Throws naming the slot when a plan's slot list names no part at all.
+
+```ts
+export type CritterKind = "agent" | "human" | "runner";
+
+export type CritterSlot = "body" | "head" | "eyes" | "mouth" | "topper" | "arms" | "legs" | "gear" | "livery" | "quirk";
+
+export type CritterSize = "sm" | "md" | "lg" | "xl";
+
+export type CritterCrop = "bust" | "full";
+
+export type CritterJoint = "body" | "head" | "eyes" | "mouth" | "topper" | "armL" | "armR" | "handL" | "handR" | "legL" | "legR" | "mark";
+
+export type CritterMotion = "bob" | "nod" | "tap" | "swing" | "scan" | "spin" | "talk" | "type" | "beat";
+
+export type CritterEyes = "open" | "half" | "closed" | "up" | "down" | "side" | "wide" | "squint" | "happy" | "cross";
+
+export type CritterMouth = "none" | "flat" | "smile" | "open" | "o" | "grit" | "frown";
+
+export type CritterPupil = "dot" | "bar" | "ring" | "pixel";
+
+export type CritterPoint = readonly [number, number];
+
+export interface CritterBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface CritterBuild {
+  width: number;
+  height: number;
+  head: number;
+  limbs: number;
+}
+
+export interface CritterTraits {
+  /** The body plan: which joints exist and where they pivot. */
+  plan: string;
+  body: string;
+  head: string;
+  eyes: string;
+  mouth: string;
+  topper: string;
+  arms: string;
+  legs: string;
+  gear: string;
+  livery: string;
+  quirk: string;
+  /** Its signature tool: a prop id, held when a pose holds "tool". */
+  tool: string;
+  build: CritterBuild;
+  /** The side its one-sided details sit on (a patch, a backpack, a brim). Poses always work with the right hand. */
+  side: "L" | "R";
+}
+
+export interface CritterAnchors {
+  ground: number;
+  hip: CritterPoint;
+  neck: CritterPoint;
+  /** Top centre of the head, where toppers stand. */
+  crown: CritterPoint;
+  shoulderL: CritterPoint;
+  shoulderR: CritterPoint;
+  hipL: CritterPoint;
+  hipR: CritterPoint;
+  /** Upper arm and forearm lengths. */
+  arm: readonly [number, number];
+  /** Hip to ground. */
+  leg: number;
+  torso: CritterBox;
+  head: CritterBox;
+  face: CritterBox;
+  /** The panel that carries the status lamp. */
+  chest: CritterBox;
+  /** Where the eyes pivot. Default 42% down the face, centred. */
+  eyes?: CritterPoint;
+  /** Where the mouth pivots. Default centred, 1.4 above the face's bottom edge. */
+  mouth?: CritterPoint;
+}
+
+export interface CritterPaint {
+  /** Outlines, features, pupils: var(--color-ink). */
+  line: string;
+  /** Bodies, props, the mark tag: var(--color-surface). */
+  face: string;
+  /** Screens, visors, undersides, hair, trousers: var(--color-sunk). */
+  shade: string;
+  /** Seams, rivets, livery, the ground: var(--color-ink-3). */
+  detail: string;
+}
+
+export interface CritterEyeSocket {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  shape: "round" | "square" | "none";
+}
+
+export interface CritterJointPose {
+  /** Degrees. For hands it is the elbow's bend, in the same sense as the arm's turn. */
+  turn?: number;
+  /** Shift in drawing units. */
+  x?: number;
+  y?: number;
+  scale?: number;
+}
+
+export interface CritterLoop {
+  part: CritterJoint;
+  /** A built-in motion, or a keyframe name your own CSS defines that starts and ends at no change (lower-case letters, digits, dashes). */
+  motion: CritterMotion | (string & {});
+  /** Seconds per cycle, 0.2–4. Default per motion. */
+  period?: number;
+  /** Reach: screen px for bob, scan and type; degrees for nod, tap and swing; a ratio for talk. Default per motion. */
+  amount?: number;
+  /** 0–1: where in its cycle it starts, against the critter's seeded phase that all of a pose's loops share: legs at beats 0 and 0.5 alternate. */
+  beat?: number;
+}
+
+export interface CritterPose {
+  /** Start from another pose and change only what is given here. */
+  extends?: string;
+  /** Words for it ("Thinking"), for a label you write. */
+  label?: string;
+  joints?: Partial<Record<CritterJoint, CritterJointPose>>;
+  eyes?: CritterEyes;
+  mouth?: CritterMouth;
+  /** Prop ids held in each hand; "tool" is the critter's own signature tool. */
+  hold?: { L?: string; R?: string };
+  /** The corner mark (a kit mark id), the pose's signal at small sizes. Null for none. */
+  mark?: string | null;
+  /** At most three. */
+  loops?: readonly CritterLoop[];
+}
+
+export interface ResolvedCritterPose {
+  /** The pose drawn: the word's own, else the status's. */
+  name: string;
+  /** False when the word was unknown and the status's pose stands in. */
+  known: boolean;
+  label: string;
+  joints: Record<CritterJoint, Required<CritterJointPose>>;
+  eyes: CritterEyes;
+  mouth: CritterMouth;
+  hold: { L?: string; R?: string };
+  mark: string | null;
+  /** Empty unless `active`. */
+  loops: readonly Required<CritterLoop>[];
+  /** STATUS_META[status].active and not `still`: the only time anything loops. */
+  active: boolean;
+}
+
+export interface CritterPartCtx {
+  /** The text the critter is seeded from: `seed`, else the name. */
+  seed: string;
+  traits: CritterTraits;
+  kind: CritterKind;
+  status: Status;
+  pose: ResolvedCritterPose;
+  size: CritterSize;
+  /** 0 at sm (silhouette, face, lamp, mark), 1 at md, 2 at lg and xl (rivets, seams, fine detail). */
+  lod: 0 | 1 | 2;
+  /** Which copy of a mirrored slot (arms, legs) is drawing. Both are drawn as the right-hand copy; the left is flipped for you. */
+  side: "L" | "R";
+  /** One screen pixel in drawing units: the width of every contour. */
+  line: number;
+  /** 1.5 screen px: features and limbs drawn as strokes. */
+  feature: number;
+  /** A 2 px corner. */
+  radius: number;
+  paint: CritterPaint;
+  anchors: CritterAnchors;
+  /** This part's box in its joint's frame: the torso for body parts, the head for heads, the face for eyes … */
+  box: CritterBox;
+  /** A seeded stream for this part of this critter. Never Math.random. */
+  rng: () => number;
+  /** A contour: { fill, stroke: paint.line, "stroke-width": line, "stroke-linejoin": "round" }. Default fill paint.face. */
+  outline(fill?: string): Record<string, string | number>;
+  /** A stroke with no fill and round ends: { fill: "none", stroke, "stroke-width", "stroke-linecap", "stroke-linejoin" }. Default paint.line at `feature`. */
+  stroke(color?: string, width?: number): Record<string, string | number>;
+  /** The inline style for a loop inside the part (propeller, thought dots). Undefined unless active. */
+  loop(
+    motion: CritterMotion | (string & {}),
+    options?: { period?: number; amount?: number; beat?: number },
+  ): StyleMap | undefined;
+  /** Eyes in the pose's expression, so any eye style does every expression. */
+  eyes(sockets: readonly CritterEyeSocket[], pupil?: CritterPupil): VNode[];
+  /** The pose's mouth, centred at 0,0, `width` wide. */
+  mouth(width: number): VNode[];
+  /** Rounds to 0.01 and throws naming `where` when not finite. */
+  fix(value: number, where?: string): number;
+}
+
+export interface CritterPart {
+  /** Unique in its slot; also the data-variant of its group. */
+  id: string;
+  /** Integer 0–10: relative odds among the parts a plan allows. 0 means only when pinned. Default 1. */
+  weight?: number;
+  /** Smallest level of detail it is drawn at. Default 0. */
+  minLod?: 0 | 1 | 2;
+  /** Painted behind its joint's other pieces (ears behind a head, a backpack behind a torso). */
+  behind?: boolean;
+  /** Quirks only: on the head or the body. Default "body". */
+  on?: "head" | "body";
+  /** Toppers only: grows from the head (hair, ears, fins), so it moves with the head and never on its own: a pose's topper turn and loop leave it be. */
+  fixed?: boolean;
+  draw: (ctx: CritterPartCtx) => VInput;
+  /** Arms only: the forearm and hand, drawn about the elbow, hanging along +y. */
+  hand?: (ctx: CritterPartCtx) => VInput;
+}
+
+export interface CritterProp {
+  draw: (ctx: CritterPartCtx) => VInput;
+  /** Kept upright whatever the arm does (a page, a mug). False: it follows the forearm along +y (a hammer). Default true. */
+  upright?: boolean;
+  /** May be dealt as a critter's signature tool. */
+  tool?: boolean;
+  /** Integer odds as a signature tool. Default 1. */
+  weight?: number;
+}
+
+export type CritterMark = (ctx: CritterPartCtx) => VInput;
+
+export interface CritterPlan {
+  id: string;
+  kinds: readonly CritterKind[];
+  /** Integer odds among the plans of a kind. Default 1. */
+  weight?: number;
+  /** Where its joints pivot for a build. Pure. */
+  anchors: (build: CritterBuild) => CritterAnchors;
+  /** Part ids each slot accepts; omitted means every part in the slot. Unknown ids are ignored (lint reports them). */
+  slots: Partial<Record<CritterSlot, readonly string[]>>;
+}
+
+export interface CritterGenomeTools {
+  seed: string;
+  kind: CritterKind;
+  kit: CritterKit;
+  /** Traits pinned by the caller; the core applies them again after your genome runs. */
+  pins: Partial<CritterTraits>;
+  /** A stable weighted pick for one slot: adding an option moves only the critters that now prefer it. */
+  pick<T extends { id: string; weight?: number }>(slot: string, options: readonly T[]): T;
+  /** A seeded stream for one trait of this critter. */
+  rng(trait: string): () => number;
+  /** The built-in deal, optionally for another kind or with more pins: wrap it rather than rewrite it. */
+  roll(over?: { kind?: CritterKind; pins?: Partial<CritterTraits> }): CritterTraits;
+}
+
+export type CritterGenome = (tools: CritterGenomeTools) => CritterTraits;
+
+export interface CritterKit {
+  plans: readonly CritterPlan[];
+  parts: Record<CritterSlot, readonly CritterPart[]>;
+  props: Readonly<Record<string, CritterProp>>;
+  marks: Readonly<Record<string, CritterMark>>;
+  poses: Readonly<Record<string, CritterPose>>;
+  /** Other words for poses, normalised (lower case, dashes): "execute" → "execute", "agent" → "delegate". */
+  aliases: Readonly<Record<string, string>>;
+  /** The pose each status takes when none is given or the word is unknown. */
+  statusPoses: Readonly<Record<Status, string>>;
+  /** What a status does to any pose's face, so status reads in shape too. */
+  statusFace: (status: Status, kind: CritterKind) => { eyes?: CritterEyes; mouth?: CritterMouth };
+  /** Your own generator. Default: the built-in deal. */
+  genome?: CritterGenome;
+}
+
+export interface CritterKitPatch {
+  plans?: readonly CritterPlan[];
+  parts?: Partial<Record<CritterSlot, readonly CritterPart[]>>;
+  props?: Readonly<Record<string, CritterProp>>;
+  marks?: Readonly<Record<string, CritterMark>>;
+  poses?: Readonly<Record<string, CritterPose>>;
+  aliases?: Readonly<Record<string, string>>;
+  statusPoses?: Partial<Record<Status, string>>;
+  statusFace?: CritterKit["statusFace"];
+  genome?: CritterGenome;
+  remove?: Partial<Record<CritterSlot | "plans" | "props" | "marks" | "poses" | "aliases", readonly string[]>>;
+}
+
+export interface CritterCtxInit {
+  seed: string;
+  traits: CritterTraits;
+  kind: CritterKind;
+  status: Status;
+  pose: ResolvedCritterPose;
+  size: CritterSize;
+  lod: 0 | 1 | 2;
+  /** One screen pixel in drawing units. */
+  line: number;
+  anchors: CritterAnchors;
+  box: CritterBox;
+  /** Default "R". */
+  side?: "L" | "R";
+  /** Names the part's seeded stream and its loops' phase: "part:<slot>:<id>", "prop:<id>", "mark:<id>". */
+  stream: string;
+}
+```
+
+## src/core/critter/critter-lint.ts
+
+- `lintCritterKit` — Every rule a kit breaks, drawn across sample names × kinds × every pose × every status × every size: non-finite numbers, colours that are not tokens (in an attribute or a class), contours that are not 1 screen pixel (or a feature's 1.5), text, ids or url(), animation or transition written by a part, ids a plan names that do not exist, missing poses or marks, extends cycles, more than three loops, unsafe keyframe names, drawing far outside the box (by geometry, path or transform). Empty when clean.
+
+## src/core/critter/critter-parts-body.ts
+
+- `BODY_PARTS` — Torsos.
+- `HEAD_PARTS` — Heads.
+
+## src/core/critter/critter-parts-extra.ts
+
+- `GEAR_PARTS` — Gear: something a critter wears or carries.
+- `LIVERY_PARTS` — Livery: detail strokes on the torso, never texture.
+- `QUIRK_PARTS` — Quirks: one small thing that has happened to this critter.
+
+## src/core/critter/critter-parts-face.ts
+
+- `EYES_PARTS` — Eyes.
+- `MOUTH_PARTS` — Mouths.
+- `TOPPER_PARTS` — Toppers.
+
+## src/core/critter/critter-parts-limbs.ts
+
+- `ARMS_PARTS` — Arms. Every one draws an upper arm and a hand that the props can be held in.
+- `LEGS_PARTS` — Legs. Each reaches the ground at y = anchors.leg.
+
+## src/core/critter/critter-parts.ts
+
+- `CRITTER_PARTS` — Every built-in part, by slot. Read a slot's ids here; draw your own with the same shape.
+
+## src/core/critter/critter-plans.ts
+
+- `CRITTER_PLANS` — The built-in body plans: bot, pod, beast, crawler, sprout, operator, cart.
+
+## src/core/critter/critter-poses.ts
+
+- `CRITTER_POSES` — The built-in poses: rest, wait, work, ask, slump, cheer, think, speak, read, edit, search, execute, fetch, delegate, test, build, ship, review, sleep.
+- `CRITTER_POSE_ALIASES` — Other words for the built-ins, including every chat tool kind: "thinking" → think, "agent" → delegate, "deploy" → ship.
+- `STATUS_POSE` — The pose each status takes when no word is given or the word is unknown.
+- `critterStatusFace` — The built-in status faces: failed crosses the eyes and frowns (closes them and flattens the mouth for people); blocked widens the eyes.
+- `critterPoseWord` — The word a pose is looked up by: trimmed, lower case, each run of spaces or `_` a dash.
+- `critterPose` — Pure: a word (yours, an agent's tool kind, or none) or an inline pose, and a status, to the pose drawn. Normalises case, spaces and `_`; follows `extends`; drops loops unless the status is active.
+- `CRITTER_POSE_WORDS` — Every built-in pose name and alias, for a picker.
+
+## src/core/critter/critter-things.ts
+
+- `CRITTER_PROPS` — Things a hand can hold; those marked `tool` may be a critter's signature tool.
+- `CRITTER_MARKS` — Corner marks: the pose's signal at small sizes.
+
+## src/core/critter/critter.ts
+
+- `critter` — A worker drawn from its name and posed by what it is doing. Only `running` moves; every pose reads still. Decoration unless given a `label`: show the name and a status lamp too.
+
+```ts
+export interface CritterProps {
+  /** Seeds the critter: the same name always draws the same one. */
+  name: string;
+  /** Owns the colour of its chest lamp, the lamp's shape, a face override, and whether anything moves: only `running` loops. Default `idle`. */
+  status?: Status;
+  /** What it is doing, in your own word ("thinking", "triage", a tool kind) or a pose written inline. Shape only, never colour; an unknown word takes the status's pose. */
+  pose?: string | CritterPose;
+  /** `sm` 24 px, `md` 32 px (an identity plate's place), `lg` 48 px, `xl` 96 px. Default `md`. */
+  size?: CritterSize;
+  /** `bust` (head and shoulders) or `full`. Default `bust` at sm and md, `full` at lg and xl. */
+  crop?: CritterCrop;
+  /** `agent` (default), `human` or `runner`: which body plans it is drawn from. */
+  kind?: CritterKind;
+  /** Seed from this instead of the name, so a renamed worker keeps its look. */
+  seed?: string;
+  /** Pin traits ({ plan: "pod", topper: "dish" }); the rest still come from the seed. */
+  traits?: Partial<CritterTraits>;
+  /** Your catalogue, poses and generator, from extendCritterKit. Default CRITTER_KIT. */
+  kit?: CritterKit;
+  /** The pose without its loops: a crowd, a thumbnail, print. */
+  still?: boolean;
+  /** `plate` stands it in an identity plate's frame (paper, 1px ink border, 2px corner). Default `none`. */
+  frame?: "none" | "plate";
+  /** Standalone: an image with these words ("planner-01, Running, thinking"). Omit beside a visible name: it is then decoration. */
+  label?: string;
+  class?: string;
+}
+```
 
 ## src/core/format.ts
 
@@ -2357,6 +2799,8 @@ export interface AgentCardProps {
   progress?: number;
   /** Up to ~3 small facts for the footer: tokens, cost, elapsed. */
   meta?: { label: string; value: string }[];
+  /** Drawn in place of the identity plate, in its 32 px box: `critter({ name, status, frame: "plate" })` shows the worker as its critter. */
+  figure?: VNode;
   class?: string;
 }
 ```

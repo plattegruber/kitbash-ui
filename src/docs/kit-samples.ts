@@ -3,15 +3,26 @@
  * Everything here is about one small story: work order WO-1099, "Retry webhooks with backoff", and its runs.
  */
 import {
+  CRITTER_KIT,
+  CRITTER_POSES,
+  STATUSES,
+  STATUS_META,
+  critter,
+  critterPose,
+  critterTraits,
   ICONS,
   type CalloutProps,
+  type CritterKind,
+  type CritterKit,
   type IconName,
   type KeyValueItem,
+  type VNode,
   type MenuItem,
   type RadioOption,
   type SegmentedOption,
   type Status,
 } from "@/core";
+import { PARTY_KIT, TEAM_KIT } from "./critter-kits";
 
 // ── Forms ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -349,6 +360,248 @@ export const MARKDOWN_STREAM = `Looking at the failure in **R-2293**.
 
 1. \`deliver()\` is called with \`attempt = 6\`
 2. the delay comes back as \`32000\`, which is over the`;
+
+// ── Critters ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface CrewMember {
+  name: string;
+  role: string;
+  kind?: CritterKind;
+  status: Status;
+  /** A pose word; none lets the status pick. */
+  pose?: string;
+}
+/** The crew of the docs: each worker beside its name and lamp, in its own pose. */
+export const CRITTER_CREW: CrewMember[] = [
+  { name: "planner-01", role: "Planner", status: "running", pose: "think" },
+  { name: "builder-07", role: "Builder", status: "running", pose: "build" },
+  { name: "tester-03", role: "Tester", status: "queued", pose: "test" },
+  { name: "reviewer-02", role: "Reviewer", status: "blocked", pose: "review" },
+  { name: "scribe", role: "Writer", status: "idle" },
+  { name: "human-ana", role: "Approver", kind: "human", status: "blocked", pose: "ask" },
+  { name: "cart-12", role: "Runner", kind: "runner", status: "done" },
+];
+
+/** Names for the contact sheet: whatever a factory calls its workers, seeded into 48 critters. */
+export const CRITTER_NAMES: string[] = [
+  "planner-01",
+  "planner-02",
+  "builder-07",
+  "builder-12",
+  "tester-03",
+  "reviewer-02",
+  "scribe",
+  "triage-bot",
+  "deployer",
+  "linter",
+  "fuzzer-9",
+  "doc-writer",
+  "migrator",
+  "indexer",
+  "watchdog",
+  "release-captain",
+  "gpt-runner-4",
+  "claude-impl",
+  "sonnet-review",
+  "haiku-scout",
+  "bisect",
+  "flaky-hunter",
+  "perf-probe",
+  "sec-audit",
+  "a11y-check",
+  "i18n",
+  "cache-warmer",
+  "queue-0",
+  "queue-1",
+  "shard-17",
+  "nightly",
+  "hotfix",
+  "canary",
+  "rollback",
+  "schema-diff",
+  "api-mock",
+  "ui-snap",
+  "bench",
+  "crawler-3",
+  "pager",
+  "scheduler",
+  "merger",
+  "dep-bot",
+  "orbit",
+  "pickle",
+  "nyx",
+  "otto",
+  "bramble",
+];
+
+/** The critter's own words: shared by the crew panel in both docs pages. */
+export const CRITTER_TEXT = {
+  crew: "Seeded from the name: the same name always draws the same critter. Status sets its lamp and whether it moves; pose is any word for what it is doing.",
+  kit: "Your own kit: a hat, a ticket, a mark and two poses, then a generator that dresses each team alike. Check it with lintCritterKit in a test.",
+  note: "Turn on reduced motion: every pose still reads.",
+};
+
+/** The critters that show the two custom kits: names, and the pose each takes. */
+export const CRITTER_PARTY: { name: string; pose?: string; status: Status }[] = [
+  { name: "party-01", status: "idle" },
+  { name: "party-02", status: "running", pose: "triage" },
+  { name: "party-03", status: "queued", pose: "on-call" },
+  { name: "party-04", status: "done", pose: "cheer" },
+];
+/** Two teams, an ops shift and a person: TEAM_KIT dresses each team alike. */
+export const CRITTER_TEAM: string[] = [
+  "tester-01",
+  "tester-02",
+  "tester-03",
+  "builder-01",
+  "builder-02",
+  "builder-03",
+  "ops-01",
+  "ops-02",
+  "human-kai",
+];
+export { PARTY_KIT, TEAM_KIT };
+
+/** Agent cards drawn with a critter for a `figure` (C-06 in React, C-04 in Svelte): a sim worker each, and its pose. */
+export const CRITTER_CARDS: { name: string; pose?: string; kind?: CritterKind }[] = [
+  { name: "planner-01", pose: "think" },
+  { name: "tester-03", pose: "test" },
+  { name: "human-ana", kind: "human" },
+];
+/** The figure one of those cards draws in place of its identity plate. */
+export const critterCardFigure = (card: (typeof CRITTER_CARDS)[number], status: Status): VNode =>
+  critter({ name: card.name, status, frame: "plate", pose: card.pose, kind: card.kind });
+
+/* The pose workbench (CN-10). */
+
+/** Where the workbench starts. */
+export const CRITTER_BENCH = { name: "planner-01", status: "running" as Status, pose: "think", kit: "built-in" };
+/** The name after this one on the contact sheet: the workbench's "another name" button. */
+export const nextCritterName = (name: string): string =>
+  CRITTER_NAMES[(CRITTER_NAMES.indexOf(name) + 1) % CRITTER_NAMES.length];
+/** The six statuses as cells. */
+export const CRITTER_STATUS_OPTIONS: SegmentedOption[] = STATUSES.map((s) => ({
+  value: s,
+  label: STATUS_META[s].label,
+}));
+export const CRITTER_KIND_OPTIONS: SegmentedOption[] = [
+  { value: "agent", label: "Agent" },
+  { value: "human", label: "Human" },
+  { value: "runner", label: "Runner" },
+];
+export const CRITTER_KIT_OPTIONS: SegmentedOption[] = [
+  { value: "built-in", label: "Built-in" },
+  { value: "yours", label: "Your kit" },
+];
+export const critterBenchKit = (value: string): CritterKit => (value === "yours" ? TEAM_KIT : CRITTER_KIT);
+
+const CHAT_TOOL_KINDS = [
+  "read",
+  "edit",
+  "delete",
+  "move",
+  "search",
+  "execute",
+  "fetch",
+  "agent",
+  "switch_mode",
+  "other",
+];
+
+/**
+ * The pose words the workbench offers, grouped: a kit's poses, the chat's tool kinds, and other words (with
+ * `current`). Each word is listed once (a tool kind that is a pose too, under the tool kinds), because a select
+ * shows the first option with the value it holds.
+ */
+export function critterPoseGroups(kit: CritterKit, current = ""): { label: string; words: string[] }[] {
+  const groups = [
+    { label: "Poses", words: Object.keys(kit.poses).filter((w) => !CHAT_TOOL_KINDS.includes(w)) },
+    { label: "Chat tool kinds", words: [...CHAT_TOOL_KINDS] },
+    {
+      label: "Other words",
+      words: ["Thinking", "deploy", "waiting", "celebrating", "label_issue", "triage", "standup"].filter(
+        (w) => !Object.hasOwn(kit.poses, w) && !CHAT_TOOL_KINDS.includes(w),
+      ),
+    },
+  ];
+  // a word picked under another kit stays in the list, so the select shows what is drawn
+  if (current && !groups.some((g) => g.words.includes(current))) groups[2].words.push(current);
+  return groups;
+}
+
+/** A pose's name for a caption: its label, else the word. */
+export const critterPoseLabel = (kit: CritterKit, word: string): string =>
+  critterPose(word, "running", { kit }).label || word;
+
+/** The built-in poses, for the strip under the workbench, plus a kit's own. */
+export const critterStrip = (kit: CritterKit): string[] => [
+  ...Object.keys(CRITTER_POSES),
+  ...Object.keys(kit.poses).filter((w) => !(w in CRITTER_POSES)),
+];
+
+export interface CritterBenchState {
+  name: string;
+  kind: CritterKind;
+  status: Status;
+  pose: string;
+  kit: string;
+  still: boolean;
+}
+
+/** What the workbench critter is: the facts of its pose and the traits its name draws, for KeyValues. */
+export function critterReadout(b: CritterBenchState): {
+  label: string;
+  known: boolean;
+  pose: KeyValueItem[];
+  traits: KeyValueItem[];
+  code: string;
+} {
+  const kit = critterBenchKit(b.kit);
+  const p = critterPose(b.pose, b.status, { kit, kind: b.kind, still: b.still });
+  const t = critterTraits(b.name, { kind: b.kind, kit });
+  const held = (id?: string) => (id === "tool" ? `tool (${t.tool})` : (id ?? ""));
+  const hands = [held(p.hold.L), held(p.hold.R)].filter(Boolean).join(" · ");
+  const moves = p.active
+    ? p.loops.map((l) => `${l.part} ${l.motion}`).join(" · ") || "Nothing loops in this pose"
+    : b.still
+      ? "Nothing: still"
+      : "Nothing: only running moves";
+  const props = [
+    `name="${b.name}"`,
+    b.kind !== "agent" && `kind="${b.kind}"`,
+    `status="${b.status}"`,
+    `pose="${b.pose}"`,
+    b.still && "still",
+    b.kit === "yours" && "kit={TEAM_KIT}",
+  ].filter(Boolean);
+  return {
+    label: `${b.name}, ${STATUS_META[b.status].label}, ${b.pose}`,
+    known: p.known,
+    pose: [
+      { label: "Drawn as", value: p.known ? p.name : `${p.name} (unknown word: the status picks)`, numeric: true },
+      { label: "Label", value: p.label },
+      { label: "Mark", value: p.mark ?? "none", numeric: true },
+      { label: "Face", value: `${p.eyes} eyes · ${p.mouth} mouth`, numeric: true },
+      { label: "Holds", value: hands || "nothing", numeric: true },
+      { label: "Moves", value: moves, numeric: true },
+    ],
+    traits: [
+      { label: "plan", value: t.plan },
+      { label: "body", value: t.body },
+      { label: "head", value: t.head },
+      { label: "eyes", value: t.eyes },
+      { label: "mouth", value: t.mouth },
+      { label: "topper", value: t.topper },
+      { label: "arms", value: t.arms },
+      { label: "legs", value: t.legs },
+      { label: "gear", value: t.gear },
+      { label: "livery", value: t.livery },
+      { label: "quirk", value: t.quirk },
+      { label: "tool", value: t.tool },
+    ].map((i) => ({ ...i, numeric: true })),
+    code: `<Critter ${props.join(" ")} />`,
+  };
+}
 
 // ── Layout ───────────────────────────────────────────────────────────────────────────────────────────────────────
 

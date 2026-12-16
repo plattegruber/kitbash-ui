@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "react-critter",
+  "type": "registry:item",
+  "title": "react-critter",
+  "description": "critter for React 19: a thin shell over the core.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-critter",
+    "@kitbash/react-view"
+  ],
+  "files": [
+    {
+      "path": "src/react/critter.tsx",
+      "type": "registry:file",
+      "target": "kitbash/react/critter.tsx",
+      "content": "import { critter, type CritterProps as CoreCritterProps } from \"../core/critter/critter\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type CritterProps = ReactProps<CoreCritterProps>;\nexport const Critter = ({ className, ...p }: CritterProps) => render(critter({ ...p, class: className }));\n"
+    }
+  ]
+}

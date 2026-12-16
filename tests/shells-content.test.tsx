@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Status } from "../src/core/status";
 import { Callout } from "../src/react/callout";
 import { CodeBlock } from "../src/react/code-block";
+import { Critter } from "../src/react/critter";
 import { Diff } from "../src/react/diff";
 import { Disclosure } from "../src/react/disclosure";
 import { Divider } from "../src/react/divider";
@@ -15,6 +16,7 @@ import { Icon } from "../src/react/icon";
 import { IdentityPlate } from "../src/react/identity-plate";
 import { KeyValues } from "../src/react/key-values";
 import SvelteCodeBlock from "../src/svelte/CodeBlock.svelte";
+import SvelteCritter from "../src/svelte/Critter.svelte";
 import SvelteDiff from "../src/svelte/Diff.svelte";
 import SvelteDivider from "../src/svelte/Divider.svelte";
 import SvelteIcon from "../src/svelte/Icon.svelte";
@@ -440,5 +442,60 @@ describe.each(["react", "svelte"] as const)("%s Icon, Divider and the one-line v
     expect(el.querySelector("dl.facts dd")?.textContent).toBe("1,204");
     const rows = [...el.querySelectorAll(".change [data-kind]")].map((r) => r.getAttribute("data-kind"));
     expect(rows).toEqual(["remove", "add"]);
+  });
+});
+
+describe.each(["react", "svelte"] as const)("%s Critter", (shell) => {
+  interface Props extends Record<string, unknown> {
+    name: string;
+    status?: Status;
+    pose?: string;
+  }
+  /** Mount a critter, and return a way to change its props as a parent would. */
+  const setup = (initial: Props) => {
+    if (shell === "react") {
+      const { el, rerender } = react(<Critter {...initial} className="crit" />);
+      let props = initial;
+      return {
+        el,
+        set: (next: Partial<Props>) => {
+          props = { ...props, ...next };
+          rerender(<Critter {...props} className="crit" />);
+        },
+      };
+    }
+    return svelte(SvelteCritter, { ...initial, class: "crit" });
+  };
+  const transform = (el: Element | null) => (el as SVGElement | HTMLElement | null)?.style.transform ?? "";
+  const animation = (el: Element | null) => (el as SVGElement | HTMLElement | null)?.style.animation ?? "";
+
+  it("renders the core drawing with the caller's class", () => {
+    const { el } = setup({ name: "impl-01", status: "running" });
+    const svg = el.querySelector("svg.crit[data-critter]");
+    expect(svg).not.toBeNull();
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    expect(svg?.getAttribute("data-status")).toBe("running");
+  });
+
+  it("keeps each joint across a pose change, so the pose glides", () => {
+    const { el, set } = setup({ name: "impl-01", status: "running", pose: "think" });
+    const arm = el.querySelector('[data-part="arm-r"] > g');
+    const before = transform(arm);
+    set({ pose: "build" });
+    const after = el.querySelector('[data-part="arm-r"] > g');
+    expect(after).toBe(arm);
+    expect(transform(after)).not.toBe(before);
+    expect(el.querySelector("svg")?.getAttribute("data-pose")).toBe("build");
+  });
+
+  it("keeps the body and stops its loop when the work is done", () => {
+    const { el, set } = setup({ name: "impl-01", status: "running", pose: "work" });
+    const body = el.querySelector('[data-part="body"]');
+    const loop = () => el.querySelector('[data-part="body"] > g > g');
+    expect(animation(loop())).toContain("infinite");
+    set({ status: "done" });
+    expect(el.querySelector('[data-part="body"]')).toBe(body);
+    expect(animation(loop())).toBe("");
+    expect([...el.querySelectorAll<SVGElement>("svg *")].filter((n) => n.style.animation)).toEqual([]);
   });
 });

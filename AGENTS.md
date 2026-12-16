@@ -35,9 +35,13 @@ src/core/               framework-free TypeScript: ALL drawing, geometry, logic,
     chat-plan.ts        chatPlan(): the plan as one row that opens to the list
     chat-composer.ts    CHAT_COMPOSER, composerState(), attachComposer(): the box and its one button (Send or Stop)
     chat-thread.ts      chatThread() draws the transcript; attachChat() makes all of it answer
-    chat.ts             the frame of a whole chat: chatSummary(), header, attention row, jump buttons, announcements,
+    chat-summary.ts     chatSummary(): what a whole chat says about itself (status, plan, usage, questions), pure
+    chat.ts             the frame of a whole chat: header, attention row, jump buttons, announcements,
                         followChat(), and chatFrames() (a store's state once per animation frame)
+    chat-activity.ts    chatActivity(): what the agent is doing right now (asking, a tool kind, thinking), for a critter
   charts/               one pure function per chart: (props, env) => { svg, tip, table }
+  critter/              critter(): a worker drawn from its name; pose is an open word for its shape, status owns colour
+                        and motion; CRITTER_KIT, extendCritterKit(), lintCritterKit()
   iso/                  projection maths, scene, parts (isoBox, isoStation …), rover, crane, buildings, factoryFloor
 src/react/              React 19 shell, one file per component: renders core output, wires events and children
 src/svelte/             Svelte 5 shell: the same component names and props
@@ -183,6 +187,17 @@ stand in for a member of the form.
   floor, so put machines on them freely.
 - Labels (`isoLabel`) are always flat and face the reader. Never put essential text on a skewed face.
 - For a standard line, use `FactoryFloor` with data rather than placing parts by hand.
+
+## Critters
+
+- A pose owns shape (joints, eyes, mouth, what the hands hold, the corner mark). Status owns the lamp's colour and
+  glyph and whether anything loops. Never colour a critter from a pose word; map severity onto `status` as anywhere
+  else, and put your own words for what a worker is doing in `pose`.
+- Parts are pure. They paint only with `ctx.paint` and `ctx.outline()` / `ctx.stroke()`, size lines with
+  `ctx.line`, `ctx.feature` and `ctx.radius`, move only through `ctx.loop`, and draw no text, ids or `url()`.
+- A custom loop's keyframes start and end at no change and live in the app's CSS.
+- Define a kit once at module level, and run `lintCritterKit` on any kit you write, in a test.
+- Beside a visible name a critter is decoration. Standalone, give it a `label`.
 
 ## Adding or changing a component
 

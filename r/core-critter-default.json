@@ -1,0 +1,23 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "core-critter-default",
+  "type": "registry:item",
+  "title": "core-critter-default",
+  "description": "Framework-free drawing and logic for critter-default.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-critter-kit",
+    "@kitbash/core-critter-parts",
+    "@kitbash/core-critter-plans",
+    "@kitbash/core-critter-poses",
+    "@kitbash/core-critter-things"
+  ],
+  "files": [
+    {
+      "path": "src/core/critter/critter-default.ts",
+      "type": "registry:file",
+      "target": "kitbash/core/critter/critter-default.ts",
+      "content": "// The kit you get by default: the built-in plans, parts, props, marks and poses, assembled. Never imports genome\n// code, so critter-genome can take it as its default without a cycle.\nimport type { CritterKit } from \"./critter-kit\";\nimport { CRITTER_PARTS } from \"./critter-parts\";\nimport { CRITTER_PLANS } from \"./critter-plans\";\nimport { CRITTER_POSE_ALIASES, CRITTER_POSES, critterStatusFace, STATUS_POSE } from \"./critter-poses\";\nimport { CRITTER_MARKS, CRITTER_PROPS } from \"./critter-things\";\n\n/** The kit you get by default. */\nexport const CRITTER_KIT: CritterKit = {\n  plans: CRITTER_PLANS,\n  parts: CRITTER_PARTS,\n  props: CRITTER_PROPS,\n  marks: CRITTER_MARKS,\n  poses: CRITTER_POSES,\n  aliases: CRITTER_POSE_ALIASES,\n  statusPoses: STATUS_POSE,\n  statusFace: critterStatusFace,\n};\n"
+    }
+  ]
+}

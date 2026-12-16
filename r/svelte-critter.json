@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "svelte-critter",
+  "type": "registry:item",
+  "title": "svelte-critter",
+  "description": "critter for Svelte 5: a thin shell over the core.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-critter",
+    "@kitbash/svelte-view"
+  ],
+  "files": [
+    {
+      "path": "src/svelte/Critter.svelte",
+      "type": "registry:file",
+      "target": "kitbash/svelte/Critter.svelte",
+      "content": "<script lang=\"ts\">\n  import { critter, type CritterProps } from \"../core/critter/critter\";\n  import View from \"./View.svelte\";\n\n  let props: CritterProps = $props();\n</script>\n\n<View node={critter(props)} />\n"
+    }
+  ]
+}

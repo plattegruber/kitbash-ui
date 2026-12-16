@@ -258,7 +258,7 @@
         "@kitbash/core",
         "@kitbash/core-button",
         "@kitbash/core-chat-model",
-        "@kitbash/core-chat-plan",
+        "@kitbash/core-chat-summary",
         "@kitbash/core-chat-thread",
         "@kitbash/core-commands",
         "@kitbash/core-follow",
@@ -274,6 +274,26 @@
           "path": "src/core/chat/chat.ts",
           "type": "registry:file",
           "target": "kitbash/core/chat/chat.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-chat-activity",
+      "type": "registry:item",
+      "title": "core-chat-activity",
+      "description": "Framework-free drawing and logic for chat-activity.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-summary",
+        "@kitbash/core-marks"
+      ],
+      "files": [
+        {
+          "path": "src/core/chat/chat-activity.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/chat/chat-activity.ts"
         }
       ]
     },
@@ -403,6 +423,26 @@
           "path": "src/core/chat/chat-store.ts",
           "type": "registry:file",
           "target": "kitbash/core/chat/chat-store.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-chat-summary",
+      "type": "registry:item",
+      "title": "core-chat-summary",
+      "description": "Framework-free drawing and logic for chat-summary.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-plan",
+        "@kitbash/core-marks"
+      ],
+      "files": [
+        {
+          "path": "src/core/chat/chat-summary.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/chat/chat-summary.ts"
         }
       ]
     },
@@ -570,6 +610,251 @@
           "path": "src/core/iso/crane.ts",
           "type": "registry:file",
           "target": "kitbash/core/iso/crane.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter",
+      "type": "registry:item",
+      "title": "core-critter",
+      "description": "Framework-free drawing and logic for critter.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter-default",
+        "@kitbash/core-critter-genome",
+        "@kitbash/core-critter-kit",
+        "@kitbash/core-critter-poses",
+        "@kitbash/core-status-lamp"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-default",
+      "type": "registry:item",
+      "title": "core-critter-default",
+      "description": "Framework-free drawing and logic for critter-default.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-critter-kit",
+        "@kitbash/core-critter-parts",
+        "@kitbash/core-critter-plans",
+        "@kitbash/core-critter-poses",
+        "@kitbash/core-critter-things"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-default.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-default.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-genome",
+      "type": "registry:item",
+      "title": "core-critter-genome",
+      "description": "Framework-free drawing and logic for critter-genome.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-critter-default",
+        "@kitbash/core-critter-kit"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-genome.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-genome.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-kit",
+      "type": "registry:item",
+      "title": "core-critter-kit",
+      "description": "Framework-free drawing and logic for critter-kit.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-kit.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-kit.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-lint",
+      "type": "registry:item",
+      "title": "core-critter-lint",
+      "description": "Framework-free drawing and logic for critter-lint.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter",
+        "@kitbash/core-critter-genome",
+        "@kitbash/core-critter-kit",
+        "@kitbash/core-critter-poses"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-lint.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-lint.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-parts",
+      "type": "registry:item",
+      "title": "core-critter-parts",
+      "description": "Framework-free drawing and logic for critter-parts.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-critter-kit",
+        "@kitbash/core-critter-parts-body",
+        "@kitbash/core-critter-parts-extra",
+        "@kitbash/core-critter-parts-face",
+        "@kitbash/core-critter-parts-limbs"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-parts.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-parts.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-parts-body",
+      "type": "registry:item",
+      "title": "core-critter-parts-body",
+      "description": "Framework-free drawing and logic for critter-parts-body.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter-kit"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-parts-body.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-parts-body.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-parts-extra",
+      "type": "registry:item",
+      "title": "core-critter-parts-extra",
+      "description": "Framework-free drawing and logic for critter-parts-extra.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter-kit"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-parts-extra.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-parts-extra.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-parts-face",
+      "type": "registry:item",
+      "title": "core-critter-parts-face",
+      "description": "Framework-free drawing and logic for critter-parts-face.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter-kit"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-parts-face.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-parts-face.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-parts-limbs",
+      "type": "registry:item",
+      "title": "core-critter-parts-limbs",
+      "description": "Framework-free drawing and logic for critter-parts-limbs.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter-kit"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-parts-limbs.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-parts-limbs.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-plans",
+      "type": "registry:item",
+      "title": "core-critter-plans",
+      "description": "Framework-free drawing and logic for critter-plans.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-critter-kit"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-plans.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-plans.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-poses",
+      "type": "registry:item",
+      "title": "core-critter-poses",
+      "description": "Framework-free drawing and logic for critter-poses.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter-kit"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-poses.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-poses.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-critter-things",
+      "type": "registry:item",
+      "title": "core-critter-things",
+      "description": "Framework-free drawing and logic for critter-things.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter-kit"
+      ],
+      "files": [
+        {
+          "path": "src/core/critter/critter-things.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/critter/critter-things.ts"
         }
       ]
     },
@@ -1741,12 +2026,14 @@
         "@kitbash/core-callout",
         "@kitbash/core-chart",
         "@kitbash/core-chat",
+        "@kitbash/core-chat-activity",
         "@kitbash/core-chat-composer",
         "@kitbash/core-chat-message",
         "@kitbash/core-chat-model",
         "@kitbash/core-chat-plan",
         "@kitbash/core-chat-question",
         "@kitbash/core-chat-store",
+        "@kitbash/core-chat-summary",
         "@kitbash/core-chat-thread",
         "@kitbash/core-chat-tool",
         "@kitbash/core-choice",
@@ -1755,6 +2042,19 @@
         "@kitbash/core-commands",
         "@kitbash/core-copy-button",
         "@kitbash/core-crane",
+        "@kitbash/core-critter",
+        "@kitbash/core-critter-default",
+        "@kitbash/core-critter-genome",
+        "@kitbash/core-critter-kit",
+        "@kitbash/core-critter-lint",
+        "@kitbash/core-critter-parts",
+        "@kitbash/core-critter-parts-body",
+        "@kitbash/core-critter-parts-extra",
+        "@kitbash/core-critter-parts-face",
+        "@kitbash/core-critter-parts-limbs",
+        "@kitbash/core-critter-plans",
+        "@kitbash/core-critter-poses",
+        "@kitbash/core-critter-things",
         "@kitbash/core-cursor",
         "@kitbash/core-cycle-strip",
         "@kitbash/core-data-table",
@@ -1837,6 +2137,7 @@
         "@kitbash/react-code-block",
         "@kitbash/react-collapsible",
         "@kitbash/react-copy-button",
+        "@kitbash/react-critter",
         "@kitbash/react-cycle-strip",
         "@kitbash/react-data-table",
         "@kitbash/react-dialog",
@@ -2247,6 +2548,24 @@
           "path": "src/react/copy-button.tsx",
           "type": "registry:file",
           "target": "kitbash/react/copy-button.tsx"
+        }
+      ]
+    },
+    {
+      "name": "react-critter",
+      "type": "registry:item",
+      "title": "react-critter",
+      "description": "critter for React 19: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-critter",
+        "@kitbash/react-view"
+      ],
+      "files": [
+        {
+          "path": "src/react/critter.tsx",
+          "type": "registry:file",
+          "target": "kitbash/react/critter.tsx"
         }
       ]
     },
@@ -3274,12 +3593,14 @@
         "@kitbash/core-callout",
         "@kitbash/core-chart",
         "@kitbash/core-chat",
+        "@kitbash/core-chat-activity",
         "@kitbash/core-chat-composer",
         "@kitbash/core-chat-message",
         "@kitbash/core-chat-model",
         "@kitbash/core-chat-plan",
         "@kitbash/core-chat-question",
         "@kitbash/core-chat-store",
+        "@kitbash/core-chat-summary",
         "@kitbash/core-chat-thread",
         "@kitbash/core-chat-tool",
         "@kitbash/core-choice",
@@ -3288,6 +3609,19 @@
         "@kitbash/core-commands",
         "@kitbash/core-copy-button",
         "@kitbash/core-crane",
+        "@kitbash/core-critter",
+        "@kitbash/core-critter-default",
+        "@kitbash/core-critter-genome",
+        "@kitbash/core-critter-kit",
+        "@kitbash/core-critter-lint",
+        "@kitbash/core-critter-parts",
+        "@kitbash/core-critter-parts-body",
+        "@kitbash/core-critter-parts-extra",
+        "@kitbash/core-critter-parts-face",
+        "@kitbash/core-critter-parts-limbs",
+        "@kitbash/core-critter-plans",
+        "@kitbash/core-critter-poses",
+        "@kitbash/core-critter-things",
         "@kitbash/core-cursor",
         "@kitbash/core-cycle-strip",
         "@kitbash/core-data-table",
@@ -3371,6 +3705,7 @@
         "@kitbash/svelte-code-block",
         "@kitbash/svelte-collapsible",
         "@kitbash/svelte-copy-button",
+        "@kitbash/svelte-critter",
         "@kitbash/svelte-cycle-strip",
         "@kitbash/svelte-data-table",
         "@kitbash/svelte-dialog",
@@ -3797,6 +4132,24 @@
           "path": "src/svelte/CopyButton.svelte",
           "type": "registry:file",
           "target": "kitbash/svelte/CopyButton.svelte"
+        }
+      ]
+    },
+    {
+      "name": "svelte-critter",
+      "type": "registry:item",
+      "title": "svelte-critter",
+      "description": "critter for Svelte 5: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-critter",
+        "@kitbash/svelte-view"
+      ],
+      "files": [
+        {
+          "path": "src/svelte/Critter.svelte",
+          "type": "registry:file",
+          "target": "kitbash/svelte/Critter.svelte"
         }
       ]
     },

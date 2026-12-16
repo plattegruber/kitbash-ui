@@ -53,6 +53,15 @@ Every chart handles empty, single-point and non-finite data.
 
 ![Throughput trend against a target, a first-pass yield gauge, a flow ribbon of where work falls out, and a cycle-time strip with p50 and p95, in the light theme](./docs/assets/charts.png)
 
+### Critters
+
+Each worker drawn as a small character seeded from its name: bots, pods, beasts, people and carts, from 24 to 96 px,
+with no model involved. `status` sets its lamp and whether it moves. `pose` is any word for what it is doing
+(`think`, a chat tool kind, your own), drawn as posture, props and a corner mark that reads even when still. Swap
+parts, add poses or write your own generator with `extendCritterKit`.
+
+![Critters seeded from 64 names: bots, pods, beasts, sprouts, crawlers, people and carts, each in the pose of its status](./docs/assets/critters.png)
+
 ### 2D control components
 
 Buttons, status lamps, pipelines, agent cards, work-order lists, attention queues, log streams, meters and stamps,
@@ -237,6 +246,8 @@ Contracts, edge cases and integration patterns live outside this file:
   crates (`placeItems`), more isometric parts (`isoRover`, `isoCrane`, `isoArm`, `isoRack`, `isoZone`, buildings) and
   how to kitbash a floor that holds together, forms and
   layout, decisions and slash commands, toasts versus callouts, and the security rules of streaming `Markdown`.
+- **[Critters: where they stand](./docs/critters.md)**: why critters are built the way they are, known
+  weaknesses, open questions and the next phases.
 - **[Using Kitbash from a local checkout or git submodule](./docs/checkout.md)**: Vite, Electron and Tauri aliases,
   React or Svelte dedupe, `tsconfig.json` paths, and the theme helper.
 - **[Running in Tauri](./docs/tauri.md)**: an ACP connection in the webview or owned by Rust, capabilities, the
