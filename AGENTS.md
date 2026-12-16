@@ -51,7 +51,7 @@ If you are about to compute a coordinate, pick a colour or branch on a status in
 `src/svelte`, stop: it belongs in `src/core`.
 
 Stack: TypeScript (strict) · Tailwind CSS v4 · React 19 with React Aria Components (tabs and tooltip only) ·
-Svelte 5 (runes). Charts and scenes are hand-written SVG: do not add a chart or 3D library.
+Svelte 5 (runes). Charts and scenes are custom SVG drawn by the core: do not add a chart or 3D library.
 
 ## Rules
 
