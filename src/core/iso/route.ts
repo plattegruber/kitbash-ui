@@ -1,0 +1,138 @@
+/**
+ * The motion shared by everything that drives or walks a route (`isoRover`, a roaming `isoAgent`): the path on
+ * screen, where the mover is at any moment of its cycle, and the CSS that moves it. Pure CSS: an element rides
+ * `offset-path`, and each copy the scene asks for is shown only during its stretches of the cycle.
+ */
+import { STATUS_META, type Status } from "../status";
+import { h, type VNode, type StyleMap } from "../vnode";
+import { add, project, type Vec3 } from "./projection";
+import type { IsoCtx, IsoSpan } from "./scene";
+
+export interface IsoRouteProps {
+  /** Waypoints in world units (the mover's centre, on the ground or at a height). It travels them in order. One waypoint = parked there. */
+  route: [Vec3, ...Vec3[]];
+  /**
+   * circuit = after the last waypoint, back to the first. shuttle = to the end and back the same way. once = to the
+   * end, then start again at the first (a belt's crates).
+   */
+  loop?: "circuit" | "shuttle" | "once";
+  /** It moves only while running. Blocked and failed movers stop where `progress` puts them. */
+  status?: Status;
+  /** Seconds for one trip along the route (a shuttle takes this long each way). */
+  period?: number;
+  /** Seconds into the trip to start at, so several movers on one route are spread out. */
+  delay?: number;
+  /** 0–1 position along the route while it is not moving. */
+  progress?: number;
+}
+
+export interface IsoRouteMotion {
+  /** Whether it is moving. */
+  active: boolean;
+  /** Where its centre is at fraction `f` (0–1) of the cycle, and which way it is heading there. */
+  point: (f: number) => { p: Vec3; heading: "x" | "y" };
+  /** Where it stands while still: a fraction of the cycle. */
+  still: number;
+  /**
+   * The element that carries one drawing of the mover along the route. Draw the mover around the origin
+   * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always.
+   */
+  carrier: (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string) => VNode;
+}
+
+const EPS = 1e-6;
+const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
+const within = (spans: IsoSpan[], f: number) => spans.some(([a, b]) => f >= a - EPS && f <= b + EPS);
+
+/** Follow a route. `name` is used in errors: the part that asked. */
+export function routeMotion(
+  { route, loop = "circuit", status = "running", period = 8, delay = 0, progress = 0 }: IsoRouteProps,
+  name: string,
+): IsoRouteMotion {
+  if (!route?.length) throw new Error(`${name}: \`route\` needs at least one waypoint`);
+  if (!route.every((p) => p.length === 3 && p.every(Number.isFinite)))
+    throw new Error(`${name}: every waypoint in \`route\` must be three finite numbers [x, y, z]`);
+  if (!(period > 0)) throw new Error(`${name}: \`period\` must be more than 0 seconds`);
+  const active = STATUS_META[status].active && route.length > 1;
+  // The whole cycle as one closed path: a shuttle goes out and back.
+  const cycle =
+    route.length === 1
+      ? [route[0], route[0]] // parked: a path of no length
+      : loop === "circuit"
+        ? [...route, route[0]]
+        : loop === "once"
+          ? route
+          : [...route, ...route.slice(0, -1).reverse()];
+  const total = (loop === "shuttle" ? 2 : 1) * period;
+  const still = Math.min(1, Math.max(0, progress)) * (loop === "shuttle" ? 0.5 : 1);
+  // Distance along the path is measured on screen (that is what offset-distance uses).
+  const lengths = cycle
+    .slice(1)
+    .map((p, i) => Math.hypot(...project([p[0] - cycle[i][0], p[1] - cycle[i][1], p[2] - cycle[i][2]], 1)));
+  const sum = lengths.reduce((a, b) => a + b, 0);
+  const stops = lengths.reduce<number[]>((acc, l) => [...acc, acc[acc.length - 1] + (sum ? l / sum : 0)], [0]);
+  const headingOf = (a: Vec3, b: Vec3, fallback: "x" | "y"): "x" | "y" => {
+    const dx = Math.abs(b[0] - a[0]),
+      dy = Math.abs(b[1] - a[1]);
+    return dx < EPS && dy < EPS ? fallback : dx >= dy ? "x" : "y";
+  };
+  // the heading of a leg with no length on the ground (a lift straight up, a parked mover): the leg before it
+  const headings: ("x" | "y")[] = [];
+  for (let i = 0; i < cycle.length - 1; i++)
+    headings.push(
+      headingOf(cycle[i], cycle[i + 1], i ? headings[i - 1] : headingOf(route[0], route[1] ?? route[0], "x")),
+    );
+  const point = (f: number) => {
+    if (!sum) return { p: cycle[0], heading: headings[0] };
+    let i = stops.findIndex((s, k) => k > 0 && f <= s + 1e-12) - 1;
+    if (i < 0) i = cycle.length - 2;
+    const t = Math.min(1, Math.max(0, (f - stops[i]) / (stops[i + 1] - stops[i] || 1)));
+    const a = cycle[i],
+      b = cycle[i + 1];
+    return {
+      p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t] as Vec3,
+      heading: headings[i],
+    };
+  };
+  const carrier = (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string) => {
+    const pts = cycle.map((p) =>
+      project(add(ctx.offset, p), ctx.unit)
+        .map((n) => n.toFixed(2))
+        .join(" "),
+    );
+    const path = `path("M${pts.join("L")}")`;
+    const frames = show && visibilityFrames(show);
+    const anim = frames && `iso-vis-${hash(frames)}`;
+    const style: StyleMap = {
+      "offset-path": path,
+      "offset-rotate": "0deg",
+      "offset-distance": pct(still),
+      visibility: !show || within(show, still) ? "visible" : "hidden",
+    };
+    if (active) {
+      style.animation = `iso-route ${total}s linear infinite${anim ? `, ${anim} ${total}s step-end infinite` : ""}`;
+      style["animation-delay"] = `${(-delay).toFixed(3)}s`;
+    }
+    return h(
+      "g",
+      { key, style },
+      anim && active && h("style", { key: "vis" }, `@keyframes ${anim}{${frames}}`),
+      children,
+    );
+  };
+  return { active, point, still, carrier };
+}
+
+/** The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle). */
+export function visibilityFrames(show: IsoSpan[]): string {
+  const edges = show.map(
+    ([a, b]) => `${a > EPS ? `${pct(a)}{visibility:visible}` : ""}${b < 1 - EPS ? `${pct(b)}{visibility:hidden}` : ""}`,
+  );
+  return `0%,100%{visibility:${within(show, 0) ? "visible" : "hidden"}}${edges.join("")}`;
+}
+
+function hash(text: string) {
+  let n = 5381;
+  for (let i = 0; i < text.length; i++) n = (Math.imul(n, 33) ^ text.charCodeAt(i)) >>> 0;
+  return n.toString(36);
+}

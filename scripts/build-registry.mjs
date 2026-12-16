@@ -24,10 +24,10 @@ const clean = (doc) =>
 function parse(path) {
   const src = readFileSync(path, "utf8");
   // every exported function/const with the doc comment directly above it
-  const exports = [...src.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?export (?:function|const) (\w+)/g)].map((m) => ({
-    name: m[2],
-    doc: m[1] ? clean(m[1].trim()) : "",
-  }));
+  // an overloaded function is listed once, with the doc comment of its first signature
+  const exports = [...src.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?export (?:function|const) (\w+)/g)]
+    .map((m) => ({ name: m[2], doc: m[1] ? clean(m[1].trim()) : "" }))
+    .filter((e, i, all) => all.findIndex((o) => o.name === e.name) === i);
   const types = [...src.matchAll(/export (?:interface|type) (\w+)[^\n]*(?:\{\n[\s\S]*?\n\}|;)/g)].map((m) => m[0]);
   return { path, exports, types };
 }

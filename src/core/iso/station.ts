@@ -1,0 +1,352 @@
+/**
+ * Stations: the places where work is done. Each variant is a different kind of step, and each shows its state three
+ * ways at once (colour wash, beacon and motion); only a running station moves.
+ */
+import { STATUS_META, TONE_VAR, type Status } from "../status";
+import { h, type VNode } from "../vnode";
+import { armDrawing } from "./arm";
+import { drawBeacon, drawBox } from "./parts";
+import type { Vec3 } from "./projection";
+import type { IsoCtx, IsoPart } from "./scene";
+
+const INK = "var(--color-ink)";
+const part = (at: Vec3, footprint: [number, number], render: IsoPart["render"], extra?: Partial<IsoPart>): IsoPart => ({
+  at,
+  footprint,
+  layer: 0,
+  render,
+  ...extra,
+});
+
+export interface IsoStationProps {
+  at?: Vec3;
+  /** [width, depth, height]. Default [2, 2, 1.3]. */
+  size?: Vec3;
+  /**
+   * machine = general processing (plan, build).
+   * press = a forming step with a moving head (compile, package, deploy).
+   * scanner = an inspection arch over a belt: a light sweeps what passes (test, review, verify).
+   * arm = a robot arm that moves work across its pad (an agent doing the step by hand: implement, fix).
+   * dock = a low pad where work enters or leaves (intake, release).
+   */
+  variant?: "machine" | "press" | "scanner" | "arm" | "dock";
+  status?: Status;
+  /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
+  load?: number;
+  /** Short reference painted on the left face, e.g. "B-02". */
+  code?: string;
+  /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
+  reverse?: boolean;
+  depth?: number;
+  key?: string;
+}
+
+/**
+ * A place where work is done. State is encoded three ways at once (colour wash, beacon and motion),
+ * and only a running station moves.
+ */
+export function isoStation({
+  at = [0, 0, 0],
+  size = [2, 2, 1.3],
+  variant = "machine",
+  status = "idle",
+  load,
+  code,
+  reverse,
+  depth,
+  key,
+}: IsoStationProps = {}): IsoPart {
+  return part(
+    at,
+    [size[0], size[1]],
+    (ctx) => {
+      const { unit } = ctx;
+      const [x, y, z] = at;
+      const [w, d, hgt] = size;
+      const meta = STATUS_META[status];
+      const tone = meta.tone;
+      const wash = status === "idle" ? "paper" : "tint";
+      const color = TONE_VAR[tone];
+      const codeDecal = code ? h("text", { x: 8, y: 16, class: "num fill-ink text-[11px] font-medium" }, code) : null;
+
+      if (variant === "dock") {
+        const cx = (w * unit) / 2,
+          cy = (d * unit) / 2;
+        return h(
+          "g",
+          null,
+          drawBox(ctx, {
+            at,
+            size: [w, d, 0.22],
+            tone,
+            top: status === "idle" ? "dots" : "tint",
+            right: "solid",
+            left: "hatch",
+            decals: {
+              top: h(
+                "g",
+                { fill: "none", stroke: status === "idle" ? "var(--color-ink-3)" : color, "stroke-width": 2 },
+                [-10, 0, 10].map((o) =>
+                  h("path", { d: reverse ? `M${cx + o + 5} ${cy - 9}l-8 9 8 9` : `M${cx + o - 5} ${cy - 9}l8 9-8 9` }),
+                ),
+              ),
+            },
+          }),
+          drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + 0.22], status }),
+        );
+      }
+
+      if (variant === "scanner") return drawScanner(ctx, { at, size, status, code });
+
+      if (variant === "arm") {
+        const arm = armDrawing({
+          at: [x + w / 2 - 0.35, y + d / 2 - 0.35, z + 0.22],
+          pick: [reverse ? x + w - 0.38 : x + 0.38, y + d / 2, z + 0.22],
+          place: [reverse ? x + 0.38 : x + w - 0.38, y + d / 2, z + 0.22],
+          status,
+          carrying: status === "running" ? "signal" : undefined,
+          period: 3.2,
+        });
+        return h(
+          "g",
+          null,
+          drawBox(ctx, {
+            at,
+            size: [w, d, 0.22],
+            tone,
+            top: "dots",
+            left: wash,
+            right: "hatch",
+            decals: { left: codeDecal && h("g", { transform: "translate(0 -6)" }, codeDecal) },
+          }),
+          arm.drawPedestal(ctx),
+          arm.drawSwing(ctx),
+        );
+      }
+
+      if (variant === "press") {
+        const baseH = hgt * 0.3,
+          headH = hgt * 0.26;
+        const post = (px: number) =>
+          drawBox(ctx, { at: [px, y + d / 2 - 0.1, z + baseH], size: [0.2, 0.2, hgt - baseH], right: "dense" });
+        return h(
+          "g",
+          null,
+          drawBox(ctx, {
+            at,
+            size: [w, d, baseH],
+            tone,
+            left: wash,
+            right: "hatch",
+            top: "dots",
+            decals: { left: codeDecal },
+          }),
+          post(x + 0.1),
+          h(
+            "g",
+            {
+              style: meta.active
+                ? {
+                    animation: "iso-press 1.4s cubic-bezier(.7,0,.3,1) infinite",
+                    "--iso-stroke": `${(hgt * 0.3 * unit).toFixed(1)}px`,
+                  }
+                : undefined,
+            },
+            drawBox(ctx, {
+              at: [x + 0.4, y + 0.35, z + hgt - headH - 0.1],
+              size: [w - 0.8, d - 0.7, headH],
+              tone,
+              top: status === "idle" ? "paper" : "solid",
+              left: wash,
+              right: "dense",
+            }),
+          ),
+          post(x + w - 0.3),
+          drawBox(ctx, { at: [x, y + d / 2 - 0.18, z + hgt], size: [w, 0.36, 0.16], right: "solid" }),
+          drawBeacon(ctx, { at: [x + w - 0.2, y + d / 2, z + hgt + 0.16], status }),
+        );
+      }
+
+      const baseH = hgt * 0.62,
+        capH = hgt - baseH,
+        inset = 0.3;
+      const faceD = d * unit;
+      const v = Math.min(1, Math.max(0, load ?? 0));
+      return h(
+        "g",
+        null,
+        drawBox(ctx, {
+          at,
+          size: [w, d, baseH],
+          tone,
+          left: wash,
+          right: "hatch",
+          decals: {
+            left: [
+              codeDecal,
+              h(
+                "g",
+                { stroke: INK, "stroke-width": 1.25 },
+                [0, 1, 2].map((i) =>
+                  h("line", {
+                    x1: w * unit - 26,
+                    x2: w * unit - 8,
+                    y1: baseH * unit - 8 - i * 5,
+                    y2: baseH * unit - 8 - i * 5,
+                  }),
+                ),
+              ),
+            ],
+            right:
+              load !== undefined &&
+              h(
+                "g",
+                null,
+                h("rect", {
+                  x: 7,
+                  y: 7,
+                  width: faceD - 14,
+                  height: 7,
+                  fill: "var(--color-surface)",
+                  stroke: INK,
+                  "stroke-width": 1,
+                }),
+                h("rect", {
+                  x: 7,
+                  y: 7,
+                  width: (faceD - 14) * v,
+                  height: 7,
+                  fill: v >= 0.9 ? "var(--color-signal)" : INK,
+                  style: { transition: "width 500ms var(--ease-snap)" },
+                }),
+              ),
+          },
+        }),
+        drawBox(ctx, {
+          at: [x + inset, y + inset, z + baseH],
+          size: [w - inset * 2, d - inset * 2, capH],
+          tone,
+          top: status === "running" ? "hatch" : status === "failed" ? "cross" : status === "idle" ? "paper" : "tint",
+          left: "paper",
+          right: "dense",
+        }),
+        drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + baseH], status }),
+      );
+    },
+    {
+      // with the beacon on top
+      height:
+        variant === "dock"
+          ? 0.22 + 0.6
+          : variant === "press"
+            ? size[2] + 0.16 + 0.6
+            : Math.max(size[2], size[2] * 0.62 + 0.6),
+      depth,
+      key,
+    },
+  );
+}
+
+/** The inspection arch: a belt strip across the pad, an arch over it, and a light bar that sweeps while it runs. */
+function drawScanner(
+  ctx: IsoCtx,
+  { at, size, status, code }: { at: Vec3; size: Vec3; status: Status; code?: string },
+): VNode {
+  const { unit } = ctx;
+  const [x, y, z] = at;
+  const [w, d, hgt] = size;
+  const meta = STATUS_META[status];
+  const tone = meta.tone;
+  const color = TONE_VAR[tone];
+  const PAD = 0.22,
+    BELT = 0.7,
+    POST = 0.22,
+    TOP = 0.26;
+  const ax = x + w / 2 - 0.28; // the arch stands across the middle of the pad
+  const beltY = y + (d - BELT) / 2;
+  const inner = hgt - TOP; // height under the arch
+  const span = d - 0.3; // the arch spans the pad, leaving a margin
+  const y0 = y + 0.15;
+  // the bar sweeps from just under the arch to just above the belt
+  const barTop = z + inner - 0.1,
+    barBottom = z + PAD + 0.12;
+  const sweep = (barTop - barBottom) * unit;
+  const bar = (at: number) =>
+    drawBox(ctx, {
+      at: [ax + 0.12, y0 + POST, at],
+      size: [0.32, span - POST * 2, 0.05],
+      tone,
+      top: status === "idle" ? "paper" : "solid",
+      left: status === "idle" ? "paper" : "solid",
+      right: "dense",
+    });
+  const resting = status === "done" ? barTop : status === "failed" || status === "blocked" ? barBottom : barTop;
+  const post = (py: number) =>
+    drawBox(ctx, { at: [ax, py, z + PAD], size: [0.56, POST, inner - PAD], tone, left: "paper", right: "dense" });
+  const codeDecal = code ? h("text", { x: 8, y: 14, class: "num fill-ink text-[11px] font-medium" }, code) : null;
+  return h(
+    "g",
+    null,
+    drawBox(ctx, {
+      at,
+      size: [w, d, PAD],
+      tone,
+      top: status === "idle" ? "dots" : "tint",
+      left: "hatch",
+      right: "solid",
+    }),
+    // the belt strip through the arch
+    drawBox(ctx, {
+      at: [x, beltY, z + PAD],
+      size: [w, BELT, 0.06],
+      top: "paper",
+      left: "dots",
+      right: "hatch",
+      decals: {
+        top: h(
+          "g",
+          { stroke: "var(--color-ink-3)", "stroke-width": 1 },
+          Array.from({ length: Math.floor(w / 0.25) }, (_, i) =>
+            h("line", { x1: (i + 0.5) * 0.25 * unit, x2: (i + 0.5) * 0.25 * unit, y1: 3, y2: BELT * unit - 3 }),
+          ),
+        ),
+      },
+    }),
+    post(y0),
+    meta.active
+      ? h(
+          "g",
+          {
+            key: "sweep",
+            style: { "--iso-stroke": `${sweep.toFixed(1)}px`, animation: "iso-press 1.8s ease-in-out infinite" },
+          },
+          bar(barTop),
+        )
+      : h("g", { key: "bar" }, bar(resting)),
+    drawBox(ctx, {
+      at: [ax, y0, z + inner],
+      size: [0.56, span, TOP],
+      tone,
+      top: "paper",
+      left: status === "idle" ? "paper" : "tint",
+      right: "dense",
+      decals: {
+        left: codeDecal,
+        // the verdict lamps along the arch's long face, lit in the status tone
+        right: Array.from({ length: Math.max(2, Math.floor(span / 0.32)) }, (_, i) =>
+          h("rect", {
+            x: 8 + i * 0.32 * unit,
+            y: (TOP * unit) / 2 - 2.5,
+            width: 5,
+            height: 5,
+            fill: status === "idle" ? "var(--color-surface)" : color,
+            stroke: INK,
+            "stroke-width": 1,
+          }),
+        ),
+      },
+    }),
+    post(y0 + span - POST),
+    drawBeacon(ctx, { at: [ax + 0.28, y0 + span - POST / 2, z + hgt], status }),
+  );
+}

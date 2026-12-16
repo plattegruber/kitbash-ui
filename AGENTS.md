@@ -145,17 +145,26 @@ stand in for a member of the form.
 - A scene is data: `<IsoScene extent label parts={[isoFloor({…}), isoStation({…}), …]} />`. The scene depth-sorts
   `parts`; order in the array does not matter. Falsy entries are skipped, so `cond && isoStack({…})` works.
 - Build new machines as functions returning an `IsoPart`: combine built-ins with `isoGroup`, or implement
-  `render(ctx)` using `drawBox` / `drawPlane` / `drawPolygon` / `drawBeacon`. Set `footprint` so sorting works.
-  Return an array of parts when pieces must sort separately (`isoCrane` returns its far frame and the rest).
-- Moving parts stay pure CSS. `isoRover` implements `expand` and is drawn once per depth band of its route, so
-  it passes behind and in front of things correctly. The scene orders objects by their footprints (what is
-  wholly behind is drawn first), so long objects sort correctly; footprints that overlap fall back to comparing
-  centres, so do not overlap them. `drawOrder(parts)` returns the order, for testing a part you wrote.
+  `render(ctx)` using `drawBox` / `drawPlane` / `drawPolygon` / `drawBeacon`. Set `footprint` and `height` so
+  sorting works. Return an array of parts when pieces must sort separately (`isoCrane` returns its frames, its beam
+  and its trolley, so a cart drives under the beam and between the legs).
+- The scene sorts in three dimensions: a part is behind another when it lies wholly beyond it along x or y, or
+  wholly below it. Parts that cannot overlap on screen are left free. Only boxes that share space fall back to
+  comparing centres, so do not make parts intersect. `drawOrder(parts)` returns the order, for testing a part you wrote.
+- Moving parts stay pure CSS. A part that travels (`isoRover`, an `isoAgent` with a `route`) implements `travel`: the
+  scene follows it round its cycle, finds each stretch in which it stands in a different place in the order (and
+  each way it faces), and draws one copy per stretch, shown only then. It goes behind and in front of things,
+  under beams and over roofs, without a script. Two movers are not sorted against each other; give their routes room.
 - Tracked work is `isoLane`: every lane gets the same list of crates and shows only those inside its own volume.
   A crate whose position changes glides there; between lanes it is hidden, which is how it "enters" a machine.
   `FactoryFloor` does this for you from `items` (`{ id, at: stationId, status }`).
 - Buildings are not decoration. Each shows state its own way: `isoShed` lights its glazing and smokes while
-  running, `isoTank` shows a level, `isoTower` lights floors with load. Pick the one whose metaphor fits.
+  running (or spins its roof fans, `roof: "flat"`), `isoTank` shows a level, `isoTower` lights floors with load,
+  `isoRack` fills its slots with stored work. Pick the one whose metaphor fits.
+- Pick a station by what the stage does: `machine` (generic), `press` (build, transform), `scanner` (test, inspect),
+  `arm` (pick and place), `dock` (ship). `reverse` turns its flow for a station that faces the other way.
+- Floor areas are `isoZone` (`dots` waiting, `hatch` provisional, `cross` scrap). They draw under everything but the
+  floor, so put machines on them freely.
 - Labels (`isoLabel`) are always flat and face the reader. Never put essential text on a skewed face.
 - For a standard line, use `FactoryFloor` with data rather than placing parts by hand.
 

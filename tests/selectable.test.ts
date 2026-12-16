@@ -58,8 +58,11 @@ describe("without the new props, the drawings are exactly as before", () => {
   });
   it("factory floor: with and without tracked items", () => {
     const pinned = [
-      "52d277b68f5bddef9a33baf485bf8e9015d498710a0df3bea2b2fb029c44ac40",
-      "a33daeea4fb2ba5aed61380c3b628e6cfb1bab8eb7a7c7742a77b9d640deacc7",
+      // re-pinned when crews began to walk at running stations and front-row stations to face the reader
+      "df7f828e8ae79b1a2426d8ecd09ef8db4ebd0434e54d7a556b855db37f2cf67f",
+      // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
+      // began to walk and front-row stations to face the reader
+      "175d4e2635bf24923b6da9c6ff46842e9dd4c6060b6045e3d065603a6a26a30d",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

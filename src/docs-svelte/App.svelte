@@ -66,6 +66,7 @@
   import { createTheme } from "@/core";
   import { themeState } from "@/svelte";
   import { ORDER_ACTIONS, RUN_COLUMNS, RUN_ROWS, STATIONS } from "../docs/basics";
+  import { worksScene } from "../docs/works";
   import { yardScene } from "../docs/yard";
   import ChatSection from "./ChatSection.svelte";
   import ChatTailSection from "./ChatTailSection.svelte";
@@ -638,6 +639,18 @@
                 blocked: !!sim.incident,
                 load: sim.stations[2].load ?? 0.6,
                 queue: sim.stations[3].queue ?? 3,
+              })}
+              class="shrink-0"
+            />
+          </div>
+        </Panel>
+        <Panel code="I-03" title="Kitbashed: a bent belt, an arm, a scanner, racks, zones, a drone" flush>
+          <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
+            <IsoScene
+              {...worksScene({
+                run,
+                failing: sim.incident?.kind === "failed",
+                stored: 3 + (sim.shipped % 7),
               })}
               class="shrink-0"
             />
