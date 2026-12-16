@@ -2723,7 +2723,7 @@ export type FrameContainer = "prose" | "page";
 
 ## src/core/ui/icon.ts
 
-- `ICONS` — Path data for every icon, drawn by hand for a 12×12 viewBox: one stroke of 1.5 in `currentColor`, square caps, mitred joins, no fills. Draw one with `icon()`; add to the set by adding a name to `IconName` and a path here.
+- `ICONS` — Path data for every icon, custom-drawn for a 12×12 viewBox: one stroke of 1.5 in `currentColor`, square caps, mitred joins, no fills. Draw one with `icon()`; add to the set by adding a name to `IconName` and a path here.
 - `icon` — One icon from `ICONS`, in the current text colour. Next to text it is decoration; alone it needs a `label`.
 
 ```ts

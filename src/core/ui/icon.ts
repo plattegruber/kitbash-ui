@@ -6,7 +6,7 @@ import { CHECKBOX, SELECT } from "./field";
 export type IconName = "check" | "close" | "chevron-down" | "chevron-right" | "chevron-up" | "arrow-up" | "arrow-down" | "send" | "stop" | "plus" | "minus" | "copy" | "attach" | "search" | "more" | "external" | "warning" | "info" | "file" | "folder" | "terminal" | "edit" | "refresh" | "question" | "mic";
 
 /**
- * Path data for every icon, drawn by hand for a 12×12 viewBox: one stroke of 1.5 in `currentColor`, square caps,
+ * Path data for every icon, custom-drawn for a 12×12 viewBox: one stroke of 1.5 in `currentColor`, square caps,
  * mitred joins, no fills. Draw one with `icon()`; add to the set by adding a name to `IconName` and a path here.
  */
 export const ICONS: Record<IconName, string> = {

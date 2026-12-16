@@ -43,11 +43,11 @@ dependencies, and a `TaskGraph`. All three read the same `status`, so a blocked 
 
 ![A board of work orders by stage with WIP limits, a timeline with a now line, and a task graph whose blocked and running steps match the board, in the dark theme](./docs/assets/project-views.png)
 
-### Hand-written SVG charts
+### Custom SVG charts
 
-`TrendChart`, `Sparkline`, `YieldGauge`, `RunTape`, `FlowRibbon`, `CycleStrip` and `LoadMatrix`. One axis each,
-direct labels, hover readouts, and a table for screen readers. Every chart handles empty, single-point and
-non-finite data.
+`TrendChart`, `Sparkline`, `YieldGauge`, `RunTape`, `FlowRibbon`, `CycleStrip` and `LoadMatrix`, drawn as plain SVG
+by the core with no chart library. One axis each, direct labels, hover readouts, and a table for screen readers.
+Every chart handles empty, single-point and non-finite data.
 
 ![Throughput trend against a target, a first-pass yield gauge, a flow ribbon of where work falls out, and a cycle-time strip with p50 and p95, in the light theme](./docs/assets/charts.png)
 
