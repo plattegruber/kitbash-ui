@@ -1573,7 +1573,7 @@ export interface IsoArmProps {
 
 ## src/core/iso/buildings.ts
 
-- `isoShed` — A factory hall. A sawtooth roof's glazing lights up in the status tone; a flat roof's fans spin while it runs; the chimney smokes while it runs. Returns the chimney, the hall and its lamp as separate parts, so a drone flies over the roof and past the chimney.
+- `isoShed` — A factory hall. A sawtooth roof's glazing lights up in the status tone; a flat roof's fans spin while it runs; the chimney smokes while it runs. The chimney and the lamp sort apart from the hall, so a drone flies over the roof and past the chimney.
 - `isoTank` — A storage tank: a cache, a queue, a database, a budget. The sight glass shows how full it is.
 - `isoTower` — A control tower: the scheduler, the orchestrator, whatever oversees the line. Floors light up with load.
 
@@ -1626,10 +1626,6 @@ export interface IsoTowerProps {
   key?: string;
 }
 ```
-
-## src/core/iso/clock.ts
-
-- `attachClock` — Keep the looping motion under `root` (an isometric scene) on the page's clock across updates. Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
 
 ## src/core/iso/crane.ts
 
@@ -1777,6 +1773,10 @@ export interface IsoLaneProps {
 }
 ```
 
+## src/core/iso/motion.ts
+
+- `attachMotion` — Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and the glide of an element the renderer moved. Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
+
 ## src/core/iso/parts.ts
 
 - `drawPlane` — Draw a single flat face. Anything in `decal` lies on that face. (A drawing helper: returns a VNode, not a part.)
@@ -1896,7 +1896,9 @@ export interface IsoConveyorProps {
   axis?: "x" | "y";
   /** Belt length in world units. */
   length: number;
+  /** Across the belt. Default 0.7. */
   width?: number;
+  /** Of the belt's top, where crates ride (put an arm's `pick` or a lane's `at` there). Default 0.4. */
   height?: number;
   /** Travel toward the origin instead of away from it (−x or −y). */
   reverse?: boolean;
@@ -1914,14 +1916,6 @@ export interface IsoConveyorProps {
   crateFill?: IsoFill;
   depth?: number;
   key?: string;
-}
-
-export interface IsoConveyorPathProps extends Omit<IsoConveyorProps, "at" | "axis" | "length" | "reverse" | "depth"> {
-  /**
-   * The belt's centre line on the floor, in order of travel: each leg runs along x or along y, and the belt turns on a
-   * turntable at each corner. Crates ride the whole path and go round the corners.
-   */
-  points: [Vec3, Vec3, ...Vec3[]];
 }
 
 export interface IsoBeaconProps {
@@ -1977,6 +1971,7 @@ export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
 
 - `ISO_COS`
 - `ISO_SIN`
+- `ratio` — A 0–1 prop made safe to draw: clamped, and 0 for a value that is not a number (a 0/0 load).
 - `project` — World → screen.
 - `add`
 - `planeMatrix` — SVG matrix that maps a face's flat local pixel space onto the screen, so anything drawn inside (textures, text, gauges) lies on that face.
@@ -2018,6 +2013,7 @@ export interface IsoRackProps {
 ## src/core/iso/route.ts
 
 - `routeMotion` — Follow a route. `name` is used in errors: the part that asked.
+- `shownDuring` — How a copy of a moving part is shown only during `show` (fractions of a cycle of `seconds`; null: always): its visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule that animation needs, to draw inside the copy.
 - `visibilityFrames` — The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle).
 
 ```ts
@@ -2077,7 +2073,7 @@ export interface IsoRoverProps extends IsoRouteProps {
 
 - `relate` — Which of two boxes is drawn first: -1 = a, 1 = b, 0 = either (they cannot overlap on screen), null = they share space, so geometry cannot say. One box is behind another when it lies wholly beyond the other's far side along x, along y, or below it along z: the eye looks along −x, −y and −z at once.
 - `drawOrder` — The order a scene will draw these parts in, back to front. Useful for testing a part you wrote.
-- `isoGroup` — Move a set of parts together and sort them as one unit. This is how you build your own machines.
+- `isoGroup` — Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted areas and pipes in it still draw in their own layers (a label over everything, a zone under it), moved with it.
 - `isoScene` — The canvas for isometric parts. Give it the world bounds to frame and a list of parts; it works out the viewBox, supplies the textures and depth-sorts. `id` must be unique in the document (shells pass one).
 
 ```ts
@@ -2120,6 +2116,11 @@ export interface IsoPart {
    * to hold it. Parts drawn in world units leave this out.
    */
   screen?: (ctx: IsoCtx) => ScreenBox;
+  /**
+   * Parts that come with this one but are sorted on their own: a dock's lamp, a hall's chimney, the labels and
+   * painted areas in a group (which then draw in their own layers). The scene adds them to the parts it sorts.
+   */
+  apart?: IsoPart[];
 }
 
 export interface IsoPose {

@@ -27,7 +27,7 @@ export function worksScene({ run, failing, stored }: { run: Status; failing: boo
     label: `A verification cell: a belt carries work through an inspection arch (${verify}); an arm moves rejects into quarantine; a rack holds ${stored} of 9 passed builds; a worker walks the staging area and a drone flies over the plant room.`,
     parts: [
       isoFloor({ size: [12, 9], title: "CELL V — VERIFY" }),
-      isoZone({ at: [0.5, 5.7, 0], size: [3.2, 2.8], fill: "cross", tone: "fail", title: "QUARANTINE" }),
+      isoZone({ at: [0.5, 5.7, 0], size: [3.2, 2.3], fill: "cross", tone: "fail", title: "QUARANTINE" }),
       isoZone({ at: [7.5, 0.4, 0], size: [4.1, 2.3], fill: "dots", tone: "info", title: "STAGING" }),
       isoShed({ at: [0.6, 0.6, 0], size: [3.2, 2, 0.9], roof: "flat", status: run, code: "PR", chimney: false }),
       isoRack({ at: [7.9, 0.8, 0], count: stored, status: stored >= 9 ? "blocked" : undefined }),

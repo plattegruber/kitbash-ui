@@ -1,7 +1,7 @@
 import { STATUS_META, type Status, type Tone } from "../status";
 import { h } from "../vnode";
 import { drawBeacon, drawBox } from "./parts";
-import { add, project, type Vec3 } from "./projection";
+import { add, project, ratio, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -118,7 +118,7 @@ export function isoCrane({
         dy = to[1] - from[1];
       const [cx, cy] = project(add(offset, P(a0 + T / 2, width / 2, height - 0.12)), unit);
       const drop = hang * unit;
-      const still = Math.min(1, Math.max(0, progress));
+      const still = ratio(progress);
       return h(
         "g",
         {

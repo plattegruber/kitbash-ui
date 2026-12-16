@@ -32,50 +32,60 @@ Drag with a mouse, press and hold on a touch screen, or focus a card and press `
 
 ## More floor parts
 
-```ts
-isoRover({
-  route: [
-    [1, 4, 0],
-    [9, 4, 0],
-  ],
-  loop: "shuttle",
-  status: "running",
-  carrying: "info",
-}); // drives a route
-isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }); // gantry; put belts or stacks under it
-isoShed({ at: [1, 1, 0], status: "running", code: "H1" }); // a hall: lit glazing, smokes while running
-isoTank({ at: [7, 1, 0], level: 0.6 }); // something that fills up
-isoTower({ at: [5, 1, 0], status: "running", load: 0.8 }); // something that oversees; floors light with load
-isoRack({ at: [1, 6, 0], count: 7 }); // stored work: slots fill bottom up, empty ones read as capacity
-isoArm({ at: [4, 6, 0], pick: [3.6, 6.3, 0.4], place: [5.1, 6.3, 0.4], status: "running", carrying: "info" });
-isoZone({ at: [0.5, 8, 0], size: [3, 2], fill: "cross", title: "scrap" }); // a painted area; machines stand on it
-isoConveyor({
-  points: [
-    [1, 9, 0],
-    [5, 9, 0],
-    [5, 12, 0],
-  ],
-  status: "running",
-  items: 3,
-}); // a belt that turns corners
-isoRover({
-  variant: "drone",
-  route: [
-    [1, 1, 2.6],
-    [8, 3, 2.6],
-  ],
-  loop: "shuttle",
-  status: "running",
-}); // flies over roofs
-isoAgent({
-  at: [2, 4, 0],
-  route: [
-    [2, 4, 0],
-    [2, 6, 0],
-  ],
-  loop: "shuttle",
-  status: "running",
-}); // walks between places
+One floor that uses each of them, laid out so that nothing shares space (the rules for that follow):
+
+```tsx
+const parts = [
+  isoFloor({ size: [10, 11.5] }),
+  isoShed({ at: [1, 1, 0], status: "running", code: "H1" }), // a hall: lit glazing, smokes while running
+  isoTower({ at: [5, 1, 0], status: "running", load: 0.8 }), // something that oversees; floors light with load
+  isoTank({ at: [7, 1, 0], level: 0.6 }), // something that fills up
+  // drives the aisle in front of the buildings
+  isoRover({
+    route: [
+      [1, 3.5, 0],
+      [9, 3.5, 0],
+    ],
+    loop: "shuttle",
+    status: "running",
+    carrying: "info",
+  }),
+  isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }), // gantry; put belts or stacks under it
+  isoRack({ at: [1, 6, 0], count: 7 }), // stored work: slots fill bottom up, empty ones read as capacity
+  // walks from the rack and back
+  isoAgent({
+    at: [1.61, 6.71, 0],
+    route: [
+      [1.8, 6.9, 0],
+      [1.8, 8.4, 0],
+    ],
+    loop: "shuttle",
+    status: "running",
+  }),
+  isoConveyor({
+    points: [
+      [3, 7.8, 0],
+      [8, 7.8, 0],
+      [8, 10, 0],
+    ],
+    running: true,
+  }), // a belt that turns corners
+  // takes crates off the belt (its top is at 0.4) and puts them down in the staging area
+  isoArm({ at: [4, 6.6, 0], pick: [3.9, 7.8, 0.4], place: [5.2, 6.4, 0], status: "running", carrying: "info" }),
+  isoZone({ at: [4.8, 5.6, 0], size: [1.4, 1.2], fill: "dots", title: "staging" }), // a painted area
+  isoZone({ at: [0.5, 9, 0], size: [3, 2], fill: "cross", title: "scrap" }),
+  // flies over the roofs: higher than the tower's mast
+  isoRover({
+    variant: "drone",
+    route: [
+      [1, 1, 3.5],
+      [8, 3, 3.5],
+    ],
+    loop: "shuttle",
+    status: "running",
+  }),
+];
+<IsoScene extent={[10, 11.5, 4]} label="The yard" parts={parts} />;
 ```
 
 Stations come in five variants, by what the stage does: `machine`, `press` (build, transform), `scanner` (test,
@@ -92,6 +102,8 @@ spin while it runs.
   `route` waypoints instead, at the height they travel. Give two movers' routes room: they are not sorted against
   each other.
 - An arm reaches 1.15 from the middle of its base, and its links swing at 0.8: what it reaches over must be lower.
+- `isoGroup` moves a set of parts together and sorts them as one machine; labels, zones and pipes in it still draw
+  in their own layers.
 - Zones and pipes lie on the floor under everything, so draw areas first in your head and put machines on them.
 - Motion is CSS and follows `status`: a part that is not running stands still, so a quiet floor looks quiet.
 

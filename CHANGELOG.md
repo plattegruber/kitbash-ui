@@ -18,8 +18,18 @@ before you pull.
   during `show` from `copy`. `depthBands` is gone; `visibilityFrames` now writes three decimals.
 - **`isoCrane` returns five parts** (two frames, the trolley, the beam and the lamp) instead of two. Spread it into
   `parts` as before; a test that counted its parts needs the new number.
-- **`isoShed` returns three parts** (its chimney, the hall and its lamp) instead of one, so a drone flies over the
-  roof and past the chimney. Spread it into `parts` as before; code typed `IsoPart` takes `IsoPart[]`.
+- **`isoArm` returns three parts while it runs with `carrying`** (its pedestal, its swing and the crate it carries,
+  which travels), two otherwise. Spread it into `parts` as before.
+- **`isoStation({ variant: "scanner" })` needs a height of at least 0.9** (its bar sweeps between the belt and the
+  arch), and every station at least 0.1. A station's `code` is drawn only on a face it fits: the scanner's on its near
+  post, the arm station's on the arm's pedestal; a code too long for the face at the scene's `unit` is left out.
+- **`isoZone` throws for a `size` without area**, instead of drawing negative shapes. (`isoRack` with a `NaN` in
+  `bays` or `levels` now uses the default 3 instead of drawing `NaN`.)
+- **Every scene is a little taller**: the frame now holds the floor slab's bottom edge, which was cut off. Pinned
+  snapshots of a scene need re-pinning.
+- **`isoGroup` draws its labels and zones in their own layers.** A label or a zone inside a group used to be drawn
+  with the group's machines, so a machine could be drawn over its own label. Code that read a group's `render`
+  output finds those in the group's `apart` parts now.
 - **A part that cannot draw now says so**: `isoStation` throws when `size` is too small for its variant (a press
   needs 0.8 × 0.7), `isoCrane` when `span` is under 1.06 (the trolley has no room), and `isoConveyor` when `length`
   or `period` is not above 0. A straight belt carries at most as many crates as fit 0.7 apart, so its crates never
@@ -35,7 +45,7 @@ before you pull.
 ### Fixed
 
 - After an update, a mover's copies could run on different clocks: two carts at once, or none, until the scene was
-  remounted. The shells now keep a scene's loops on the page's clock (`attachClock`), and every iso animation keeps
+  remounted. The shells now keep a scene's loops on the page's clock (`attachMotion`), and every iso animation keeps
   its delay and play state inside the `animation` shorthand, which React would otherwise reset (the rule checker now
   refuses an animation longhand in the core).
 - A mover stopped exactly on a corner (`progress` on a waypoint) showed two copies.
@@ -47,7 +57,19 @@ before you pull.
 - Conveyor rollers on a short belt or a short leg turned backwards or not at all; a short tower or tank drew its
   windows and sight glass at negative sizes; `isoShed` drew roof teeth past its wall for fractional `bays`; an empty
   `FactoryFloor` drew a floor of negative width.
-- Keyboard focus on a tracked item now follows it when it moves to another station, instead of falling to the page.
+- Keyboard focus on a tracked item now follows it when it moves to another station, or when a renderer moves its
+  element to keep the crates in depth order, instead of falling to the page.
+- A crate that moved in a lane in the same update as the lane reordered its crates jumped instead of gliding:
+  `attachMotion` now plays the glide an element missed because the renderer moved it.
+- An arm's carried crate was sorted with the links above it, so a short bin in front of the pick was drawn under the
+  crate there. The crate now travels: the scene follows it round the arm's cycle, down into each dip and across.
+- In `FactoryFloor`, two of a crew could be drawn in the wrong order when they walked out of step: they now walk one
+  row, each in a stretch of its own. A dock's lamp could be covered by a tall part behind it; it is now sorted on its
+  own (as are a shed's chimney and lamp, through `apart`), and the dock's lane no longer runs under it.
+- A flat-roofed shed with a chimney stood the stack in its first roof fan; that bay now has no fan. The scanner's
+  lamps ran off its beam at small sizes and units, and its code was hidden under its own post.
+- A `NaN` load, level or progress drew `NaN` into the scene; it now counts as 0. `isoArm` with a `NaN` in `pick` or
+  `place` threw an unrelated error; it now names the prop.
 - A rover, a walking agent or any mover could be drawn over something it had gone behind: its place in the order
   was the last object it was in front of, which could come after an object it was behind; it was a point, not a box,
   so its nose crossed corners first; and it switched copies only every 1/240 of its cycle. It now joins the same
@@ -60,8 +82,11 @@ before you pull.
   spinning while it runs, with an optional slung crate (`carrying`).
 - **`isoAgent({ route })`**: a worker that walks a route (station to station, to a rack and back) while it runs, with
   the rover's `loop`, `period`, `delay` and `progress`.
-- **`attachClock(root)`**: keeps the looping motion of the scenes under `root` on one clock across updates. The
-  shells call it for you; call it yourself when you render scenes with `toHtml` and update them in place.
+- **`attachMotion(root)`**: keeps the motion of the scenes under `root` right across updates: their loops on one
+  clock, and the glide of an element the renderer moved. The shells call it for you; call it yourself when you render
+  scenes with `toHtml` and update them in place.
+- **`IsoPart.apart`**: parts that come with a part but are sorted on their own (a dock's lamp, a hall's chimney, a
+  group's labels). Use it in a machine you write when a piece of it stands above or beside the rest.
 - **`relate(a, b)`** and **`IsoBox`**: which of two boxes the scene draws first, for testing parts you write.
 - **`isoArm`**: a robot arm that picks from one point and places at another while it runs (`pick`, `place`, within
   1.15 of its base). It returns its pedestal and its swing as two parts, so it can reach over a belt.

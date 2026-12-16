@@ -192,7 +192,19 @@ export function isoFloor({ at = [0, 0, 0], size, grid = "grid", thickness = 0.18
         },
       });
     },
-    { layer: -2 },
+    {
+      layer: -2,
+      // the slab hangs below the ground the scene frames: tell it how far, so its near edge is not cut off
+      screen: (ctx) => {
+        const o = add(ctx.offset, at);
+        const corners = [0, w].flatMap((dx) =>
+          [0, d].map((dy) => project([o[0] + dx, o[1] + dy, o[2] - thickness], ctx.unit)),
+        );
+        const xs = corners.map((c) => c[0]),
+          ys = corners.map((c) => c[1]);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      },
+    },
   );
 }
 
@@ -216,7 +228,8 @@ export interface IsoZoneProps {
 
 /** A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor. */
 export function isoZone({ at = [0, 0, 0], size, fill = "dots", tone = "neutral", title, key }: IsoZoneProps): IsoPart {
-  const [w, d] = size;
+  const [w, d] = size ?? [];
+  if (!(w > 0 && d > 0)) throw new Error("isoZone: `size` must be two numbers more than 0 [w, d]");
   return part(
     at,
     size,
@@ -346,7 +359,9 @@ export interface IsoConveyorProps {
   axis?: "x" | "y";
   /** Belt length in world units. */
   length: number;
+  /** Across the belt. Default 0.7. */
   width?: number;
+  /** Of the belt's top, where crates ride (put an arm's `pick` or a lane's `at` there). Default 0.4. */
   height?: number;
   /** Travel toward the origin instead of away from it (−x or −y). */
   reverse?: boolean;
@@ -366,7 +381,14 @@ export interface IsoConveyorProps {
   key?: string;
 }
 
-export interface IsoConveyorPathProps extends Omit<IsoConveyorProps, "at" | "axis" | "length" | "reverse" | "depth"> {
+export interface IsoConveyorPathProps extends Omit<
+  IsoConveyorProps,
+  "at" | "axis" | "length" | "reverse" | "depth" | "items" | "period"
+> {
+  /** Crates riding the path. Default: one per 1.3 world units of it. */
+  items?: number;
+  /** Seconds for a crate to ride the whole path. Default 1.1 per world unit of it, at least 2. */
+  period?: number;
   /**
    * The belt's centre line on the floor, in order of travel: each leg runs along x or along y, and the belt turns on a
    * turntable at each corner. Crates ride the whole path and go round the corners.

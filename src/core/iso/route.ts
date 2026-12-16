@@ -5,7 +5,7 @@
  */
 import { STATUS_META, type Status } from "../status";
 import { h, type VNode, type StyleMap } from "../vnode";
-import { add, project, type Vec3 } from "./projection";
+import { add, project, ratio, type Vec3 } from "./projection";
 import type { IsoCtx, IsoSpan } from "./scene";
 
 export interface IsoRouteProps {
@@ -64,7 +64,7 @@ export function routeMotion(
           ? route
           : [...route, ...route.slice(0, -1).reverse()];
   const total = (loop === "shuttle" ? 2 : 1) * period;
-  const still = Math.min(1, Math.max(0, progress)) * (loop === "shuttle" ? 0.5 : 1);
+  const still = ratio(progress) * (loop === "shuttle" ? 0.5 : 1);
   // Distance along the path is measured on screen (that is what offset-distance uses).
   const lengths = cycle
     .slice(1)
@@ -101,30 +101,38 @@ export function routeMotion(
         .join(" "),
     );
     const path = `path("M${pts.join("L")}")`;
-    const frames = show && visibilityFrames(show);
-    const anim = frames && `iso-vis-${hash(frames)}`;
+    const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
+    const vis = shownDuring(show, still, active, total, lag);
     const style: StyleMap = {
       "offset-path": path,
       "offset-rotate": "0deg",
       "offset-distance": pct(still),
-      // spans meet at shared cuts: count a cut in the span that starts there, so a mover stopped on a corner
-      // shows one copy, not two
-      visibility:
-        !show || show.some(([a, b]) => still >= a - EPS && (still < b - EPS || b >= 1 - EPS)) ? "visible" : "hidden",
+      visibility: vis.visibility,
     };
-    if (active) {
-      // one shorthand, delay included: a renderer that updates the shorthand alone would reset a longhand
-      const lag = `${(-delay).toFixed(3)}s`;
-      style.animation = `iso-route ${total}s linear ${lag} infinite${anim ? `, ${anim} ${total}s step-end ${lag} infinite` : ""}`;
-    }
-    return h(
-      "g",
-      { key, style },
-      anim && active && h("style", { key: "vis" }, `@keyframes ${anim}{${frames}}`),
-      children,
-    );
+    // one shorthand, delay included: a renderer that updates the shorthand alone would reset a longhand
+    if (active)
+      style.animation = `iso-route ${total}s linear ${lag} infinite${vis.animation ? `, ${vis.animation}` : ""}`;
+    return h("g", { key, style }, vis.rule, children);
   };
   return { active, point, still, carrier };
+}
+
+/**
+ * How a copy of a moving part is shown only during `show` (fractions of a cycle of `seconds`; null: always): its
+ * visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule
+ * that animation needs, to draw inside the copy.
+ */
+export function shownDuring(show: IsoSpan[] | null, still: number, active: boolean, seconds: number, lag: string) {
+  const frames = show && visibilityFrames(show);
+  const anim = active && frames ? `iso-vis-${hash(frames)}` : null;
+  return {
+    // spans meet at shared cuts: count a cut in the span that starts there, so a mover stopped on a corner shows
+    // one copy, not two
+    visibility:
+      !show || show.some(([a, b]) => still >= a - EPS && (still < b - EPS || b >= 1 - EPS)) ? "visible" : "hidden",
+    animation: anim ? `${anim} ${seconds}s step-end ${lag} infinite` : null,
+    rule: anim ? h("style", { key: "vis" }, `@keyframes ${anim}{${frames}}`) : null,
+  };
 }
 
 /** The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle). */

@@ -106,7 +106,8 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
-        "@kitbash/core-iso"
+        "@kitbash/core-iso",
+        "@kitbash/core-route"
       ],
       "files": [
         {
@@ -476,21 +477,6 @@
           "path": "src/core/ui/choice.ts",
           "type": "registry:file",
           "target": "kitbash/core/ui/choice.ts"
-        }
-      ]
-    },
-    {
-      "name": "core-clock",
-      "type": "registry:item",
-      "title": "core-clock",
-      "description": "Framework-free drawing and logic for clock.",
-      "dependencies": [],
-      "registryDependencies": [],
-      "files": [
-        {
-          "path": "src/core/iso/clock.ts",
-          "type": "registry:file",
-          "target": "kitbash/core/iso/clock.ts"
         }
       ]
     },
@@ -1120,6 +1106,21 @@
       ]
     },
     {
+      "name": "core-motion",
+      "type": "registry:item",
+      "title": "core-motion",
+      "description": "Framework-free drawing and logic for motion.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "src/core/iso/motion.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/motion.ts"
+        }
+      ]
+    },
+    {
       "name": "core-number-ticker",
       "type": "registry:item",
       "title": "core-number-ticker",
@@ -1731,7 +1732,6 @@
         "@kitbash/core-chat-thread",
         "@kitbash/core-chat-tool",
         "@kitbash/core-choice",
-        "@kitbash/core-clock",
         "@kitbash/core-code-block",
         "@kitbash/core-collapsible",
         "@kitbash/core-commands",
@@ -1766,6 +1766,7 @@
         "@kitbash/core-marks",
         "@kitbash/core-menu",
         "@kitbash/core-meter",
+        "@kitbash/core-motion",
         "@kitbash/core-number-ticker",
         "@kitbash/core-panel",
         "@kitbash/core-panes",
@@ -2531,8 +2532,8 @@
       "description": "iso-scene for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@kitbash/core-clock",
         "@kitbash/core-iso",
+        "@kitbash/core-motion",
         "@kitbash/core-selectable",
         "@kitbash/react-view"
       ],
@@ -3262,7 +3263,6 @@
         "@kitbash/core-chat-thread",
         "@kitbash/core-chat-tool",
         "@kitbash/core-choice",
-        "@kitbash/core-clock",
         "@kitbash/core-code-block",
         "@kitbash/core-collapsible",
         "@kitbash/core-commands",
@@ -3297,6 +3297,7 @@
         "@kitbash/core-marks",
         "@kitbash/core-menu",
         "@kitbash/core-meter",
+        "@kitbash/core-motion",
         "@kitbash/core-number-ticker",
         "@kitbash/core-panel",
         "@kitbash/core-panes",
@@ -4075,8 +4076,8 @@
       "description": "iso-scene for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@kitbash/core-clock",
         "@kitbash/core-iso",
+        "@kitbash/core-motion",
         "@kitbash/core-selectable",
         "@kitbash/svelte-view"
       ],

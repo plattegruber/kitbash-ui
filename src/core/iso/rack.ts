@@ -45,8 +45,9 @@ export function isoRack({
   depth,
   key,
 }: IsoRackProps): IsoPart {
-  const nb = Math.max(1, Math.round(bays)),
-    nl = Math.max(1, Math.round(levels));
+  // a bay or level count that is not a number falls back to the default, as one missing would
+  const nb = Number.isFinite(bays) ? Math.max(1, Math.round(bays)) : 3,
+    nl = Number.isFinite(levels) ? Math.max(1, Math.round(levels)) : 3;
   const [x, y, z] = at;
   const alongX = axis === "x";
   const length = nb * SLOT + POST;
@@ -55,7 +56,7 @@ export function isoRack({
   const P = (a: number, c: number, u: number): Vec3 => (alongX ? [x + a, y + c, z + u] : [x + c, y + a, z + u]);
   const S = (a: number, c: number, u: number): Vec3 => (alongX ? [a, c, u] : [c, a, u]);
   const capacity = nb * nl;
-  const filled = Math.max(0, Math.min(capacity, Math.round(count)));
+  const filled = Number.isFinite(count) ? Math.max(0, Math.min(capacity, Math.round(count))) : 0;
   const over = count > capacity;
   return {
     at,

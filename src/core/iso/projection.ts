@@ -8,6 +8,9 @@ export type Vec2 = [x: number, y: number];
 export const ISO_COS = Math.cos(Math.PI / 6);
 export const ISO_SIN = 0.5;
 
+/** A 0–1 prop made safe to draw: clamped, and 0 for a value that is not a number (a 0/0 load). */
+export const ratio = (v: number | undefined) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v as number)) : 0);
+
 /** World → screen. */
 export function project([x, y, z]: Vec3, unit: number): Vec2 {
   return [(x - y) * ISO_COS * unit, (x + y) * ISO_SIN * unit - z * unit];

@@ -94,33 +94,43 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
   // A button can move: a crate is a button only in the lane it rests in, so when its item goes to another station
   // the focused element stops being one. Focus then follows the id to its new button instead of falling to the page.
   const isButton = (el: Element) => el.isConnected && root.contains(el) && el.matches(BUTTON);
-  let lost: string | null = null;
-  const focusout = (e: Event) => {
+  // the button that has focus, by id. Kept when focus falls to the page because a renderer moved its element or it
+  // stopped being a button; dropped when the reader takes focus elsewhere. A browser may report the blur of a moved
+  // element only once it is back, so a blur that goes nowhere is judged a moment later, after the mutations.
+  let held: { id: string; el: Element } | null = null;
+  const focusin = (e: Event) => {
     const t = e.target;
-    lost =
-      !(e as FocusEvent).relatedTarget && t instanceof Element && t.hasAttribute("data-select") && !isButton(t)
-        ? t.getAttribute("data-select")
-        : null;
+    held = t instanceof Element && isButton(t) ? { id: t.getAttribute("data-select")!, el: t } : null;
   };
-  const follow = () => {
+  const focusout = (e: Event) => {
+    if ((e as FocusEvent).relatedTarget) held = null;
+    else
+      setTimeout(() => {
+        const active = document.activeElement;
+        if (held && !(active && root.contains(active))) held = null;
+      });
+  };
+  const follow = (changes: MutationRecord[]) => {
+    if (!held) return;
+    const { id, el } = held;
     const active = document.activeElement;
-    let id = lost;
-    lost = null;
-    if (active instanceof Element && root.contains(active) && active.hasAttribute("data-select") && !isButton(active))
-      id = active.getAttribute("data-select");
-    else if (active && active !== document.body) return; // focus is somewhere on purpose
-    const next = id && [...root.querySelectorAll(BUTTON)].find((el) => el.getAttribute("data-select") === id);
-    if (next) (next as HTMLElement | SVGElement).focus({ preventScroll: true });
+    const moved = changes.some((c) => [...c.removedNodes].some((n) => n === el || n.contains(el)));
+    const dropped = !active || active === document.body ? moved || !isButton(el) : active === el && !isButton(el);
+    if (!dropped) return; // focus is somewhere on purpose, or still where it was
+    const next = [...root.querySelectorAll(BUTTON)].find((b) => b.getAttribute("data-select") === id);
+    if (next && next !== active) (next as HTMLElement | SVGElement).focus({ preventScroll: true });
   };
   const watch = typeof MutationObserver === "undefined" ? null : new MutationObserver(follow);
   watch?.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["role", "tabindex"] });
   root.addEventListener("click", click);
   root.addEventListener("keydown", keydown);
+  root.addEventListener("focusin", focusin);
   root.addEventListener("focusout", focusout);
   return () => {
     watch?.disconnect();
     root.removeEventListener("click", click);
     root.removeEventListener("keydown", keydown);
+    root.removeEventListener("focusin", focusin);
     root.removeEventListener("focusout", focusout);
   };
 }

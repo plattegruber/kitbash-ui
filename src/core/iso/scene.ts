@@ -46,6 +46,11 @@ export interface IsoPart {
    * to hold it. Parts drawn in world units leave this out.
    */
   screen?: (ctx: IsoCtx) => ScreenBox;
+  /**
+   * Parts that come with this one but are sorted on their own: a dock's lamp, a hall's chimney, the labels and
+   * painted areas in a group (which then draw in their own layers). The scene adds them to the parts it sorts.
+   */
+  apart?: IsoPart[];
 }
 
 /** Where a travelling part is at one moment: the box it fills, and how it looks (a cart faces the way it drives). */
@@ -89,7 +94,7 @@ function screenOf(parts: IsoChild[], ctx: IsoCtx): ScreenBox | null {
 export type IsoChild = IsoPart | null | undefined | false | IsoChild[];
 
 const flatten = (parts: IsoChild[]): (IsoPart | null | undefined | false)[] =>
-  parts.flatMap((p) => (Array.isArray(p) ? flatten(p) : [p]));
+  parts.flatMap((p) => (Array.isArray(p) ? flatten(p) : p && p.apart ? [p, ...flatten(p.apart)] : [p]));
 
 /** A box in the world, for sorting: its min and max corners. A part without a height reaches to +∞. */
 export interface IsoBox {
@@ -339,11 +344,26 @@ export interface IsoGroupProps {
   key?: string;
 }
 
-/** Move a set of parts together and sort them as one unit. This is how you build your own machines. */
+/**
+ * Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted
+ * areas and pipes in it still draw in their own layers (a label over everything, a zone under it), moved with it.
+ */
 export function isoGroup(
   { at = [0, 0, 0], size = [0, 0], height, depth, key }: IsoGroupProps,
   parts: IsoChild[],
 ): IsoPart {
+  const all = flatten(parts).filter((p): p is IsoPart => !!p);
+  const shift = (ctx: IsoCtx): IsoCtx => ({ ...ctx, offset: add(ctx.offset, at) });
+  // flatten has already brought each child's own `apart` parts into the list
+  const objects = all.filter((p) => p.layer === 0).map((p) => (p.apart ? { ...p, apart: undefined } : p));
+  const layered = all
+    .filter((p) => p.layer !== 0)
+    .map((p): IsoPart => ({
+      ...p,
+      at: add(p.at, at),
+      render: (ctx) => p.render(shift(ctx)),
+      screen: p.screen && ((ctx) => p.screen!(shift(ctx))),
+    }));
   return {
     at,
     footprint: size,
@@ -351,9 +371,9 @@ export function isoGroup(
     layer: 0,
     depth,
     key,
-    render: (ctx) => h("g", null, renderParts(parts, { ...ctx, offset: add(ctx.offset, at) })),
-    screen: (ctx) =>
-      screenOf(parts, { ...ctx, offset: add(ctx.offset, at) }) ?? [Infinity, Infinity, -Infinity, -Infinity],
+    render: (ctx) => h("g", null, renderParts(objects, shift(ctx))),
+    screen: (ctx) => screenOf(objects, shift(ctx)) ?? [Infinity, Infinity, -Infinity, -Infinity],
+    apart: layered.length ? layered : undefined,
   };
 }
 

@@ -147,16 +147,19 @@ stand in for a member of the form.
 - Build new machines as functions returning an `IsoPart`: combine built-ins with `isoGroup`, or implement
   `render(ctx)` using `drawBox` / `drawPlane` / `drawPolygon` / `drawBeacon`. Set `footprint` and `height` so
   sorting works. Return an array of parts when pieces must sort separately (`isoCrane` returns its frames, its beam
-  and its trolley, so a cart drives under the beam and between the legs).
+  and its trolley, so a cart drives under the beam and between the legs), or put the pieces that stand apart in the
+  part's `apart` (a shed's chimney and lamp). Labels and zones in an `isoGroup` are drawn in their own layers.
 - The scene sorts in three dimensions: a part is behind another when it lies wholly beyond it along x or y, or
   wholly below it. Parts that cannot overlap on screen are left free. Only boxes that share space fall back to
   comparing centres, so do not make parts intersect. `drawOrder(parts)` returns the order, for testing a part you wrote.
-- Moving parts stay pure CSS. A part that travels (`isoRover`, an `isoAgent` with a `route`) implements `travel`: the
+- Moving parts stay pure CSS. A part that travels (`isoRover`, an `isoAgent` with a `route`, the crate an `isoArm`
+  carries) implements `travel`: the
   scene follows it round its cycle, finds each stretch in which it stands in a different place in the order (and
   each way it faces), and draws one copy per stretch, shown only then. It goes behind and in front of things,
   under beams and over roofs, without a script. Two movers are not sorted against each other; give their routes room.
-  Shells keep a scene's loops on the page's clock (`attachClock`), so a part's phase depends only on the time and
-  its `delay`, however often the scene updates. Write animation timing inside the `animation` shorthand, never as
+  Shells keep a scene's motion right across updates (`attachMotion`): loops on the page's clock, so a part's phase
+  depends only on the time and its `delay`, however often the scene updates, and the glide of an element the
+  renderer moved. Write animation timing inside the `animation` shorthand, never as
   a longhand beside it: a renderer that updates the shorthand alone resets the longhand.
 - Tracked work is `isoLane`: every lane gets the same list of crates and shows only those inside its own volume.
   A crate whose position changes glides there; between lanes it is hidden, which is how it "enters" a machine.

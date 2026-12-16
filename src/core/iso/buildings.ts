@@ -7,7 +7,7 @@
 import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
 import { drawBeacon, drawBox, drawPlane, drawPolygon } from "./parts";
-import { ISO_COS, add, project, type Vec3 } from "./projection";
+import { ISO_COS, add, project, ratio, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -36,8 +36,8 @@ export interface IsoShedProps {
 
 /**
  * A factory hall. A sawtooth roof's glazing lights up in the status tone; a flat roof's fans spin while it runs; the
- * chimney smokes while it runs. Returns the chimney, the hall and its lamp as separate parts, so a drone flies over
- * the roof and past the chimney.
+ * chimney smokes while it runs. The chimney and the lamp sort apart from the hall, so a drone flies over the roof and
+ * past the chimney.
  */
 export function isoShed({
   at = [0, 0, 0],
@@ -49,33 +49,40 @@ export function isoShed({
   roof: roofKind = "sawtooth",
   depth,
   key,
-}: IsoShedProps = {}): IsoPart[] {
+}: IsoShedProps = {}): IsoPart {
   const [x, y, z] = at;
   const [w, d, hgt] = size;
-  const n = Math.max(1, Math.round(bays ?? w));
+  const n = Math.max(1, Math.round(Number.isFinite(bays) ? bays! : w));
   const bw = w / n,
     flat = roofKind === "flat",
     rise = flat ? 0.1 : Math.min(0.42, bw * 0.45);
   const meta = STATUS_META[status];
   const top = z + hgt;
+  // The chimney stands at the back, against the high edge of the first roof tooth (anywhere on a flat roof), and
+  // sorts from the top of the hall up, so the hall is always drawn first. It is drawn from the roof down there,
+  // which is all but at that top: nothing of the hall in front of it shows above it.
+  const roofTop = top + rise + (flat ? 0.16 : 0);
+  const cx = flat ? x + 0.2 : x + Math.max(0, bw - 0.32);
+  const base = flat ? top + rise : top + rise * Math.min(1, (cx + 0.3 - x) / bw);
+  const stackTop = top + rise + 0.75;
   const stack: IsoPart | null = chimney
     ? {
-        at: [x + 0.2, y + 0.2, top],
+        at: [cx, y + 0.2, roofTop],
         footprint: [0.3, 0.3],
         // the stack and its smoke
-        height: rise + 1.25,
+        height: stackTop + 0.5 - roofTop,
         layer: 0,
         depth,
         key: key && `${key}-chimney`,
         render: (ctx) => {
-          const [sx, sy] = project(add(ctx.offset, [x + 0.35, y + 0.35, top + rise + 0.75]), ctx.unit);
+          const [sx, sy] = project(add(ctx.offset, [cx + 0.15, y + 0.35, stackTop]), ctx.unit);
           return h(
             "g",
             null,
             drawBox(ctx, {
               key: "stack",
-              at: [x + 0.2, y + 0.2, top],
-              size: [0.3, 0.3, rise + 0.75],
+              at: [cx, y + 0.2, base],
+              size: [0.3, 0.3, stackTop - base],
               right: "dense",
               top: "solid",
             }),
@@ -140,6 +147,8 @@ export function isoShed({
         for (let i = 0; i < n; i++) {
           const fx = x + i * bw + (bw - fan) / 2,
             fy = y + (d - fan) / 2;
+          // the chimney takes the first bay when its fan would stand round the stack
+          if (stack && i === 0 && fx < cx + 0.3 && fy < y + 0.5) continue;
           const r = (fan * unit) / 2 - 3;
           roof.push(
             drawBox(ctx, {
@@ -251,7 +260,7 @@ export function isoShed({
       );
     },
   };
-  return [stack, hall, lamp].filter((p): p is IsoPart => !!p);
+  return { ...hall, apart: stack ? [stack, lamp] : [lamp] };
 }
 
 export interface IsoTankProps {
@@ -305,7 +314,7 @@ export function isoTank({
           stroke: INK,
           "stroke-width": 1,
         });
-      const v = Math.min(1, Math.max(0, level ?? 0));
+      const v = ratio(level);
       const gx = cx - rx * 0.5,
         g0 = ty + edge(0.5) + Math.min(8, (by - ty) * 0.2),
         g1 = by + edge(0.5) - Math.min(6, (by - ty) * 0.15);

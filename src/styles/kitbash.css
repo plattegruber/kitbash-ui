@@ -557,16 +557,17 @@
     animation-timing-function: ease-out;
   }
 }
-/* What it holds: picked up at the bottom of the first dip, let go at the bottom of the second. */
+/* What it holds: picked up at the bottom of the first dip, let go at the bottom of the second. Opacity, not
+   visibility: the scene shows the crate's copies with visibility, and a child's own visibility would override it. */
 @keyframes iso-grip {
   0% {
-    visibility: hidden;
+    opacity: 0;
   }
   6% {
-    visibility: visible;
+    opacity: 1;
   }
   48% {
-    visibility: hidden;
+    opacity: 0;
   }
 }
 @keyframes iso-spin {

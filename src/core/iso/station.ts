@@ -6,7 +6,7 @@ import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
 import { armDrawing } from "./arm";
 import { drawBeacon, drawBox } from "./parts";
-import type { Vec3 } from "./projection";
+import { ratio, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -42,13 +42,23 @@ export interface IsoStationProps {
 }
 
 /** The smallest footprint each variant can draw (its pad, posts and insets need the room). */
-const MIN_SIZE: Record<NonNullable<IsoStationProps["variant"]>, [number, number]> = {
-  machine: [0.6, 0.6],
-  press: [0.8, 0.7],
-  scanner: [0.6, 0.75],
-  arm: [0.8, 0.8],
-  dock: [0.4, 0.4],
+const MIN_SIZE: Record<NonNullable<IsoStationProps["variant"]>, Vec3> = {
+  machine: [0.6, 0.6, 0.1],
+  press: [0.8, 0.7, 0.1],
+  // the scanner's bar needs room to sweep between the belt and the arch
+  scanner: [0.6, 0.75, 0.9],
+  arm: [0.8, 0.8, 0.1],
+  dock: [0.4, 0.4, 0.1],
 };
+
+/**
+ * A station's code, stencilled on a face `width` × `height` pixels, or nothing where it would not fit: a code that
+ * spills off its face, or under the part in front of it, reads as a mistake.
+ */
+function codeOn(code: string | undefined, width: number, height: number): VNode | null {
+  if (!code || code.length * 6.7 + 5 > width || height < 15) return null;
+  return h("text", { x: 2.5, y: 13, class: "num fill-ink text-[11px] font-medium" }, code);
+}
 
 /**
  * A place where work is done. State is encoded three ways at once (colour wash, beacon and motion),
@@ -66,7 +76,7 @@ export function isoStation({
   key,
 }: IsoStationProps = {}): IsoPart {
   const min = MIN_SIZE[variant];
-  if (!(size[0] >= min[0] && size[1] >= min[1] && size[2] > 0))
+  if (!(size[0] >= min[0] && size[1] >= min[1] && size[2] >= min[2]))
     throw new Error(`isoStation: \`size\` must be at least [${min.join(", ")}] for variant "${variant}"`);
   const [x, y, z] = at;
   const [w, d] = size;
@@ -80,6 +90,7 @@ export function isoStation({
           status,
           carrying: status === "running" ? "signal" : undefined,
           period: 3.2,
+          code,
         })
       : null;
   return part(
@@ -117,7 +128,6 @@ export function isoStation({
               ),
             },
           }),
-          drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + 0.22], status }),
         );
       }
 
@@ -134,9 +144,10 @@ export function isoStation({
             top: "dots",
             left: wash,
             right: "hatch",
-            decals: { left: codeDecal && h("g", { transform: "translate(0 -6)" }, codeDecal) },
+            // the pad is too thin for the code: the arm's pedestal carries it
           }),
           arm.drawPedestal(ctx),
+          arm.drawLoad(ctx),
           arm.drawSwing(ctx),
         );
 
@@ -187,7 +198,7 @@ export function isoStation({
         capH = hgt - baseH,
         inset = 0.3;
       const faceD = d * unit;
-      const v = Math.min(1, Math.max(0, load ?? 0));
+      const v = ratio(load);
       return h(
         "g",
         null,
@@ -254,14 +265,28 @@ export function isoStation({
       height: arm
         ? arm.swing.at[2] - z + (arm.swing.height ?? 0)
         : variant === "dock"
-          ? // the pad: work stands on it (a lane of crates), and its lamp is in the far corner, where nothing on the
-            // pad can be behind it
-            0.22
+          ? 0.22 // the pad, which work stands on (a lane of crates); its lamp sorts apart
           : variant === "press" || variant === "scanner"
             ? size[2] + 0.16 + 0.6
             : Math.max(size[2], size[2] * 0.62 + 0.6),
       depth,
       key,
+      // a dock's lamp stands in its far corner, sorted on its own: crates on the pad pass in front of it, and
+      // whatever stands behind the dock is drawn behind it
+      apart:
+        variant === "dock"
+          ? [
+              {
+                at: [x + w - 0.3, y, z + 0.22],
+                footprint: [0.3, 0.3],
+                height: 0.6,
+                layer: 0,
+                depth,
+                key: key && `${key}-lamp`,
+                render: (ctx) => drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + 0.22], status }),
+              },
+            ]
+          : undefined,
     },
   );
 }
@@ -290,6 +315,7 @@ function drawScanner(
   const barTop = z + inner - 0.1,
     barBottom = z + PAD + 0.12;
   const sweep = (barTop - barBottom) * unit;
+  const pitch = Math.max(9, 0.32 * unit);
   const bar = (at: number) =>
     drawBox(ctx, {
       at: [ax + 0.12, y0 + POST, at],
@@ -300,9 +326,15 @@ function drawScanner(
       right: "dense",
     });
   const resting = status === "done" ? barTop : status === "failed" || status === "blocked" ? barBottom : barTop;
-  const post = (py: number) =>
-    drawBox(ctx, { at: [ax, py, z + PAD], size: [0.56, POST, inner - PAD], tone, left: "paper", right: "dense" });
-  const codeDecal = code ? h("text", { x: 8, y: 14, class: "num fill-ink text-[11px] font-medium" }, code) : null;
+  const post = (py: number, decal?: VNode | null) =>
+    drawBox(ctx, {
+      at: [ax, py, z + PAD],
+      size: [0.56, POST, inner - PAD],
+      tone,
+      left: "paper",
+      right: "dense",
+      decals: { left: decal },
+    });
   return h(
     "g",
     null,
@@ -350,11 +382,10 @@ function drawScanner(
       left: status === "idle" ? "paper" : "tint",
       right: "dense",
       decals: {
-        left: codeDecal,
-        // the verdict lamps along the arch's long face, lit in the status tone
-        right: Array.from({ length: Math.max(2, Math.floor(span / 0.32)) }, (_, i) =>
+        // the verdict lamps along the arch's long face, lit in the status tone, as many as it holds
+        right: Array.from({ length: Math.max(0, Math.floor((span * unit - 8) / pitch)) }, (_, i) =>
           h("rect", {
-            x: 8 + i * 0.32 * unit,
+            x: 6 + i * pitch,
             y: (TOP * unit) / 2 - 2.5,
             width: 5,
             height: 5,
@@ -365,7 +396,8 @@ function drawScanner(
         ),
       },
     }),
-    post(y0 + span - POST),
+    // the code goes on the near post, the one face in front of everything else
+    post(y0 + span - POST, codeOn(code, 0.56 * unit, (inner - PAD) * unit)),
     drawBeacon(ctx, { at: [ax + 0.28, y0 + span - POST / 2, z + hgt], status }),
   );
 }

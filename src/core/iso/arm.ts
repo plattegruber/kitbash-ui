@@ -8,7 +8,8 @@ import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VInput, type VNode } from "../vnode";
 import { drawBeacon, drawBox } from "./parts";
 import { add, planeMatrix, project, type Vec3 } from "./projection";
-import type { IsoCtx, IsoPart } from "./scene";
+import type { IsoCtx, IsoPart, IsoPose } from "./scene";
+import { shownDuring } from "./route";
 
 const INK = "var(--color-ink)";
 const SURFACE = "var(--color-surface)";
@@ -46,6 +47,24 @@ const LINK_W = 0.2,
   LINK_T = 0.12;
 const CRATE = 0.3;
 
+/** A CSS cubic-bezier timing function, as a function of progress 0–1. */
+function bezier(x1: number, y1: number, x2: number, y2: number) {
+  const at = (t: number, p1: number, p2: number) => 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3;
+  return (x: number) => {
+    let lo = 0,
+      hi = 1;
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      if (at(mid, x1, x2) < x) lo = mid;
+      else hi = mid;
+    }
+    return at((lo + hi) / 2, y1, y2);
+  };
+}
+const swing = bezier(0.6, 0, 0.35, 1),
+  easeIn = bezier(0.42, 0, 1, 1),
+  easeOut = bezier(0, 0, 0.58, 1);
+
 /** The joint angles (degrees, from +x towards +y) that put the tip over a point `d` away at bearing `phi`. */
 function reach(dx: number, dy: number, elbow: 1 | -1): [number, number] {
   const d = Math.min(L1 + L2 - 0.02, Math.max(Math.abs(L1 - L2) + 0.02, Math.hypot(dx, dy)));
@@ -68,7 +87,8 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
   return [
     { ...arm.pedestal, layer: 0, depth, key: key && `${key}-base`, render: arm.drawPedestal },
     { ...arm.swing, layer: 0, depth, key, render: arm.drawSwing },
-  ];
+    arm.load(depth, key && `${key}-load`),
+  ].filter((p): p is IsoPart => !!p);
 }
 
 /**
@@ -76,6 +96,7 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
  * `isoArm` makes them two parts; `isoStation({ variant: "arm" })` draws both on its pad.
  */
 export function armDrawing({
+  code,
   at = [0, 0, 0],
   pick,
   place,
@@ -83,8 +104,15 @@ export function armDrawing({
   carrying,
   period = 3.6,
   delay = 0,
-}: IsoArmProps) {
+}: IsoArmProps & { code?: string }) {
   if (!(period > 0)) throw new Error("isoArm: `period` must be more than 0 seconds");
+  for (const [name, p] of [
+    ["at", at],
+    ["pick", pick],
+    ["place", place],
+  ] as const)
+    if (p && !(p.length === 3 && p.every(Number.isFinite)))
+      throw new Error(`isoArm: \`${name}\` must be three finite numbers [x, y, z]`);
   const [x, y, z] = at;
   const centre: Vec3 = [x + BASE / 2, y + BASE / 2, z];
   const from = pick ?? [centre[0] - 0.95, centre[1], z + 0.4];
@@ -117,7 +145,199 @@ export function armDrawing({
   const reachOut = L1 + L2 + LINK_W;
   const swingFrom = z + PEDESTAL + 0.06;
 
+  // the delay goes in the shorthand: a renderer that updates the shorthand alone would reset a longhand
+  const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
+  /** The quill and what it holds move straight down and up together. */
+  const dropStyle = (unit: number) => ({
+    "--iso-drop-a": `${(drops[0] * unit).toFixed(1)}px`,
+    "--iso-drop-b": `${(drops[1] * unit).toFixed(1)}px`,
+    ...(active && { animation: `iso-quill ${period}s ${lag} infinite` }),
+  });
+  /** Drawing helpers for everything that turns, at one scale. */
+  const tools = (ctx: IsoCtx) => {
+    const { unit } = ctx;
+    const turn1 = {
+      "--iso-a": `${a1.toFixed(2)}deg`,
+      "--iso-b": `${b1.toFixed(2)}deg`,
+      transform: `rotate(${a1.toFixed(2)}deg)`,
+      ...(active && { animation: `iso-arm ${period}s ${lag} infinite` }),
+    };
+    const turn2 = {
+      "--iso-a": `${a2.toFixed(2)}deg`,
+      "--iso-b": `${b2.toFixed(2)}deg`,
+      transform: `rotate(${a2.toFixed(2)}deg)`,
+      ...(active && { animation: `iso-arm ${period}s ${lag} infinite` }),
+    };
+    /** Something drawn in the level plane at height `hz`, turned with link 1 (and link 2 if `outer`). */
+    const level = (hz: number, outer: boolean, content: VInput, k: string) =>
+      h(
+        "g",
+        { key: k, transform: planeMatrix("top", project(add(ctx.offset, [centre[0], centre[1], hz]), unit)) },
+        h(
+          "g",
+          { style: turn1 },
+          outer
+            ? h("g", { transform: `translate(${(L1 * unit).toFixed(2)} 0)` }, h("g", { style: turn2 }, content))
+            : content,
+        ),
+      );
+    /** A flat shape given thickness: copies from `bottom` up to `top`, one per pixel, the top one lit. */
+    const slab = (
+      bottom: number,
+      top: number,
+      outer: boolean,
+      shape: (fill: string, line: boolean) => VInput,
+      k: string,
+    ) => {
+      const n = Math.max(1, Math.round((top - bottom) * unit));
+      const out: VNode[] = [];
+      for (let i = 0; i <= n; i++) {
+        const last = i === n;
+        out.push(
+          level(
+            bottom + ((top - bottom) * i) / n,
+            outer,
+            shape(last ? "top" : i === 0 ? "base" : "side", last || i === 0),
+            `${k}${i}`,
+          ),
+        );
+      }
+      return out;
+    };
+    const tone = TONE_VAR[meta.tone];
+    const link = (len: number) => (fill: string, line: boolean) => {
+      const w = LINK_W * unit;
+      const box = { x: -w / 2, y: -w / 2, width: len * unit + w, height: w };
+      return [
+        h("rect", { ...box, fill: SURFACE, stroke: line ? INK : undefined, "stroke-width": line ? 1.25 : undefined }),
+        fill === "top" && status !== "idle" && h("rect", { ...box, fill: tone, opacity: 0.18 }),
+        fill === "top" && h("rect", { ...box, fill: "none", stroke: INK, "stroke-width": 1.25 }),
+        fill === "top" &&
+          h("circle", { cx: len * unit, cy: 0, r: w * 0.22, fill: SURFACE, stroke: INK, "stroke-width": 1 }),
+        fill === "top" && h("circle", { cx: 0, cy: 0, r: w * 0.3, fill: INK }),
+      ];
+    };
+    /** A square centred on the tip of link 2. */
+    const tip =
+      (s: number, fill: (f: string) => string, line = true) =>
+      (f: string, edge: boolean) =>
+        h("rect", {
+          x: L2 * unit - (s * unit) / 2,
+          y: -(s * unit) / 2,
+          width: s * unit,
+          height: s * unit,
+          fill: fill(f),
+          stroke: line && edge ? INK : undefined,
+          "stroke-width": line && edge ? 1 : undefined,
+        });
+    return { unit, level, slab, tip, link, tone };
+  };
+
+  /**
+   * Where the crate it carries is at fraction `f` of the cycle, following the keyframes (iso-arm, iso-quill,
+   * iso-grip in kitbash.css): the box it fills, so the scene can place it among the parts around it at each moment.
+   */
+  const loadPose = (f: number): IsoPose => {
+    const turn = (u: number, v: number) =>
+      f < 0.12
+        ? u
+        : f < 0.42
+          ? u + (v - u) * swing((f - 0.12) / 0.3)
+          : f < 0.62
+            ? v
+            : f < 0.92
+              ? v + (u - v) * swing((f - 0.62) / 0.3)
+              : u;
+    const t1 = (turn(a1, b1) * Math.PI) / 180,
+      t12 = t1 + (turn(a2, b2) * Math.PI) / 180;
+    const tx = centre[0] + L1 * Math.cos(t1) + L2 * Math.cos(t12),
+      ty = centre[1] + L1 * Math.sin(t1) + L2 * Math.sin(t12);
+    const dip = (from: number, d: number) =>
+      f < from || f >= from + 0.12
+        ? 0
+        : f < from + 0.06
+          ? d * easeIn((f - from) / 0.06)
+          : d * easeOut(1 - (f - from - 0.06) / 0.06);
+    const bottom = rest - CRATE - 0.02 - dip(0, drops[0]) - dip(0.42, drops[1]);
+    // its top is kept under the links, which hang just over it: the links are always drawn after it
+    const top = Math.max(bottom + 0.01, Math.min(bottom + CRATE, swingFrom));
+    return { at: [tx - CRATE / 2, ty - CRATE / 2, bottom], size: [CRATE, CRATE, top - bottom] };
+  };
+  /** The crate it carries: shown from the bottom of the first dip to the bottom of the second. */
+  const drawLoad = (ctx: IsoCtx) => {
+    if (!carrying) return h("g", null);
+    const { unit, level, slab, tip } = tools(ctx);
+    const crateTone = TONE_VAR[carrying];
+    return h(
+      "g",
+      { key: "load", style: dropStyle(unit) },
+      h(
+        "g",
+        { style: { opacity: 0, ...(active && { animation: `iso-grip ${period}s step-end ${lag} infinite` }) } },
+        slab(
+          rest - CRATE - 0.02,
+          rest - 0.02,
+          true,
+          tip(CRATE, (f) => (f === "side" ? crateTone : SURFACE)),
+          "c",
+        ),
+        level(
+          rest - 0.02,
+          true,
+          h("rect", {
+            x: L2 * unit - (CRATE * unit) / 2,
+            y: -(CRATE * unit) / 2,
+            width: CRATE * unit,
+            height: CRATE * unit,
+            fill: crateTone,
+            "fill-opacity": 0.3,
+            stroke: INK,
+            "stroke-width": 1,
+          }),
+          "ct",
+        ),
+      ),
+    );
+  };
+  /**
+   * The crate as a part of its own that travels: the scene follows it round the cycle and draws it in its place
+   * among the parts around it, behind a bin it passes behind, in front of one it passes in front of.
+   */
+  const load = (depth: number | undefined, key: string | undefined): IsoPart | null =>
+    carrying && active
+      ? {
+          ...loadPose(0),
+          footprint: [CRATE, CRATE],
+          height: CRATE,
+          layer: 0,
+          depth,
+          key,
+          render: drawLoad,
+          travel: {
+            pose: loadPose,
+            copy: (show, _look, k) => ({
+              ...loadPose(0),
+              footprint: [CRATE, CRATE],
+              height: CRATE,
+              layer: 0,
+              key: k,
+              render: (ctx) => {
+                const vis = shownDuring(show, 0, true, period, lag);
+                return h(
+                  "g",
+                  { key: k, style: { visibility: vis.visibility, ...(vis.animation && { animation: vis.animation }) } },
+                  vis.rule,
+                  drawLoad(ctx),
+                );
+              },
+            }),
+          },
+        }
+      : null;
+
   return {
+    load,
+    drawLoad,
     pedestal: {
       at: [x + 0.12, y + 0.12, z] as Vec3,
       footprint: [BASE - 0.24, BASE - 0.24] as [number, number],
@@ -152,11 +372,15 @@ export function armDrawing({
           left: status === "idle" ? "paper" : "tint",
           right: "hatch",
           decals: {
-            left: h(
-              "g",
-              { stroke: INK, "stroke-width": 1.25 },
-              [0, 1, 2].map((i) => h("line", { x1: 6, x2: 14, y1: 10 + i * 4, y2: 10 + i * 4 })),
-            ),
+            // a station's code where it fits on the pedestal's face, else its vents
+            left:
+              code && code.length * 6.7 + 5 <= (BASE - 0.24) * unit
+                ? h("text", { x: 2.5, y: 13, class: "num fill-ink text-[11px] font-medium" }, code)
+                : h(
+                    "g",
+                    { stroke: INK, "stroke-width": 1.25 },
+                    [0, 1, 2].map((i) => h("line", { x1: 6, x2: 14, y1: 10 + i * 4, y2: 10 + i * 4 })),
+                  ),
           },
         }),
         drawBox(ctx, {
@@ -169,128 +393,11 @@ export function armDrawing({
     },
     // everything that turns, above the pedestal: sorted as one box over all it reaches across
     drawSwing: (ctx: IsoCtx) => {
-      const { unit } = ctx;
-      // the delay goes in the shorthand: a renderer that updates the shorthand alone would reset a longhand
-      const lag = `${(-delay).toFixed(3)}s`;
-      const turn1 = {
-        "--iso-a": `${a1.toFixed(2)}deg`,
-        "--iso-b": `${b1.toFixed(2)}deg`,
-        transform: `rotate(${a1.toFixed(2)}deg)`,
-        ...(active && { animation: `iso-arm ${period}s ${lag} infinite` }),
-      };
-      const turn2 = {
-        "--iso-a": `${a2.toFixed(2)}deg`,
-        "--iso-b": `${b2.toFixed(2)}deg`,
-        transform: `rotate(${a2.toFixed(2)}deg)`,
-        ...(active && { animation: `iso-arm ${period}s ${lag} infinite` }),
-      };
-      /** Something drawn in the level plane at height `hz`, turned with link 1 (and link 2 if `outer`). */
-      const level = (hz: number, outer: boolean, content: VInput, k: string) =>
-        h(
-          "g",
-          { key: k, transform: planeMatrix("top", project(add(ctx.offset, [centre[0], centre[1], hz]), unit)) },
-          h(
-            "g",
-            { style: turn1 },
-            outer
-              ? h("g", { transform: `translate(${(L1 * unit).toFixed(2)} 0)` }, h("g", { style: turn2 }, content))
-              : content,
-          ),
-        );
-      /** A flat shape given thickness: copies from `bottom` up to `top`, one per pixel, the top one lit. */
-      const slab = (
-        bottom: number,
-        top: number,
-        outer: boolean,
-        shape: (fill: string, line: boolean) => VInput,
-        k: string,
-      ) => {
-        const n = Math.max(1, Math.round((top - bottom) * unit));
-        const out: VNode[] = [];
-        for (let i = 0; i <= n; i++) {
-          const last = i === n;
-          out.push(
-            level(
-              bottom + ((top - bottom) * i) / n,
-              outer,
-              shape(last ? "top" : i === 0 ? "base" : "side", last || i === 0),
-              `${k}${i}`,
-            ),
-          );
-        }
-        return out;
-      };
-      const tone = TONE_VAR[meta.tone];
-      const link = (len: number) => (fill: string, line: boolean) => {
-        const w = LINK_W * unit;
-        const box = { x: -w / 2, y: -w / 2, width: len * unit + w, height: w };
-        return [
-          h("rect", { ...box, fill: SURFACE, stroke: line ? INK : undefined, "stroke-width": line ? 1.25 : undefined }),
-          fill === "top" && status !== "idle" && h("rect", { ...box, fill: tone, opacity: 0.18 }),
-          fill === "top" && h("rect", { ...box, fill: "none", stroke: INK, "stroke-width": 1.25 }),
-          fill === "top" &&
-            h("circle", { cx: len * unit, cy: 0, r: w * 0.22, fill: SURFACE, stroke: INK, "stroke-width": 1 }),
-          fill === "top" && h("circle", { cx: 0, cy: 0, r: w * 0.3, fill: INK }),
-        ];
-      };
-      /** A square centred on the tip of link 2. */
-      const tip =
-        (s: number, fill: (f: string) => string, line = true) =>
-        (f: string, edge: boolean) =>
-          h("rect", {
-            x: L2 * unit - (s * unit) / 2,
-            y: -(s * unit) / 2,
-            width: s * unit,
-            height: s * unit,
-            fill: fill(f),
-            stroke: line && edge ? INK : undefined,
-            "stroke-width": line && edge ? 1 : undefined,
-          });
-      const crateTone = carrying ? TONE_VAR[carrying] : tone;
+      const { unit, level, slab, tip, link } = tools(ctx);
       // the quill and what it holds move straight down and up together
       const quill = h(
         "g",
-        {
-          key: "quill",
-          style: {
-            "--iso-drop-a": `${(drops[0] * unit).toFixed(1)}px`,
-            "--iso-drop-b": `${(drops[1] * unit).toFixed(1)}px`,
-            ...(active && { animation: `iso-quill ${period}s ${lag} infinite` }),
-          },
-        },
-        carrying &&
-          h(
-            "g",
-            {
-              key: "load",
-              style: {
-                visibility: "hidden",
-                ...(active && { animation: `iso-grip ${period}s step-end ${lag} infinite` }),
-              },
-            },
-            slab(
-              rest - CRATE - 0.02,
-              rest - 0.02,
-              true,
-              tip(CRATE, (f) => (f === "side" ? crateTone : SURFACE)),
-              "c",
-            ),
-            level(
-              rest - 0.02,
-              true,
-              h("rect", {
-                x: L2 * unit - (CRATE * unit) / 2,
-                y: -(CRATE * unit) / 2,
-                width: CRATE * unit,
-                height: CRATE * unit,
-                fill: crateTone,
-                "fill-opacity": 0.3,
-                stroke: INK,
-                "stroke-width": 1,
-              }),
-              "ct",
-            ),
-          ),
+        { key: "quill", style: dropStyle(unit) },
         slab(
           rest,
           z2 + 0.32,

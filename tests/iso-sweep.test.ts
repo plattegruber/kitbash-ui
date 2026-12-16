@@ -1,10 +1,12 @@
 // Regressions from a sweep for bugs in the isometric kit: each test names what went wrong.
 import { describe, expect, it } from "vitest";
+import { isoArm } from "../src/core/iso/arm";
 import { isoCrane } from "../src/core/iso/crane";
 import { isoShed, isoTank, isoTower } from "../src/core/iso/buildings";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
 import { isoLane } from "../src/core/iso/lane";
-import { isoConveyor } from "../src/core/iso/parts";
+import { isoBox, isoConveyor, isoZone } from "../src/core/iso/parts";
+import { isoRack } from "../src/core/iso/rack";
 import { isoRover } from "../src/core/iso/rover";
 import { drawOrder, isoScene, relate, type IsoBox, type IsoChild, type IsoPart } from "../src/core/iso/scene";
 import { isoStation } from "../src/core/iso/station";
@@ -86,8 +88,8 @@ describe("buildings and machines take odd sizes", () => {
   it("a shed rounds its bays, and its fans never get a negative radius", () => {
     const out = html([isoShed({ size: [3, 2, 0.9], bays: 2.5 }), isoShed({ at: [0, 3, 0], roof: "flat", bays: 12 })]);
     for (const s of sizes(out)) expect(s).toBeGreaterThanOrEqual(0);
-    // 2.5 bays: three teeth, none past the wall
-    expect(isoShed({ size: [3, 2, 0.9], bays: 2.5 })).toHaveLength(3);
+    // 2.5 bays round to three teeth, none past the wall; the chimney and the lamp sort apart
+    expect(isoShed({ size: [3, 2, 0.9], bays: 2.5 }).apart).toHaveLength(2);
   });
 
   it("a crane too narrow for its trolley to run between the frames is refused, naming the prop", () => {
@@ -196,9 +198,9 @@ describe("factoryFloor: nothing shares space", () => {
   ];
   for (const [name, props] of layouts)
     it(name, () => {
-      const parts = (factoryFloor(props).parts.flat(9) as (IsoPart | false)[]).filter(
-        (p): p is IsoPart => !!p && (p.layer ?? 0) === 0,
-      );
+      const parts = (factoryFloor(props).parts.flat(9) as (IsoPart | false)[])
+        .flatMap((p) => (p ? [p, ...(p.apart ?? [])] : []))
+        .filter((p) => (p.layer ?? 0) === 0);
       const still = parts.filter((p) => !p.travel);
       const movers = parts.filter((p) => p.travel);
       const clash: string[] = [];
@@ -211,4 +213,70 @@ describe("factoryFloor: nothing shares space", () => {
             if (relate(poseBox(m, f), boxOf(s)) === null) clash.push(`${m.key}@${f.toFixed(2)} × ${s.key}`);
       expect([...new Set(clash.map((c) => c.replace(/@[\d.]+/, "")))]).toEqual([]);
     });
+});
+
+describe("arms", () => {
+  const arm = isoArm({ key: "arm", at: [1.5, 1.5, 0], carrying: "fail" });
+  const load = arm.find((p) => p.key === "arm-load")!;
+  const bin: IsoPart = { ...isoBox({ key: "bin", at: [0.55, 2.2, 0], size: [0.7, 0.35, 0.75] }) } as IsoPart;
+
+  it("the crate it carries travels, low at the bottom of each dip and high between", () => {
+    expect(load.travel).toBeTruthy();
+    const z = (f: number) => load.travel!.pose(f).at[2];
+    // the pick and place surfaces default to 0.4: the crate rests on them at the bottom of each dip
+    expect(z(0.06)).toBeCloseTo(0.4, 2);
+    expect(z(0.48)).toBeCloseTo(0.4, 2);
+    expect(z(0.3)).toBeGreaterThan(0.6);
+    // its box stays under the links, so they are always drawn over it
+    const swing = arm.find((p) => p.key === "arm")!;
+    for (let f = 0; f < 1; f += 0.01) expect(poseBox(load, f).max[2]).toBeLessThanOrEqual(swing.at[2] + 1e-9);
+  });
+
+  it("a bin in front of the pick is drawn over the crate there", () => {
+    // just after the pick the crate is low beside the bin, which stands wholly in front of it along y
+    expect(relate(poseBox(load, 0.07), boxOf(bin))).toBe(-1);
+    const order = drawOrder([...arm, bin]).map((p) => p.key);
+    expect(order.filter((k) => k?.startsWith("arm-load")).length).toBeGreaterThan(0);
+  });
+
+  it("an idle arm, or one with an empty gripper, has no crate to carry", () => {
+    expect(isoArm({ status: "idle", carrying: "fail" }).length).toBe(2);
+    expect(isoArm({}).length).toBe(2);
+  });
+
+  it("a point it cannot reach for names the prop", () => {
+    expect(() => isoArm({ pick: [NaN, 0, 0] })).toThrow("isoArm: `pick` must be three finite numbers");
+  });
+});
+
+describe("sizes a part cannot draw", () => {
+  it("a zone with no area or a scanner too low for its bar names the prop", () => {
+    expect(() => isoZone({ size: [0, 0] })).toThrow("isoZone: `size`");
+    expect(() => isoZone({ size: [-1, 2] })).toThrow("isoZone: `size`");
+    expect(html([isoRack({ count: 2, bays: NaN })])).not.toContain("NaN");
+    expect(html([isoRack({ count: NaN })])).not.toContain("NaN");
+    expect(() => isoStation({ variant: "scanner", size: [2, 2, 0.6] })).toThrow('for variant "scanner"');
+  });
+
+  it("a scanner's lamps and code stay on their faces, at any unit", () => {
+    for (const unit of [12, 24, 40, 80]) {
+      const out = html(
+        [isoStation({ variant: "scanner", size: [0.6, 0.75, 1.3], status: "failed", code: "QA-01" })],
+        unit,
+      );
+      // each lamp starts and ends inside the 0.45-long beam face
+      const lamps = [...out.matchAll(/<rect x="([\d.]+)"[^>]*width="5"/g)].map((m) => Number(m[1]));
+      for (const x of lamps) expect(x + 5).toBeLessThanOrEqual(0.45 * unit);
+      // the code needs a face 38px wide: it shows only where the post is that wide
+      expect(out.includes("QA-01")).toBe(0.56 * unit >= "QA-01".length * 6.7 + 5);
+    }
+  });
+
+  it("a flat-roofed shed leaves the bay under its chimney without a fan", () => {
+    const shed = (chimney: boolean) => isoShed({ size: [2, 1, 0.8], roof: "flat", status: "running", chimney });
+    const count = (p: IsoPart) =>
+      (toHtml(p.render({ unit: 40, offset: [0, 0, 0], pid: "p" } as never)).match(/iso-spin/g) ?? []).length;
+    expect(count(shed(false))).toBe(2);
+    expect(count(shed(true))).toBe(1);
+  });
 });

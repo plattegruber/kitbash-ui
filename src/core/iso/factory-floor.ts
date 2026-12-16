@@ -254,7 +254,11 @@ export function factoryFloor({
         at: row === 0 ? [x + 0.2, y + 0.2, hgt] : [x + 0.2, y + D - 0.2, hgt],
         title: s.label,
         status: s.status,
-        detail: s.detail ?? (s.load !== undefined ? `${formatPercent(s.load)} load` : STATUS_META[s.status].label),
+        detail:
+          s.detail ??
+          (s.load !== undefined && Number.isFinite(s.load)
+            ? `${formatPercent(s.load)} load`
+            : STATUS_META[s.status].label),
         rise: row === 1 ? 18 : s.variant === "dock" ? 42 : 30,
         select: selectable ? s.id : undefined,
         selected: chosen || undefined,
@@ -275,27 +279,31 @@ export function factoryFloor({
       parts.push(isoConveyor({ ...belt, at, axis: alongY ? "y" : "x", reverse: !alongY && row === 1 }));
       lane(belt.key, [at[0], at[1], BELT_H], alongY ? [BELT, GAP] : [GAP, BELT]);
     }
-    if (s.variant === "dock") lane(s.id, [x, y, PAD_H], [W, D]);
+    // on a dock, clear of the lamp in its far corner
+    if (s.variant === "dock") lane(s.id, [x, y + 0.3, PAD_H], [W, D - 0.3]);
     else if (i === 0) lane(s.id, [x - GAP, y + (D - BELT) / 2, 0], [GAP, BELT]);
     // In front of each station, nothing shares space (shared space has no right drawing order): the queue's pile
     // on the left, the crew in lanes of their own to its right, and the rovers' aisle beyond both.
     if (s.queue && !items)
       parts.push(isoStack({ key: `${s.id}-queue`, at: [x - 0.3, y + D + 0.12, 0], count: s.queue }));
-    // the crew: at work each walks to the machine and back in its own lane, otherwise they wait by it. Where the
-    // line turns, a belt runs down the middle of the front, so the lanes move past it.
+    // the crew, in one row in front of the station: at work each walks a stretch of its own along it, otherwise
+    // they wait at its start. One row, never passing each other, so they are always drawn in the right order (two
+    // movers are not sorted against each other). Where the line turns, a belt runs down the middle of the front,
+    // so the row starts past it.
     const crew = Math.min(s.agents ?? 0, 3);
     const turns = !!next && cell(i + 1).row !== row;
+    const cy = y + D + 0.3;
     for (let a = 0; a < crew; a++) {
-      const cx = x + (turns ? 1.62 : 0.95) + a * 0.42;
+      const cx = x + (turns ? 1.55 : 0.95) + a * 0.6;
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,
-          at: [cx - AGENT_HALF, y + D + 0.06, 0],
+          at: [cx - AGENT_HALF, cy - AGENT_HALF, 0],
           status: active ? "running" : "idle",
           ...(active && {
             route: [
-              [cx, y + D + 0.25, 0],
-              [cx, y + D + 0.8, 0],
+              [cx, cy, 0],
+              [cx + 0.2, cy, 0],
             ],
             loop: "shuttle" as const,
             period: 3.2 + a * 0.9,
