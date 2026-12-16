@@ -570,6 +570,41 @@
     opacity: 0;
   }
 }
+/* A rack's stacker crane: rest at the in-feed, run out to the slot, wait there, run back. --iso-dx / --iso-dy are the
+   run on screen. Its carriage climbs to the shelf on the same beat (iso-lift, --iso-lift up), and its crate is held
+   from the in-feed to the rack's face on the iso-grip beat. */
+@keyframes iso-stack {
+  0%,
+  12% {
+    transform: translate(0px, 0px);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
+  }
+  42%,
+  62% {
+    transform: translate(var(--iso-dx), var(--iso-dy));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
+  }
+  92%,
+  100% {
+    transform: translate(0px, 0px);
+  }
+}
+@keyframes iso-lift {
+  0%,
+  12% {
+    transform: translateY(0px);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
+  }
+  42%,
+  62% {
+    transform: translateY(var(--iso-lift));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
+  }
+  92%,
+  100% {
+    transform: translateY(0px);
+  }
+}
 @keyframes iso-spin {
   to {
     transform: rotate(360deg);

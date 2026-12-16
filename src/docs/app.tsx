@@ -13,6 +13,7 @@ import {
   isoCrane,
   isoFloor,
   isoLabel,
+  isoMast,
   isoPipe,
   isoRack,
   isoRover,
@@ -716,14 +717,14 @@ export function App() {
             </Part>
             <Part
               name="isoStation"
-              note="machine · press · scanner (test, review) · arm (work by hand) · dock. Only a running one moves."
+              note="machine · press · scanner (test, review) · arm (work by hand) · dock · gate (approval, policy check). Only a running one moves; a gate's boom swings when it opens or closes."
               wide
             >
               <IsoScene
-                extent={[10.8, 2.2, 1.8]}
+                extent={[13, 2.2, 2]}
                 unit={21}
-                label="Station variants: machine, press, scanner, arm and dock"
-                parts={(["machine", "press", "scanner", "arm", "dock"] as const).map((variant, i) =>
+                label="Station variants: machine, press, scanner, arm, dock and gate"
+                parts={(["machine", "press", "scanner", "arm", "dock", "gate"] as const).map((variant, i) =>
                   isoStation({
                     at: [i * 2.2, 0.1, 0],
                     variant,
@@ -797,14 +798,17 @@ export function App() {
                 ]}
               />
             </Part>
-            <Part name="isoRack" note="Storage that fills from the bottom shelf. Dotted slots are room to spare.">
+            <Part
+              name="isoRack"
+              note="Storage that fills from the bottom shelf. Dotted slots are room to spare. stacker: a crane in the aisle in front stores work while running; the hatched slot is the one it fills next."
+            >
               <IsoScene
-                extent={[3.4, 1.6, 1.8]}
+                extent={[3.9, 1.6, 1.8]}
                 unit={30}
-                label="A rack with 5 of 9 slots full, and a short one"
+                label={`A rack with 5 of 9 slots full and a stacker crane in front of it (${run}), and a short rack`}
                 parts={[
-                  isoRack({ at: [0.1, 0.4, 0], count: 5 }),
-                  isoRack({ at: [2.3, 0.2, 0], axis: "y", bays: 2, levels: 2, count: 4, tone: "ok", status: "done" }),
+                  isoRack({ at: [0.1, 0.1, 0], count: 5, stacker: true, status: run }),
+                  isoRack({ at: [2.9, 0.2, 0], axis: "y", bays: 2, levels: 2, count: 4, tone: "ok", status: "done" }),
                 ]}
               />
             </Part>
@@ -921,6 +925,27 @@ export function App() {
                     status: run,
                     load: sim.stations[2].load ?? 0.6,
                   }),
+                ]}
+              />
+            </Part>
+            <Part
+              name="isoMast"
+              note="Where shipped work serves the world. Rings run out while it serves, more with traffic; a failed dish sags."
+            >
+              <IsoScene
+                extent={[3.4, 2.9, 3]}
+                unit={32}
+                label={`Three masts: one ${run === "running" ? "serving" : "idle"}, one rate-limited, one down`}
+                parts={[
+                  isoMast({
+                    at: [0.1, 2, 0],
+                    height: 2.6,
+                    status: run,
+                    traffic: Math.min(1, sim.throughput[23] / 24),
+                    code: "P1",
+                  }),
+                  isoMast({ at: [1.3, 1, 0], height: 2.2, status: "blocked", facing: "y" }),
+                  isoMast({ at: [2.5, 0, 0], height: 2.6, status: "failed" }),
                 ]}
               />
             </Part>

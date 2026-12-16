@@ -1069,6 +1069,24 @@
       ]
     },
     {
+      "name": "core-mast",
+      "type": "registry:item",
+      "title": "core-mast",
+      "description": "Framework-free drawing and logic for mast.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-iso"
+      ],
+      "files": [
+        {
+          "path": "src/core/iso/mast.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/mast.ts"
+        }
+      ]
+    },
+    {
       "name": "core-menu",
       "type": "registry:item",
       "title": "core-menu",
@@ -1764,6 +1782,7 @@
         "@kitbash/core-log-stream",
         "@kitbash/core-markdown",
         "@kitbash/core-marks",
+        "@kitbash/core-mast",
         "@kitbash/core-menu",
         "@kitbash/core-meter",
         "@kitbash/core-motion",
@@ -3296,6 +3315,7 @@
         "@kitbash/core-log-stream",
         "@kitbash/core-markdown",
         "@kitbash/core-marks",
+        "@kitbash/core-mast",
         "@kitbash/core-menu",
         "@kitbash/core-meter",
         "@kitbash/core-motion",

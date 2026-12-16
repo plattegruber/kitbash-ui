@@ -40,6 +40,7 @@ const parts = [
   isoShed({ at: [1, 1, 0], status: "running", code: "H1" }), // a hall: lit glazing, smokes while running
   isoTower({ at: [5, 1, 0], status: "running", load: 0.8 }), // something that oversees; floors light with load
   isoTank({ at: [7, 1, 0], level: 0.6 }), // something that fills up
+  isoMast({ at: [8.9, 1, 0], status: "running", traffic: 0.6 }), // where shipped work is served; rings run with traffic
   // drives the aisle in front of the buildings
   isoRover({
     route: [
@@ -88,8 +89,9 @@ const parts = [
 <IsoScene extent={[10, 11.5, 4]} label="The yard" parts={parts} />;
 ```
 
-Stations come in five variants, by what the stage does: `machine`, `press` (build, transform), `scanner` (test,
-inspect: a gantry sweeps what passes under it), `arm` (pick and place across the station) and `dock` (ship). Give
+Stations come in six variants, by what the stage does: `machine`, `press` (build, transform), `scanner` (test,
+inspect: a gantry sweeps what passes under it), `arm` (pick and place across the station), `dock` (ship) and `gate`
+(an approval, a review, a policy check: a boom across the belt, raised while work passes and lowered while it waits). Give
 `reverse` to one whose work flows the other way. `isoShed({ roof: "flat" })` swaps the sawtooth roof for fans that
 spin while it runs.
 
@@ -105,6 +107,10 @@ spin while it runs.
 - An arm reaches 1.15 from the middle of its base and its links swing 0.8 over the higher of `pick` and `place`:
   what it reaches over must be lower, so keep racks and machines out of its reach. It picks from the end of a belt
   and places onto the start of one, never mid-belt.
+- A mast's rings sort in a slab just in front of its dish (0.1 deep, 1.44 wide and tall, centred on the dish): keep
+  other tall parts out of it, as out of a hall's chimney.
+- A rack with `stacker` has an aisle 0.45 deep along its near face (+y of an x rack, +x of a y rack), running 0.5
+  past its near end to the in-feed pad. Keep the aisle clear and end a belt at the pad.
 - `isoGroup` moves a set of parts together and sorts them as one machine, by the box round its parts unless you
   give `size` and `height`; labels, zones and pipes in it still draw in their own layers. In a part of your own,
   `drawBox`, `drawPlane`, `drawPolygon` and `drawBeacon` take points in the part's own space and add the group's

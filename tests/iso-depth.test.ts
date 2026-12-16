@@ -8,6 +8,8 @@ import { drawOrder, relate, type IsoPart, type IsoSpan } from "../src/core/iso/s
 import { isoRover } from "../src/core/iso/rover";
 import { isoAgent, isoBox, isoConveyor, isoStack } from "../src/core/iso/parts";
 import { isoCrane } from "../src/core/iso/crane";
+import { isoRack } from "../src/core/iso/rack";
+import { isoMast } from "../src/core/iso/mast";
 
 interface Box {
   min: Vec3;
@@ -305,6 +307,37 @@ describe("the built-in movers", () => {
     expect(order.slice(m + 1).some((k) => k.startsWith("a"))).toBe(true);
   });
 
+  it("a rack's stacker aisle sorts in front of the rack, behind what stands in front of it", () => {
+    const rack = isoRack({ key: "rack", at: [0, 0, 0], count: 4, status: "running", stacker: true });
+    const order = keys([
+      isoBox({ key: "front", at: [0.4, 1.1, 0], size: [1, 0.5, 1] }),
+      isoBox({ key: "back", at: [0.4, -0.7, 0], size: [1, 0.5, 1] }),
+      rack,
+    ]);
+    expect(order).toEqual(["back", "rack", "rack-aisle", "front"]);
+  });
+
+  it("an agent walking round a rack and its aisle passes behind the one and in front of the other", () => {
+    const order = keys([
+      isoRack({ key: "rack", at: [0, 0, 0], count: 4, status: "running", stacker: true }),
+      isoAgent({
+        key: "a",
+        route: [
+          [-0.5, -0.5, 0],
+          [2.6, -0.5, 0],
+          [2.6, 1.5, 0],
+          [-0.5, 1.5, 0],
+        ],
+      }),
+    ]);
+    const rack = order.indexOf("rack"),
+      aisle = order.indexOf("rack-aisle");
+    expect(rack).toBeLessThan(aisle);
+    // behind the rack on the far side, in front of the aisle on the near side and past its in-feed end
+    expect(order.slice(0, rack).some((k) => k.startsWith("a"))).toBe(true);
+    expect(order.slice(aisle + 1).some((k) => k.startsWith("a"))).toBe(true);
+  });
+
   it("a belt and the lane of crates on it: the lane above sorts after the belt exactly", () => {
     const order = keys([
       isoConveyor({ key: "belt", at: [0, 0, 0], length: 3 }),
@@ -316,5 +349,36 @@ describe("the built-in movers", () => {
   it("the screen projection used by the rays matches the scene's", () => {
     // u = x − y is screen x / (cos 30° · unit); v = (x + y)/2 − z is screen y / unit
     expect(ISO_COS).toBeCloseTo(Math.sqrt(3) / 2);
+  });
+});
+
+describe("isoMast", () => {
+  const keys = (parts: unknown[]) => drawOrder(parts as IsoPart[]).map((p) => p.key ?? "");
+  /** A drone hovering at the dish's height. */
+  const drone = (x: number, y: number) => isoRover({ key: "d", variant: "drone", route: [[x, y, 2.4]] });
+
+  it("a drone in front of the dish sorts after its rings, one behind the mast before the mast", () => {
+    const mast = isoMast({ key: "m", at: [0, 0, 0], status: "running", traffic: 1 });
+    for (const y of [-0.2, 0.4, 1]) expect(keys([drone(1.4, y), mast])).toEqual(["m", "m-rings", "d"]);
+    // (further along y than these, it is clear of the mast on screen, and either order is right)
+    for (const y of [-0.2, 0.4]) expect(keys([mast, drone(-0.8, y)])).toEqual(["d", "m", "m-rings"]);
+  });
+
+  it("a drone flying along the dish's axis through the slab goes behind the mast, then in front of the rings", () => {
+    const mast = isoMast({ key: "m", at: [0, 0, 0], status: "running", traffic: 1 });
+    const d = isoRover({
+      key: "d",
+      variant: "drone",
+      route: [
+        [-1.5, 0.4, 2.4],
+        [2.5, 0.4, 2.4],
+      ],
+      loop: "shuttle",
+    });
+    const order = keys([mast, d]);
+    const m = order.indexOf("m"),
+      r = order.indexOf("m-rings");
+    expect(order.slice(0, m).some((k) => k.startsWith("d"))).toBe(true);
+    expect(order.slice(r + 1).some((k) => k.startsWith("d"))).toBe(true);
   });
 });

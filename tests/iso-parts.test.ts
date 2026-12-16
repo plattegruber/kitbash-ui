@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { toHtml, type VNode } from "../src/core/vnode";
-import { STATUSES } from "../src/core/status";
+import { STATUSES, type Status } from "../src/core/status";
 import { isoArm } from "../src/core/iso/arm";
 import { isoShed } from "../src/core/iso/buildings";
+import { isoMast, mastRings } from "../src/core/iso/mast";
 import { factoryFloor } from "../src/core/iso/factory-floor";
 import { isoConveyor, isoPipe, isoZone } from "../src/core/iso/parts";
 import { isoRack } from "../src/core/iso/rack";
@@ -114,6 +115,86 @@ describe("isoRack", () => {
   });
 });
 
+describe("isoRack with a stacker", () => {
+  /** The inline style values the stacker carries, and the keys drawn, of a rack and its aisle. */
+  const look = (props: Parameters<typeof isoRack>[0]) => {
+    const rack = isoRack(props);
+    const styles: Record<string, string>[] = [];
+    const keys = new Set<string>();
+    for (const p of [rack, ...(rack.apart ?? [])])
+      walk(p.render(ctx), (n) => {
+        if (n.style) styles.push(n.style as Record<string, string>);
+        if (n.key) keys.add(String(n.key));
+      });
+    const find = (name: string) => styles.find((st) => st[name] !== undefined)?.[name];
+    const animations = styles.map((st) => st.animation).filter(Boolean);
+    return { rack, keys, find, animations };
+  };
+  const C = Math.cos(Math.PI / 6);
+
+  it("stores into the next free slot: out to its bay and up to its shelf, one cycle per period", () => {
+    // 4 stored in 3 bays: the next slot is bay 1 on shelf 1, 1.0 back from the in-feed and one shelf (0.5) up
+    const { find, animations, keys } = look({ count: 4, status: "running", stacker: true, period: 5 });
+    expect(find("--iso-dx")).toBe(`${(-1 * C * 40).toFixed(1)}px`);
+    expect(find("--iso-dy")).toBe("-20.0px");
+    expect(find("--iso-lift")).toBe("-20.0px");
+    expect(animations).toEqual(["iso-stack 5s infinite", "iso-lift 5s infinite", "iso-grip 5s step-end infinite"]);
+    expect(keys.has("storing")).toBe(true);
+    expect(keys.has("load")).toBe(true);
+  });
+
+  it("treats a count that is not a number as empty: the first slot", () => {
+    const { find } = look({ count: Number.NaN, status: "running", stacker: true });
+    expect(find("--iso-dx")).toBe(`${(-1.5 * C * 40).toFixed(1)}px`);
+    expect(find("--iso-lift")).toBe("0.0px");
+    expect(html([isoRack({ count: Number.NaN, stacker: true, status: "running" })])).not.toMatch(/NaN/);
+  });
+
+  it("parks with its crate when the rack is full or past full, and hatches no slot", () => {
+    for (const count of [9, 40]) {
+      const { animations, keys } = look({ count, status: "running", stacker: true });
+      expect(animations).toEqual([]);
+      expect(keys.has("storing")).toBe(false);
+      expect(keys.has("load")).toBe(true);
+    }
+  });
+
+  it("hatches the slot it stores into only while running", () => {
+    for (const status of ["idle", "queued", "blocked", "failed", "done"] as const) {
+      const { animations, keys } = look({ count: 2, status, stacker: true });
+      expect(animations, status).toEqual([]);
+      expect(keys.has("storing"), status).toBe(false);
+      // a crate on the carriage: blocked, or stopped at the slot (failed); work waiting on the pad: queued
+      expect(keys.has("load"), status).toBe(status === "blocked" || status === "failed");
+      expect(keys.has("waiting"), status).toBe(status === "queued");
+    }
+    // no status is idle: parked, empty
+    expect(look({ count: 2, stacker: true }).keys.has("load")).toBe(false);
+  });
+
+  it("sorts its aisle apart, a box exactly in front of the near face and past the near end", () => {
+    const [aisle] = isoRack({ at: [1, 2, 0], count: 0, stacker: true, key: "r" }).apart!;
+    expect(aisle.key).toBe("r-aisle");
+    expect(aisle.at[0]).toBeCloseTo(1);
+    expect(aisle.at[1]).toBeCloseTo(2.62);
+    expect(aisle.footprint[0]).toBeCloseTo(1.58 + 0.5);
+    expect(aisle.footprint[1]).toBeCloseTo(0.45);
+    expect(aisle.height).toBeCloseTo(1.55 + 0.15);
+    const [side] = isoRack({ at: [1, 2, 0], axis: "y", bays: 2, count: 0, stacker: true }).apart!;
+    expect(side.at[0]).toBeCloseTo(1.62);
+    expect(side.at[1]).toBeCloseTo(2);
+    expect(side.footprint[0]).toBeCloseTo(0.45);
+    expect(side.footprint[1]).toBeCloseTo(1.08 + 0.5);
+    // without one, a rack is what it was
+    expect(isoRack({ count: 3 }).apart).toBeUndefined();
+  });
+
+  it("needs a period of more than 0 seconds", () => {
+    expect(() => isoRack({ count: 1, stacker: true, period: 0 })).toThrow(/isoRack: `period`/);
+    expect(() => isoRack({ count: 1, period: 0 })).not.toThrow();
+  });
+});
+
 describe("isoZone", () => {
   it("is painted under ground markings and objects, over the floor", () => {
     const order = drawOrder([
@@ -204,13 +285,53 @@ describe("route", () => {
 
 describe("isoStation variants", () => {
   it("every variant in every status draws without NaN, and only running ones move", () => {
-    for (const variant of ["machine", "press", "scanner", "arm", "dock"] as const)
+    for (const variant of ["machine", "press", "scanner", "arm", "dock", "gate"] as const)
       for (const status of STATUSES) {
         const out = html([isoStation({ variant, status, load: 0.5, code: "01" })]);
         expect(out).not.toMatch(/NaN/);
         if (variant === "scanner") expect(out.includes("iso-press")).toBe(status === "running");
         if (variant === "arm") expect(out.includes("iso-arm")).toBe(status === "running");
       }
+  });
+  it("a gate's boom is raised while work passes and once it has, lowered otherwise, and only swings", () => {
+    for (const status of STATUSES) {
+      const turns: string[] = [];
+      walk(isoStation({ variant: "gate", status }).render(ctx), (n) => {
+        if (n.style?.transform) turns.push(String(n.style.transform));
+        expect(n.style?.animation).toBeUndefined();
+      });
+      expect(turns.length).toBeGreaterThan(1);
+      expect(new Set(turns)).toEqual(
+        new Set([status === "running" || status === "done" ? "rotate(80deg)" : "rotate(0deg)"]),
+      );
+    }
+  });
+  it("a gate's boom is dotted while work waits and crossed when it is rejected", () => {
+    expect(html([isoStation({ variant: "gate", status: "blocked" })])).toMatch(/url\(#s-dots-warn\)/);
+    expect(html([isoStation({ variant: "gate", status: "queued" })])).toMatch(/url\(#s-dots-info\)/);
+    expect(html([isoStation({ variant: "gate", status: "failed" })])).toMatch(/url\(#s-cross-fail\)/);
+  });
+  it("a gate too small for its post, belt and rest throws, naming the variant", () => {
+    expect(() => isoStation({ variant: "gate", size: [2, 1, 1.3] })).toThrow(/isoStation.*size.*"gate"/);
+    expect(() => isoStation({ variant: "gate", size: [2, 2, 0.6] })).toThrow(/gate/);
+  });
+  it("a gate's box holds its raised boom", () => {
+    const g = isoStation({ variant: "gate", status: "running" });
+    expect(g.height).toBeGreaterThan(1.3 + 0.4);
+    expect(g.height).toBeLessThan(2.7);
+  });
+  it("a blocked gate on a floor says it awaits approval, unless the app says otherwise", () => {
+    const labels = (detail?: string) =>
+      toHtml(
+        isoScene(
+          factoryFloor({
+            stations: [{ id: "r", label: "Review", status: "blocked", variant: "gate", load: 0.4, detail }],
+          }),
+          "f",
+        ),
+      );
+    expect(labels()).toMatch(/Awaiting approval/);
+    expect(labels("2 for you")).not.toMatch(/Awaiting approval/);
   });
   it("reverse turns the dock's arrows and the arm's pick and place round", () => {
     const forward = html([isoStation({ variant: "dock", status: "done" })]);
@@ -246,5 +367,65 @@ describe("buildings", () => {
       expect(out).not.toMatch(/NaN/);
       expect((out.match(/iso-spin/g) ?? []).length).toBe(status === "running" ? 3 : 0);
     }
+  });
+});
+
+describe("isoMast", () => {
+  /** The rings drawn: animated ones, by their inline animation. */
+  const rings = (out: string) => (out.match(/animation:iso-ring/g) ?? []).length;
+
+  it("runs one to three rings with traffic, one for traffic that is not a number, and none unless running", () => {
+    const run = (traffic: number) => html([isoMast({ status: "running", traffic })]);
+    expect([0, 0.5, 1, NaN, 7].map((t) => rings(run(t)))).toEqual([1, 2, 3, 1, 3]);
+    expect([0, 0.5, 1, NaN].map(mastRings)).toEqual([1, 2, 3, 1]);
+    for (const status of STATUSES) {
+      const out = html([isoMast({ status, traffic: 1, code: "API" })]);
+      expect(out).not.toMatch(/NaN/);
+      if (status !== "running") expect(rings(out)).toBe(0);
+      expect(isoMast({ status, traffic: 1 }).apart?.length ?? 0).toBe(status === "running" ? 1 : 0);
+    }
+  });
+
+  it("a failed dish sags, with a transition, and every other stands upright", () => {
+    const dish = (status: Status, facing?: "x" | "y") => {
+      let style: Record<string, string | number | undefined> | undefined;
+      walk(isoMast({ status, facing }).render(ctx), (n) => {
+        if (n.key === "dish") style = n.style;
+      });
+      return style!;
+    };
+    expect(dish("idle").transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
+    expect(dish("running").transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
+    expect(dish("failed").transform).not.toBe("matrix(1, 0, 0, 1, 0, 0)");
+    expect(dish("failed", "y").transform).not.toBe(dish("failed").transform);
+    expect(dish("failed").transition).toMatch(/transform 450ms/);
+  });
+
+  it("the rings' slab stands just in front of the dish, wholly beyond the mast along the way it faces", () => {
+    for (const facing of ["x", "y"] as const) {
+      const mast = isoMast({ at: [1, 2, 0], status: "running", facing });
+      const slab = mast.apart![0];
+      const k = facing === "x" ? 0 : 1;
+      expect(slab.at[k]).toBeCloseTo(mast.at[k] + mast.footprint[k]);
+      expect(slab.footprint[k]).toBeCloseTo(0.1);
+      expect(slab.footprint[1 - k]).toBeCloseTo(1.44);
+      expect(slab.at[2]).toBeCloseTo(3 - 0.45 - 0.72);
+      expect(slab.height).toBeCloseTo(1.44);
+    }
+  });
+
+  it("throws, naming the part and the prop, for a height under 1.5 or not a number", () => {
+    for (const height of [1.4, 0, NaN, Infinity]) expect(() => isoMast({ height })).toThrow(/isoMast: `height`/);
+    expect(() => isoMast({ height: 1.5 })).not.toThrow();
+  });
+
+  it("paints its code on the plinth where it fits, and leaves it out where it does not", () => {
+    const text = (code: string, unit: number) =>
+      toHtml(isoScene({ extent: [2, 2, 4], unit, label: "x", parts: [isoMast({ code })] }, "s")).includes(
+        `>${code}</text>`,
+      );
+    expect(text("API", 40)).toBe(true);
+    expect(text("PROD", 40)).toBe(false);
+    expect(text("P1", 26)).toBe(false);
   });
 });

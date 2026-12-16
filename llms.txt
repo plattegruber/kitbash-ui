@@ -1680,7 +1680,7 @@ export interface FloorStation {
   queue?: number;
   /** Workers currently assigned here. */
   agents?: number;
-  /** Overrides the label's second line. */
+  /** Overrides the label's second line (by default the load, or the status; "Awaiting approval" at a blocked gate). */
   detail?: string;
 }
 
@@ -1776,6 +1776,33 @@ export interface IsoLaneProps {
    * copies in the other lanes only answer the pointer, so the keyboard reaches each crate once.
    */
   selectable?: boolean;
+  depth?: number;
+  key?: string;
+}
+```
+
+## src/core/iso/mast.ts
+
+- `mastRings` — Rings that run for a share of capacity served: one to three, and one (as for 0) for a share that is not a number.
+- `isoMast` — A lattice mast with a dish: where shipped work serves the world (a deployed service, a model endpoint, a public API). While it runs, rings run out from the dish, more of them the more traffic it serves; a failed mast's dish sags. The lamp on top shows its status as every beacon does. The rings sort apart from the mast, in a slab just in front of the dish (0.1 deep, 1.44 across and as tall, centred on the dish's axis): keep other tall parts out of it, as out of a hall's chimney.
+
+```ts
+export interface IsoMastProps {
+  /** Far-bottom corner of its plinth. The plinth is 0.8 × 0.8. */
+  at?: Vec3;
+  /** From the floor to the top of the lattice, where the lamp stands. At least 1.5. Default 3. */
+  height?: number;
+  /**
+   * running = serving requests: rings run out from the dish, one to three with `traffic`. blocked = rate-limited or
+   * paused (the dish is dotted); failed = down (the dish is crossed and sags). Default idle.
+   */
+  status?: Status;
+  /** 0–1: the share of its capacity being served while running. Picks how many rings run, one to three. */
+  traffic?: number;
+  /** Which way the dish points: towards +x or towards +y. Default "x". */
+  facing?: "x" | "y";
+  /** Short reference painted on the plinth. Left out where it does not fit, so keep it to two or three letters. */
+  code?: string;
   depth?: number;
   key?: string;
 }
@@ -2031,6 +2058,14 @@ export interface IsoRackProps {
   tone?: Tone;
   /** Adds a beacon on top: the store's own state (full, blocked …). */
   status?: Status;
+  /**
+   * Adds a stacker crane in an aisle along the near face that stores work while status is running; keep the aisle
+   * clear. The aisle is 0.45 deep and runs 0.5 past the rack's near end, where an in-feed pad takes work in (end a
+   * belt there).
+   */
+  stacker?: boolean;
+  /** Seconds per store cycle with stacker. Default 4. */
+  period?: number;
   depth?: number;
   key?: string;
 }
@@ -2255,14 +2290,17 @@ export interface IsoStationProps {
    * scanner = an inspection arch over a belt: a light sweeps what passes (test, review, verify).
    * arm = a robot arm that moves work across its pad (an agent doing the step by hand: implement, fix).
    * dock = a low pad where work enters or leaves (intake, release).
+   * gate = a boom across the belt where work waits for a decision (approval, review, policy check, freeze): raised
+   * while running or done, lowered otherwise, and it swings only when that changes.
    */
-  variant?: "machine" | "press" | "scanner" | "arm" | "dock";
+  variant?: "machine" | "press" | "scanner" | "arm" | "dock" | "gate";
   status?: Status;
   /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
   load?: number;
   /**
    * Short reference stencilled on the station, e.g. "B-02": on the base's left face (machine, press), on the pad's
-   * top beside the machine (scanner, arm, dock). Left out where it does not fit at the scene's unit, so keep it short.
+   * top beside the machine (scanner, arm, dock, gate). Left out where it does not fit at the scene's unit, so keep it
+   * short.
    */
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */

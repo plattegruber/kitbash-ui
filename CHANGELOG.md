@@ -138,6 +138,25 @@ before you pull.
 
 ### Added
 
+- **`isoStation({ variant: "gate" })`**: a boom across the belt where work waits for a decision (an approval, a
+  review, a policy check, a freeze). The boom is raised while work passes (`running`) and once it has (`done`), and
+  lowered otherwise, filled with dots while work waits (`queued`, `blocked`) and crossed when it is rejected
+  (`failed`); it swings only when the status crosses between open and closed. `FactoryFloor` stations take it too
+  (`variant: "gate"`), and a blocked gate with no `detail` reads "Awaiting approval". The Review stage of the example
+  app and the docs floor are gates now.
+- **`isoRack({ stacker: true })`**: a stacker crane in an aisle along the rack's near face puts work away while
+  `status` is `running`: it loads at an in-feed pad past the rack's near end (end a belt there), runs out to the next
+  free slot, lifts to its shelf and lets the crate go at the face, once per `period` (default 4 s). The slot it fills
+  next is hatched until you raise `count`. Queued, work waits on the pad; blocked, or with work for a full rack, it
+  parks loaded; failed, it stops at the slot; idle and done, it parks empty. The aisle (0.45 deep, 0.5 longer than the
+  rack) sorts on its own, so keep it clear. The docs' verification cell and the example app's yard store with one.
+- **`isoMast`**: a lattice mast with a dish, for where shipped work serves the world (a deployed service, a model
+  endpoint, a public API). While `status` is `running`, rings run out from the dish, one to three with `traffic`
+  (0–1, the share of capacity served); blocked (rate-limited, paused) dots the dish, failed crosses it and the dish
+  sags; the lamp on top shows every status as a beacon does. `height` (default 3, at least 1.5), `facing` (`"x"` or
+  `"y"`, where the dish points) and a short `code` on its plinth. The rings sort in a slab just in front of the dish,
+  so a drone flying past is drawn in front of them or behind the mast; keep other tall parts out of that slab. The
+  example app's yard has a production mast, and the docs' receiving yard serves from one.
 - **`reuse(prev, next)`**: hands back `next` with every subtree that has not changed since `prev` replaced by the old
   object, so a renderer passes over it. `IsoScene` and `FactoryFloor` use it in both shells: a page that draws again
   every second (a dashboard's simulation tick) now re-renders only the parts of each scene that changed. On the docs

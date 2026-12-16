@@ -20,7 +20,7 @@ export interface FloorStation {
   queue?: number;
   /** Workers currently assigned here. */
   agents?: number;
-  /** Overrides the label's second line. */
+  /** Overrides the label's second line (by default the load, or the status; "Awaiting approval" at a blocked gate). */
   detail?: string;
 }
 
@@ -276,9 +276,11 @@ export function factoryFloor({
         status: s.status,
         detail:
           s.detail ??
-          (s.load !== undefined && Number.isFinite(s.load)
-            ? `${formatPercent(s.load)} load`
-            : STATUS_META[s.status].label),
+          (s.variant === "gate" && s.status === "blocked"
+            ? "Awaiting approval"
+            : s.load !== undefined && Number.isFinite(s.load)
+              ? `${formatPercent(s.load)} load`
+              : STATUS_META[s.status].label),
         rise: row === 1 ? 18 : s.variant === "dock" ? 42 : 30,
         select: selectable ? s.id : undefined,
         selected: chosen || undefined,

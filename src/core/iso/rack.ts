@@ -1,8 +1,8 @@
 import type { Status, Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { drawBeacon, drawBox } from "./parts";
-import type { Vec3 } from "./projection";
-import type { IsoPart } from "./scene";
+import { add, project, type Vec3 } from "./projection";
+import type { IsoCtx, IsoPart } from "./scene";
 
 export interface IsoRackProps {
   /** Far corner. */
@@ -19,6 +19,14 @@ export interface IsoRackProps {
   tone?: Tone;
   /** Adds a beacon on top: the store's own state (full, blocked …). */
   status?: Status;
+  /**
+   * Adds a stacker crane in an aisle along the near face that stores work while status is running; keep the aisle
+   * clear. The aisle is 0.45 deep and runs 0.5 past the rack's near end, where an in-feed pad takes work in (end a
+   * belt there).
+   */
+  stacker?: boolean;
+  /** Seconds per store cycle with stacker. Default 4. */
+  period?: number;
   depth?: number;
   key?: string;
 }
@@ -29,6 +37,15 @@ const SLOT = 0.5,
   POST = 0.08,
   BOARD = 0.05,
   CRATE = 0.36;
+/** The stacker's aisle: how deep it is, and how far it runs past the rack's near end (the in-feed pad). */
+const AISLE = 0.45,
+  FEED = 0.5;
+/** The stacker: its bogie (along, across, up), its carriage platform, the half-gap between its two mast posts. */
+const BOGIE: Vec3 = [0.44, 0.3, 0.06],
+  DECK = 0.4,
+  DECK_T = 0.03,
+  MAST = 0.21,
+  MAST_RISE = 0.15;
 
 /**
  * Storage you can count from across the room: an artifact store, a backlog, a cache of built images. Slots fill
@@ -42,9 +59,12 @@ export function isoRack({
   count,
   tone = "info",
   status,
+  stacker = false,
+  period = 4,
   depth,
   key,
 }: IsoRackProps): IsoPart {
+  if (stacker && !(period > 0)) throw new Error("isoRack: `period` must be more than 0 seconds");
   // a bay or level count that is not a number falls back to the default, as one missing would
   const nb = Number.isFinite(bays) ? Math.max(1, Math.round(bays)) : 3,
     nl = Number.isFinite(levels) ? Math.max(1, Math.round(levels)) : 3;
@@ -58,7 +78,17 @@ export function isoRack({
   const capacity = nb * nl;
   const filled = Number.isFinite(count) ? Math.max(0, Math.min(capacity, Math.round(count))) : 0;
   const over = count > capacity;
-  return {
+  const full = filled >= capacity;
+  // the stacker's state: no status is idle; a full rack has nowhere to put work, whatever the status
+  const mode = stackerMode(stacker ? (status ?? "idle") : undefined, full);
+  // the slot it stores into next, and where along the aisle that is: the middle of the crate there
+  const target = Math.min(filled, capacity - 1);
+  const bay = target % nb,
+    level = Math.floor(target / nb);
+  const slotMid = POST + bay * SLOT + SLOT / 2;
+  const crateAt = (b: number, u: number) =>
+    P(POST + b * SLOT + (SLOT - POST - CRATE) / 2 + POST / 2, (DEPTH - CRATE) / 2, u);
+  const rack: IsoPart = {
     at,
     footprint: alongX ? [length, DEPTH] : [DEPTH, length],
     height: height + (status ? 0.6 : 0),
@@ -104,7 +134,7 @@ export function isoRack({
           if (n >= filled) continue;
           out.push(
             drawBox(ctx, {
-              at: P(POST + b * SLOT + (SLOT - POST - CRATE) / 2 + POST / 2, (DEPTH - CRATE) / 2, u + BOARD),
+              at: crateAt(b, u + BOARD),
               size: [CRATE, CRATE, CRATE],
               tone,
               top: over && l === nl - 1 ? "dense" : "tint",
@@ -113,6 +143,22 @@ export function isoRack({
             }),
           );
         }
+        // the slot being stored into, hatched: provisional until the app counts the crate in
+        if (mode === "store" && l === level)
+          out.push(
+            h(
+              "g",
+              { key: "storing" },
+              drawBox(ctx, {
+                at: crateAt(bay, u + BOARD),
+                size: [CRATE, CRATE, CRATE],
+                tone,
+                top: "hatch",
+                left: "hatch",
+                right: "hatch",
+              }),
+            ),
+          );
       }
       out.push(
         drawBox(ctx, { at: P(0, 0, nl * SHELF), size: S(length, DEPTH, BOARD), top: "paper", right: "solid" }),
@@ -123,4 +169,186 @@ export function isoRack({
       return h("g", null, out);
     },
   };
+  if (!mode) return rack;
+  const home = length + FEED / 2;
+  // The aisle sorts on its own, wholly in front of the rack's near face, so the two order cleanly. Its box is still:
+  // the stacker moves inside it with CSS and never leaves it, and lets its crate go at the rack's face.
+  const aisle: IsoPart = {
+    at: P(0, DEPTH, 0),
+    footprint: alongX ? [length + FEED, AISLE] : [AISLE, length + FEED],
+    height: height + MAST_RISE,
+    layer: 0,
+    depth,
+    key: key && `${key}-aisle`,
+    render: (ctx) => {
+      const mid = DEPTH + AISLE / 2;
+      const [rx0, ry0] = project(add(ctx.offset, P(0.03, mid, 0)), ctx.unit),
+        [rx1, ry1] = project(add(ctx.offset, P(length + FEED - 0.03, mid, 0)), ctx.unit);
+      // where it stands and how high its carriage is: parked at the in-feed, at the target slot (failed), or just
+      // short of the in-feed while work waits on the pad (queued)
+      const along = mode === "failed" ? slotMid : mode === "queued" ? length - SLOT / 2 : home;
+      const lift = mode === "failed" ? level * SHELF : 0;
+      const carrying = mode === "store" || mode === "failed" || mode === "held";
+      return h(
+        "g",
+        null,
+        drawBox(ctx, {
+          key: "pad",
+          at: P(length, DEPTH, 0),
+          size: S(FEED, AISLE, 0.02),
+          top: "dots",
+          left: "dense",
+          right: "dense",
+        }),
+        h("line", {
+          key: "rail",
+          x1: rx0,
+          y1: ry0,
+          x2: rx1,
+          y2: ry1,
+          stroke: "var(--color-ink)",
+          "stroke-width": 1,
+        }),
+        drawStacker(ctx, {
+          P,
+          S,
+          along,
+          lift,
+          top: height + MAST_RISE,
+          carrying: carrying ? tone : undefined,
+          motion:
+            mode === "store"
+              ? { period, shift: project(S(slotMid - home, 0, 0), ctx.unit), rise: level * SHELF * ctx.unit }
+              : undefined,
+        }),
+        // work waiting its turn on the pad
+        mode === "queued" &&
+          h(
+            "g",
+            { key: "waiting" },
+            drawBox(ctx, {
+              at: P(home - CRATE / 2, mid - CRATE / 2, 0.02),
+              size: [CRATE, CRATE, CRATE],
+              tone,
+              top: "tint",
+              left: "tint",
+              right: "solid",
+            }),
+          ),
+      );
+    },
+  };
+  return { ...rack, apart: [aisle] };
+}
+
+/**
+ * What the stacker does. store: one store cycle per period (running, room left). held: parked at the in-feed with a
+ * crate it cannot put away (blocked, or work comes to a full rack). failed: stopped at the target slot with its
+ * crate. queued: parked empty, work waiting on the pad. parked: at the in-feed, empty (idle, done: no work to put
+ * away, full or not).
+ */
+function stackerMode(status: Status | undefined, full: boolean) {
+  if (!status) return null;
+  if (status === "idle" || status === "done") return "parked" as const;
+  if (full || status === "blocked") return "held" as const;
+  if (status === "running") return "store" as const;
+  if (status === "failed" || status === "queued") return status;
+  return "parked" as const;
+}
+
+/**
+ * The stacker crane, its bogie at `along` on the aisle's middle line and its carriage `lift` up. With `motion` it
+ * runs the store cycle: out to the slot and back (iso-stack), up to the shelf and down (iso-lift), holding its crate
+ * from the in-feed to the rack's face (iso-grip). Its resting pose is parked at the in-feed, loaded: what it shows
+ * with reduced motion.
+ */
+function drawStacker(
+  ctx: IsoCtx,
+  {
+    P,
+    S,
+    along,
+    lift,
+    top,
+    carrying,
+    motion,
+  }: {
+    P: (a: number, c: number, u: number) => Vec3;
+    S: (a: number, c: number, u: number) => Vec3;
+    along: number;
+    lift: number;
+    top: number;
+    carrying: Tone | undefined;
+    motion?: { period: number; shift: [number, number]; rise: number };
+  },
+): VNode {
+  const mid = DEPTH + AISLE / 2;
+  const { unit } = ctx;
+  const pt = (a: number, u: number) => project(add(ctx.offset, P(along + a, mid, u)), unit);
+  const post = (a: number, k: string) => {
+    const [x1, y1] = pt(a, BOGIE[2]),
+      [x2, y2] = pt(a, top);
+    return h("line", { key: k, x1, y1, x2, y2, stroke: "var(--color-ink)", "stroke-width": 1.5 });
+  };
+  const deck = BOGIE[2] + lift;
+  const [tx1, ty1] = pt(-MAST, top),
+    [tx2, ty2] = pt(MAST, top);
+  const crate =
+    carrying &&
+    h(
+      "g",
+      {
+        key: "load",
+        style: motion ? { animation: `iso-grip ${motion.period}s step-end infinite` } : undefined,
+      },
+      drawBox(ctx, {
+        at: P(along - CRATE / 2, mid - CRATE / 2, deck + DECK_T),
+        size: [CRATE, CRATE, CRATE],
+        tone: carrying,
+        top: "tint",
+        left: "tint",
+        right: "solid",
+      }),
+    );
+  return h(
+    "g",
+    {
+      key: "stacker",
+      style: motion && {
+        "--iso-dx": `${motion.shift[0].toFixed(1)}px`,
+        "--iso-dy": `${motion.shift[1].toFixed(1)}px`,
+        animation: `iso-stack ${motion.period}s infinite`,
+      },
+    },
+    drawBox(ctx, {
+      key: "bogie",
+      at: P(along - BOGIE[0] / 2, mid - BOGIE[1] / 2, 0),
+      size: S(...BOGIE),
+      top: "paper",
+      left: "paper",
+      right: "dense",
+    }),
+    post(-MAST, "far"),
+    h(
+      "g",
+      {
+        key: "carriage",
+        style: motion && {
+          "--iso-lift": `${(-motion.rise).toFixed(1)}px`,
+          animation: `iso-lift ${motion.period}s infinite`,
+        },
+      },
+      drawBox(ctx, {
+        key: "deck",
+        at: P(along - DECK / 2, mid - DECK / 2, deck),
+        size: S(DECK, DECK, DECK_T),
+        top: "paper",
+        left: "dense",
+        right: "dense",
+      }),
+      crate,
+    ),
+    post(MAST, "near"),
+    h("line", { key: "head", x1: tx1, y1: ty1, x2: tx2, y2: ty2, stroke: "var(--color-ink)", "stroke-width": 1.5 }),
+  );
 }

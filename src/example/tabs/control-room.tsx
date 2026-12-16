@@ -55,7 +55,7 @@ import {
   type Order,
 } from "../sim";
 import { ACTIVITY, HOURS, money, ref } from "../state";
-import { yardScene } from "../yard";
+import { STORE_SLOTS, yardScene } from "../yard";
 import { href, type TabProps } from "./tab";
 
 const LENSES = [
@@ -363,6 +363,11 @@ function FloorLens({ sim, crew, selectedId, select }: Omit<LensProps, "lens" | "
         run: line === "idle" ? "idle" : capped(sim) ? "blocked" : "running",
         load: working / crew.length,
         budgetLeft: 1 - sim.spend / sim.budget,
+        // each shipped build's artifacts go into the store; a full store is sent off and starts again
+        stored: sim.shippedToday % (STORE_SLOTS + 1),
+        // production serves what has shipped: busy with what shipped in the last hour, still while the line is paused
+        prod: sim.shippedToday === 0 ? "idle" : sim.running ? "running" : "done",
+        traffic: Math.min(1, sim.shipped.filter((s) => sim.tick - s.tick < 60).length / 4),
       }),
     [line, sim, working, crew.length],
   );

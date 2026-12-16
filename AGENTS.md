@@ -170,9 +170,13 @@ stand in for a member of the form.
   `FactoryFloor` does this for you from `items` (`{ id, at: stationId, status }`).
 - Buildings are not decoration. Each shows state its own way: `isoShed` lights its glazing and smokes while
   running (or spins its roof fans, `roof: "flat"`), `isoTank` shows a level, `isoTower` lights floors with load,
-  `isoRack` fills its slots with stored work. Pick the one whose metaphor fits.
+  `isoRack` fills its slots with stored work (and with `stacker`, a crane in the aisle in front puts it away while
+  running), `isoMast` serves shipped work to the world (rings run with `traffic`). Pick the one whose metaphor fits.
 - Pick a station by what the stage does: `machine` (generic), `press` (build, transform), `scanner` (test, inspect),
-  `arm` (pick and place), `dock` (ship). `reverse` turns its flow for a station that faces the other way.
+  `arm` (pick and place), `dock` (ship), `gate` (an approval, a review, a policy check: its boom is up while work
+  passes). `reverse` turns its flow for a station that faces the other way.
+- Some parts claim space beyond their box: a mast's rings sort in a slab in front of its dish, a stacker's aisle runs
+  along its rack's near face to an in-feed pad. Keep other tall parts out of them, as out of a hall's chimney.
 - Floor areas are `isoZone` (`dots` waiting, `hatch` provisional, `cross` scrap). They draw under everything but the
   floor, so put machines on them freely.
 - Labels (`isoLabel`) are always flat and face the reader. Never put essential text on a skewed face.

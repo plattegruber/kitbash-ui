@@ -431,6 +431,8 @@ export function stations(s: FactoryState): FloorStation[] {
       return {
         id,
         label,
+        // a human checkpoint: work waits at a gate for you
+        variant: "gate",
         status: full ? "blocked" : here.length ? "queued" : "idle",
         load: here.length / (LIMITS.review ?? 5),
         agents: 0,

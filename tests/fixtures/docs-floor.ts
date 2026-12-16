@@ -4,6 +4,7 @@ import {
   isoAgent,
   isoConveyor,
   isoCrane,
+  isoMast,
   isoRack,
   isoRover,
   isoShed,
@@ -16,6 +17,7 @@ export const docsFloor = () => [
   isoShed({ at: [1, 1, 0], status: "running", code: "H1" }),
   isoTower({ at: [5, 1, 0], status: "running", load: 0.8 }),
   isoTank({ at: [7, 1, 0], level: 0.6 }),
+  isoMast({ at: [8.9, 1, 0], status: "running", traffic: 0.6 }),
   isoRover({
     route: [
       [1, 3.5, 0],

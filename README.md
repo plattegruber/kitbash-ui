@@ -21,7 +21,7 @@ pin.
 
 ### Isometric kit
 
-Line-drawn parts on a shared grid: stations (machine, press, scanner, robot arm, dock), conveyors that turn corners,
+Line-drawn parts on a shared grid: stations (machine, press, scanner, robot arm, dock, gate), conveyors that turn corners,
 crates, stacks, racks, floor zones, walking agents, carts and drones on routes, gantry cranes, buildings (hall, tank,
 tower), beacons, labels and pipes. The scene sorts them in three dimensions, so a cart drives under a crane beam and
 a drone flies over a roof, and all motion is plain CSS that runs only while something is working. `FactoryFloor`

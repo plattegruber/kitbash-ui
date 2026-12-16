@@ -91,7 +91,7 @@ export function initialState(): SimState {
         detail: "83% load",
       },
       { id: "test", label: "Test", status: "running", variant: "scanner", load: 0.71, queue: 3, agents: 1 },
-      { id: "review", label: "Review", status: "queued", load: 0.2, queue: 9, agents: 1 },
+      { id: "review", label: "Review", status: "queued", variant: "gate", load: 0.2, queue: 9, agents: 1 },
       { id: "ship", label: "Ship", status: "done", variant: "dock", detail: "412 today" },
     ],
     agents: [
