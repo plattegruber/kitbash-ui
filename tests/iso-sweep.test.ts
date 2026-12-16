@@ -43,7 +43,8 @@ describe("conveyors", () => {
       ]);
       const durations = [...out.matchAll(/iso-travel (-?[\d.]+)s/g)].map((m) => Number(m[1]));
       expect(durations.length).toBeGreaterThan(0);
-      for (const d of durations) expect(d).toBeCloseTo(0.3 / ((4 + middle) / 6), 2);
+      // the crates ride from 0.2 inside the start to 0.2 inside the end
+      for (const d of durations) expect(d).toBeCloseTo(0.3 / ((4 + middle - 0.4) / 6), 2);
     }
   });
 
@@ -379,5 +380,47 @@ describe("round four", () => {
     const grouped = html([isoGroup({ at: [2, 2, 0] }, [mine])]);
     const pts = (m: string) => [...m.matchAll(/points="([^"]+)"/g)].map((x) => x[1]);
     expect(pts(grouped)).toEqual(pts(alone));
+  });
+});
+
+describe("round five", () => {
+  it("a stopped bent belt holds its crates where they are, as a straight one does", () => {
+    const belt = (running: boolean) =>
+      isoConveyor({
+        points: [
+          [0, 0, 0],
+          [3, 0, 0],
+          [3, 2, 0],
+        ],
+        running,
+      });
+    const crates = belt(false).filter((p) => p.travel);
+    expect(crates.length).toBeGreaterThan(0);
+    for (const c of crates) expect(c.travel!.clock).toBeDefined();
+    const out = html([belt(false)]);
+    for (const m of out.matchAll(/animation: ?([^;"]+)/g)) expect(m[1]).toMatch(/paused/);
+    expect(html([belt(true)])).not.toMatch(/iso-route[^;"]*paused/);
+  });
+
+  it("FactoryFloor's crew stands clear of its stations' codes", () => {
+    const stations = [0, 1, 2].map((i) => ({ id: `s${i}`, label: `S${i}`, status: "running" as const, agents: 3 }));
+    const parts = factoryFloor({ stations }).parts.flat(4) as IsoPart[];
+    const machines = parts.filter((p) => p && /^s\d$/.test(p.key ?? ""));
+    for (const m of machines) {
+      const crew = parts.filter((p) => p && p.key?.startsWith(`${m.key}-agent`));
+      // the code runs from 8px to 8 + 2 × 6.7px along the face at unit 32; an agent in front, 0.5 to the left of it
+      for (const a of crew) expect(a.at[0] - 0.5).toBeGreaterThanOrEqual(m.at[0] + (8 + 2 * 6.7) / 32);
+    }
+  });
+
+  it("a tower starts its windows under its code", () => {
+    for (const unit of [24, 26, 28, 32]) {
+      const out = html([isoTower({ at: [0, 0, 0], code: "CT", status: "running" })], unit);
+      expect(out).toContain(">CT</text>");
+      const tops = [...out.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="[\d.]+"/g)].map((m) =>
+        Number(m[1]),
+      );
+      expect(Math.min(...tops)).toBeGreaterThanOrEqual(19);
+    }
   });
 });

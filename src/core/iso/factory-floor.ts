@@ -294,13 +294,13 @@ export function factoryFloor({
       parts.push(isoStack({ key: `${s.id}-queue`, at: [x - 0.3, y + D + 0.12, 0], count: s.queue }));
     // the crew, in one row in front of the station: at work each walks a stretch of its own along it, otherwise
     // they wait at its start. One row, never passing each other, so each is drawn in the right order against the
-    // others and the rovers, whatever their clocks. Where the line turns, a belt runs down the middle of the front,
-    // so the row starts past it.
+    // others and the rovers, whatever their clocks. The row starts past the station's code, which it would stand in
+    // front of; where the line turns, a belt runs down the middle of the front, so it starts past that.
     const crew = Math.min(s.agents ?? 0, 3);
     const turns = !!next && cell(i + 1).row !== row;
     const cy = y + D + 0.3;
     for (let a = 0; a < crew; a++) {
-      const cx = x + (turns ? 1.55 : 0.95) + a * 0.6;
+      const cx = x + (turns ? 1.55 : 1.4) + a * 0.6;
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,

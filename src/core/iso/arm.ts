@@ -51,10 +51,21 @@ const LINK_W = 0.2,
   LINK_T = 0.12;
 const CRATE = 0.3;
 
-/** A CSS cubic-bezier timing function, as a function of progress 0–1. */
+/** A CSS cubic-bezier timing function, as a function of progress 0–1 (solved as browsers do: Newton, then halving). */
 function bezier(x1: number, y1: number, x2: number, y2: number) {
-  const at = (t: number, p1: number, p2: number) => 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3;
+  const at = (t: number, p1: number, p2: number) =>
+    ((1 - 3 * p2 + 3 * p1) * t + (3 * p2 - 6 * p1)) * t * t + 3 * p1 * t;
+  const slope = (t: number) => (3 * (1 - 3 * x2 + 3 * x1) * t + 2 * (3 * x2 - 6 * x1)) * t + 3 * x1;
   return (x: number) => {
+    if (x <= 0 || x >= 1) return x <= 0 ? 0 : 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const err = at(t, x1, x2) - x;
+      if (Math.abs(err) < 1e-7) return at(t, y1, y2);
+      const d = slope(t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= err / d;
+    }
     let lo = 0,
       hi = 1;
     for (let i = 0; i < 24; i++) {

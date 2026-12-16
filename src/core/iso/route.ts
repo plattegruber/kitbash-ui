@@ -54,6 +54,8 @@ const within = (spans: IsoSpan[], f: number) => spans.some(([a, b]) => f >= a - 
 export function routeMotion(
   { route, loop = "circuit", status = "running", period = 8, delay = 0, progress = 0 }: IsoRouteProps,
   name: string,
+  /** Hold it where it is in its cycle (a stopped belt's crates): it keeps its clock, and its animations pause. */
+  { paused = false }: { paused?: boolean } = {},
 ): IsoRouteMotion {
   if (!route?.length) throw new Error(`${name}: \`route\` needs at least one waypoint`);
   if (!route.every((p) => p.length === 3 && p.every(Number.isFinite)))
@@ -108,7 +110,7 @@ export function routeMotion(
     );
     const path = `path("M${pts.join("L")}")`;
     const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
-    const vis = shownDuring(show, still, active, total, lag);
+    const vis = shownDuring(show, still, active, total, lag, paused);
     const style: StyleMap = {
       "offset-path": path,
       "offset-rotate": "0deg",
@@ -117,7 +119,7 @@ export function routeMotion(
     };
     // one shorthand, delay included: a renderer that updates the shorthand alone would reset a longhand
     if (active)
-      style.animation = `iso-route ${total}s linear ${lag} infinite${vis.animation ? `, ${vis.animation}` : ""}`;
+      style.animation = `iso-route ${total}s linear ${lag} infinite${paused ? " paused" : ""}${vis.animation ? `, ${vis.animation}` : ""}`;
     return h("g", { key, style }, vis.rule, children);
   };
   const clock = active ? { seconds: total, delay: Number.isFinite(delay) ? delay : 0 } : undefined;
@@ -129,7 +131,14 @@ export function routeMotion(
  * visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule
  * that animation needs, to draw inside the copy.
  */
-export function shownDuring(show: IsoSpan[] | null, still: number, active: boolean, seconds: number, lag: string) {
+export function shownDuring(
+  show: IsoSpan[] | null,
+  still: number,
+  active: boolean,
+  seconds: number,
+  lag: string,
+  paused = false,
+) {
   const frames = show && visibilityFrames(show);
   const anim = active && frames ? `iso-vis-${hash(frames)}` : null;
   return {
@@ -137,7 +146,7 @@ export function shownDuring(show: IsoSpan[] | null, still: number, active: boole
     // one copy, not two
     visibility:
       !show || show.some(([a, b]) => still >= a - EPS && (still < b - EPS || b >= 1 - EPS)) ? "visible" : "hidden",
-    animation: anim ? `${anim} ${seconds}s step-end ${lag} infinite` : null,
+    animation: anim ? `${anim} ${seconds}s step-end ${lag} infinite${paused ? " paused" : ""}` : null,
     rule: anim ? h("style", { key: "vis" }, `@keyframes ${anim}{${frames}}`) : null,
   };
 }

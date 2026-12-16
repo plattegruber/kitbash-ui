@@ -60,10 +60,10 @@ describe("without the new props, the drawings are exactly as before", () => {
     const pinned = [
       // re-pinned when crews began to walk at running stations, front-row stations to face the reader, and the aisle
       // was laid out so that nothing in it shares space
-      "fbc5bf7a10f852be384abf5b3e9be209f0949647311874e2b8aa303bcf308d35",
+      "9344a15e63620b55a128943ce875e4e1f4d7ed7e2226eaed083aaf991a819564",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, and the aisle to keep its parts apart
-      "32324f6108c79880290276d11f55a950b579a66ec5785a8d632c9051767dda1b",
+      "5fb1e01b552aded3627bcdd315f83938009663b64d9a18c7f2ad6339826b7321",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])
@@ -237,6 +237,18 @@ describe("factoryFloor with onSelect", () => {
     parent.insertBefore(el, parent.firstChild);
     await new Promise((r) => setTimeout(r));
     expect(document.activeElement).toBe(el);
+  });
+
+  it("moves the keyboard to the next button when the focused item leaves the drawing", async () => {
+    const root = floor({ selectable: true });
+    disposers.push(attachSelect(root, {}));
+    const buttons = [...root.querySelectorAll<SVGElement>('[role="button"][data-select]')];
+    const [gone, next] = [buttons[1], buttons[2]];
+    gone.focus();
+    // the item ships: every element drawn for it goes
+    for (const el of [...root.querySelectorAll(`[data-select="${gone.getAttribute("data-select")}"]`)]) el.remove();
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(next);
   });
 
   it("leaves focus alone when the reader moved it away", async () => {

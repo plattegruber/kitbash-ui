@@ -197,14 +197,20 @@ function pairOrder(a: Node, b: Node): -1 | 0 | 1 {
   return byDepth(a, b) <= 0 ? -1 : 1;
 }
 
-/** Another travelling part on a cycle as long as this one's, `shift` of a cycle ahead of it. */
+/**
+ * Another travelling part on a cycle as long as this one's, `shift` of a cycle ahead of it. `jumps`: it ends its cycle
+ * somewhere else than it starts (a belt's crate, back to the start), so the order along its route turns over there.
+ */
 interface Partner {
   travel: IsoTravel;
   shift: number;
+  jumps: boolean;
 }
 
 /** How many samples of a cycle to take when following a travelling part; boundaries are then found by bisection. */
 const SAMPLES = 360;
+/** The moments whose poses are kept: every sample, and every sweep sample. */
+const GRID = SAMPLES * 2;
 
 const union = (a: IsoBox, b: IsoBox): IsoBox => ({
   min: [Math.min(a.min[0], b.min[0]), Math.min(a.min[1], b.min[1]), Math.min(a.min[2], b.min[2])],
@@ -224,8 +230,8 @@ function routeSweep(travel: IsoTravel): IsoBox | null {
   let box: IsoBox | null = null,
     prev: IsoBox | null = null,
     step = 0;
-  for (let n = 0; n <= SAMPLES * 4; n++) {
-    const f = n / (SAMPLES * 4);
+  for (let n = 0; n <= GRID; n++) {
+    const f = n / GRID;
     if (travel.pose(f).hidden) {
       prev = null;
       continue;
@@ -268,13 +274,17 @@ const merge = (a: Beside[], b: Beside[]): Beside[] => a.map((v, k) => v || b[k])
  * Follow a travelling part around its cycle against `objects` and split the cycle into stretches in which its
  * place in the order (and its look) stays the same. Returns one entry per distinct place, with its stretches.
  * `others` is the space each mover on another clock sweeps: a stretch that lies wholly behind, in front of or above
- * one is kept apart from the rest, so the two can be ordered whenever both are shown.
+ * one is kept apart from the rest, so the two can be ordered whenever both are shown. Against partners a stretch
+ * runs on through moments it cannot overlap them, unless `exact`: then each change of order against one cuts it.
  */
 function followTravel(
   travel: IsoTravel,
   objects: Node[],
   partners: Partner[] = [],
   others: (IsoBox | null)[] = [],
+  exact = false,
+  /** Which of `objects` it can ever overlap on screen (by index): the rest it is never ordered against. */
+  near: number[] = objects.map((_, k) => k),
 ): {
   show: IsoSpan[];
   look: string | undefined;
@@ -301,7 +311,8 @@ function followTravel(
       const r = relate(box, theirs);
       return r === null ? (centreDepth(theirs) <= depth ? 1 : -1) : r;
     });
-    objects.forEach((o, k) => {
+    near.forEach((k) => {
+      const o = objects[k];
       let r: -1 | 0 | 1 | null;
       if (o.fixed) r = o.depth <= depth ? 1 : -1;
       else {
@@ -312,6 +323,8 @@ function followTravel(
       else if (r === -1) before.push(k);
     });
     const sides = others.map((o) => (o ? sideOf(box, o) : "0"));
+    // a partner that jumps back to its start comes in behind the rest: each stretch lies between two such jumps
+    const laps = partners.map(({ shift, jumps }) => (jumps && f + shift - Math.floor(shift) >= 1 ? 1 : 0));
     return {
       look: pose.look,
       after,
@@ -319,7 +332,7 @@ function followTravel(
       depth,
       box,
       beside,
-      sig: `${pose.look ?? ""}|${after.join(",")}|${before.join(",")}|${sides.join(",")}`,
+      sig: `${pose.look ?? ""}|${after.join(",")}|${before.join(",")}|${sides.join(",")}|${laps.join("")}`,
     };
   };
   type Sample = ReturnType<typeof at>;
@@ -335,7 +348,8 @@ function followTravel(
   const stretches: Stretch[] = [];
   const begin = (from: number, s: Sample): Stretch => ({ from, to: 1, s, beside: s.beside, swept: s.box });
   let cur = begin(0, at(0));
-  const holds = (x: Sample) => x.sig === cur.s.sig && fits(cur.beside, x.beside);
+  const fit = exact ? (a: Beside[], b: Beside[]) => a.every((v, k) => v === b[k]) : fits;
+  const holds = (x: Sample) => x.sig === cur.s.sig && fit(cur.beside, x.beside);
   const take = (x: Sample) => {
     cur.beside = merge(cur.beside, x.beside);
     cur.swept = union(cur.swept, x.box);
@@ -368,7 +382,7 @@ function followTravel(
   // (a hidden stretch's box is where it would be: only its spans matter)
   for (const st of stretches) {
     if (st.to - st.from < 1e-9) continue;
-    const g = groups.find((x) => x.sig === st.s.sig && fits(x.beside, st.beside));
+    const g = groups.find((x) => x.sig === st.s.sig && fit(x.beside, st.beside));
     if (g) {
       g.show.push([st.from, st.to]);
       g.beside = merge(g.beside, st.beside);
@@ -464,6 +478,28 @@ function orderObjects(nodes: Node[]): Node[] {
   return out;
 }
 
+/** Whether the orders between these copies (of different movers) close a loop. */
+function looped(copies: Node[], order: (a: Node, b: Node) => -1 | 0 | 1 | null): boolean {
+  const n = copies.length;
+  const waits = copies.map(() => 0);
+  const next = copies.map((): number[] => []);
+  for (let a = 0; a < n; a++)
+    for (let b = a + 1; b < n; b++) {
+      if (copies[a].mover === copies[b].mover) continue;
+      const r = order(copies[a], copies[b]);
+      if (r === -1) (next[a].push(b), waits[b]++);
+      else if (r === 1) (next[b].push(a), waits[a]++);
+    }
+  const ready = copies.map((_, k) => k).filter((k) => waits[k] === 0);
+  let done = 0;
+  while (ready.length) {
+    const k = ready.pop()!;
+    done++;
+    for (const m of next[k]) if (--waits[m] === 0) ready.push(m);
+  }
+  return done < n;
+}
+
 /** Painter's algorithm: lower layers first; within the object layer, back to front. */
 function sortParts(parts: IsoChild[]): Node[] {
   const flat: Node[] = slotted(parts).map(({ p, slot }, i) => {
@@ -480,8 +516,22 @@ function sortParts(parts: IsoChild[]): Node[] {
   const objects = still.filter((s) => s.p.layer === 0);
   const copies: Node[] = [];
   const movers = flat.filter((s) => s.p.travel && s.p.depth === undefined);
+  // each mover's pose is asked for at the same moments many times over (against each object, each partner): once
+  const travels = new Map(
+    movers.map((m) => {
+      const t = m.p.travel!;
+      // the samples fall on a grid; the moments between them (bisection) are asked for once each
+      const grid: IsoPose[] = [];
+      const pose = (f: number) => {
+        const n = Math.round(f * GRID);
+        if (Math.abs(n - f * GRID) > 1e-7) return t.pose(f);
+        return (grid[n] ??= t.pose(f));
+      };
+      return [m.i, { ...t, pose }];
+    }),
+  );
   // movers on cycles equally long keep time with each other, so each is followed against the others too
-  const clocks = new Map(movers.map((m) => [m.i, m.p.travel!.clock]));
+  const clocks = new Map(movers.map((m) => [m.i, travels.get(m.i)!.clock]));
   const partnersOf = (m: Node) => {
     const mine = clocks.get(m.i);
     if (!mine || !(mine.seconds > 0)) return [];
@@ -491,22 +541,44 @@ function sortParts(parts: IsoChild[]): Node[] {
     });
   };
   const shiftOf = (a: Node, b: Node) => (clocks.get(b.i)!.delay - clocks.get(a.i)!.delay) / clocks.get(a.i)!.seconds;
+  // the movers that end their cycle somewhere else than they start
+  const jumps = new Map(
+    movers.map((m) => {
+      const [a, b] = [travels.get(m.i)!.pose(0), travels.get(m.i)!.pose(1)];
+      return [m.i, a.at.some((v, k) => Math.abs(v - b.at[k]) > 1e-6)];
+    }),
+  );
   // the space each mover sweeps, for the movers that keep other time
-  const sweeps = new Map(movers.length > 1 ? movers.map((m) => [m.i, routeSweep(m.p.travel!)]) : []);
-  for (const mover of movers) {
+  const sweeps = new Map(movers.map((m) => [m.i, routeSweep(travels.get(m.i)!)]));
+  // the objects each mover can ever overlap on screen: it is never ordered against the rest
+  const nearOf = (m: Node) => {
+    const space = sweeps.get(m.i);
+    return objects.flatMap((o, k) => (o.fixed || !space || overlapOnScreen(space, o.box) ? [k] : []));
+  };
+  const copiesOf = (mover: Node, exact: boolean): Node[] => {
     const travel = mover.p.travel!;
     const partners = partnersOf(mover);
+    // a mover whose route never meets this one's on screen is never ordered against it: it is left out of the walk
+    const space = sweeps.get(mover.i);
+    const meets = (o: Node) => {
+      const theirs = sweeps.get(o.i);
+      return !space || !theirs || overlapOnScreen(space, theirs);
+    };
+    const met = partners.filter(meets);
+    const out: Node[] = [];
     followTravel(
-      travel,
+      travels.get(mover.i)!,
       objects,
-      partners.map((o) => ({ travel: o.p.travel!, shift: shiftOf(mover, o) })),
-      movers.filter((o) => o !== mover && !partners.includes(o)).map((o) => sweeps.get(o.i)!),
+      met.map((o) => ({ travel: travels.get(o.i)!, shift: shiftOf(mover, o), jumps: jumps.get(o.i)! })),
+      movers.filter((o) => o !== mover && !partners.includes(o) && meets(o)).map((o) => sweeps.get(o.i)!),
+      exact,
+      nearOf(mover),
     ).forEach((g, n, all) => {
       if (g.hidden) return;
       const show = all.length === 1 ? null : g.show;
       const key = mover.p.key === undefined ? undefined : all.length === 1 ? mover.p.key : `${mover.p.key}-${n}`;
       const part = travel.copy(show, g.look, key);
-      copies.push({
+      out.push({
         p: part,
         i: mover.i + n / 1000,
         box: boxOf(part.at, part.footprint, part.height),
@@ -519,28 +591,43 @@ function sortParts(parts: IsoChild[]): Node[] {
         mover: mover.i,
         swept: g.swept,
         show,
-        beside: new Map(partners.map((o, k) => [o.i, g.beside[k]])),
+        beside: new Map(partners.map((o) => [o.i, met.includes(o) ? g.beside[met.indexOf(o)] : 0])),
       });
     });
-  }
+    return out;
+  };
   // Two copies of different movers. Partners keep time: two of their copies shown at the same moment are ordered as
   // they stand then, when both say so (a copy that never overlaps the other says 0). Other movers keep their own
   // time, so their order cannot follow it: their copies are ordered only where one sweeps through space wholly
   // behind or below the other's, which then holds whenever both are shown. A copy is cut wherever it passes from
   // one side of another mover's route to another, so that it does.
   const byMover = new Map(movers.map((m) => [m.i, m]));
+  const order = (A: Node, B: Node): -1 | 0 | 1 | null => {
+    if (!A.beside!.has(B.mover!)) return relate(A.swept!, B.swept!);
+    const shift = shiftOf(byMover.get(A.mover!)!, byMover.get(B.mover!)!);
+    const mine = A.beside!.get(B.mover!)!,
+      theirs = B.beside!.get(A.mover!) ?? 0;
+    return mine && mine === -theirs && together(A.show!, B.show!, shift) ? mine : 0;
+  };
+  // Partners' copies run on through moments they do not meet, so a cart keeps a few copies however long its convoy.
+  // But a convoy is a loop: each cart in front of the one behind it, at one moment or another. Where its copies'
+  // orders close a loop that no one drawing can keep, the partners are followed exactly instead, cut at every change.
+  const groups = new Map<number, Node[]>();
+  for (const m of movers) {
+    const c = partnersOf(m).length ? clocks.get(m.i)!.seconds : -1 - m.i;
+    groups.set(c, [...(groups.get(c) ?? []), m]);
+  }
+  for (const members of groups.values()) {
+    let mine = members.flatMap((m) => copiesOf(m, false));
+    if (members.length > 1 && looped(mine, order)) mine = members.flatMap((m) => copiesOf(m, true));
+    copies.push(...mine);
+  }
   for (let a = 0; a < copies.length; a++)
     for (let b = a + 1; b < copies.length; b++) {
       const A = copies[a],
         B = copies[b];
       if (A.mover === B.mover) continue;
-      let r: -1 | 0 | 1 | null;
-      if (A.beside!.has(B.mover!)) {
-        const shift = shiftOf(byMover.get(A.mover!)!, byMover.get(B.mover!)!);
-        const mine = A.beside!.get(B.mover!)!,
-          theirs = B.beside!.get(A.mover!) ?? 0;
-        r = mine && mine === -theirs && together(A.show!, B.show!, shift) ? mine : 0;
-      } else r = relate(A.swept!, B.swept!);
+      const r = order(A, B);
       if (r === -1) A.before!.push(objects.length + b);
       else if (r === 1) B.before!.push(objects.length + a);
     }

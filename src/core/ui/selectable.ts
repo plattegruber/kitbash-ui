@@ -70,8 +70,9 @@ export function selectTarget(id: string, className?: string) {
 /**
  * Make a rendered drawing selectable: a click on anything marked by `selectButton` or `selectTarget` calls
  * `onSelect` with its id, and so do Enter and Space on a focused button. Reads `on.onSelect` when something happens,
- * so a shell can attach once and keep the handler current. Call on an element that contains the drawing; returns a
- * cleanup function.
+ * so a shell can attach once and keep the handler current. Keyboard focus follows a focused button's id when the
+ * drawing moves it, and goes to its neighbour when it leaves the drawing. Call on an element that contains the
+ * drawing; returns a cleanup function.
  */
 export function attachSelect(root: Element, on: SelectHandlers): () => void {
   const owner = (t: EventTarget | null) => {
@@ -97,10 +98,13 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
   // the button that has focus, by id. Kept when focus falls to the page because a renderer moved its element or it
   // stopped being a button; dropped when the reader takes focus elsewhere. A browser may report the blur of a moved
   // element only once it is back, so a blur that goes nowhere is judged a moment later, after the mutations.
-  let held: { id: string; el: Element } | null = null;
+  // `around`: the ids of the buttons in order when it took focus, so that focus goes to a neighbour when its own
+  // button leaves the drawing altogether (an order shipped), instead of to the start of the page
+  let held: { id: string; el: Element; around: string[] } | null = null;
+  const ids = () => [...root.querySelectorAll(BUTTON)].map((b) => b.getAttribute("data-select")!);
   const focusin = (e: Event) => {
     const t = e.target;
-    held = t instanceof Element && isButton(t) ? { id: t.getAttribute("data-select")!, el: t } : null;
+    held = t instanceof Element && isButton(t) ? { id: t.getAttribute("data-select")!, el: t, around: ids() } : null;
   };
   const focusout = (e: Event) => {
     if ((e as FocusEvent).relatedTarget) held = null;
@@ -112,12 +116,19 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
   };
   const follow = (changes: MutationRecord[]) => {
     if (!held) return;
-    const { id, el } = held;
+    const { id, el, around } = held;
     const active = document.activeElement;
     const moved = changes.some((c) => [...c.removedNodes].some((n) => n === el || n.contains(el)));
     const dropped = !active || active === document.body ? moved || !isButton(el) : active === el && !isButton(el);
     if (!dropped) return; // focus is somewhere on purpose, or still where it was
-    const next = [...root.querySelectorAll(BUTTON)].find((b) => b.getAttribute("data-select") === id);
+    const buttons = [...root.querySelectorAll(BUTTON)];
+    const by = (want: string) => buttons.find((b) => b.getAttribute("data-select") === want);
+    // its own button, else the next one that was after it, else the one before
+    const at = around.indexOf(id);
+    const next =
+      by(id) ??
+      [...around.slice(at + 1), ...around.slice(0, Math.max(0, at)).reverse()].map(by).find((b) => !!b) ??
+      buttons[0];
     if (next && next !== active) (next as HTMLElement | SVGElement).focus({ preventScroll: true });
   };
   const watch = typeof MutationObserver === "undefined" ? null : new MutationObserver(follow);

@@ -391,7 +391,10 @@ export interface IsoConveyorPathProps extends Omit<
   IsoConveyorProps,
   "at" | "axis" | "length" | "reverse" | "depth" | "items" | "period"
 > {
-  /** Crates riding the path. Default: one per 1.3 world units of it. */
+  /**
+   * Crates riding the path, from just inside its start to just inside its end, at least 0.75 apart so they never
+   * cover each other: more than fit are left out. Default: one per 1.3 world units of it.
+   */
   items?: number;
   /** Seconds for a crate to ride the whole path. Default 1.1 per world unit of it, at least 2. */
   period?: number;
@@ -411,6 +414,30 @@ export function isoConveyor(props: IsoConveyorPathProps): IsoPart[];
 export function isoConveyor(props: IsoConveyorProps): IsoPart;
 export function isoConveyor(props: IsoConveyorProps | IsoConveyorPathProps): IsoPart | IsoPart[] {
   return "points" in props ? conveyorPath(props) : straightConveyor(props);
+}
+
+/** A path with `d` cut off each end, along its legs; null when it is not longer than 2 × `d`. */
+function trimEnds(points: Vec3[], d: number): [Vec3, ...Vec3[]] | null {
+  const cut = (pts: Vec3[]): Vec3[] | null => {
+    let left = d;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b] = [pts[i], pts[i + 1]];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      if (len > left + 1e-9) {
+        const t = left / len;
+        return [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], ...pts.slice(i + 1)];
+      }
+      left -= len;
+    }
+    return null;
+  };
+  const total = points
+    .slice(1)
+    .reduce((s, b, i) => s + Math.hypot(...([0, 1, 2].map((k) => b[k] - points[i][k]) as Vec3)), 0);
+  if (total <= 2 * d + 1e-9) return null;
+  const front = cut(points);
+  const both = front && cut([...front].reverse());
+  return both ? ([...both].reverse() as [Vec3, ...Vec3[]]) : null;
 }
 
 function conveyorPath({
@@ -439,6 +466,18 @@ function conveyorPath({
   const total = legs.reduce((sum, l) => sum + Math.abs(l.b[0] - l.a[0]) + Math.abs(l.b[1] - l.a[1]), 0);
   const seconds = period ?? Math.max(2, total * 1.1);
   if (!(seconds > 0)) throw new Error("isoConveyor: `period` must be more than 0");
+  // the crates, each riding the centre line round the corners, from just inside the belt's start to just inside its
+  // end: on the belt all the way, as on a straight one
+  const inset = CRATE / 2 + 0.02;
+  const centre = points.map((p): Vec3 => [p[0], p[1], p[2] + height]);
+  const route = trimEnds(centre, inset);
+  const travel = route ? total - 2 * inset : 0;
+  const n = route
+    ? Math.max(
+        0,
+        Math.min(Math.round(items ?? Math.max(1, Math.round(total / 1.3))), Math.max(1, Math.floor(travel / 0.75))),
+      )
+    : 0;
   const parts: IsoPart[] = [];
   legs.forEach(({ a, b, axis, reverse }, i) => {
     const k = axis === "x" ? 0 : 1;
@@ -452,7 +491,7 @@ function conveyorPath({
       straightConveyor(
         { at, axis, length: leg, width, height, reverse, running, items: 0, key: key && `${key}-leg${i}` },
         // the rollers turn at the speed the crates travel
-        total / seconds,
+        Math.max(travel, 0.01) / seconds,
       ),
     );
   });
@@ -484,20 +523,19 @@ function conveyorPath({
       ),
     );
   });
-  // the crates, each riding the centre line round the corners
-  const n = Math.max(0, Math.round(items ?? Math.max(1, Math.round(total / 1.3))));
-  const route = points.map((p): Vec3 => [p[0], p[1], p[2] + height]) as [Vec3, ...Vec3[]];
   for (let c = 0; c < n; c++) {
+    // a stopped belt holds its crates where they are, as a straight one does
     const motion = routeMotion(
       {
-        route,
+        route: route!,
         loop: "once",
-        status: running ? "running" : "blocked",
+        status: "running",
         period: seconds,
         delay: ((c + 0.5) / n) * seconds,
         progress: (c + 0.5) / n,
       },
       "isoConveyor",
+      { paused: !running },
     );
     const crate = (show: IsoSpan[] | null, copyKey: string | undefined): IsoPart => {
       const p = motion.point(motion.still).p;

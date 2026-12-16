@@ -410,7 +410,8 @@ export function isoTower({
       const cab = 0.42,
         shaft = hgt - cab;
       // a short or small tower shows fewer floors, never windows too small to read
-      const top = Math.min(24, shaft * unit * 0.25),
+      // the first floor starts under the code, when there is one
+      const top = Math.max(code ? 20 : 0, Math.min(24, shaft * unit * 0.25)),
         rows = Math.max(0, Math.min(Math.round(floors), Math.floor((shaft * unit - top - 6) / 6))),
         rowH = rows ? (shaft * unit - top - 6) / rows : 0;
       const litFloors = status === "idle" ? 0 : Math.round(Math.min(1, Math.max(0, load ?? 1)) * rows);

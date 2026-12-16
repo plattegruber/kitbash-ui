@@ -45,9 +45,11 @@ before you pull.
 - **Unkeyed scene parts are named by their slot in `parts`**, counting falsy entries, so `cond && part` turning on
   or off no longer renames every part after it (which remounted them and dropped their transitions). A part in a
   nested list is named `<slot>.<place>`; every unkeyed part remounts once when you pull this.
-- **A stopped mover is a still part**: `isoRover`, a routed `isoAgent` and a belt's crates have no `travel` while
-  they do not move, and are sorted as the box they stand in. A test that read `travel` off a stopped one needs to
-  check for it.
+- **A stopped mover is a still part**: `isoRover` and a routed `isoAgent` have no `travel` while they do not move,
+  and are sorted as the box they stand in. A test that read `travel` off a stopped one needs to check for it.
+- **A belt given `points` keeps its crates on it and holds them when it stops**: they ride from 0.2 inside its start
+  to 0.2 inside its end (they hung half off each end), at least 0.75 apart (`items` beyond that are left out), and a
+  stopped belt pauses them where they are instead of setting them down evenly spaced, as its `running` prop says.
 - **`isoGroup` without `size` or `height` is sorted by the box round its parts** (it was a point at `at`, reaching
   all the way up). Give `size` and `height` to keep a box of your own.
 - **`isoCrane` hangs its load from a fixed clearance**: the bottom of the load is 0.85 over the floor (it was 0.72 at
@@ -80,9 +82,12 @@ before you pull.
 - Two movers were drawn in no particular order: a cart over the cart in front of it, an arm's crate under the belt
   crates it swung over. The scene now orders two movers whose cycles are equally long (a convoy on one circuit, a
   belt's crates) as they stand at each moment, and any two others wherever one moves wholly behind, in front of or
-  over the other: a drone that lands and takes off over a cart crossing its flight, a cart circling a shuttle.
-  A convoy draws a few copies per cart, however long it is (ten carts drew 381 copies; now 40).
+  over the other: a drone that lands and takes off over a cart crossing its flight, a cart circling a shuttle. Carts
+  one after another on a one-way route, and a convoy round a loop, are cut where the order along the route turns
+  over, so the cart at the back is never drawn over the one ahead; a convoy of ten draws 129 copies (it drew 381).
   `FactoryFloor`'s rovers drove through each other in lanes 0.1 apart; on a U of one column they did not move.
+  Sorting a scene with movers costs about half what it did in the last round: movers whose routes never meet on
+  screen are no longer followed against each other, and an arm's easing is solved directly.
 - An arm's carried crate was sorted with the links above it, so a short bin in front of the pick was drawn under the
   crate there. The crate now travels: the scene follows it round the arm's cycle, down into each dip and across.
 - In `FactoryFloor`, two of a crew could be drawn in the wrong order when they walked out of step: they now walk one
@@ -101,7 +106,11 @@ before you pull.
   hung into the belts and stacks under it, and was drawn behind a belt's crates.
 - A blocked cart waiting at a crossing was sorted as if it swept its whole route: a cart passing behind it was drawn
   over it, depending on which way its route was written.
-- `FactoryFloor` with `rovers: NaN` drew `NaN`; a fractional count drew a cart off the floor.
+- `FactoryFloor` with `rovers: NaN` drew `NaN`; a fractional count drew a cart off the floor. Its crews stood in
+  front of their stations' codes; they now start past them.
+- An `isoTower` with a `code` drew its first row of windows through it below unit 31.
+- Keyboard focus on a tracked item fell to the page when the item left the floor; it now goes to the next button in
+  the drawing.
 - `IsoCtx.offset` said to add the offset yourself; the draw helpers already do, so a part of your own in a group was
   drawn twice as far off. The docs now say so.
 

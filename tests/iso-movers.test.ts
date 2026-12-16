@@ -9,6 +9,7 @@ import {
   isoBox,
   isoCrane,
   isoFloor,
+  isoStation,
   isoConveyor,
   isoRover,
   drawOrder,
@@ -59,6 +60,18 @@ const boxAt = (p: IsoPart, f: number): IsoBox => {
   return { min: at, max: [at[0] + size[0], at[1] + size[1], at[2] + size[2]] };
 };
 
+/**
+ * Which of two boxes is drawn first, as `relate` says, but only where they stand clear of each other: two that touch
+ * (closer than 0.01 along every axis that parts them) are colliding, as an arm's crate set down on a belt crate that
+ * keeps its own time, and no order is right for them.
+ */
+function clearOrder(a: IsoBox, b: IsoBox): -1 | 0 | 1 | null {
+  const r = relate(a, b);
+  if (!r) return r;
+  const gap = Math.max(...[0, 1, 2].map((k) => Math.max(a.min[k] - b.max[k], b.min[k] - a.max[k])));
+  return gap < 0.01 ? 0 : r;
+}
+
 /** Moments at which two movers' copies on screen are drawn in the wrong order. */
 function wrongOrders(input: IsoChild[], seconds = 40, step = 0.05): string[] {
   // name every mover, so its copies can be traced back to it
@@ -97,7 +110,7 @@ function wrongOrders(input: IsoChild[], seconds = 40, step = 0.05): string[] {
       for (let j = i + 1; j < on.length; j++) {
         const B = on[j];
         if (A.c.mover === B.c.mover) continue;
-        const r = relate(A.box, B.box);
+        const r = clearOrder(A.box, B.box);
         if ((r === -1 && A.c.index > B.c.index) || (r === 1 && A.c.index < B.c.index))
           wrong.add(`${A.c.key} / ${B.c.key}`);
       }
@@ -270,6 +283,50 @@ describe("movers against movers", () => {
     expect(wrongOrders([across, agent, cart, isoBox({ at: [1, 1, 0], size: [1, 1, 0.6] })], 30)).toEqual([]);
   });
 
+  it("a convoy round a closed loop is drawn in order, though each is in front of the next at some moment", () => {
+    const carts = [0, 1, 2, 3, 4].map((i) =>
+      isoRover({
+        route: [
+          [1, 1, 0],
+          [6, 1, 0],
+          [6, 4, 0],
+        ],
+        period: 6,
+        delay: i * 1.2,
+        carrying: "info",
+      }),
+    );
+    expect(wrongOrders(carts, 12, 0.02)).toEqual([]);
+    const crew = [0, 2, 4, 6].map((delay) =>
+      isoAgent({
+        route: [
+          [5.75, 4, 0],
+          [5.25, 4, 0],
+          [5.25, 2.75, 0],
+          [5.75, 2.75, 0],
+        ],
+        period: 8,
+        delay,
+      }),
+    );
+    expect(wrongOrders(crew, 16, 0.02)).toEqual([]);
+  });
+
+  it("five carts one after another on a one-way route are drawn in order", () => {
+    const carts = [0, 1.6, 3.2, 4.8, 6.4].map((delay) =>
+      isoRover({
+        route: [
+          [0.5, 2, 0],
+          [5, 2, 0],
+        ],
+        loop: "once",
+        period: 8,
+        delay,
+      }),
+    );
+    expect(wrongOrders(carts, 16, 0.01)).toEqual([]);
+  });
+
   it("a convoy stays a few copies a cart, however long", () => {
     const route: [Vec3, ...Vec3[]] = [
       [1, 1, 0],
@@ -279,9 +336,10 @@ describe("movers against movers", () => {
     ];
     const convoy = (n: number) =>
       Array.from({ length: n }, (_, i) => isoRover({ route, period: 12, delay: (i * 12) / n, carrying: "info" }));
+    // each cart passes the others on the far leg: a copy for each stretch between, not one per pair and moment
     const copies = drawOrder(convoy(10)).length;
-    expect(copies).toBeLessThan(10 * 12);
-    expect(wrongOrders(convoy(6), 24)).toEqual([]);
+    expect(copies).toBeLessThan(10 * 15);
+    expect(wrongOrders(convoy(10), 24)).toEqual([]);
   });
 
   it("a belt's crates pass under a crane's load, drawn under it", () => {
@@ -298,6 +356,83 @@ describe("movers against movers", () => {
       }),
     ];
     expect(wrongOrders(parts, 30)).toEqual([]);
+  });
+
+  it("a bent belt keeps its crates on it, far enough apart, and in order however many are asked for", () => {
+    const straight = isoConveyor({
+      points: [
+        [0.5, 1, 0],
+        [3.5, 1, 0],
+      ],
+      items: 6,
+      period: 3,
+    });
+    // 2.6 of travel holds three crates 0.75 apart
+    expect(straight.length - 1).toBe(3);
+    for (let f = 0; f <= 1; f += 0.01) {
+      const { at, size } = straight[1].travel!.pose(f);
+      expect(at[0]).toBeGreaterThanOrEqual(0.5);
+      expect(at[0] + size[0]).toBeLessThanOrEqual(3.5);
+    }
+    expect(wrongOrders([straight], 3, 0.005)).toEqual([]);
+    const bent = isoConveyor({
+      points: [
+        [3, 4, 0],
+        [3, 1.5, 0],
+        [0.5, 1.5, 0],
+      ],
+      items: 8,
+    });
+    expect(wrongOrders([bent], 6, 0.005)).toEqual([]);
+  });
+
+  it("a crate at a belt's start is not drawn under the belt beside a machine that stands at its end", () => {
+    const parts = [
+      isoStation({ at: [2, 6.5, 0], size: [1.75, 2, 1.25], variant: "press" }),
+      isoConveyor({
+        points: [
+          [3.75, 6.25, 0],
+          [7.5, 6.25, 0],
+          [7.5, 8.25, 0],
+        ],
+      }),
+    ];
+    expect(wrongOrders(parts, 12)).toEqual([]);
+  });
+
+  it("an arm between two belts stays in order whatever else moves in the scene", () => {
+    const parts = [
+      isoRover({
+        variant: "drone",
+        route: [
+          [6.25, 1.75, 0.3],
+          [6.25, 1.75, 3.5],
+          [1.75, 4.75, 3.5],
+          [1.75, 4.75, 0.3],
+        ],
+        loop: "shuttle",
+        period: 8,
+        delay: 4.5,
+      }),
+      isoConveyor({
+        points: [
+          [1.5, 5.75, 0],
+          [3.5, 5.75, 0],
+        ],
+        items: 2,
+        period: 3,
+      }),
+      isoArm({ at: [3.6, 4.75, 0], pick: [3.35, 5.75, 0.4], place: [4.65, 5.75, 0.4], carrying: "info", delay: 2.5 }),
+      isoConveyor({
+        points: [
+          [4.5, 5.75, 0],
+          [6.5, 5.75, 0],
+        ],
+        items: 2,
+        period: 3,
+      }),
+    ];
+    expect(wrongOrders(parts, 40, 0.02)).toEqual([]);
   });
 
   it("FactoryFloor's rovers and crews never draw out of order", () => {
