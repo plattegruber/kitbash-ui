@@ -12,6 +12,7 @@ import {
   isoStation,
   isoConveyor,
   isoRover,
+  isoScene,
   drawOrder,
   relate,
   toHtml,
@@ -340,6 +341,91 @@ describe("movers against movers", () => {
     const copies = drawOrder(convoy(10)).length;
     expect(copies).toBeLessThan(10 * 15);
     expect(wrongOrders(convoy(10), 24)).toEqual([]);
+  });
+
+  it("a belt's crates, which never meet, stay one copy each: their jumps back to the start cut nothing", () => {
+    const belt = isoConveyor({
+      points: [
+        [0.5, 1, 0],
+        [8.5, 1, 0],
+      ],
+      items: 8,
+      period: 12,
+    });
+    expect(drawOrder(belt)).toHaveLength(belt.length);
+    expect(toHtml(isoScene({ extent: [9, 2, 1], label: "Belt", parts: belt }, "t"))).not.toContain(
+      "@keyframes iso-vis",
+    );
+  });
+
+  it("carts whose periods are equal but for rounding are a convoy all the same", () => {
+    const carts = [0, 1, 2, 3, 4].map((i) =>
+      isoRover({
+        route: [
+          [1, 1, 0],
+          [6, 1, 0],
+          [6, 4, 0],
+        ],
+        period: i ? 6.6 / 1.1 : 6,
+        delay: i * 1.2,
+        carrying: "info",
+      }),
+    );
+    expect(6.6 / 1.1).not.toBe(6);
+    expect(wrongOrders(carts, 12, 0.02)).toEqual([]);
+  });
+
+  it("a stopped bent belt's crates, paused wherever they stood, stay in order with a drone on the same period", () => {
+    const belt = isoConveyor({
+      key: "line",
+      points: [
+        [1, 4.2, 0],
+        [5.4, 4.2, 0],
+        [5.4, 7.6, 0],
+        [10.6, 7.6, 0],
+      ],
+      items: 6,
+      period: 10,
+      running: false,
+    });
+    const drone = isoRover({
+      key: "drone",
+      variant: "drone",
+      route: [
+        [8.73, 6.38, 0.9],
+        [8.73, 9, 0.9],
+      ],
+      loop: "shuttle",
+      period: 5,
+      carrying: "info",
+    });
+    const order = drawOrder([belt, drone]);
+    const copies = order.flatMap((p, index) => {
+      const of = [...belt.slice(1), drone].find((m) => p.key === m.key || p.key?.startsWith(`${m.key}-`));
+      return of?.travel ? [{ of, index, time: timing(p) }] : [];
+    });
+    const clockOf = (c: (typeof copies)[number]) => c.time ?? c.of.travel!.clock!;
+    const shownAt = (c: (typeof copies)[number], t: number) => {
+      const { seconds, delay } = clockOf(c);
+      const f = ((((t + delay) / seconds) % 1) + 1) % 1;
+      return { on: !c.time?.show || c.time.show.some(([a, b]) => f >= a && f < b), box: boxAt(c.of, f) };
+    };
+    const wrong = new Set<string>();
+    // the belt stopped at some moment `held`, unknown to the scene; the drone flies on
+    for (let held = 0; held < 10; held += 0.25)
+      for (let t = 0; t < 10; t += 0.05)
+        for (const a of copies.filter((c) => c.of !== drone)) {
+          const A = shownAt(a, held);
+          if (!A.on) continue;
+          for (const b of copies.filter((c) => c.of === drone)) {
+            const B = shownAt(b, t);
+            if (!B.on) continue;
+            const r = clearOrder(A.box, B.box);
+            if ((r === -1 && a.index > b.index) || (r === 1 && a.index < b.index))
+              wrong.add(`${a.of.key} / ${b.of.key}`);
+          }
+        }
+    expect([...wrong]).toEqual([]);
   });
 
   it("a belt's crates pass under a crane's load, drawn under it", () => {

@@ -6,6 +6,7 @@
   "description": "iso-scene for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
+    "@kitbash/core",
     "@kitbash/core-iso",
     "@kitbash/core-motion",
     "@kitbash/core-selectable",
@@ -16,7 +17,7 @@
       "path": "src/react/iso-scene.tsx",
       "type": "registry:file",
       "target": "kitbash/react/iso-scene.tsx",
-      "content": "import { useEffect, useId, useRef } from \"react\";\nimport { attachMotion } from \"../core/iso/motion\";\nimport { isoScene, type IsoSceneProps as CoreIsoSceneProps } from \"../core/iso/scene\";\nimport { attachSelect, type SelectHandlers } from \"../core/ui/selectable\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type IsoSceneProps = ReactProps<Omit<CoreIsoSceneProps, \"selectable\">> & SelectHandlers;\n/** The isometric canvas. Pass `parts` built with the core's `iso*` functions, in any order. */\nexport function IsoScene({ className, onSelect, ...props }: IsoSceneProps) {\n  const id = useId();\n  const ref = useRef<HTMLDivElement>(null);\n  const handlers = useRef<SelectHandlers>({});\n  handlers.current = { onSelect };\n  useEffect(() => attachSelect(ref.current!, { onSelect: (id) => handlers.current.onSelect?.(id) }), []);\n  useEffect(() => attachMotion(ref.current!), []);\n  return (\n    <div ref={ref} className=\"contents\">\n      {render(isoScene({ ...props, selectable: !!onSelect, class: className }, `bl${id}`))}\n    </div>\n  );\n}\n"
+      "content": "import { useEffect, useId, useRef } from \"react\";\nimport { attachMotion } from \"../core/iso/motion\";\nimport { isoScene, type IsoSceneProps as CoreIsoSceneProps } from \"../core/iso/scene\";\nimport { reuse, type VNode } from \"../core/vnode\";\nimport { attachSelect, type SelectHandlers } from \"../core/ui/selectable\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type IsoSceneProps = ReactProps<Omit<CoreIsoSceneProps, \"selectable\">> & SelectHandlers;\n/** The isometric canvas. Pass `parts` built with the core's `iso*` functions, in any order. */\nexport function IsoScene({ className, onSelect, ...props }: IsoSceneProps) {\n  const id = useId();\n  const ref = useRef<HTMLDivElement>(null);\n  const handlers = useRef<SelectHandlers>({});\n  handlers.current = { onSelect };\n  useEffect(() => attachSelect(ref.current!, { onSelect: (id) => handlers.current.onSelect?.(id) }), []);\n  useEffect(() => attachMotion(ref.current!), []);\n  // what did not change since the last render keeps its elements, so React passes over it\n  const last = useRef<VNode>(undefined);\n  last.current = reuse(last.current, isoScene({ ...props, selectable: !!onSelect, class: className }, `bl${id}`));\n  return (\n    <div ref={ref} className=\"contents\">\n      {render(last.current)}\n    </div>\n  );\n}\n"
     }
   ]
 }

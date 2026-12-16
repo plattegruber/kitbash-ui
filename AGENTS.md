@@ -10,7 +10,8 @@ follow it exactly; if a request conflicts with it, say so instead of improvising
 ```
 src/styles/kitbash.css   tokens, textures, keyframes: the only file with raw colour values
 src/core/               framework-free TypeScript: ALL drawing, geometry, logic, class recipes and prop types
-  vnode.ts              h() and VNode: a plain description of markup; toHtml() serialises it
+  vnode.ts              h() and VNode: a plain description of markup; toHtml() serialises it; reuse() keeps
+                        what did not change between two renders, so shells pass over it
   ui/<component>.ts     2D components, one file each: view functions (data in, VNode out) and class recipes
   ui/board.ts           kanban: board() draws, attachBoard() adds drag, touch and keyboard to the DOM, moveCard() updates
   ui/field.ts …         form recipes (inputClass, SELECT, CHECKBOX, FIELD), DIALOG, dataTable(), menu() + attachMenu(),

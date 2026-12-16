@@ -38,7 +38,7 @@ export interface IsoRouteMotion {
   /** Where it stands while still: a fraction of the cycle. */
   still: number;
   /** The clock it moves by, for `IsoTravel.clock`; undefined while it stands still. */
-  clock: { seconds: number; delay: number } | undefined;
+  clock: { seconds: number; delay: number; held?: object } | undefined;
   /**
    * The element that carries one drawing of the mover along the route. Draw the mover around the origin
    * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always.
@@ -54,9 +54,13 @@ const within = (spans: IsoSpan[], f: number) => spans.some(([a, b]) => f >= a - 
 export function routeMotion(
   { route, loop = "circuit", status = "running", period = 8, delay = 0, progress = 0 }: IsoRouteProps,
   name: string,
-  /** Hold it where it is in its cycle (a stopped belt's crates): it keeps its clock, and its animations pause. */
-  { paused = false }: { paused?: boolean } = {},
+  /**
+   * Hold it where it is in its cycle (a stopped belt's crates): its animations pause, and its clock says it is held by
+   * this object, so the scene keeps time between it and only the movers held by the same one (they paused together).
+   */
+  { held }: { held?: object } = {},
 ): IsoRouteMotion {
+  const paused = held !== undefined;
   if (!route?.length) throw new Error(`${name}: \`route\` needs at least one waypoint`);
   if (!route.every((p) => p.length === 3 && p.every(Number.isFinite)))
     throw new Error(`${name}: every waypoint in \`route\` must be three finite numbers [x, y, z]`);
@@ -122,7 +126,7 @@ export function routeMotion(
       style.animation = `iso-route ${total}s linear ${lag} infinite${paused ? " paused" : ""}${vis.animation ? `, ${vis.animation}` : ""}`;
     return h("g", { key, style }, vis.rule, children);
   };
-  const clock = active ? { seconds: total, delay: Number.isFinite(delay) ? delay : 0 } : undefined;
+  const clock = active ? { seconds: total, delay: Number.isFinite(delay) ? delay : 0, held } : undefined;
   return { active, point, still, clock, carrier };
 }
 

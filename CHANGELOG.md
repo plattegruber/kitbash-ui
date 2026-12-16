@@ -88,6 +88,10 @@ before you pull.
   `FactoryFloor`'s rovers drove through each other in lanes 0.1 apart; on a U of one column they did not move.
   Sorting a scene with movers costs about half what it did in the last round: movers whose routes never meet on
   screen are no longer followed against each other, and an arm's easing is solved directly.
+  A belt's crates, which never meet, were cut at each other's jumps back to the start: eight crates drew 64 copies;
+  they draw one each again. Carts whose periods differ only by rounding (`6.6 / 1.1`) were not taken for a convoy.
+  A stopped bent belt's crates, paused wherever they stood, were ordered as if they still moved against a mover on the
+  same period; they now keep time only with each other (`IsoTravel.clock.held`, for a part of your own that pauses).
 - An arm's carried crate was sorted with the links above it, so a short bin in front of the pick was drawn under the
   crate there. The crate now travels: the scene follows it round the arm's cycle, down into each dip and across.
 - In `FactoryFloor`, two of a crew could be drawn in the wrong order when they walked out of step: they now walk one
@@ -116,6 +120,10 @@ before you pull.
 
 ### Added
 
+- **`reuse(prev, next)`**: hands back `next` with every subtree that has not changed since `prev` replaced by the old
+  object, so a renderer passes over it. `IsoScene` and `FactoryFloor` use it in both shells: a page that draws again
+  every second (a dashboard's simulation tick) now re-renders only the parts of each scene that changed. On the docs
+  page this halves the work of each tick.
 - **`isoRover({ variant: "drone" })`**: a quadcopter that flies its route at the height of its waypoints, rotors
   spinning while it runs, with an optional slung crate (`carrying`).
 - **`isoAgent({ route })`**: a worker that walks a route (station to station, to a rack and back) while it runs, with

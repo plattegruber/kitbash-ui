@@ -2532,6 +2532,7 @@
       "description": "iso-scene for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
+        "@kitbash/core",
         "@kitbash/core-iso",
         "@kitbash/core-motion",
         "@kitbash/core-selectable",
@@ -4076,6 +4077,7 @@
       "description": "iso-scene for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
+        "@kitbash/core",
         "@kitbash/core-iso",
         "@kitbash/core-motion",
         "@kitbash/core-selectable",

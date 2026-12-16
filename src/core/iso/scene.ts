@@ -82,9 +82,11 @@ export interface IsoTravel {
   /**
    * The clock it moves by, while it moves: `seconds` for one cycle, and `delay`, how far into the cycle it is at the
    * page's time 0 (so at time t it is at fraction (t + delay) / seconds of it). Movers whose cycles are equally long
-   * are ordered against each other at every moment: two carts on one circuit, a belt's crates.
+   * are ordered against each other at every moment: two carts on one circuit, a belt's crates. `held`: it stands
+   * paused somewhere in its cycle (a stopped belt's crates), where is not known; it keeps time only with the movers
+   * that give the same object, which paused with it.
    */
-  clock?: { seconds: number; delay: number };
+  clock?: { seconds: number; delay: number; held?: object };
 }
 
 /** A box on screen in pixels: `[minX, minY, maxX, maxY]`. */
@@ -199,7 +201,8 @@ function pairOrder(a: Node, b: Node): -1 | 0 | 1 {
 
 /**
  * Another travelling part on a cycle as long as this one's, `shift` of a cycle ahead of it. `jumps`: it ends its cycle
- * somewhere else than it starts (a belt's crate, back to the start), so the order along its route turns over there.
+ * somewhere else than it starts (a cart on a one-way route, back to the start), so the order along a line of movers
+ * that meet one another turns over there.
  */
 interface Partner {
   travel: IsoTravel;
@@ -243,11 +246,26 @@ function routeSweep(travel: IsoTravel): IsoBox | null {
     box = box ? union(box, b) : b;
     prev = b;
   }
-  if (!box) return null;
-  return {
-    min: [box.min[0] - step, box.min[1] - step, box.min[2] - step],
-    max: [box.max[0] + step, box.max[1] + step, box.max[2] + step],
-  };
+  return box && widen(box, step);
+}
+
+const widen = (b: IsoBox, d: number): IsoBox => ({
+  min: [b.min[0] - d, b.min[1] - d, b.min[2] - d],
+  max: [b.max[0] + d, b.max[1] + d, b.max[2] + d],
+});
+
+/** The furthest a travelling part moves between two samples of its cycle (not counting a jump back to its start). */
+function stepOf(travel: IsoTravel): number {
+  let step = 0,
+    prev: IsoBox | null = null;
+  for (let n = 0; n <= SAMPLES; n++) {
+    const b = poseBox(travel, n / SAMPLES);
+    if (prev)
+      for (let k = 0; k < 3; k++)
+        step = Math.max(step, Math.abs(b.min[k] - prev.min[k]), Math.abs(b.max[k] - prev.max[k]));
+    prev = b;
+  }
+  return step;
 }
 
 /**
@@ -537,7 +555,7 @@ function sortParts(parts: IsoChild[]): Node[] {
     if (!mine || !(mine.seconds > 0)) return [];
     return movers.filter((o) => {
       const theirs = clocks.get(o.i);
-      return o !== m && !!theirs && Math.abs(theirs.seconds - mine.seconds) < 1e-9;
+      return o !== m && !!theirs && Math.abs(theirs.seconds - mine.seconds) < 1e-9 && theirs.held === mine.held;
     });
   };
   const shiftOf = (a: Node, b: Node) => (clocks.get(b.i)!.delay - clocks.get(a.i)!.delay) / clocks.get(a.i)!.seconds;
@@ -550,6 +568,29 @@ function sortParts(parts: IsoChild[]): Node[] {
   );
   // the space each mover sweeps, for the movers that keep other time
   const sweeps = new Map(movers.map((m) => [m.i, routeSweep(travels.get(m.i)!)]));
+  // Which partners ever meet on screen. Where movers meet one after another in a line (carts on a one-way route), the
+  // one in front changes whenever any of them jumps back to its start, so each is cut at the jumps of all of the
+  // line; crates along one belt never meet, and are cut at none.
+  const steps = new Map(movers.map((m) => [m.i, stepOf(travels.get(m.i)!)]));
+  const meet = (a: Node, b: Node) => {
+    const [ta, tb] = [travels.get(a.i)!, travels.get(b.i)!];
+    const reach = steps.get(a.i)! + steps.get(b.i)!,
+      shift = shiftOf(a, b);
+    for (let n = 0; n <= SAMPLES; n++) {
+      const f = n / SAMPLES,
+        g = (((f + shift) % 1) + 1) % 1;
+      if (ta.pose(f).hidden || tb.pose(g).hidden) continue;
+      if (overlapOnScreen(widen(poseBox(ta, f), reach), poseBox(tb, g))) return true;
+    }
+    return false;
+  };
+  const line = new Map(movers.map((m) => [m.i, m.i]));
+  const lineOf = (i: number): number => (line.get(i) === i ? i : lineOf(line.get(i)!));
+  movers.forEach((a, k) =>
+    movers.slice(k + 1).forEach((b) => {
+      if (lineOf(a.i) !== lineOf(b.i) && partnersOf(a).includes(b) && meet(a, b)) line.set(lineOf(a.i), lineOf(b.i));
+    }),
+  );
   // the objects each mover can ever overlap on screen: it is never ordered against the rest
   const nearOf = (m: Node) => {
     const space = sweeps.get(m.i);
@@ -569,7 +610,11 @@ function sortParts(parts: IsoChild[]): Node[] {
     followTravel(
       travels.get(mover.i)!,
       objects,
-      met.map((o) => ({ travel: travels.get(o.i)!, shift: shiftOf(mover, o), jumps: jumps.get(o.i)! })),
+      met.map((o) => ({
+        travel: travels.get(o.i)!,
+        shift: shiftOf(mover, o),
+        jumps: jumps.get(o.i)! && lineOf(o.i) === lineOf(mover.i),
+      })),
       movers.filter((o) => o !== mover && !partners.includes(o) && meets(o)).map((o) => sweeps.get(o.i)!),
       exact,
       nearOf(mover),
@@ -612,12 +657,13 @@ function sortParts(parts: IsoChild[]): Node[] {
   // Partners' copies run on through moments they do not meet, so a cart keeps a few copies however long its convoy.
   // But a convoy is a loop: each cart in front of the one behind it, at one moment or another. Where its copies'
   // orders close a loop that no one drawing can keep, the partners are followed exactly instead, cut at every change.
-  const groups = new Map<number, Node[]>();
+  const groups: Node[][] = [];
   for (const m of movers) {
-    const c = partnersOf(m).length ? clocks.get(m.i)!.seconds : -1 - m.i;
-    groups.set(c, [...(groups.get(c) ?? []), m]);
+    const theirs = groups.find((g) => partnersOf(m).includes(g[0]));
+    if (theirs) theirs.push(m);
+    else groups.push([m]);
   }
-  for (const members of groups.values()) {
+  for (const members of groups) {
     let mine = members.flatMap((m) => copiesOf(m, false));
     if (members.length > 1 && looped(mine, order)) mine = members.flatMap((m) => copiesOf(m, true));
     copies.push(...mine);

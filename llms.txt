@@ -2052,7 +2052,7 @@ export interface IsoRouteMotion {
   /** Where it stands while still: a fraction of the cycle. */
   still: number;
   /** The clock it moves by, for `IsoTravel.clock`; undefined while it stands still. */
-  clock: { seconds: number; delay: number } | undefined;
+  clock: { seconds: number; delay: number; held?: object } | undefined;
   /**
    * The element that carries one drawing of the mover along the route. Draw the mover around the origin
    * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always.
@@ -2161,9 +2161,11 @@ export interface IsoTravel {
   /**
    * The clock it moves by, while it moves: `seconds` for one cycle, and `delay`, how far into the cycle it is at the
    * page's time 0 (so at time t it is at fraction (t + delay) / seconds of it). Movers whose cycles are equally long
-   * are ordered against each other at every moment: two carts on one circuit, a belt's crates.
+   * are ordered against each other at every moment: two carts on one circuit, a belt's crates. `held`: it stands
+   * paused somewhere in its cycle (a stopped belt's crates), where is not known; it keeps time only with the movers
+   * that give the same object, which paused with it.
    */
-  clock?: { seconds: number; delay: number };
+  clock?: { seconds: number; delay: number; held?: object };
 }
 
 export type ScreenBox = [number, number, number, number];
@@ -3807,6 +3809,7 @@ export interface WorkOrderListProps {
 ## src/core/vnode.ts
 
 - `h` — Create a VNode. Falsy attributes and children are dropped; `style` is an object; `key` is lifted out.
+- `reuse` — `next`, with every subtree that describes the same markup as `prev` did at its place handed back as `prev`'s own object. A renderer keeps what it made for a VNode it has seen before, so a view drawn again with little changed (a scene on a dashboard that updates every second) costs a walk over plain objects rather than a new render. Children are matched by `key`, and by position when they have none. Neither tree is changed.
 - `styleToString` — `{ width: "4px", "--x": 1 }` → `"width:4px;--x:1"`
 - `toHtml` — Serialise a VNode to an HTML/SVG string.
 - `isEditableInput` — Whether `value` on this `<input>` VNode is text the reader edits (a default), not a fixed value the view owns. Types are read as written, in lower case.

@@ -36,6 +36,40 @@ export function h(tag: string, attrs?: Record<string, AttrValue> | null, ...chil
   return node;
 }
 
+const sameValues = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined) => {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+
+/**
+ * `next`, with every subtree that describes the same markup as `prev` did at its place handed back as `prev`'s own
+ * object. A renderer keeps what it made for a VNode it has seen before, so a view drawn again with little changed
+ * (a scene on a dashboard that updates every second) costs a walk over plain objects rather than a new render.
+ * Children are matched by `key`, and by position when they have none. Neither tree is changed.
+ */
+export function reuse<T extends VChild>(prev: VChild | undefined, next: T): T {
+  if (prev === undefined || prev === next || typeof prev === "string" || typeof next === "string") return next;
+  if (prev.tag !== next.tag || prev.key !== next.key) return next;
+  const keyed = new Map<string, VNode>();
+  for (const c of prev.children) if (typeof c !== "string" && c.key !== undefined) keyed.set(c.key, c);
+  let same =
+    prev.children.length === next.children.length &&
+    sameValues(prev.attrs, next.attrs) &&
+    sameValues(prev.style, next.style);
+  let moved = false;
+  const children = next.children.map((c, i) => {
+    const old = typeof c !== "string" && c.key !== undefined ? keyed.get(c.key) : prev.children[i];
+    const kept = reuse(old, c);
+    if (kept !== prev.children[i]) same = false;
+    if (kept !== c) moved = true;
+    return kept;
+  });
+  if (same) return prev as T;
+  return (moved ? { ...(next as VNode), children } : next) as T;
+}
+
 /** `{ width: "4px", "--x": 1 }` → `"width:4px;--x:1"` */
 export function styleToString(style: StyleMap | undefined) {
   if (!style) return "";

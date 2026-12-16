@@ -6,6 +6,7 @@
   "description": "iso-scene for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
+    "@kitbash/core",
     "@kitbash/core-iso",
     "@kitbash/core-motion",
     "@kitbash/core-selectable",
@@ -16,7 +17,7 @@
       "path": "src/svelte/IsoScene.svelte",
       "type": "registry:file",
       "target": "kitbash/svelte/IsoScene.svelte",
-      "content": "<script lang=\"ts\">\n  // The isometric canvas. Pass `parts` built with the core's iso* functions, in any order.\n  import { attachMotion } from \"../core/iso/motion\";\n  import { isoScene, type IsoSceneProps } from \"../core/iso/scene\";\n  import { attachSelect, type SelectHandlers } from \"../core/ui/selectable\";\n  import View from \"./View.svelte\";\n\n  let { onSelect, ...props }: Omit<IsoSceneProps, \"selectable\"> & SelectHandlers = $props();\n  const id = $props.id();\n  let el: HTMLDivElement;\n  $effect(() => attachSelect(el, { onSelect: (id) => onSelect?.(id) }));\n  $effect(() => attachMotion(el));\n</script>\n\n<div bind:this={el} class=\"contents\"><View node={isoScene({ ...props, selectable: !!onSelect }, `bl${id}`)} /></div>\n"
+      "content": "<script lang=\"ts\">\n  // The isometric canvas. Pass `parts` built with the core's iso* functions, in any order.\n  import { attachMotion } from \"../core/iso/motion\";\n  import { isoScene, type IsoSceneProps } from \"../core/iso/scene\";\n  import { attachSelect, type SelectHandlers } from \"../core/ui/selectable\";\n  import { reuse, type VNode } from \"../core/vnode\";\n  import View from \"./View.svelte\";\n\n  let { onSelect, ...props }: Omit<IsoSceneProps, \"selectable\"> & SelectHandlers = $props();\n  const id = $props.id();\n  let el: HTMLDivElement;\n  $effect(() => attachSelect(el, { onSelect: (id) => onSelect?.(id) }));\n  $effect(() => attachMotion(el));\n  // what did not change since the last update keeps its objects, so Svelte passes over it\n  let last: VNode | undefined;\n  const node = $derived((last = reuse(last, isoScene({ ...props, selectable: !!onSelect }, `bl${id}`))));\n</script>\n\n<div bind:this={el} class=\"contents\"><View {node} /></div>\n"
     }
   ]
 }

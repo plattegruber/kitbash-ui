@@ -9,6 +9,7 @@ import { Board } from "../src/react/board";
 import { FactoryFloor } from "../src/react/factory-floor";
 import { IsoScene } from "../src/react/iso-scene";
 import { TaskGraph } from "../src/react/task-graph";
+import { isoStation } from "../src/core/iso/station";
 import SvelteBoard from "../src/svelte/Board.svelte";
 import SvelteFactoryFloor from "../src/svelte/FactoryFloor.svelte";
 import SvelteIsoScene from "../src/svelte/IsoScene.svelte";
@@ -132,6 +133,25 @@ describe.each(["react", "svelte"] as const)("%s IsoScene", (shell) => {
     set({ onSelect: () => {} });
     // the shell decides from onSelect, as Board does `movable` from onMove
     expect(el.querySelector("svg")!.getAttribute("role")).toBe("group");
+  });
+  it("drawn again with one part changed: that part's markup changes, and every other element is kept", () => {
+    const scene = (status: "running" | "failed") => ({
+      extent: [6, 3, 2] as [number, number, number],
+      label: "Line",
+      parts: [
+        isoStation({ at: [0, 0, 0], status: "running", code: "01" }),
+        isoStation({ at: [3, 0, 0], status, code: "02" }),
+      ],
+    });
+    const { el, set } = mountIn(shell, { react: IsoScene, svelte: SvelteIsoScene }, scene("running"));
+    const before = [...el.querySelectorAll("svg *")];
+    const html = el.innerHTML;
+    set(scene("running"));
+    expect(el.innerHTML).toBe(html);
+    expect([...el.querySelectorAll("svg *")]).toEqual(before);
+    set(scene("failed"));
+    expect(el.innerHTML).not.toBe(html);
+    expect(el.innerHTML).toContain("var(--color-fail)");
   });
 });
 

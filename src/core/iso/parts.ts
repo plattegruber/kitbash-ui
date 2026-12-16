@@ -535,7 +535,8 @@ function conveyorPath({
         progress: (c + 0.5) / n,
       },
       "isoConveyor",
-      { paused: !running },
+      // the crates of one belt stop together, at a moment the scene cannot know: they keep time with each other alone
+      { held: running ? undefined : route! },
     );
     const crate = (show: IsoSpan[] | null, copyKey: string | undefined): IsoPart => {
       const p = motion.point(motion.still).p;
