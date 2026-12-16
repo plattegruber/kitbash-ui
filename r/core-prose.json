@@ -10,8 +10,8 @@
     {
       "path": "src/core/ui/prose.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/prose.ts",
-      "content": "/**\n * Class for long-form text such as rendered Markdown: 14 px sans on a 24 px line with a steady vertical rhythm.\n * It styles descendants by element (`p`, `ul` / `ol` / `li` including nested and task-list items, `blockquote`,\n * `a`, `strong`, `em`, `del`, inline `code`, `hr`, `img`, `table` / `th` / `td`) and headings by attribute\n * (`data-heading=\"1\"` … `\"4\"` on any element, so a heading level is never hard-coded). Every rule has zero\n * specificity: a utility class on an element inside always wins. On a `span` (one line of it) it keeps the size,\n * leading and colour of what holds it. Defined in `billet.css`.\n */\nexport const PROSE_CLASS = \"prose\";\n\n/** Classes for a text link outside `prose`: ink with a hairline underline that darkens on hover. */\nexport const LINK_CLASS =\n  \"rounded-xs text-ink underline decoration-ink-3 decoration-1 underline-offset-2 outline-none hover:decoration-ink focus-visible:focus-ring\";\n"
+      "target": "kitbash/core/ui/prose.ts",
+      "content": "/**\n * Class for long-form text such as rendered Markdown: 14 px sans on a 24 px line with a steady vertical rhythm.\n * It styles descendants by element (`p`, `ul` / `ol` / `li` including nested and task-list items, `blockquote`,\n * `a`, `strong`, `em`, `del`, inline `code`, `hr`, `img`, `table` / `th` / `td`) and headings by attribute\n * (`data-heading=\"1\"` … `\"4\"` on any element, so a heading level is never hard-coded). Every rule has zero\n * specificity: a utility class on an element inside always wins. On a `span` (one line of it) it keeps the size,\n * leading and colour of what holds it. Defined in `kitbash.css`.\n */\nexport const PROSE_CLASS = \"prose\";\n\n/** Classes for a text link outside `prose`: ink with a hairline underline that darkens on hover. */\nexport const LINK_CLASS =\n  \"rounded-xs text-ink underline decoration-ink-3 decoration-1 underline-offset-2 outline-none hover:decoration-ink focus-visible:focus-ring\";\n"
     }
   ]
 }

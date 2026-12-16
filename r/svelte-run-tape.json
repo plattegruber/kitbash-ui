@@ -6,14 +6,14 @@
   "description": "run-tape for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-run-tape",
-    "@billet/svelte-chart"
+    "@kitbash/core-run-tape",
+    "@kitbash/svelte-chart"
   ],
   "files": [
     {
       "path": "src/svelte/RunTape.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/RunTape.svelte",
+      "target": "kitbash/svelte/RunTape.svelte",
       "content": "<script lang=\"ts\">\n  import { runTape, type RunTapeProps } from \"../core/charts/run-tape\";\n  import Chart from \"./Chart.svelte\";\n\n  let { class: className, ...props }: RunTapeProps & { class?: string } = $props();\n</script>\n\n<Chart chart={runTape} {props} class={className} />\n"
     }
   ]

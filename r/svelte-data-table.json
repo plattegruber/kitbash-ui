@@ -6,14 +6,14 @@
   "description": "data-table for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-data-table",
-    "@billet/svelte-view"
+    "@kitbash/core-data-table",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/DataTable.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/DataTable.svelte",
+      "target": "kitbash/svelte/DataTable.svelte",
       "content": "<script lang=\"ts\">\n  import { dataTable, tableIntent, type DataTableProps } from \"../core/ui/data-table\";\n  import View from \"./View.svelte\";\n\n  // `onSort`: a sortable header was pressed; apply it with the core's `nextSort` and `sortRows`. `onSelect` makes rows pressable.\n  let {\n    onSort,\n    onSelect,\n    ...props\n  }: Omit<DataTableProps, \"selectable\"> & { onSort?: (column: string) => void; onSelect?: (id: string) => void } =\n    $props();\n</script>\n\n<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->\n<div\n  onclick={(e) => {\n    const intent = tableIntent(e.target);\n    if (intent && \"sort\" in intent) onSort?.(intent.sort);\n    else if (intent) onSelect?.(intent.select);\n  }}\n>\n  <View node={dataTable({ ...props, selectable: !!onSelect })} />\n</div>\n"
     }
   ]

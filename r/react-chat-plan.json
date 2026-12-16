@@ -6,14 +6,14 @@
   "description": "chat-plan for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-chat-plan",
-    "@billet/react-view"
+    "@kitbash/core-chat-plan",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/chat-plan.tsx",
       "type": "registry:file",
-      "target": "billet/react/chat-plan.tsx",
+      "target": "kitbash/react/chat-plan.tsx",
       "content": "import { chatPlan, type ChatPlanProps as CoreChatPlanProps } from \"../core/chat/chat-plan\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type ChatPlanProps = ReactProps<CoreChatPlanProps>;\n/** The agent's plan as one closed row that opens to the whole list. Nothing is rendered for a plan with no entries. */\nexport function ChatPlan({ className, ...p }: ChatPlanProps) {\n  return render(chatPlan({ ...p, class: className }) ?? []);\n}\n"
     }
   ]

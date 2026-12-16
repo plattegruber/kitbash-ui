@@ -6,14 +6,14 @@
   "description": "panes for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core",
-    "@billet/core-panes"
+    "@kitbash/core",
+    "@kitbash/core-panes"
   ],
   "files": [
     {
       "path": "src/svelte/Panes.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Panes.svelte",
+      "target": "kitbash/svelte/Panes.svelte",
       "content": "<script lang=\"ts\">\n  // Regions side by side that each scroll on their own, in a parent that gives them a height (an AppFrame with\n  // scroll={false}, a Panel with fill). Put Panes in it. In a box narrower than 48rem they stack and scroll as one.\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { attachPanes, PANES, type PanesOptions } from \"../core/ui/panes\";\n  import { styleToString } from \"../core/vnode\";\n\n  interface Props extends PanesOptions, Omit<HTMLAttributes<HTMLDivElement>, \"class\"> {\n    children?: Snippet;\n  }\n  let { columns, class: className, style, children, ...rest }: Props = $props();\n  let grid: HTMLDivElement;\n  // a collapsed pane's track leaves the grid\n  $effect(() => attachPanes(grid, columns));\n</script>\n\n<div\n  {...rest}\n  style={[styleToString(PANES.style(columns)), style].filter(Boolean).join(\"; \") || undefined}\n  class={PANES.root(className)}\n>\n  <div bind:this={grid} data-part=\"grid\" class={PANES.grid(columns)}>{@render children?.()}</div>\n</div>\n"
     }
   ]

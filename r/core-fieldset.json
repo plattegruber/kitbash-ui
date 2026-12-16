@@ -6,14 +6,14 @@
   "description": "Framework-free drawing and logic for fieldset.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core",
-    "@billet/core-field"
+    "@kitbash/core",
+    "@kitbash/core-field"
   ],
   "files": [
     {
       "path": "src/core/ui/fieldset.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/fieldset.ts",
+      "target": "kitbash/core/ui/fieldset.ts",
       "content": "import { cn } from \"../cn\";\nimport { FIELD } from \"./field\";\n\nexport type FieldsetOrientation = \"vertical\" | \"horizontal\";\n\nexport interface FieldsetOptions {\n  /** The group's name, in its `<legend>`. */\n  label: string;\n  /** Helper text under the group. It describes the group (`aria-describedby`). */\n  hint?: string;\n  /** Validation message; replaces the hint and is announced. */\n  error?: string;\n  /** Shows the required mark after the label. It does not make any control inside required. */\n  required?: boolean;\n  /** Disables every control inside, natively. */\n  disabled?: boolean;\n  /** `vertical` (default) stacks the controls; `horizontal` puts them in a row that wraps. */\n  orientation?: FieldsetOrientation;\n  class?: string;\n}\n\n/**\n * Run `onReset` when the form that owns `fieldset` is reset and nothing cancelled it. Native controls go back to\n * their defaults by themselves; this is for a shell that also holds the chosen value in state, which the browser\n * does not know about. Returns a cleanup.\n */\nexport function onFormReset(fieldset: HTMLFieldSetElement, onReset: () => void): () => void {\n  const doc = fieldset.ownerDocument;\n  // `reset` bubbles, so by the time it reaches the document every listener on the form has had its say\n  const handler = (e: Event) => {\n    if (!e.defaultPrevented && e.target === fieldset.form) onReset();\n  };\n  doc.addEventListener(\"reset\", handler);\n  return () => doc.removeEventListener(\"reset\", handler);\n}\n\nconst FIELDSET_BODY: Record<FieldsetOrientation, string> = {\n  vertical: \"flex min-w-0 flex-col gap-2\",\n  horizontal: \"flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2\",\n};\n\n/**\n * Classes for a labelled set of controls on a native `<fieldset>`: radios, checkboxes, option cards. It looks like\n * a Field (same label, hint and error) because it is the same idea for more than one control.\n */\nexport const FIELDSET = {\n  root: (className?: string) => cn(\"min-w-0\", className),\n  legend: cn(FIELD.label, \"mb-1.5 p-0\"),\n  body: (orientation: FieldsetOrientation = \"vertical\") => FIELDSET_BODY[orientation],\n  hint: cn(FIELD.hint, \"mt-1.5\"),\n  error: cn(FIELD.error, \"mt-1.5\"),\n};\n"
     }
   ]

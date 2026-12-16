@@ -6,14 +6,14 @@
   "description": "Framework-free drawing and logic for log-stream.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core",
-    "@billet/core-cursor"
+    "@kitbash/core",
+    "@kitbash/core-cursor"
   ],
   "files": [
     {
       "path": "src/core/ui/log-stream.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/log-stream.ts",
+      "target": "kitbash/core/ui/log-stream.ts",
       "content": "import { cn } from \"../cn\";\nimport { TONE_TEXT, type Tone } from \"../status\";\nimport { h, type VNode } from \"../vnode\";\nimport { cursor } from \"./cursor\";\n\nexport interface LogLine {\n  id: string | number;\n  /** Preformatted timestamp, e.g. \"14:02:11\". */\n  time?: string;\n  level?: \"info\" | \"ok\" | \"warn\" | \"fail\" | \"tool\";\n  /** Who emitted it: agent or station name. */\n  source?: string;\n  text: string;\n}\n\nexport interface LogStreamProps {\n  lines: LogLine[];\n  /** Still receiving output: shows a cursor on the last line. */\n  live?: boolean;\n  /** Give it a height, e.g. \"h-56\". */\n  class?: string;\n}\n\nconst LOG_LEVEL: Record<NonNullable<LogLine[\"level\"]>, { mark: string; tone: Tone }> = {\n  info: { mark: \"·\", tone: \"neutral\" },\n  ok: { mark: \"✓\", tone: \"ok\" },\n  warn: { mark: \"!\", tone: \"warn\" },\n  fail: { mark: \"✕\", tone: \"fail\" },\n  tool: { mark: \"›\", tone: \"info\" },\n};\n\n/** Classes for the scrolling log container (`role=\"log\"`, focusable). */\nexport const logStreamClass = (className?: string) =>\n  cn(\n    \"relative num overflow-y-auto bg-sunk px-3 py-2 text-xs leading-5 text-ink-2 outline-none focus-visible:focus-ring\",\n    className,\n  );\n\n/** The rows of a tailing log. The shell owns the scroll container and follows new output while pinned to the bottom. */\nexport function logStreamLines({ lines, live }: LogStreamProps): VNode[] {\n  return lines.map((line, i) => {\n    const lv = LOG_LEVEL[line.level ?? \"info\"];\n    return h(\n      \"div\",\n      { key: String(line.id), class: \"flex animate-enter gap-2\" },\n      line.time && h(\"span\", { class: \"shrink-0 text-ink-3\" }, line.time),\n      h(\"span\", { class: cn(\"w-2 shrink-0 text-center font-semibold\", TONE_TEXT[lv.tone]) }, lv.mark),\n      line.source && h(\"span\", { class: \"shrink-0 text-ink\" }, line.source),\n      h(\n        \"span\",\n        { class: cn(\"min-w-0 break-words\", line.level === \"fail\" && \"text-fail\", line.level === \"tool\" && \"text-ink\") },\n        line.text,\n        live && i === lines.length - 1 && cursor({ class: \"ml-1\" }),\n      ),\n    );\n  });\n}\n\n/** True when a scroll container is close enough to the bottom that it should keep following new lines. */\nexport function isPinnedToBottom(el: { scrollHeight: number; scrollTop: number; clientHeight: number }) {\n  return el.scrollHeight - el.scrollTop - el.clientHeight < 24;\n}\n"
     }
   ]

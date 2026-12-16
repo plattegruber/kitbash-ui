@@ -6,13 +6,13 @@
   "description": "checkbox for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-field"
+    "@kitbash/core-field"
   ],
   "files": [
     {
       "path": "src/svelte/Checkbox.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Checkbox.svelte",
+      "target": "kitbash/svelte/Checkbox.svelte",
       "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { HTMLInputAttributes } from \"svelte/elements\";\n  import { CHECKBOX } from \"../core/ui/field\";\n\n  // Everything a native checkbox takes (name, value, required, aria-describedby …) is passed through to the input.\n  // `checked` is the state, and can be bound; `defaultChecked` is where it starts and what a form reset goes back to.\n  interface Props extends Omit<HTMLInputAttributes, \"class\" | \"type\" | \"checked\" | \"children\" | \"onchange\"> {\n    checked?: boolean;\n    onChange?: (checked: boolean) => void;\n    class?: string;\n    children?: Snippet;\n  }\n  let { checked = $bindable(), onChange, class: className, children, ...rest }: Props = $props();\n</script>\n\n<label class={CHECKBOX.root(className)}>\n  <input\n    {...rest}\n    type=\"checkbox\"\n    class={CHECKBOX.input}\n    bind:checked={() => checked ?? !!rest.defaultChecked, (v) => (checked = v)}\n    onchange={(e) => onChange?.(e.currentTarget.checked)}\n  />\n  <span class={CHECKBOX.box}>\n    <svg viewBox=\"0 0 12 12\" aria-hidden=\"true\" class=\"size-3\">\n      <path d={CHECKBOX.markPath} fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\n    </svg>\n  </span>\n  {@render children?.()}\n</label>\n"
     }
   ]

@@ -6,14 +6,14 @@
   "description": "tooltip for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core",
-    "@billet/core-tooltip"
+    "@kitbash/core",
+    "@kitbash/core-tooltip"
   ],
   "files": [
     {
       "path": "src/svelte/Tooltip.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Tooltip.svelte",
+      "target": "kitbash/svelte/Tooltip.svelte",
       "content": "<script lang=\"ts\">\n  // Hover/focus hint. Wrap a focusable trigger (a Button, a link); the hint is linked to it with aria-describedby.\n  import type { Snippet } from \"svelte\";\n  import { cn } from \"../core/cn\";\n  import { TOOLTIP_CLASS, describeWith } from \"../core/ui/tooltip\";\n\n  let {\n    content,\n    delay = 300,\n    class: className,\n    children,\n  }: { content: string; delay?: number; class?: string; children?: Snippet } = $props();\n  const id = $props.id();\n  let open = $state(false);\n  let host: HTMLSpanElement;\n  let timer: ReturnType<typeof setTimeout> | undefined;\n\n  // Link the hint to whatever the trigger is now (it may have been swapped), adding to its descriptions.\n  let linked: Element | null = null;\n  let unlink: (() => void) | undefined;\n  const link = () => {\n    const trigger = host.querySelector('button, a, input, select, textarea, [tabindex]:not([role=\"tooltip\"])');\n    if (trigger === linked) return;\n    unlink?.();\n    linked = trigger;\n    unlink = trigger ? describeWith(trigger, id) : undefined;\n  };\n  const show = (wait: number) => {\n    link();\n    clearTimeout(timer);\n    timer = setTimeout(() => (open = true), wait);\n  };\n  const hide = () => {\n    clearTimeout(timer);\n    open = false;\n  };\n  $effect(() => {\n    link();\n    return () => {\n      clearTimeout(timer);\n      unlink?.();\n      linked = null;\n    };\n  });\n</script>\n\n<span\n  bind:this={host}\n  role=\"presentation\"\n  class=\"relative inline-flex\"\n  onpointerenter={() => show(delay)}\n  onpointerleave={hide}\n  onfocusin={() => show(0)}\n  onfocusout={hide}\n  onkeydown={(e) => e.key === \"Escape\" && hide()}\n>\n  {@render children?.()}\n  <span\n    {id}\n    role=\"tooltip\"\n    class={cn(\n      TOOLTIP_CLASS,\n      \"pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 w-max -translate-x-1/2\",\n      open ? \"animate-enter\" : \"hidden\",\n      className,\n    )}\n  >\n    {content}\n  </span>\n</span>\n"
     }
   ]

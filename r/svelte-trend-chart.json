@@ -6,14 +6,14 @@
   "description": "trend-chart for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-trend-chart",
-    "@billet/svelte-chart"
+    "@kitbash/core-trend-chart",
+    "@kitbash/svelte-chart"
   ],
   "files": [
     {
       "path": "src/svelte/TrendChart.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/TrendChart.svelte",
+      "target": "kitbash/svelte/TrendChart.svelte",
       "content": "<script lang=\"ts\">\n  import { trendChart, type TrendChartProps } from \"../core/charts/trend-chart\";\n  import Chart from \"./Chart.svelte\";\n\n  let { class: className, ...props }: TrendChartProps & { class?: string } = $props();\n</script>\n\n<Chart chart={trendChart} {props} class={className} />\n"
     }
   ]

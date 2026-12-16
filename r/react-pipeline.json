@@ -6,14 +6,14 @@
   "description": "pipeline for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-pipeline",
-    "@billet/react-view"
+    "@kitbash/core-pipeline",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/pipeline.tsx",
       "type": "registry:file",
-      "target": "billet/react/pipeline.tsx",
+      "target": "kitbash/react/pipeline.tsx",
       "content": "import { pipeline, type PipelineProps as CorePipelineProps } from \"../core/ui/pipeline\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type PipelineProps = ReactProps<CorePipelineProps>;\nexport const Pipeline = ({ className, ...p }: PipelineProps) => render(pipeline({ ...p, class: className }));\n"
     }
   ]

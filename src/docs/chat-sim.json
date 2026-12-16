@@ -1002,7 +1002,7 @@
         "mode": "url",
         "sessionId": "sess_wo1099",
         "elicitationId": "elic_7f3a",
-        "url": "https://example.com/oauth/authorize?client_id=billet-docs&state=wo-1099",
+        "url": "https://example.com/oauth/authorize?client_id=kitbash-docs&state=wo-1099",
         "message": "Sign in to the delivery log to continue."
       }
     },

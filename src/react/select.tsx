@@ -3,7 +3,7 @@ import { SELECT, type InputOptions } from "../core/ui/field";
 import { type ReactProps } from "./view";
 
 export type SelectProps = ReactProps<InputOptions> & Omit<ComponentProps<"select">, "size">;
-/** A native `<select>` with Billet's border and chevron. Pass `<option>` elements as children. */
+/** A native `<select>` with Kitbash's border and chevron. Pass `<option>` elements as children. */
 export function Select({ invalid, size, className, children, ...props }: SelectProps) {
   return (
     <span className={SELECT.root(className)}>

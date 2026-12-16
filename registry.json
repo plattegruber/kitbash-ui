@@ -1,7 +1,7 @@
 {
   "$schema": "https://ui.shadcn.com/schema/registry.json",
-  "name": "billet",
-  "homepage": "https://github.com/plattegruber/billet",
+  "name": "kitbash",
+  "homepage": "https://github.com/plattegruber/kitbash-ui",
   "items": [
     {
       "name": "core",
@@ -13,28 +13,28 @@
         "tailwind-merge"
       ],
       "registryDependencies": [
-        "@billet/theme"
+        "@kitbash/theme"
       ],
       "files": [
         {
           "path": "src/core/cn.ts",
           "type": "registry:file",
-          "target": "billet/core/cn.ts"
+          "target": "kitbash/core/cn.ts"
         },
         {
           "path": "src/core/format.ts",
           "type": "registry:file",
-          "target": "billet/core/format.ts"
+          "target": "kitbash/core/format.ts"
         },
         {
           "path": "src/core/status.ts",
           "type": "registry:file",
-          "target": "billet/core/status.ts"
+          "target": "kitbash/core/status.ts"
         },
         {
           "path": "src/core/vnode.ts",
           "type": "registry:file",
-          "target": "billet/core/vnode.ts"
+          "target": "kitbash/core/vnode.ts"
         }
       ]
     },
@@ -45,16 +45,16 @@
       "description": "Framework-free drawing and logic for acp.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chat-model",
-        "@billet/core-chat-store",
-        "@billet/core-schema-fields"
+        "@kitbash/core",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-store",
+        "@kitbash/core-schema-fields"
       ],
       "files": [
         {
           "path": "src/core/chat/acp.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/acp.ts"
+          "target": "kitbash/core/chat/acp.ts"
         }
       ]
     },
@@ -65,15 +65,15 @@
       "description": "Framework-free drawing and logic for acp-chat.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-acp",
-        "@billet/core-chat-model",
-        "@billet/core-chat-store"
+        "@kitbash/core-acp",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-store"
       ],
       "files": [
         {
           "path": "src/core/chat/acp-chat.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/acp-chat.ts"
+          "target": "kitbash/core/chat/acp-chat.ts"
         }
       ]
     },
@@ -84,17 +84,17 @@
       "description": "Framework-free drawing and logic for agent-card.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-cursor",
-        "@billet/core-identity-plate",
-        "@billet/core-meter",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-cursor",
+        "@kitbash/core-identity-plate",
+        "@kitbash/core-meter",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/ui/agent-card.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/agent-card.ts"
+          "target": "kitbash/core/ui/agent-card.ts"
         }
       ]
     },
@@ -105,16 +105,16 @@
       "description": "Framework-free drawing and logic for attention-card.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-collapsible",
-        "@billet/core-marks",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-collapsible",
+        "@kitbash/core-marks",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/ui/attention-card.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/attention-card.ts"
+          "target": "kitbash/core/ui/attention-card.ts"
         }
       ]
     },
@@ -125,13 +125,13 @@
       "description": "Framework-free drawing and logic for badge.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/badge.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/badge.ts"
+          "target": "kitbash/core/ui/badge.ts"
         }
       ]
     },
@@ -142,19 +142,19 @@
       "description": "Framework-free drawing and logic for board.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-badge",
-        "@billet/core-button",
-        "@billet/core-identity-plate",
-        "@billet/core-prose",
-        "@billet/core-status-lamp",
-        "@billet/core-work-order-list"
+        "@kitbash/core",
+        "@kitbash/core-badge",
+        "@kitbash/core-button",
+        "@kitbash/core-identity-plate",
+        "@kitbash/core-prose",
+        "@kitbash/core-status-lamp",
+        "@kitbash/core-work-order-list"
       ],
       "files": [
         {
           "path": "src/core/ui/board.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/board.ts"
+          "target": "kitbash/core/ui/board.ts"
         }
       ]
     },
@@ -165,14 +165,14 @@
       "description": "Framework-free drawing and logic for buildings.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-iso"
+        "@kitbash/core",
+        "@kitbash/core-iso"
       ],
       "files": [
         {
           "path": "src/core/iso/buildings.ts",
           "type": "registry:file",
-          "target": "billet/core/iso/buildings.ts"
+          "target": "kitbash/core/iso/buildings.ts"
         }
       ]
     },
@@ -183,13 +183,13 @@
       "description": "Framework-free drawing and logic for button.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/button.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/button.ts"
+          "target": "kitbash/core/ui/button.ts"
         }
       ]
     },
@@ -200,15 +200,15 @@
       "description": "Framework-free drawing and logic for callout.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-icon",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-icon",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/ui/callout.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/callout.ts"
+          "target": "kitbash/core/ui/callout.ts"
         }
       ]
     },
@@ -219,13 +219,13 @@
       "description": "Framework-free drawing and logic for chart.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/charts/kit.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/kit.ts"
+          "target": "kitbash/core/charts/kit.ts"
         }
       ]
     },
@@ -236,25 +236,25 @@
       "description": "Framework-free drawing and logic for chat.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-button",
-        "@billet/core-chat-model",
-        "@billet/core-chat-plan",
-        "@billet/core-chat-thread",
-        "@billet/core-commands",
-        "@billet/core-follow",
-        "@billet/core-icon",
-        "@billet/core-markdown",
-        "@billet/core-marks",
-        "@billet/core-menu",
-        "@billet/core-meter",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-button",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-plan",
+        "@kitbash/core-chat-thread",
+        "@kitbash/core-commands",
+        "@kitbash/core-follow",
+        "@kitbash/core-icon",
+        "@kitbash/core-markdown",
+        "@kitbash/core-marks",
+        "@kitbash/core-menu",
+        "@kitbash/core-meter",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/chat/chat.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat.ts"
+          "target": "kitbash/core/chat/chat.ts"
         }
       ]
     },
@@ -265,17 +265,17 @@
       "description": "Framework-free drawing and logic for chat-composer.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-button",
-        "@billet/core-icon",
-        "@billet/core-input-group",
-        "@billet/core-marks"
+        "@kitbash/core",
+        "@kitbash/core-button",
+        "@kitbash/core-icon",
+        "@kitbash/core-input-group",
+        "@kitbash/core-marks"
       ],
       "files": [
         {
           "path": "src/core/chat/chat-composer.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat-composer.ts"
+          "target": "kitbash/core/chat/chat-composer.ts"
         }
       ]
     },
@@ -286,22 +286,22 @@
       "description": "Framework-free drawing and logic for chat-message.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-badge",
-        "@billet/core-button",
-        "@billet/core-chat-model",
-        "@billet/core-code-block",
-        "@billet/core-cursor",
-        "@billet/core-disclosure",
-        "@billet/core-icon",
-        "@billet/core-markdown",
-        "@billet/core-prose"
+        "@kitbash/core",
+        "@kitbash/core-badge",
+        "@kitbash/core-button",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-code-block",
+        "@kitbash/core-cursor",
+        "@kitbash/core-disclosure",
+        "@kitbash/core-icon",
+        "@kitbash/core-markdown",
+        "@kitbash/core-prose"
       ],
       "files": [
         {
           "path": "src/core/chat/chat-message.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat-message.ts"
+          "target": "kitbash/core/chat/chat-message.ts"
         }
       ]
     },
@@ -312,14 +312,14 @@
       "description": "Framework-free drawing and logic for chat-model.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-schema-fields"
+        "@kitbash/core",
+        "@kitbash/core-schema-fields"
       ],
       "files": [
         {
           "path": "src/core/chat/chat-model.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat-model.ts"
+          "target": "kitbash/core/chat/chat-model.ts"
         }
       ]
     },
@@ -330,17 +330,17 @@
       "description": "Framework-free drawing and logic for chat-plan.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chat-model",
-        "@billet/core-disclosure",
-        "@billet/core-marks",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-disclosure",
+        "@kitbash/core-marks",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/chat/chat-plan.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat-plan.ts"
+          "target": "kitbash/core/chat/chat-plan.ts"
         }
       ]
     },
@@ -351,22 +351,22 @@
       "description": "Framework-free drawing and logic for chat-question.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-button",
-        "@billet/core-chat-model",
-        "@billet/core-field",
-        "@billet/core-icon",
-        "@billet/core-marks",
-        "@billet/core-schema-fields",
-        "@billet/core-schema-form",
-        "@billet/core-status-lamp",
-        "@billet/core-tool-icon"
+        "@kitbash/core",
+        "@kitbash/core-button",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-field",
+        "@kitbash/core-icon",
+        "@kitbash/core-marks",
+        "@kitbash/core-schema-fields",
+        "@kitbash/core-schema-form",
+        "@kitbash/core-status-lamp",
+        "@kitbash/core-tool-icon"
       ],
       "files": [
         {
           "path": "src/core/chat/chat-question.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat-question.ts"
+          "target": "kitbash/core/chat/chat-question.ts"
         }
       ]
     },
@@ -377,13 +377,13 @@
       "description": "Framework-free drawing and logic for chat-store.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat-model"
+        "@kitbash/core-chat-model"
       ],
       "files": [
         {
           "path": "src/core/chat/chat-store.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat-store.ts"
+          "target": "kitbash/core/chat/chat-store.ts"
         }
       ]
     },
@@ -394,24 +394,24 @@
       "description": "Framework-free drawing and logic for chat-thread.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-callout",
-        "@billet/core-chat-message",
-        "@billet/core-chat-model",
-        "@billet/core-chat-question",
-        "@billet/core-chat-tool",
-        "@billet/core-code-block",
-        "@billet/core-cursor",
-        "@billet/core-empty-state",
-        "@billet/core-identity-plate",
-        "@billet/core-marks",
-        "@billet/core-schema-form"
+        "@kitbash/core",
+        "@kitbash/core-callout",
+        "@kitbash/core-chat-message",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-question",
+        "@kitbash/core-chat-tool",
+        "@kitbash/core-code-block",
+        "@kitbash/core-cursor",
+        "@kitbash/core-empty-state",
+        "@kitbash/core-identity-plate",
+        "@kitbash/core-marks",
+        "@kitbash/core-schema-form"
       ],
       "files": [
         {
           "path": "src/core/chat/chat-thread.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat-thread.ts"
+          "target": "kitbash/core/chat/chat-thread.ts"
         }
       ]
     },
@@ -422,23 +422,23 @@
       "description": "Framework-free drawing and logic for chat-tool.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chat-message",
-        "@billet/core-chat-model",
-        "@billet/core-code-block",
-        "@billet/core-diff",
-        "@billet/core-disclosure",
-        "@billet/core-icon",
-        "@billet/core-markdown",
-        "@billet/core-marks",
-        "@billet/core-status-lamp",
-        "@billet/core-tool-icon"
+        "@kitbash/core",
+        "@kitbash/core-chat-message",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-code-block",
+        "@kitbash/core-diff",
+        "@kitbash/core-disclosure",
+        "@kitbash/core-icon",
+        "@kitbash/core-markdown",
+        "@kitbash/core-marks",
+        "@kitbash/core-status-lamp",
+        "@kitbash/core-tool-icon"
       ],
       "files": [
         {
           "path": "src/core/chat/chat-tool.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/chat-tool.ts"
+          "target": "kitbash/core/chat/chat-tool.ts"
         }
       ]
     },
@@ -449,15 +449,15 @@
       "description": "Framework-free drawing and logic for choice.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-field",
-        "@billet/core-radio"
+        "@kitbash/core",
+        "@kitbash/core-field",
+        "@kitbash/core-radio"
       ],
       "files": [
         {
           "path": "src/core/ui/choice.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/choice.ts"
+          "target": "kitbash/core/ui/choice.ts"
         }
       ]
     },
@@ -468,16 +468,16 @@
       "description": "Framework-free drawing and logic for code-block.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-button",
-        "@billet/core-icon",
-        "@billet/core-marks"
+        "@kitbash/core",
+        "@kitbash/core-button",
+        "@kitbash/core-icon",
+        "@kitbash/core-marks"
       ],
       "files": [
         {
           "path": "src/core/ui/code-block.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/code-block.ts"
+          "target": "kitbash/core/ui/code-block.ts"
         }
       ]
     },
@@ -488,13 +488,13 @@
       "description": "Framework-free drawing and logic for collapsible.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/collapsible.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/collapsible.ts"
+          "target": "kitbash/core/ui/collapsible.ts"
         }
       ]
     },
@@ -505,14 +505,14 @@
       "description": "Framework-free drawing and logic for commands.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-marks"
+        "@kitbash/core",
+        "@kitbash/core-marks"
       ],
       "files": [
         {
           "path": "src/core/ui/commands.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/commands.ts"
+          "target": "kitbash/core/ui/commands.ts"
         }
       ]
     },
@@ -523,16 +523,16 @@
       "description": "Framework-free drawing and logic for copy-button.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-button",
-        "@billet/core-icon",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-button",
+        "@kitbash/core-icon",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/ui/copy-button.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/copy-button.ts"
+          "target": "kitbash/core/ui/copy-button.ts"
         }
       ]
     },
@@ -543,14 +543,14 @@
       "description": "Framework-free drawing and logic for crane.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-iso"
+        "@kitbash/core",
+        "@kitbash/core-iso"
       ],
       "files": [
         {
           "path": "src/core/iso/crane.ts",
           "type": "registry:file",
-          "target": "billet/core/iso/crane.ts"
+          "target": "kitbash/core/iso/crane.ts"
         }
       ]
     },
@@ -561,13 +561,13 @@
       "description": "Framework-free drawing and logic for cursor.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/cursor.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/cursor.ts"
+          "target": "kitbash/core/ui/cursor.ts"
         }
       ]
     },
@@ -578,14 +578,14 @@
       "description": "Framework-free drawing and logic for cycle-strip.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart"
+        "@kitbash/core",
+        "@kitbash/core-chart"
       ],
       "files": [
         {
           "path": "src/core/charts/cycle-strip.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/cycle-strip.ts"
+          "target": "kitbash/core/charts/cycle-strip.ts"
         }
       ]
     },
@@ -596,14 +596,14 @@
       "description": "Framework-free drawing and logic for data-table.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/ui/data-table.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/data-table.ts"
+          "target": "kitbash/core/ui/data-table.ts"
         }
       ]
     },
@@ -614,13 +614,13 @@
       "description": "Framework-free drawing and logic for dialog.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/dialog.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/dialog.ts"
+          "target": "kitbash/core/ui/dialog.ts"
         }
       ]
     },
@@ -631,14 +631,14 @@
       "description": "Framework-free drawing and logic for diff.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-marks"
+        "@kitbash/core",
+        "@kitbash/core-marks"
       ],
       "files": [
         {
           "path": "src/core/ui/diff.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/diff.ts"
+          "target": "kitbash/core/ui/diff.ts"
         }
       ]
     },
@@ -649,14 +649,14 @@
       "description": "Framework-free drawing and logic for disclosure.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-icon"
+        "@kitbash/core",
+        "@kitbash/core-icon"
       ],
       "files": [
         {
           "path": "src/core/ui/disclosure.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/disclosure.ts"
+          "target": "kitbash/core/ui/disclosure.ts"
         }
       ]
     },
@@ -667,13 +667,13 @@
       "description": "Framework-free drawing and logic for divider.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/divider.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/divider.ts"
+          "target": "kitbash/core/ui/divider.ts"
         }
       ]
     },
@@ -684,13 +684,13 @@
       "description": "Framework-free drawing and logic for empty-state.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/empty-state.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/empty-state.ts"
+          "target": "kitbash/core/ui/empty-state.ts"
         }
       ]
     },
@@ -701,16 +701,16 @@
       "description": "Framework-free drawing and logic for external-link.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-markdown",
-        "@billet/core-marks",
-        "@billet/core-prose"
+        "@kitbash/core",
+        "@kitbash/core-markdown",
+        "@kitbash/core-marks",
+        "@kitbash/core-prose"
       ],
       "files": [
         {
           "path": "src/core/ui/external-link.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/external-link.ts"
+          "target": "kitbash/core/ui/external-link.ts"
         }
       ]
     },
@@ -721,17 +721,17 @@
       "description": "Framework-free drawing and logic for factory-floor.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-iso",
-        "@billet/core-lane",
-        "@billet/core-rover",
-        "@billet/core-selectable"
+        "@kitbash/core",
+        "@kitbash/core-iso",
+        "@kitbash/core-lane",
+        "@kitbash/core-rover",
+        "@kitbash/core-selectable"
       ],
       "files": [
         {
           "path": "src/core/iso/factory-floor.ts",
           "type": "registry:file",
-          "target": "billet/core/iso/factory-floor.ts"
+          "target": "kitbash/core/iso/factory-floor.ts"
         }
       ]
     },
@@ -742,15 +742,15 @@
       "description": "Framework-free drawing and logic for field.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-marks",
-        "@billet/core-tooltip"
+        "@kitbash/core",
+        "@kitbash/core-marks",
+        "@kitbash/core-tooltip"
       ],
       "files": [
         {
           "path": "src/core/ui/field.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/field.ts"
+          "target": "kitbash/core/ui/field.ts"
         }
       ]
     },
@@ -761,14 +761,14 @@
       "description": "Framework-free drawing and logic for fieldset.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-field"
+        "@kitbash/core",
+        "@kitbash/core-field"
       ],
       "files": [
         {
           "path": "src/core/ui/fieldset.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/fieldset.ts"
+          "target": "kitbash/core/ui/fieldset.ts"
         }
       ]
     },
@@ -779,14 +779,14 @@
       "description": "Framework-free drawing and logic for flow-ribbon.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart"
+        "@kitbash/core",
+        "@kitbash/core-chart"
       ],
       "files": [
         {
           "path": "src/core/charts/flow-ribbon.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/flow-ribbon.ts"
+          "target": "kitbash/core/charts/flow-ribbon.ts"
         }
       ]
     },
@@ -797,14 +797,14 @@
       "description": "Framework-free drawing and logic for follow.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-log-stream"
+        "@kitbash/core",
+        "@kitbash/core-log-stream"
       ],
       "files": [
         {
           "path": "src/core/ui/follow.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/follow.ts"
+          "target": "kitbash/core/ui/follow.ts"
         }
       ]
     },
@@ -815,13 +815,13 @@
       "description": "Framework-free drawing and logic for frame.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/frame.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/frame.ts"
+          "target": "kitbash/core/ui/frame.ts"
         }
       ]
     },
@@ -832,14 +832,14 @@
       "description": "Framework-free drawing and logic for icon.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-field"
+        "@kitbash/core",
+        "@kitbash/core-field"
       ],
       "files": [
         {
           "path": "src/core/ui/icon.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/icon.ts"
+          "target": "kitbash/core/ui/icon.ts"
         }
       ]
     },
@@ -850,13 +850,13 @@
       "description": "Framework-free drawing and logic for identity-plate.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/identity-plate.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/identity-plate.ts"
+          "target": "kitbash/core/ui/identity-plate.ts"
         }
       ]
     },
@@ -867,14 +867,14 @@
       "description": "Framework-free drawing and logic for input-group.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-field"
+        "@kitbash/core",
+        "@kitbash/core-field"
       ],
       "files": [
         {
           "path": "src/core/ui/input-group.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/input-group.ts"
+          "target": "kitbash/core/ui/input-group.ts"
         }
       ]
     },
@@ -885,25 +885,25 @@
       "description": "Framework-free drawing and logic for iso.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-selectable",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-selectable",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/iso/parts.ts",
           "type": "registry:file",
-          "target": "billet/core/iso/parts.ts"
+          "target": "kitbash/core/iso/parts.ts"
         },
         {
           "path": "src/core/iso/projection.ts",
           "type": "registry:file",
-          "target": "billet/core/iso/projection.ts"
+          "target": "kitbash/core/iso/projection.ts"
         },
         {
           "path": "src/core/iso/scene.ts",
           "type": "registry:file",
-          "target": "billet/core/iso/scene.ts"
+          "target": "kitbash/core/iso/scene.ts"
         }
       ]
     },
@@ -914,14 +914,14 @@
       "description": "Framework-free drawing and logic for item-group.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-button"
+        "@kitbash/core",
+        "@kitbash/core-button"
       ],
       "files": [
         {
           "path": "src/core/ui/item-group.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/item-group.ts"
+          "target": "kitbash/core/ui/item-group.ts"
         }
       ]
     },
@@ -936,7 +936,7 @@
         {
           "path": "src/core/ui/kbd.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/kbd.ts"
+          "target": "kitbash/core/ui/kbd.ts"
         }
       ]
     },
@@ -947,13 +947,13 @@
       "description": "Framework-free drawing and logic for key-values.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/key-values.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/key-values.ts"
+          "target": "kitbash/core/ui/key-values.ts"
         }
       ]
     },
@@ -964,15 +964,15 @@
       "description": "Framework-free drawing and logic for lane.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-iso",
-        "@billet/core-selectable"
+        "@kitbash/core",
+        "@kitbash/core-iso",
+        "@kitbash/core-selectable"
       ],
       "files": [
         {
           "path": "src/core/iso/lane.ts",
           "type": "registry:file",
-          "target": "billet/core/iso/lane.ts"
+          "target": "kitbash/core/iso/lane.ts"
         }
       ]
     },
@@ -983,14 +983,14 @@
       "description": "Framework-free drawing and logic for load-matrix.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart"
+        "@kitbash/core",
+        "@kitbash/core-chart"
       ],
       "files": [
         {
           "path": "src/core/charts/load-matrix.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/load-matrix.ts"
+          "target": "kitbash/core/charts/load-matrix.ts"
         }
       ]
     },
@@ -1001,14 +1001,14 @@
       "description": "Framework-free drawing and logic for log-stream.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-cursor"
+        "@kitbash/core",
+        "@kitbash/core-cursor"
       ],
       "files": [
         {
           "path": "src/core/ui/log-stream.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/log-stream.ts"
+          "target": "kitbash/core/ui/log-stream.ts"
         }
       ]
     },
@@ -1019,16 +1019,16 @@
       "description": "Framework-free drawing and logic for markdown.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-code-block",
-        "@billet/core-cursor",
-        "@billet/core-prose"
+        "@kitbash/core",
+        "@kitbash/core-code-block",
+        "@kitbash/core-cursor",
+        "@kitbash/core-prose"
       ],
       "files": [
         {
           "path": "src/core/ui/markdown.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/markdown.ts"
+          "target": "kitbash/core/ui/markdown.ts"
         }
       ]
     },
@@ -1043,7 +1043,7 @@
         {
           "path": "src/core/ui/marks.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/marks.ts"
+          "target": "kitbash/core/ui/marks.ts"
         }
       ]
     },
@@ -1054,16 +1054,16 @@
       "description": "Framework-free drawing and logic for menu.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-button",
-        "@billet/core-field",
-        "@billet/core-kbd"
+        "@kitbash/core",
+        "@kitbash/core-button",
+        "@kitbash/core-field",
+        "@kitbash/core-kbd"
       ],
       "files": [
         {
           "path": "src/core/ui/menu.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/menu.ts"
+          "target": "kitbash/core/ui/menu.ts"
         }
       ]
     },
@@ -1074,13 +1074,13 @@
       "description": "Framework-free drawing and logic for meter.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/meter.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/meter.ts"
+          "target": "kitbash/core/ui/meter.ts"
         }
       ]
     },
@@ -1091,13 +1091,13 @@
       "description": "Framework-free drawing and logic for number-ticker.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/number-ticker.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/number-ticker.ts"
+          "target": "kitbash/core/ui/number-ticker.ts"
         }
       ]
     },
@@ -1108,13 +1108,13 @@
       "description": "Framework-free drawing and logic for panel.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/panel.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/panel.ts"
+          "target": "kitbash/core/ui/panel.ts"
         }
       ]
     },
@@ -1125,13 +1125,13 @@
       "description": "Framework-free drawing and logic for panes.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/panes.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/panes.ts"
+          "target": "kitbash/core/ui/panes.ts"
         }
       ]
     },
@@ -1142,14 +1142,14 @@
       "description": "Framework-free drawing and logic for pipeline.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/ui/pipeline.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/pipeline.ts"
+          "target": "kitbash/core/ui/pipeline.ts"
         }
       ]
     },
@@ -1164,7 +1164,7 @@
         {
           "path": "src/core/ui/prose.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/prose.ts"
+          "target": "kitbash/core/ui/prose.ts"
         }
       ]
     },
@@ -1175,14 +1175,14 @@
       "description": "Framework-free drawing and logic for radio.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-fieldset"
+        "@kitbash/core",
+        "@kitbash/core-fieldset"
       ],
       "files": [
         {
           "path": "src/core/ui/radio.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/radio.ts"
+          "target": "kitbash/core/ui/radio.ts"
         }
       ]
     },
@@ -1193,14 +1193,14 @@
       "description": "Framework-free drawing and logic for rover.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-iso"
+        "@kitbash/core",
+        "@kitbash/core-iso"
       ],
       "files": [
         {
           "path": "src/core/iso/rover.ts",
           "type": "registry:file",
-          "target": "billet/core/iso/rover.ts"
+          "target": "kitbash/core/iso/rover.ts"
         }
       ]
     },
@@ -1211,14 +1211,14 @@
       "description": "Framework-free drawing and logic for run-tape.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart"
+        "@kitbash/core",
+        "@kitbash/core-chart"
       ],
       "files": [
         {
           "path": "src/core/charts/run-tape.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/run-tape.ts"
+          "target": "kitbash/core/charts/run-tape.ts"
         }
       ]
     },
@@ -1233,7 +1233,7 @@
         {
           "path": "src/core/ui/schema-fields.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/schema-fields.ts"
+          "target": "kitbash/core/ui/schema-fields.ts"
         }
       ]
     },
@@ -1244,21 +1244,21 @@
       "description": "Framework-free drawing and logic for schema-form.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-callout",
-        "@billet/core-choice",
-        "@billet/core-field",
-        "@billet/core-fieldset",
-        "@billet/core-marks",
-        "@billet/core-radio",
-        "@billet/core-schema-fields",
-        "@billet/core-switch"
+        "@kitbash/core",
+        "@kitbash/core-callout",
+        "@kitbash/core-choice",
+        "@kitbash/core-field",
+        "@kitbash/core-fieldset",
+        "@kitbash/core-marks",
+        "@kitbash/core-radio",
+        "@kitbash/core-schema-fields",
+        "@kitbash/core-switch"
       ],
       "files": [
         {
           "path": "src/core/ui/schema-form.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/schema-form.ts"
+          "target": "kitbash/core/ui/schema-form.ts"
         }
       ]
     },
@@ -1269,13 +1269,13 @@
       "description": "Framework-free drawing and logic for segmented.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/segmented.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/segmented.ts"
+          "target": "kitbash/core/ui/segmented.ts"
         }
       ]
     },
@@ -1286,13 +1286,13 @@
       "description": "Framework-free drawing and logic for selectable.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/selectable.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/selectable.ts"
+          "target": "kitbash/core/ui/selectable.ts"
         }
       ]
     },
@@ -1303,14 +1303,14 @@
       "description": "Framework-free drawing and logic for sparkline.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart"
+        "@kitbash/core",
+        "@kitbash/core-chart"
       ],
       "files": [
         {
           "path": "src/core/charts/sparkline.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/sparkline.ts"
+          "target": "kitbash/core/charts/sparkline.ts"
         }
       ]
     },
@@ -1321,13 +1321,13 @@
       "description": "Framework-free drawing and logic for stamp.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/stamp.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/stamp.ts"
+          "target": "kitbash/core/ui/stamp.ts"
         }
       ]
     },
@@ -1338,14 +1338,14 @@
       "description": "Framework-free drawing and logic for stat.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-number-ticker"
+        "@kitbash/core",
+        "@kitbash/core-number-ticker"
       ],
       "files": [
         {
           "path": "src/core/ui/stat.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/stat.ts"
+          "target": "kitbash/core/ui/stat.ts"
         }
       ]
     },
@@ -1356,13 +1356,13 @@
       "description": "Framework-free drawing and logic for stat-row.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/stat-row.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/stat-row.ts"
+          "target": "kitbash/core/ui/stat-row.ts"
         }
       ]
     },
@@ -1373,13 +1373,13 @@
       "description": "Framework-free drawing and logic for status-lamp.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/status-lamp.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/status-lamp.ts"
+          "target": "kitbash/core/ui/status-lamp.ts"
         }
       ]
     },
@@ -1390,13 +1390,13 @@
       "description": "Framework-free drawing and logic for switch.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/switch.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/switch.ts"
+          "target": "kitbash/core/ui/switch.ts"
         }
       ]
     },
@@ -1407,13 +1407,13 @@
       "description": "Framework-free drawing and logic for tabs.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/tabs.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/tabs.ts"
+          "target": "kitbash/core/ui/tabs.ts"
         }
       ]
     },
@@ -1424,16 +1424,16 @@
       "description": "Framework-free drawing and logic for task-graph.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart",
-        "@billet/core-selectable",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-chart",
+        "@kitbash/core-selectable",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/charts/task-graph.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/task-graph.ts"
+          "target": "kitbash/core/charts/task-graph.ts"
         }
       ]
     },
@@ -1444,13 +1444,13 @@
       "description": "Framework-free drawing and logic for texture.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/core/ui/texture.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/texture.ts"
+          "target": "kitbash/core/ui/texture.ts"
         }
       ]
     },
@@ -1465,7 +1465,7 @@
         {
           "path": "src/core/ui/theme.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/theme.ts"
+          "target": "kitbash/core/ui/theme.ts"
         }
       ]
     },
@@ -1476,15 +1476,15 @@
       "description": "Framework-free drawing and logic for timeline.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-chart",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/charts/timeline.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/timeline.ts"
+          "target": "kitbash/core/charts/timeline.ts"
         }
       ]
     },
@@ -1495,14 +1495,14 @@
       "description": "Framework-free drawing and logic for toast.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-callout"
+        "@kitbash/core",
+        "@kitbash/core-callout"
       ],
       "files": [
         {
           "path": "src/core/ui/toast.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/toast.ts"
+          "target": "kitbash/core/ui/toast.ts"
         }
       ]
     },
@@ -1513,13 +1513,13 @@
       "description": "Framework-free drawing and logic for tool-icon.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-icon"
+        "@kitbash/core-icon"
       ],
       "files": [
         {
           "path": "src/core/chat/tool-icon.ts",
           "type": "registry:file",
-          "target": "billet/core/chat/tool-icon.ts"
+          "target": "kitbash/core/chat/tool-icon.ts"
         }
       ]
     },
@@ -1534,7 +1534,7 @@
         {
           "path": "src/core/ui/tooltip.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/tooltip.ts"
+          "target": "kitbash/core/ui/tooltip.ts"
         }
       ]
     },
@@ -1545,14 +1545,14 @@
       "description": "Framework-free drawing and logic for trend-chart.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart"
+        "@kitbash/core",
+        "@kitbash/core-chart"
       ],
       "files": [
         {
           "path": "src/core/charts/trend-chart.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/trend-chart.ts"
+          "target": "kitbash/core/charts/trend-chart.ts"
         }
       ]
     },
@@ -1563,14 +1563,14 @@
       "description": "Framework-free drawing and logic for usage-list.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/ui/usage-list.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/usage-list.ts"
+          "target": "kitbash/core/ui/usage-list.ts"
         }
       ]
     },
@@ -1581,15 +1581,15 @@
       "description": "Framework-free drawing and logic for work-order-list.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-badge",
-        "@billet/core-status-lamp"
+        "@kitbash/core",
+        "@kitbash/core-badge",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {
           "path": "src/core/ui/work-order-list.ts",
           "type": "registry:file",
-          "target": "billet/core/ui/work-order-list.ts"
+          "target": "kitbash/core/ui/work-order-list.ts"
         }
       ]
     },
@@ -1600,14 +1600,14 @@
       "description": "Framework-free drawing and logic for yield-gauge.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart"
+        "@kitbash/core",
+        "@kitbash/core-chart"
       ],
       "files": [
         {
           "path": "src/core/charts/yield-gauge.ts",
           "type": "registry:file",
-          "target": "billet/core/charts/yield-gauge.ts"
+          "target": "kitbash/core/charts/yield-gauge.ts"
         }
       ]
     },
@@ -1615,178 +1615,178 @@
       "name": "react",
       "type": "registry:item",
       "title": "react",
-      "description": "Every Billet component for React 19.",
+      "description": "Every Kitbash component for React 19.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-acp",
-        "@billet/core-acp-chat",
-        "@billet/core-agent-card",
-        "@billet/core-attention-card",
-        "@billet/core-badge",
-        "@billet/core-board",
-        "@billet/core-buildings",
-        "@billet/core-button",
-        "@billet/core-callout",
-        "@billet/core-chart",
-        "@billet/core-chat",
-        "@billet/core-chat-composer",
-        "@billet/core-chat-message",
-        "@billet/core-chat-model",
-        "@billet/core-chat-plan",
-        "@billet/core-chat-question",
-        "@billet/core-chat-store",
-        "@billet/core-chat-thread",
-        "@billet/core-chat-tool",
-        "@billet/core-choice",
-        "@billet/core-code-block",
-        "@billet/core-collapsible",
-        "@billet/core-commands",
-        "@billet/core-copy-button",
-        "@billet/core-crane",
-        "@billet/core-cursor",
-        "@billet/core-cycle-strip",
-        "@billet/core-data-table",
-        "@billet/core-dialog",
-        "@billet/core-diff",
-        "@billet/core-disclosure",
-        "@billet/core-divider",
-        "@billet/core-empty-state",
-        "@billet/core-external-link",
-        "@billet/core-factory-floor",
-        "@billet/core-field",
-        "@billet/core-fieldset",
-        "@billet/core-flow-ribbon",
-        "@billet/core-follow",
-        "@billet/core-frame",
-        "@billet/core-icon",
-        "@billet/core-identity-plate",
-        "@billet/core-input-group",
-        "@billet/core-iso",
-        "@billet/core-item-group",
-        "@billet/core-kbd",
-        "@billet/core-key-values",
-        "@billet/core-lane",
-        "@billet/core-load-matrix",
-        "@billet/core-log-stream",
-        "@billet/core-markdown",
-        "@billet/core-marks",
-        "@billet/core-menu",
-        "@billet/core-meter",
-        "@billet/core-number-ticker",
-        "@billet/core-panel",
-        "@billet/core-panes",
-        "@billet/core-pipeline",
-        "@billet/core-prose",
-        "@billet/core-radio",
-        "@billet/core-rover",
-        "@billet/core-run-tape",
-        "@billet/core-schema-fields",
-        "@billet/core-schema-form",
-        "@billet/core-segmented",
-        "@billet/core-selectable",
-        "@billet/core-sparkline",
-        "@billet/core-stamp",
-        "@billet/core-stat",
-        "@billet/core-stat-row",
-        "@billet/core-status-lamp",
-        "@billet/core-switch",
-        "@billet/core-tabs",
-        "@billet/core-task-graph",
-        "@billet/core-texture",
-        "@billet/core-theme",
-        "@billet/core-timeline",
-        "@billet/core-toast",
-        "@billet/core-tool-icon",
-        "@billet/core-tooltip",
-        "@billet/core-trend-chart",
-        "@billet/core-usage-list",
-        "@billet/core-work-order-list",
-        "@billet/core-yield-gauge",
-        "@billet/react-agent-card",
-        "@billet/react-app-frame",
-        "@billet/react-attention-card",
-        "@billet/react-badge",
-        "@billet/react-board",
-        "@billet/react-button",
-        "@billet/react-callout",
-        "@billet/react-chart",
-        "@billet/react-chat",
-        "@billet/react-chat-composer",
-        "@billet/react-chat-plan",
-        "@billet/react-chat-question",
-        "@billet/react-chat-thread",
-        "@billet/react-checkbox",
-        "@billet/react-choice",
-        "@billet/react-code-block",
-        "@billet/react-collapsible",
-        "@billet/react-copy-button",
-        "@billet/react-cycle-strip",
-        "@billet/react-data-table",
-        "@billet/react-dialog",
-        "@billet/react-diff",
-        "@billet/react-disclosure",
-        "@billet/react-divider",
-        "@billet/react-empty-state",
-        "@billet/react-external-link",
-        "@billet/react-factory-floor",
-        "@billet/react-field",
-        "@billet/react-fieldset",
-        "@billet/react-flow-ribbon",
-        "@billet/react-icon",
-        "@billet/react-identity-plate",
-        "@billet/react-input",
-        "@billet/react-input-group",
-        "@billet/react-iso-scene",
-        "@billet/react-item-group",
-        "@billet/react-kbd",
-        "@billet/react-key-values",
-        "@billet/react-load-matrix",
-        "@billet/react-log-stream",
-        "@billet/react-markdown",
-        "@billet/react-menu",
-        "@billet/react-meter",
-        "@billet/react-number-ticker",
-        "@billet/react-panel",
-        "@billet/react-panes",
-        "@billet/react-pipeline",
-        "@billet/react-radio",
-        "@billet/react-run-tape",
-        "@billet/react-schema-form",
-        "@billet/react-scroll-follow",
-        "@billet/react-segmented",
-        "@billet/react-select",
-        "@billet/react-sparkline",
-        "@billet/react-stamp",
-        "@billet/react-stat",
-        "@billet/react-stat-row",
-        "@billet/react-status-lamp",
-        "@billet/react-switch",
-        "@billet/react-tabs",
-        "@billet/react-task-graph",
-        "@billet/react-textarea",
-        "@billet/react-texture",
-        "@billet/react-timeline",
-        "@billet/react-toaster",
-        "@billet/react-tooltip",
-        "@billet/react-trend-chart",
-        "@billet/react-usage-list",
-        "@billet/react-use-chat",
-        "@billet/react-use-theme",
-        "@billet/react-view",
-        "@billet/react-work-order-list",
-        "@billet/react-yield-gauge"
+        "@kitbash/core",
+        "@kitbash/core-acp",
+        "@kitbash/core-acp-chat",
+        "@kitbash/core-agent-card",
+        "@kitbash/core-attention-card",
+        "@kitbash/core-badge",
+        "@kitbash/core-board",
+        "@kitbash/core-buildings",
+        "@kitbash/core-button",
+        "@kitbash/core-callout",
+        "@kitbash/core-chart",
+        "@kitbash/core-chat",
+        "@kitbash/core-chat-composer",
+        "@kitbash/core-chat-message",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-plan",
+        "@kitbash/core-chat-question",
+        "@kitbash/core-chat-store",
+        "@kitbash/core-chat-thread",
+        "@kitbash/core-chat-tool",
+        "@kitbash/core-choice",
+        "@kitbash/core-code-block",
+        "@kitbash/core-collapsible",
+        "@kitbash/core-commands",
+        "@kitbash/core-copy-button",
+        "@kitbash/core-crane",
+        "@kitbash/core-cursor",
+        "@kitbash/core-cycle-strip",
+        "@kitbash/core-data-table",
+        "@kitbash/core-dialog",
+        "@kitbash/core-diff",
+        "@kitbash/core-disclosure",
+        "@kitbash/core-divider",
+        "@kitbash/core-empty-state",
+        "@kitbash/core-external-link",
+        "@kitbash/core-factory-floor",
+        "@kitbash/core-field",
+        "@kitbash/core-fieldset",
+        "@kitbash/core-flow-ribbon",
+        "@kitbash/core-follow",
+        "@kitbash/core-frame",
+        "@kitbash/core-icon",
+        "@kitbash/core-identity-plate",
+        "@kitbash/core-input-group",
+        "@kitbash/core-iso",
+        "@kitbash/core-item-group",
+        "@kitbash/core-kbd",
+        "@kitbash/core-key-values",
+        "@kitbash/core-lane",
+        "@kitbash/core-load-matrix",
+        "@kitbash/core-log-stream",
+        "@kitbash/core-markdown",
+        "@kitbash/core-marks",
+        "@kitbash/core-menu",
+        "@kitbash/core-meter",
+        "@kitbash/core-number-ticker",
+        "@kitbash/core-panel",
+        "@kitbash/core-panes",
+        "@kitbash/core-pipeline",
+        "@kitbash/core-prose",
+        "@kitbash/core-radio",
+        "@kitbash/core-rover",
+        "@kitbash/core-run-tape",
+        "@kitbash/core-schema-fields",
+        "@kitbash/core-schema-form",
+        "@kitbash/core-segmented",
+        "@kitbash/core-selectable",
+        "@kitbash/core-sparkline",
+        "@kitbash/core-stamp",
+        "@kitbash/core-stat",
+        "@kitbash/core-stat-row",
+        "@kitbash/core-status-lamp",
+        "@kitbash/core-switch",
+        "@kitbash/core-tabs",
+        "@kitbash/core-task-graph",
+        "@kitbash/core-texture",
+        "@kitbash/core-theme",
+        "@kitbash/core-timeline",
+        "@kitbash/core-toast",
+        "@kitbash/core-tool-icon",
+        "@kitbash/core-tooltip",
+        "@kitbash/core-trend-chart",
+        "@kitbash/core-usage-list",
+        "@kitbash/core-work-order-list",
+        "@kitbash/core-yield-gauge",
+        "@kitbash/react-agent-card",
+        "@kitbash/react-app-frame",
+        "@kitbash/react-attention-card",
+        "@kitbash/react-badge",
+        "@kitbash/react-board",
+        "@kitbash/react-button",
+        "@kitbash/react-callout",
+        "@kitbash/react-chart",
+        "@kitbash/react-chat",
+        "@kitbash/react-chat-composer",
+        "@kitbash/react-chat-plan",
+        "@kitbash/react-chat-question",
+        "@kitbash/react-chat-thread",
+        "@kitbash/react-checkbox",
+        "@kitbash/react-choice",
+        "@kitbash/react-code-block",
+        "@kitbash/react-collapsible",
+        "@kitbash/react-copy-button",
+        "@kitbash/react-cycle-strip",
+        "@kitbash/react-data-table",
+        "@kitbash/react-dialog",
+        "@kitbash/react-diff",
+        "@kitbash/react-disclosure",
+        "@kitbash/react-divider",
+        "@kitbash/react-empty-state",
+        "@kitbash/react-external-link",
+        "@kitbash/react-factory-floor",
+        "@kitbash/react-field",
+        "@kitbash/react-fieldset",
+        "@kitbash/react-flow-ribbon",
+        "@kitbash/react-icon",
+        "@kitbash/react-identity-plate",
+        "@kitbash/react-input",
+        "@kitbash/react-input-group",
+        "@kitbash/react-iso-scene",
+        "@kitbash/react-item-group",
+        "@kitbash/react-kbd",
+        "@kitbash/react-key-values",
+        "@kitbash/react-load-matrix",
+        "@kitbash/react-log-stream",
+        "@kitbash/react-markdown",
+        "@kitbash/react-menu",
+        "@kitbash/react-meter",
+        "@kitbash/react-number-ticker",
+        "@kitbash/react-panel",
+        "@kitbash/react-panes",
+        "@kitbash/react-pipeline",
+        "@kitbash/react-radio",
+        "@kitbash/react-run-tape",
+        "@kitbash/react-schema-form",
+        "@kitbash/react-scroll-follow",
+        "@kitbash/react-segmented",
+        "@kitbash/react-select",
+        "@kitbash/react-sparkline",
+        "@kitbash/react-stamp",
+        "@kitbash/react-stat",
+        "@kitbash/react-stat-row",
+        "@kitbash/react-status-lamp",
+        "@kitbash/react-switch",
+        "@kitbash/react-tabs",
+        "@kitbash/react-task-graph",
+        "@kitbash/react-textarea",
+        "@kitbash/react-texture",
+        "@kitbash/react-timeline",
+        "@kitbash/react-toaster",
+        "@kitbash/react-tooltip",
+        "@kitbash/react-trend-chart",
+        "@kitbash/react-usage-list",
+        "@kitbash/react-use-chat",
+        "@kitbash/react-use-theme",
+        "@kitbash/react-view",
+        "@kitbash/react-work-order-list",
+        "@kitbash/react-yield-gauge"
       ],
       "files": [
         {
           "path": "src/core/index.ts",
           "type": "registry:file",
-          "target": "billet/core/index.ts"
+          "target": "kitbash/core/index.ts"
         },
         {
           "path": "src/react/index.ts",
           "type": "registry:file",
-          "target": "billet/react/index.ts"
+          "target": "kitbash/react/index.ts"
         }
       ]
     },
@@ -1797,14 +1797,14 @@
       "description": "agent-card for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-agent-card",
-        "@billet/react-view"
+        "@kitbash/core-agent-card",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/agent-card.tsx",
           "type": "registry:file",
-          "target": "billet/react/agent-card.tsx"
+          "target": "kitbash/react/agent-card.tsx"
         }
       ]
     },
@@ -1815,13 +1815,13 @@
       "description": "app-frame for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-frame"
+        "@kitbash/core-frame"
       ],
       "files": [
         {
           "path": "src/react/app-frame.tsx",
           "type": "registry:file",
-          "target": "billet/react/app-frame.tsx"
+          "target": "kitbash/react/app-frame.tsx"
         }
       ]
     },
@@ -1832,15 +1832,15 @@
       "description": "attention-card for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-attention-card",
-        "@billet/react-collapsible",
-        "@billet/react-view"
+        "@kitbash/core-attention-card",
+        "@kitbash/react-collapsible",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/attention-card.tsx",
           "type": "registry:file",
-          "target": "billet/react/attention-card.tsx"
+          "target": "kitbash/react/attention-card.tsx"
         }
       ]
     },
@@ -1851,14 +1851,14 @@
       "description": "badge for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-badge",
-        "@billet/react-view"
+        "@kitbash/core-badge",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/badge.tsx",
           "type": "registry:file",
-          "target": "billet/react/badge.tsx"
+          "target": "kitbash/react/badge.tsx"
         }
       ]
     },
@@ -1869,14 +1869,14 @@
       "description": "board for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-board",
-        "@billet/react-view"
+        "@kitbash/core-board",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/board.tsx",
           "type": "registry:file",
-          "target": "billet/react/board.tsx"
+          "target": "kitbash/react/board.tsx"
         }
       ]
     },
@@ -1887,14 +1887,14 @@
       "description": "button for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-button",
-        "@billet/react-view"
+        "@kitbash/core-button",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/button.tsx",
           "type": "registry:file",
-          "target": "billet/react/button.tsx"
+          "target": "kitbash/react/button.tsx"
         }
       ]
     },
@@ -1905,14 +1905,14 @@
       "description": "callout for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-callout",
-        "@billet/react-view"
+        "@kitbash/core-callout",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/callout.tsx",
           "type": "registry:file",
-          "target": "billet/react/callout.tsx"
+          "target": "kitbash/react/callout.tsx"
         }
       ]
     },
@@ -1923,15 +1923,15 @@
       "description": "chart for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart",
-        "@billet/react-view"
+        "@kitbash/core",
+        "@kitbash/core-chart",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/chart.tsx",
           "type": "registry:file",
-          "target": "billet/react/chart.tsx"
+          "target": "kitbash/react/chart.tsx"
         }
       ]
     },
@@ -1942,23 +1942,23 @@
       "description": "chat for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat",
-        "@billet/core-chat-composer",
-        "@billet/core-chat-model",
-        "@billet/core-commands",
-        "@billet/react-chat-composer",
-        "@billet/react-chat-plan",
-        "@billet/react-chat-thread",
-        "@billet/react-menu",
-        "@billet/react-panel",
-        "@billet/react-scroll-follow",
-        "@billet/react-view"
+        "@kitbash/core-chat",
+        "@kitbash/core-chat-composer",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-commands",
+        "@kitbash/react-chat-composer",
+        "@kitbash/react-chat-plan",
+        "@kitbash/react-chat-thread",
+        "@kitbash/react-menu",
+        "@kitbash/react-panel",
+        "@kitbash/react-scroll-follow",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/chat.tsx",
           "type": "registry:file",
-          "target": "billet/react/chat.tsx"
+          "target": "kitbash/react/chat.tsx"
         }
       ]
     },
@@ -1969,18 +1969,18 @@
       "description": "chat-composer for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chat-composer",
-        "@billet/core-commands",
-        "@billet/core-icon",
-        "@billet/react-input-group",
-        "@billet/react-view"
+        "@kitbash/core",
+        "@kitbash/core-chat-composer",
+        "@kitbash/core-commands",
+        "@kitbash/core-icon",
+        "@kitbash/react-input-group",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/chat-composer.tsx",
           "type": "registry:file",
-          "target": "billet/react/chat-composer.tsx"
+          "target": "kitbash/react/chat-composer.tsx"
         }
       ]
     },
@@ -1991,14 +1991,14 @@
       "description": "chat-plan for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat-plan",
-        "@billet/react-view"
+        "@kitbash/core-chat-plan",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/chat-plan.tsx",
           "type": "registry:file",
-          "target": "billet/react/chat-plan.tsx"
+          "target": "kitbash/react/chat-plan.tsx"
         }
       ]
     },
@@ -2009,16 +2009,16 @@
       "description": "chat-question for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat-model",
-        "@billet/core-chat-question",
-        "@billet/core-chat-thread",
-        "@billet/react-view"
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-question",
+        "@kitbash/core-chat-thread",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/chat-question.tsx",
           "type": "registry:file",
-          "target": "billet/react/chat-question.tsx"
+          "target": "kitbash/react/chat-question.tsx"
         }
       ]
     },
@@ -2029,15 +2029,15 @@
       "description": "chat-thread for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat-model",
-        "@billet/core-chat-thread",
-        "@billet/react-view"
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-thread",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/chat-thread.tsx",
           "type": "registry:file",
-          "target": "billet/react/chat-thread.tsx"
+          "target": "kitbash/react/chat-thread.tsx"
         }
       ]
     },
@@ -2048,13 +2048,13 @@
       "description": "checkbox for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field"
+        "@kitbash/core-field"
       ],
       "files": [
         {
           "path": "src/react/checkbox.tsx",
           "type": "registry:file",
-          "target": "billet/react/checkbox.tsx"
+          "target": "kitbash/react/checkbox.tsx"
         }
       ]
     },
@@ -2065,16 +2065,16 @@
       "description": "choice for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-choice",
-        "@billet/core-field",
-        "@billet/core-radio",
-        "@billet/react-view"
+        "@kitbash/core-choice",
+        "@kitbash/core-field",
+        "@kitbash/core-radio",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/choice.tsx",
           "type": "registry:file",
-          "target": "billet/react/choice.tsx"
+          "target": "kitbash/react/choice.tsx"
         }
       ]
     },
@@ -2085,14 +2085,14 @@
       "description": "code-block for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-code-block",
-        "@billet/react-view"
+        "@kitbash/core-code-block",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/code-block.tsx",
           "type": "registry:file",
-          "target": "billet/react/code-block.tsx"
+          "target": "kitbash/react/code-block.tsx"
         }
       ]
     },
@@ -2103,15 +2103,15 @@
       "description": "collapsible for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-collapsible",
-        "@billet/core-icon",
-        "@billet/react-view"
+        "@kitbash/core-collapsible",
+        "@kitbash/core-icon",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/collapsible.tsx",
           "type": "registry:file",
-          "target": "billet/react/collapsible.tsx"
+          "target": "kitbash/react/collapsible.tsx"
         }
       ]
     },
@@ -2122,15 +2122,15 @@
       "description": "copy-button for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-button",
-        "@billet/core-copy-button",
-        "@billet/react-view"
+        "@kitbash/core-button",
+        "@kitbash/core-copy-button",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/copy-button.tsx",
           "type": "registry:file",
-          "target": "billet/react/copy-button.tsx"
+          "target": "kitbash/react/copy-button.tsx"
         }
       ]
     },
@@ -2141,14 +2141,14 @@
       "description": "cycle-strip for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-cycle-strip",
-        "@billet/react-chart"
+        "@kitbash/core-cycle-strip",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/cycle-strip.tsx",
           "type": "registry:file",
-          "target": "billet/react/cycle-strip.tsx"
+          "target": "kitbash/react/cycle-strip.tsx"
         }
       ]
     },
@@ -2159,14 +2159,14 @@
       "description": "data-table for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-data-table",
-        "@billet/react-view"
+        "@kitbash/core-data-table",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/data-table.tsx",
           "type": "registry:file",
-          "target": "billet/react/data-table.tsx"
+          "target": "kitbash/react/data-table.tsx"
         }
       ]
     },
@@ -2177,14 +2177,14 @@
       "description": "dialog for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-button",
-        "@billet/core-dialog"
+        "@kitbash/core-button",
+        "@kitbash/core-dialog"
       ],
       "files": [
         {
           "path": "src/react/dialog.tsx",
           "type": "registry:file",
-          "target": "billet/react/dialog.tsx"
+          "target": "kitbash/react/dialog.tsx"
         }
       ]
     },
@@ -2195,14 +2195,14 @@
       "description": "diff for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-diff",
-        "@billet/react-view"
+        "@kitbash/core-diff",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/diff.tsx",
           "type": "registry:file",
-          "target": "billet/react/diff.tsx"
+          "target": "kitbash/react/diff.tsx"
         }
       ]
     },
@@ -2213,15 +2213,15 @@
       "description": "disclosure for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-disclosure",
-        "@billet/core-icon",
-        "@billet/react-view"
+        "@kitbash/core-disclosure",
+        "@kitbash/core-icon",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/disclosure.tsx",
           "type": "registry:file",
-          "target": "billet/react/disclosure.tsx"
+          "target": "kitbash/react/disclosure.tsx"
         }
       ]
     },
@@ -2232,14 +2232,14 @@
       "description": "divider for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-divider",
-        "@billet/react-view"
+        "@kitbash/core-divider",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/divider.tsx",
           "type": "registry:file",
-          "target": "billet/react/divider.tsx"
+          "target": "kitbash/react/divider.tsx"
         }
       ]
     },
@@ -2250,14 +2250,14 @@
       "description": "empty-state for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-empty-state",
-        "@billet/react-view"
+        "@kitbash/core-empty-state",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/empty-state.tsx",
           "type": "registry:file",
-          "target": "billet/react/empty-state.tsx"
+          "target": "kitbash/react/empty-state.tsx"
         }
       ]
     },
@@ -2268,15 +2268,15 @@
       "description": "external-link for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-external-link",
-        "@billet/core-icon",
-        "@billet/react-view"
+        "@kitbash/core-external-link",
+        "@kitbash/core-icon",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/external-link.tsx",
           "type": "registry:file",
-          "target": "billet/react/external-link.tsx"
+          "target": "kitbash/react/external-link.tsx"
         }
       ]
     },
@@ -2287,16 +2287,16 @@
       "description": "factory-floor for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-factory-floor",
-        "@billet/core-selectable",
-        "@billet/react-iso-scene",
-        "@billet/react-view"
+        "@kitbash/core-factory-floor",
+        "@kitbash/core-selectable",
+        "@kitbash/react-iso-scene",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/factory-floor.tsx",
           "type": "registry:file",
-          "target": "billet/react/factory-floor.tsx"
+          "target": "kitbash/react/factory-floor.tsx"
         }
       ]
     },
@@ -2307,14 +2307,14 @@
       "description": "field for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field",
-        "@billet/react-view"
+        "@kitbash/core-field",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/field.tsx",
           "type": "registry:file",
-          "target": "billet/react/field.tsx"
+          "target": "kitbash/react/field.tsx"
         }
       ]
     },
@@ -2325,15 +2325,15 @@
       "description": "fieldset for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field",
-        "@billet/core-fieldset",
-        "@billet/react-view"
+        "@kitbash/core-field",
+        "@kitbash/core-fieldset",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/fieldset.tsx",
           "type": "registry:file",
-          "target": "billet/react/fieldset.tsx"
+          "target": "kitbash/react/fieldset.tsx"
         }
       ]
     },
@@ -2344,14 +2344,14 @@
       "description": "flow-ribbon for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-flow-ribbon",
-        "@billet/react-chart"
+        "@kitbash/core-flow-ribbon",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/flow-ribbon.tsx",
           "type": "registry:file",
-          "target": "billet/react/flow-ribbon.tsx"
+          "target": "kitbash/react/flow-ribbon.tsx"
         }
       ]
     },
@@ -2362,14 +2362,14 @@
       "description": "icon for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-icon",
-        "@billet/react-view"
+        "@kitbash/core-icon",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/icon.tsx",
           "type": "registry:file",
-          "target": "billet/react/icon.tsx"
+          "target": "kitbash/react/icon.tsx"
         }
       ]
     },
@@ -2380,14 +2380,14 @@
       "description": "identity-plate for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-identity-plate",
-        "@billet/react-view"
+        "@kitbash/core-identity-plate",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/identity-plate.tsx",
           "type": "registry:file",
-          "target": "billet/react/identity-plate.tsx"
+          "target": "kitbash/react/identity-plate.tsx"
         }
       ]
     },
@@ -2398,15 +2398,15 @@
       "description": "input for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field",
-        "@billet/react-textarea",
-        "@billet/react-view"
+        "@kitbash/core-field",
+        "@kitbash/react-textarea",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/input.tsx",
           "type": "registry:file",
-          "target": "billet/react/input.tsx"
+          "target": "kitbash/react/input.tsx"
         }
       ]
     },
@@ -2417,14 +2417,14 @@
       "description": "input-group for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-input-group",
-        "@billet/react-view"
+        "@kitbash/core-input-group",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/input-group.tsx",
           "type": "registry:file",
-          "target": "billet/react/input-group.tsx"
+          "target": "kitbash/react/input-group.tsx"
         }
       ]
     },
@@ -2435,15 +2435,15 @@
       "description": "iso-scene for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-iso",
-        "@billet/core-selectable",
-        "@billet/react-view"
+        "@kitbash/core-iso",
+        "@kitbash/core-selectable",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/iso-scene.tsx",
           "type": "registry:file",
-          "target": "billet/react/iso-scene.tsx"
+          "target": "kitbash/react/iso-scene.tsx"
         }
       ]
     },
@@ -2454,14 +2454,14 @@
       "description": "item-group for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-item-group",
-        "@billet/react-view"
+        "@kitbash/core-item-group",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/item-group.tsx",
           "type": "registry:file",
-          "target": "billet/react/item-group.tsx"
+          "target": "kitbash/react/item-group.tsx"
         }
       ]
     },
@@ -2472,14 +2472,14 @@
       "description": "kbd for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-kbd"
+        "@kitbash/core",
+        "@kitbash/core-kbd"
       ],
       "files": [
         {
           "path": "src/react/kbd.tsx",
           "type": "registry:file",
-          "target": "billet/react/kbd.tsx"
+          "target": "kitbash/react/kbd.tsx"
         }
       ]
     },
@@ -2490,14 +2490,14 @@
       "description": "key-values for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-key-values",
-        "@billet/react-view"
+        "@kitbash/core-key-values",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/key-values.tsx",
           "type": "registry:file",
-          "target": "billet/react/key-values.tsx"
+          "target": "kitbash/react/key-values.tsx"
         }
       ]
     },
@@ -2508,14 +2508,14 @@
       "description": "load-matrix for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-load-matrix",
-        "@billet/react-chart"
+        "@kitbash/core-load-matrix",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/load-matrix.tsx",
           "type": "registry:file",
-          "target": "billet/react/load-matrix.tsx"
+          "target": "kitbash/react/load-matrix.tsx"
         }
       ]
     },
@@ -2526,15 +2526,15 @@
       "description": "log-stream for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-follow",
-        "@billet/core-log-stream",
-        "@billet/react-view"
+        "@kitbash/core-follow",
+        "@kitbash/core-log-stream",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/log-stream.tsx",
           "type": "registry:file",
-          "target": "billet/react/log-stream.tsx"
+          "target": "kitbash/react/log-stream.tsx"
         }
       ]
     },
@@ -2545,15 +2545,15 @@
       "description": "markdown for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-external-link",
-        "@billet/core-markdown",
-        "@billet/react-view"
+        "@kitbash/core-external-link",
+        "@kitbash/core-markdown",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/markdown.tsx",
           "type": "registry:file",
-          "target": "billet/react/markdown.tsx"
+          "target": "kitbash/react/markdown.tsx"
         }
       ]
     },
@@ -2564,14 +2564,14 @@
       "description": "menu for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-menu",
-        "@billet/react-view"
+        "@kitbash/core-menu",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/menu.tsx",
           "type": "registry:file",
-          "target": "billet/react/menu.tsx"
+          "target": "kitbash/react/menu.tsx"
         }
       ]
     },
@@ -2582,14 +2582,14 @@
       "description": "meter for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-meter",
-        "@billet/react-view"
+        "@kitbash/core-meter",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/meter.tsx",
           "type": "registry:file",
-          "target": "billet/react/meter.tsx"
+          "target": "kitbash/react/meter.tsx"
         }
       ]
     },
@@ -2600,14 +2600,14 @@
       "description": "number-ticker for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-number-ticker",
-        "@billet/react-view"
+        "@kitbash/core-number-ticker",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/number-ticker.tsx",
           "type": "registry:file",
-          "target": "billet/react/number-ticker.tsx"
+          "target": "kitbash/react/number-ticker.tsx"
         }
       ]
     },
@@ -2618,14 +2618,14 @@
       "description": "panel for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-panel",
-        "@billet/react-view"
+        "@kitbash/core-panel",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/panel.tsx",
           "type": "registry:file",
-          "target": "billet/react/panel.tsx"
+          "target": "kitbash/react/panel.tsx"
         }
       ]
     },
@@ -2636,14 +2636,14 @@
       "description": "panes for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-panes",
-        "@billet/react-view"
+        "@kitbash/core-panes",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/panes.tsx",
           "type": "registry:file",
-          "target": "billet/react/panes.tsx"
+          "target": "kitbash/react/panes.tsx"
         }
       ]
     },
@@ -2654,14 +2654,14 @@
       "description": "pipeline for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-pipeline",
-        "@billet/react-view"
+        "@kitbash/core-pipeline",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/pipeline.tsx",
           "type": "registry:file",
-          "target": "billet/react/pipeline.tsx"
+          "target": "kitbash/react/pipeline.tsx"
         }
       ]
     },
@@ -2672,15 +2672,15 @@
       "description": "radio for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-radio",
-        "@billet/react-fieldset",
-        "@billet/react-view"
+        "@kitbash/core-radio",
+        "@kitbash/react-fieldset",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/radio.tsx",
           "type": "registry:file",
-          "target": "billet/react/radio.tsx"
+          "target": "kitbash/react/radio.tsx"
         }
       ]
     },
@@ -2691,14 +2691,14 @@
       "description": "run-tape for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-run-tape",
-        "@billet/react-chart"
+        "@kitbash/core-run-tape",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/run-tape.tsx",
           "type": "registry:file",
-          "target": "billet/react/run-tape.tsx"
+          "target": "kitbash/react/run-tape.tsx"
         }
       ]
     },
@@ -2709,14 +2709,14 @@
       "description": "schema-form for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-schema-form",
-        "@billet/react-view"
+        "@kitbash/core-schema-form",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/schema-form.tsx",
           "type": "registry:file",
-          "target": "billet/react/schema-form.tsx"
+          "target": "kitbash/react/schema-form.tsx"
         }
       ]
     },
@@ -2727,13 +2727,13 @@
       "description": "scroll-follow for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-follow"
+        "@kitbash/core-follow"
       ],
       "files": [
         {
           "path": "src/react/scroll-follow.tsx",
           "type": "registry:file",
-          "target": "billet/react/scroll-follow.tsx"
+          "target": "kitbash/react/scroll-follow.tsx"
         }
       ]
     },
@@ -2744,15 +2744,15 @@
       "description": "segmented for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-fieldset",
-        "@billet/core-segmented",
-        "@billet/react-view"
+        "@kitbash/core-fieldset",
+        "@kitbash/core-segmented",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/segmented.tsx",
           "type": "registry:file",
-          "target": "billet/react/segmented.tsx"
+          "target": "kitbash/react/segmented.tsx"
         }
       ]
     },
@@ -2763,14 +2763,14 @@
       "description": "select for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field",
-        "@billet/react-view"
+        "@kitbash/core-field",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/select.tsx",
           "type": "registry:file",
-          "target": "billet/react/select.tsx"
+          "target": "kitbash/react/select.tsx"
         }
       ]
     },
@@ -2781,14 +2781,14 @@
       "description": "sparkline for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-sparkline",
-        "@billet/react-chart"
+        "@kitbash/core-sparkline",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/sparkline.tsx",
           "type": "registry:file",
-          "target": "billet/react/sparkline.tsx"
+          "target": "kitbash/react/sparkline.tsx"
         }
       ]
     },
@@ -2799,14 +2799,14 @@
       "description": "stamp for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-stamp",
-        "@billet/react-view"
+        "@kitbash/core-stamp",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/stamp.tsx",
           "type": "registry:file",
-          "target": "billet/react/stamp.tsx"
+          "target": "kitbash/react/stamp.tsx"
         }
       ]
     },
@@ -2817,14 +2817,14 @@
       "description": "stat for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-stat",
-        "@billet/react-view"
+        "@kitbash/core-stat",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/stat.tsx",
           "type": "registry:file",
-          "target": "billet/react/stat.tsx"
+          "target": "kitbash/react/stat.tsx"
         }
       ]
     },
@@ -2835,14 +2835,14 @@
       "description": "stat-row for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-stat-row",
-        "@billet/react-view"
+        "@kitbash/core-stat-row",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/stat-row.tsx",
           "type": "registry:file",
-          "target": "billet/react/stat-row.tsx"
+          "target": "kitbash/react/stat-row.tsx"
         }
       ]
     },
@@ -2853,14 +2853,14 @@
       "description": "status-lamp for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-status-lamp",
-        "@billet/react-view"
+        "@kitbash/core-status-lamp",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/status-lamp.tsx",
           "type": "registry:file",
-          "target": "billet/react/status-lamp.tsx"
+          "target": "kitbash/react/status-lamp.tsx"
         }
       ]
     },
@@ -2871,13 +2871,13 @@
       "description": "switch for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-switch"
+        "@kitbash/core-switch"
       ],
       "files": [
         {
           "path": "src/react/switch.tsx",
           "type": "registry:file",
-          "target": "billet/react/switch.tsx"
+          "target": "kitbash/react/switch.tsx"
         }
       ]
     },
@@ -2890,13 +2890,13 @@
         "react-aria-components"
       ],
       "registryDependencies": [
-        "@billet/core-tabs"
+        "@kitbash/core-tabs"
       ],
       "files": [
         {
           "path": "src/react/tabs.tsx",
           "type": "registry:file",
-          "target": "billet/react/tabs.tsx"
+          "target": "kitbash/react/tabs.tsx"
         }
       ]
     },
@@ -2907,15 +2907,15 @@
       "description": "task-graph for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-selectable",
-        "@billet/core-task-graph",
-        "@billet/react-chart"
+        "@kitbash/core-selectable",
+        "@kitbash/core-task-graph",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/task-graph.tsx",
           "type": "registry:file",
-          "target": "billet/react/task-graph.tsx"
+          "target": "kitbash/react/task-graph.tsx"
         }
       ]
     },
@@ -2926,15 +2926,15 @@
       "description": "textarea for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-commands",
-        "@billet/core-field",
-        "@billet/react-view"
+        "@kitbash/core-commands",
+        "@kitbash/core-field",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/textarea.tsx",
           "type": "registry:file",
-          "target": "billet/react/textarea.tsx"
+          "target": "kitbash/react/textarea.tsx"
         }
       ]
     },
@@ -2945,14 +2945,14 @@
       "description": "texture for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-texture"
+        "@kitbash/core",
+        "@kitbash/core-texture"
       ],
       "files": [
         {
           "path": "src/react/texture.tsx",
           "type": "registry:file",
-          "target": "billet/react/texture.tsx"
+          "target": "kitbash/react/texture.tsx"
         }
       ]
     },
@@ -2963,14 +2963,14 @@
       "description": "timeline for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-timeline",
-        "@billet/react-chart"
+        "@kitbash/core-timeline",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/timeline.tsx",
           "type": "registry:file",
-          "target": "billet/react/timeline.tsx"
+          "target": "kitbash/react/timeline.tsx"
         }
       ]
     },
@@ -2981,14 +2981,14 @@
       "description": "toaster for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-toast",
-        "@billet/react-view"
+        "@kitbash/core-toast",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/toaster.tsx",
           "type": "registry:file",
-          "target": "billet/react/toaster.tsx"
+          "target": "kitbash/react/toaster.tsx"
         }
       ]
     },
@@ -3001,14 +3001,14 @@
         "react-aria-components"
       ],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-tooltip"
+        "@kitbash/core",
+        "@kitbash/core-tooltip"
       ],
       "files": [
         {
           "path": "src/react/tooltip.tsx",
           "type": "registry:file",
-          "target": "billet/react/tooltip.tsx"
+          "target": "kitbash/react/tooltip.tsx"
         }
       ]
     },
@@ -3019,14 +3019,14 @@
       "description": "trend-chart for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-trend-chart",
-        "@billet/react-chart"
+        "@kitbash/core-trend-chart",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/trend-chart.tsx",
           "type": "registry:file",
-          "target": "billet/react/trend-chart.tsx"
+          "target": "kitbash/react/trend-chart.tsx"
         }
       ]
     },
@@ -3037,14 +3037,14 @@
       "description": "usage-list for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-usage-list",
-        "@billet/react-view"
+        "@kitbash/core-usage-list",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/usage-list.tsx",
           "type": "registry:file",
-          "target": "billet/react/usage-list.tsx"
+          "target": "kitbash/react/usage-list.tsx"
         }
       ]
     },
@@ -3055,14 +3055,14 @@
       "description": "use-chat for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat",
-        "@billet/core-chat-model"
+        "@kitbash/core-chat",
+        "@kitbash/core-chat-model"
       ],
       "files": [
         {
           "path": "src/react/use-chat.ts",
           "type": "registry:file",
-          "target": "billet/react/use-chat.ts"
+          "target": "kitbash/react/use-chat.ts"
         }
       ]
     },
@@ -3073,13 +3073,13 @@
       "description": "use-theme for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-theme"
+        "@kitbash/core-theme"
       ],
       "files": [
         {
           "path": "src/react/use-theme.ts",
           "type": "registry:file",
-          "target": "billet/react/use-theme.ts"
+          "target": "kitbash/react/use-theme.ts"
         }
       ]
     },
@@ -3090,13 +3090,13 @@
       "description": "view for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/react/view.tsx",
           "type": "registry:file",
-          "target": "billet/react/view.tsx"
+          "target": "kitbash/react/view.tsx"
         }
       ]
     },
@@ -3107,14 +3107,14 @@
       "description": "work-order-list for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-work-order-list",
-        "@billet/react-view"
+        "@kitbash/core-work-order-list",
+        "@kitbash/react-view"
       ],
       "files": [
         {
           "path": "src/react/work-order-list.tsx",
           "type": "registry:file",
-          "target": "billet/react/work-order-list.tsx"
+          "target": "kitbash/react/work-order-list.tsx"
         }
       ]
     },
@@ -3125,14 +3125,14 @@
       "description": "yield-gauge for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-yield-gauge",
-        "@billet/react-chart"
+        "@kitbash/core-yield-gauge",
+        "@kitbash/react-chart"
       ],
       "files": [
         {
           "path": "src/react/yield-gauge.tsx",
           "type": "registry:file",
-          "target": "billet/react/yield-gauge.tsx"
+          "target": "kitbash/react/yield-gauge.tsx"
         }
       ]
     },
@@ -3140,180 +3140,180 @@
       "name": "svelte",
       "type": "registry:item",
       "title": "svelte",
-      "description": "Every Billet component for Svelte 5.",
+      "description": "Every Kitbash component for Svelte 5.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-acp",
-        "@billet/core-acp-chat",
-        "@billet/core-agent-card",
-        "@billet/core-attention-card",
-        "@billet/core-badge",
-        "@billet/core-board",
-        "@billet/core-buildings",
-        "@billet/core-button",
-        "@billet/core-callout",
-        "@billet/core-chart",
-        "@billet/core-chat",
-        "@billet/core-chat-composer",
-        "@billet/core-chat-message",
-        "@billet/core-chat-model",
-        "@billet/core-chat-plan",
-        "@billet/core-chat-question",
-        "@billet/core-chat-store",
-        "@billet/core-chat-thread",
-        "@billet/core-chat-tool",
-        "@billet/core-choice",
-        "@billet/core-code-block",
-        "@billet/core-collapsible",
-        "@billet/core-commands",
-        "@billet/core-copy-button",
-        "@billet/core-crane",
-        "@billet/core-cursor",
-        "@billet/core-cycle-strip",
-        "@billet/core-data-table",
-        "@billet/core-dialog",
-        "@billet/core-diff",
-        "@billet/core-disclosure",
-        "@billet/core-divider",
-        "@billet/core-empty-state",
-        "@billet/core-external-link",
-        "@billet/core-factory-floor",
-        "@billet/core-field",
-        "@billet/core-fieldset",
-        "@billet/core-flow-ribbon",
-        "@billet/core-follow",
-        "@billet/core-frame",
-        "@billet/core-icon",
-        "@billet/core-identity-plate",
-        "@billet/core-input-group",
-        "@billet/core-iso",
-        "@billet/core-item-group",
-        "@billet/core-kbd",
-        "@billet/core-key-values",
-        "@billet/core-lane",
-        "@billet/core-load-matrix",
-        "@billet/core-log-stream",
-        "@billet/core-markdown",
-        "@billet/core-marks",
-        "@billet/core-menu",
-        "@billet/core-meter",
-        "@billet/core-number-ticker",
-        "@billet/core-panel",
-        "@billet/core-panes",
-        "@billet/core-pipeline",
-        "@billet/core-prose",
-        "@billet/core-radio",
-        "@billet/core-rover",
-        "@billet/core-run-tape",
-        "@billet/core-schema-fields",
-        "@billet/core-schema-form",
-        "@billet/core-segmented",
-        "@billet/core-selectable",
-        "@billet/core-sparkline",
-        "@billet/core-stamp",
-        "@billet/core-stat",
-        "@billet/core-stat-row",
-        "@billet/core-status-lamp",
-        "@billet/core-switch",
-        "@billet/core-tabs",
-        "@billet/core-task-graph",
-        "@billet/core-texture",
-        "@billet/core-theme",
-        "@billet/core-timeline",
-        "@billet/core-toast",
-        "@billet/core-tool-icon",
-        "@billet/core-tooltip",
-        "@billet/core-trend-chart",
-        "@billet/core-usage-list",
-        "@billet/core-work-order-list",
-        "@billet/core-yield-gauge",
-        "@billet/svelte-agent-card",
-        "@billet/svelte-app-frame",
-        "@billet/svelte-attention-card",
-        "@billet/svelte-badge",
-        "@billet/svelte-board",
-        "@billet/svelte-button",
-        "@billet/svelte-callout",
-        "@billet/svelte-chart",
-        "@billet/svelte-chat",
-        "@billet/svelte-chat-composer",
-        "@billet/svelte-chat-plan",
-        "@billet/svelte-chat-question",
-        "@billet/svelte-chat-state",
-        "@billet/svelte-chat-thread",
-        "@billet/svelte-checkbox",
-        "@billet/svelte-choice",
-        "@billet/svelte-code-block",
-        "@billet/svelte-collapsible",
-        "@billet/svelte-copy-button",
-        "@billet/svelte-cycle-strip",
-        "@billet/svelte-data-table",
-        "@billet/svelte-dialog",
-        "@billet/svelte-diff",
-        "@billet/svelte-disclosure",
-        "@billet/svelte-divider",
-        "@billet/svelte-empty-state",
-        "@billet/svelte-external-link",
-        "@billet/svelte-factory-floor",
-        "@billet/svelte-field",
-        "@billet/svelte-fieldset",
-        "@billet/svelte-flow-ribbon",
-        "@billet/svelte-icon",
-        "@billet/svelte-identity-plate",
-        "@billet/svelte-input",
-        "@billet/svelte-input-group",
-        "@billet/svelte-iso-scene",
-        "@billet/svelte-item-group",
-        "@billet/svelte-kbd",
-        "@billet/svelte-key-values",
-        "@billet/svelte-load-matrix",
-        "@billet/svelte-log-stream",
-        "@billet/svelte-markdown",
-        "@billet/svelte-menu",
-        "@billet/svelte-meter",
-        "@billet/svelte-number-ticker",
-        "@billet/svelte-pane",
-        "@billet/svelte-panel",
-        "@billet/svelte-panes",
-        "@billet/svelte-pipeline",
-        "@billet/svelte-radio",
-        "@billet/svelte-radio-group",
-        "@billet/svelte-run-tape",
-        "@billet/svelte-schema-form",
-        "@billet/svelte-scroll-follow",
-        "@billet/svelte-segmented",
-        "@billet/svelte-select",
-        "@billet/svelte-sparkline",
-        "@billet/svelte-stamp",
-        "@billet/svelte-stat",
-        "@billet/svelte-stat-row",
-        "@billet/svelte-status-lamp",
-        "@billet/svelte-switch",
-        "@billet/svelte-tabs",
-        "@billet/svelte-task-graph",
-        "@billet/svelte-textarea",
-        "@billet/svelte-texture",
-        "@billet/svelte-theme-state",
-        "@billet/svelte-timeline",
-        "@billet/svelte-toaster",
-        "@billet/svelte-tooltip",
-        "@billet/svelte-trend-chart",
-        "@billet/svelte-usage-list",
-        "@billet/svelte-view",
-        "@billet/svelte-work-order-list",
-        "@billet/svelte-yield-gauge"
+        "@kitbash/core",
+        "@kitbash/core-acp",
+        "@kitbash/core-acp-chat",
+        "@kitbash/core-agent-card",
+        "@kitbash/core-attention-card",
+        "@kitbash/core-badge",
+        "@kitbash/core-board",
+        "@kitbash/core-buildings",
+        "@kitbash/core-button",
+        "@kitbash/core-callout",
+        "@kitbash/core-chart",
+        "@kitbash/core-chat",
+        "@kitbash/core-chat-composer",
+        "@kitbash/core-chat-message",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-plan",
+        "@kitbash/core-chat-question",
+        "@kitbash/core-chat-store",
+        "@kitbash/core-chat-thread",
+        "@kitbash/core-chat-tool",
+        "@kitbash/core-choice",
+        "@kitbash/core-code-block",
+        "@kitbash/core-collapsible",
+        "@kitbash/core-commands",
+        "@kitbash/core-copy-button",
+        "@kitbash/core-crane",
+        "@kitbash/core-cursor",
+        "@kitbash/core-cycle-strip",
+        "@kitbash/core-data-table",
+        "@kitbash/core-dialog",
+        "@kitbash/core-diff",
+        "@kitbash/core-disclosure",
+        "@kitbash/core-divider",
+        "@kitbash/core-empty-state",
+        "@kitbash/core-external-link",
+        "@kitbash/core-factory-floor",
+        "@kitbash/core-field",
+        "@kitbash/core-fieldset",
+        "@kitbash/core-flow-ribbon",
+        "@kitbash/core-follow",
+        "@kitbash/core-frame",
+        "@kitbash/core-icon",
+        "@kitbash/core-identity-plate",
+        "@kitbash/core-input-group",
+        "@kitbash/core-iso",
+        "@kitbash/core-item-group",
+        "@kitbash/core-kbd",
+        "@kitbash/core-key-values",
+        "@kitbash/core-lane",
+        "@kitbash/core-load-matrix",
+        "@kitbash/core-log-stream",
+        "@kitbash/core-markdown",
+        "@kitbash/core-marks",
+        "@kitbash/core-menu",
+        "@kitbash/core-meter",
+        "@kitbash/core-number-ticker",
+        "@kitbash/core-panel",
+        "@kitbash/core-panes",
+        "@kitbash/core-pipeline",
+        "@kitbash/core-prose",
+        "@kitbash/core-radio",
+        "@kitbash/core-rover",
+        "@kitbash/core-run-tape",
+        "@kitbash/core-schema-fields",
+        "@kitbash/core-schema-form",
+        "@kitbash/core-segmented",
+        "@kitbash/core-selectable",
+        "@kitbash/core-sparkline",
+        "@kitbash/core-stamp",
+        "@kitbash/core-stat",
+        "@kitbash/core-stat-row",
+        "@kitbash/core-status-lamp",
+        "@kitbash/core-switch",
+        "@kitbash/core-tabs",
+        "@kitbash/core-task-graph",
+        "@kitbash/core-texture",
+        "@kitbash/core-theme",
+        "@kitbash/core-timeline",
+        "@kitbash/core-toast",
+        "@kitbash/core-tool-icon",
+        "@kitbash/core-tooltip",
+        "@kitbash/core-trend-chart",
+        "@kitbash/core-usage-list",
+        "@kitbash/core-work-order-list",
+        "@kitbash/core-yield-gauge",
+        "@kitbash/svelte-agent-card",
+        "@kitbash/svelte-app-frame",
+        "@kitbash/svelte-attention-card",
+        "@kitbash/svelte-badge",
+        "@kitbash/svelte-board",
+        "@kitbash/svelte-button",
+        "@kitbash/svelte-callout",
+        "@kitbash/svelte-chart",
+        "@kitbash/svelte-chat",
+        "@kitbash/svelte-chat-composer",
+        "@kitbash/svelte-chat-plan",
+        "@kitbash/svelte-chat-question",
+        "@kitbash/svelte-chat-state",
+        "@kitbash/svelte-chat-thread",
+        "@kitbash/svelte-checkbox",
+        "@kitbash/svelte-choice",
+        "@kitbash/svelte-code-block",
+        "@kitbash/svelte-collapsible",
+        "@kitbash/svelte-copy-button",
+        "@kitbash/svelte-cycle-strip",
+        "@kitbash/svelte-data-table",
+        "@kitbash/svelte-dialog",
+        "@kitbash/svelte-diff",
+        "@kitbash/svelte-disclosure",
+        "@kitbash/svelte-divider",
+        "@kitbash/svelte-empty-state",
+        "@kitbash/svelte-external-link",
+        "@kitbash/svelte-factory-floor",
+        "@kitbash/svelte-field",
+        "@kitbash/svelte-fieldset",
+        "@kitbash/svelte-flow-ribbon",
+        "@kitbash/svelte-icon",
+        "@kitbash/svelte-identity-plate",
+        "@kitbash/svelte-input",
+        "@kitbash/svelte-input-group",
+        "@kitbash/svelte-iso-scene",
+        "@kitbash/svelte-item-group",
+        "@kitbash/svelte-kbd",
+        "@kitbash/svelte-key-values",
+        "@kitbash/svelte-load-matrix",
+        "@kitbash/svelte-log-stream",
+        "@kitbash/svelte-markdown",
+        "@kitbash/svelte-menu",
+        "@kitbash/svelte-meter",
+        "@kitbash/svelte-number-ticker",
+        "@kitbash/svelte-pane",
+        "@kitbash/svelte-panel",
+        "@kitbash/svelte-panes",
+        "@kitbash/svelte-pipeline",
+        "@kitbash/svelte-radio",
+        "@kitbash/svelte-radio-group",
+        "@kitbash/svelte-run-tape",
+        "@kitbash/svelte-schema-form",
+        "@kitbash/svelte-scroll-follow",
+        "@kitbash/svelte-segmented",
+        "@kitbash/svelte-select",
+        "@kitbash/svelte-sparkline",
+        "@kitbash/svelte-stamp",
+        "@kitbash/svelte-stat",
+        "@kitbash/svelte-stat-row",
+        "@kitbash/svelte-status-lamp",
+        "@kitbash/svelte-switch",
+        "@kitbash/svelte-tabs",
+        "@kitbash/svelte-task-graph",
+        "@kitbash/svelte-textarea",
+        "@kitbash/svelte-texture",
+        "@kitbash/svelte-theme-state",
+        "@kitbash/svelte-timeline",
+        "@kitbash/svelte-toaster",
+        "@kitbash/svelte-tooltip",
+        "@kitbash/svelte-trend-chart",
+        "@kitbash/svelte-usage-list",
+        "@kitbash/svelte-view",
+        "@kitbash/svelte-work-order-list",
+        "@kitbash/svelte-yield-gauge"
       ],
       "files": [
         {
           "path": "src/core/index.ts",
           "type": "registry:file",
-          "target": "billet/core/index.ts"
+          "target": "kitbash/core/index.ts"
         },
         {
           "path": "src/svelte/index.ts",
           "type": "registry:file",
-          "target": "billet/svelte/index.ts"
+          "target": "kitbash/svelte/index.ts"
         }
       ]
     },
@@ -3324,14 +3324,14 @@
       "description": "agent-card for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-agent-card",
-        "@billet/svelte-view"
+        "@kitbash/core-agent-card",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/AgentCard.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/AgentCard.svelte"
+          "target": "kitbash/svelte/AgentCard.svelte"
         }
       ]
     },
@@ -3342,13 +3342,13 @@
       "description": "app-frame for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-frame"
+        "@kitbash/core-frame"
       ],
       "files": [
         {
           "path": "src/svelte/AppFrame.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/AppFrame.svelte"
+          "target": "kitbash/svelte/AppFrame.svelte"
         }
       ]
     },
@@ -3359,15 +3359,15 @@
       "description": "attention-card for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-attention-card",
-        "@billet/svelte-collapsible",
-        "@billet/svelte-view"
+        "@kitbash/core-attention-card",
+        "@kitbash/svelte-collapsible",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/AttentionCard.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/AttentionCard.svelte"
+          "target": "kitbash/svelte/AttentionCard.svelte"
         }
       ]
     },
@@ -3378,13 +3378,13 @@
       "description": "badge for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-badge"
+        "@kitbash/core-badge"
       ],
       "files": [
         {
           "path": "src/svelte/Badge.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Badge.svelte"
+          "target": "kitbash/svelte/Badge.svelte"
         }
       ]
     },
@@ -3395,14 +3395,14 @@
       "description": "board for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-board",
-        "@billet/svelte-view"
+        "@kitbash/core-board",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Board.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Board.svelte"
+          "target": "kitbash/svelte/Board.svelte"
         }
       ]
     },
@@ -3413,13 +3413,13 @@
       "description": "button for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-button"
+        "@kitbash/core-button"
       ],
       "files": [
         {
           "path": "src/svelte/Button.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Button.svelte"
+          "target": "kitbash/svelte/Button.svelte"
         }
       ]
     },
@@ -3430,14 +3430,14 @@
       "description": "callout for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-callout",
-        "@billet/svelte-view"
+        "@kitbash/core-callout",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Callout.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Callout.svelte"
+          "target": "kitbash/svelte/Callout.svelte"
         }
       ]
     },
@@ -3448,15 +3448,15 @@
       "description": "chart for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chart",
-        "@billet/svelte-view"
+        "@kitbash/core",
+        "@kitbash/core-chart",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Chart.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Chart.svelte"
+          "target": "kitbash/svelte/Chart.svelte"
         }
       ]
     },
@@ -3467,23 +3467,23 @@
       "description": "chat for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat",
-        "@billet/core-chat-composer",
-        "@billet/core-chat-model",
-        "@billet/core-commands",
-        "@billet/svelte-chat-composer",
-        "@billet/svelte-chat-plan",
-        "@billet/svelte-chat-thread",
-        "@billet/svelte-menu",
-        "@billet/svelte-panel",
-        "@billet/svelte-scroll-follow",
-        "@billet/svelte-view"
+        "@kitbash/core-chat",
+        "@kitbash/core-chat-composer",
+        "@kitbash/core-chat-model",
+        "@kitbash/core-commands",
+        "@kitbash/svelte-chat-composer",
+        "@kitbash/svelte-chat-plan",
+        "@kitbash/svelte-chat-thread",
+        "@kitbash/svelte-menu",
+        "@kitbash/svelte-panel",
+        "@kitbash/svelte-scroll-follow",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Chat.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Chat.svelte"
+          "target": "kitbash/svelte/Chat.svelte"
         }
       ]
     },
@@ -3494,18 +3494,18 @@
       "description": "chat-composer for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-chat-composer",
-        "@billet/core-commands",
-        "@billet/core-icon",
-        "@billet/svelte-input-group",
-        "@billet/svelte-view"
+        "@kitbash/core",
+        "@kitbash/core-chat-composer",
+        "@kitbash/core-commands",
+        "@kitbash/core-icon",
+        "@kitbash/svelte-input-group",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/ChatComposer.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/ChatComposer.svelte"
+          "target": "kitbash/svelte/ChatComposer.svelte"
         }
       ]
     },
@@ -3516,14 +3516,14 @@
       "description": "chat-plan for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat-plan",
-        "@billet/svelte-view"
+        "@kitbash/core-chat-plan",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/ChatPlan.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/ChatPlan.svelte"
+          "target": "kitbash/svelte/ChatPlan.svelte"
         }
       ]
     },
@@ -3534,16 +3534,16 @@
       "description": "chat-question for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat-model",
-        "@billet/core-chat-question",
-        "@billet/core-chat-thread",
-        "@billet/svelte-view"
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-question",
+        "@kitbash/core-chat-thread",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/ChatQuestion.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/ChatQuestion.svelte"
+          "target": "kitbash/svelte/ChatQuestion.svelte"
         }
       ]
     },
@@ -3554,14 +3554,14 @@
       "description": "chat-state for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat",
-        "@billet/core-chat-model"
+        "@kitbash/core-chat",
+        "@kitbash/core-chat-model"
       ],
       "files": [
         {
           "path": "src/svelte/chat-state.ts",
           "type": "registry:file",
-          "target": "billet/svelte/chat-state.ts"
+          "target": "kitbash/svelte/chat-state.ts"
         }
       ]
     },
@@ -3572,15 +3572,15 @@
       "description": "chat-thread for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-chat-model",
-        "@billet/core-chat-thread",
-        "@billet/svelte-view"
+        "@kitbash/core-chat-model",
+        "@kitbash/core-chat-thread",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/ChatThread.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/ChatThread.svelte"
+          "target": "kitbash/svelte/ChatThread.svelte"
         }
       ]
     },
@@ -3591,13 +3591,13 @@
       "description": "checkbox for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field"
+        "@kitbash/core-field"
       ],
       "files": [
         {
           "path": "src/svelte/Checkbox.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Checkbox.svelte"
+          "target": "kitbash/svelte/Checkbox.svelte"
         }
       ]
     },
@@ -3608,15 +3608,15 @@
       "description": "choice for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-choice",
-        "@billet/core-field",
-        "@billet/core-radio"
+        "@kitbash/core-choice",
+        "@kitbash/core-field",
+        "@kitbash/core-radio"
       ],
       "files": [
         {
           "path": "src/svelte/Choice.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Choice.svelte"
+          "target": "kitbash/svelte/Choice.svelte"
         }
       ]
     },
@@ -3627,14 +3627,14 @@
       "description": "code-block for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-code-block",
-        "@billet/svelte-view"
+        "@kitbash/core-code-block",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/CodeBlock.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/CodeBlock.svelte"
+          "target": "kitbash/svelte/CodeBlock.svelte"
         }
       ]
     },
@@ -3645,15 +3645,15 @@
       "description": "collapsible for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-collapsible",
-        "@billet/core-icon",
-        "@billet/svelte-view"
+        "@kitbash/core-collapsible",
+        "@kitbash/core-icon",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Collapsible.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Collapsible.svelte"
+          "target": "kitbash/svelte/Collapsible.svelte"
         }
       ]
     },
@@ -3664,15 +3664,15 @@
       "description": "copy-button for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-button",
-        "@billet/core-copy-button",
-        "@billet/svelte-view"
+        "@kitbash/core-button",
+        "@kitbash/core-copy-button",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/CopyButton.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/CopyButton.svelte"
+          "target": "kitbash/svelte/CopyButton.svelte"
         }
       ]
     },
@@ -3683,14 +3683,14 @@
       "description": "cycle-strip for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-cycle-strip",
-        "@billet/svelte-chart"
+        "@kitbash/core-cycle-strip",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/CycleStrip.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/CycleStrip.svelte"
+          "target": "kitbash/svelte/CycleStrip.svelte"
         }
       ]
     },
@@ -3701,14 +3701,14 @@
       "description": "data-table for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-data-table",
-        "@billet/svelte-view"
+        "@kitbash/core-data-table",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/DataTable.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/DataTable.svelte"
+          "target": "kitbash/svelte/DataTable.svelte"
         }
       ]
     },
@@ -3719,14 +3719,14 @@
       "description": "dialog for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-button",
-        "@billet/core-dialog"
+        "@kitbash/core-button",
+        "@kitbash/core-dialog"
       ],
       "files": [
         {
           "path": "src/svelte/Dialog.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Dialog.svelte"
+          "target": "kitbash/svelte/Dialog.svelte"
         }
       ]
     },
@@ -3737,14 +3737,14 @@
       "description": "diff for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-diff",
-        "@billet/svelte-view"
+        "@kitbash/core-diff",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Diff.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Diff.svelte"
+          "target": "kitbash/svelte/Diff.svelte"
         }
       ]
     },
@@ -3755,15 +3755,15 @@
       "description": "disclosure for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-disclosure",
-        "@billet/core-icon",
-        "@billet/svelte-view"
+        "@kitbash/core-disclosure",
+        "@kitbash/core-icon",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Disclosure.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Disclosure.svelte"
+          "target": "kitbash/svelte/Disclosure.svelte"
         }
       ]
     },
@@ -3774,13 +3774,13 @@
       "description": "divider for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-divider"
+        "@kitbash/core-divider"
       ],
       "files": [
         {
           "path": "src/svelte/Divider.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Divider.svelte"
+          "target": "kitbash/svelte/Divider.svelte"
         }
       ]
     },
@@ -3791,14 +3791,14 @@
       "description": "empty-state for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-empty-state",
-        "@billet/svelte-view"
+        "@kitbash/core-empty-state",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/EmptyState.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/EmptyState.svelte"
+          "target": "kitbash/svelte/EmptyState.svelte"
         }
       ]
     },
@@ -3809,15 +3809,15 @@
       "description": "external-link for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-external-link",
-        "@billet/core-icon",
-        "@billet/svelte-view"
+        "@kitbash/core-external-link",
+        "@kitbash/core-icon",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/ExternalLink.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/ExternalLink.svelte"
+          "target": "kitbash/svelte/ExternalLink.svelte"
         }
       ]
     },
@@ -3828,15 +3828,15 @@
       "description": "factory-floor for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-factory-floor",
-        "@billet/core-selectable",
-        "@billet/svelte-iso-scene"
+        "@kitbash/core-factory-floor",
+        "@kitbash/core-selectable",
+        "@kitbash/svelte-iso-scene"
       ],
       "files": [
         {
           "path": "src/svelte/FactoryFloor.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/FactoryFloor.svelte"
+          "target": "kitbash/svelte/FactoryFloor.svelte"
         }
       ]
     },
@@ -3847,14 +3847,14 @@
       "description": "field for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field",
-        "@billet/svelte-view"
+        "@kitbash/core-field",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Field.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Field.svelte"
+          "target": "kitbash/svelte/Field.svelte"
         }
       ]
     },
@@ -3865,15 +3865,15 @@
       "description": "fieldset for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field",
-        "@billet/core-fieldset",
-        "@billet/svelte-view"
+        "@kitbash/core-field",
+        "@kitbash/core-fieldset",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Fieldset.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Fieldset.svelte"
+          "target": "kitbash/svelte/Fieldset.svelte"
         }
       ]
     },
@@ -3884,14 +3884,14 @@
       "description": "flow-ribbon for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-flow-ribbon",
-        "@billet/svelte-chart"
+        "@kitbash/core-flow-ribbon",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/FlowRibbon.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/FlowRibbon.svelte"
+          "target": "kitbash/svelte/FlowRibbon.svelte"
         }
       ]
     },
@@ -3902,14 +3902,14 @@
       "description": "icon for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-icon",
-        "@billet/svelte-view"
+        "@kitbash/core-icon",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Icon.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Icon.svelte"
+          "target": "kitbash/svelte/Icon.svelte"
         }
       ]
     },
@@ -3920,14 +3920,14 @@
       "description": "identity-plate for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-identity-plate",
-        "@billet/svelte-view"
+        "@kitbash/core-identity-plate",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/IdentityPlate.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/IdentityPlate.svelte"
+          "target": "kitbash/svelte/IdentityPlate.svelte"
         }
       ]
     },
@@ -3938,14 +3938,14 @@
       "description": "input for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field",
-        "@billet/svelte-view"
+        "@kitbash/core-field",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Input.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Input.svelte"
+          "target": "kitbash/svelte/Input.svelte"
         }
       ]
     },
@@ -3956,13 +3956,13 @@
       "description": "input-group for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-input-group"
+        "@kitbash/core-input-group"
       ],
       "files": [
         {
           "path": "src/svelte/InputGroup.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/InputGroup.svelte"
+          "target": "kitbash/svelte/InputGroup.svelte"
         }
       ]
     },
@@ -3973,15 +3973,15 @@
       "description": "iso-scene for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-iso",
-        "@billet/core-selectable",
-        "@billet/svelte-view"
+        "@kitbash/core-iso",
+        "@kitbash/core-selectable",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/IsoScene.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/IsoScene.svelte"
+          "target": "kitbash/svelte/IsoScene.svelte"
         }
       ]
     },
@@ -3992,13 +3992,13 @@
       "description": "item-group for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-item-group"
+        "@kitbash/core-item-group"
       ],
       "files": [
         {
           "path": "src/svelte/ItemGroup.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/ItemGroup.svelte"
+          "target": "kitbash/svelte/ItemGroup.svelte"
         }
       ]
     },
@@ -4009,14 +4009,14 @@
       "description": "kbd for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-kbd"
+        "@kitbash/core",
+        "@kitbash/core-kbd"
       ],
       "files": [
         {
           "path": "src/svelte/Kbd.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Kbd.svelte"
+          "target": "kitbash/svelte/Kbd.svelte"
         }
       ]
     },
@@ -4027,14 +4027,14 @@
       "description": "key-values for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-key-values",
-        "@billet/svelte-view"
+        "@kitbash/core-key-values",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/KeyValues.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/KeyValues.svelte"
+          "target": "kitbash/svelte/KeyValues.svelte"
         }
       ]
     },
@@ -4045,14 +4045,14 @@
       "description": "load-matrix for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-load-matrix",
-        "@billet/svelte-chart"
+        "@kitbash/core-load-matrix",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/LoadMatrix.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/LoadMatrix.svelte"
+          "target": "kitbash/svelte/LoadMatrix.svelte"
         }
       ]
     },
@@ -4063,15 +4063,15 @@
       "description": "log-stream for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-follow",
-        "@billet/core-log-stream",
-        "@billet/svelte-view"
+        "@kitbash/core-follow",
+        "@kitbash/core-log-stream",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/LogStream.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/LogStream.svelte"
+          "target": "kitbash/svelte/LogStream.svelte"
         }
       ]
     },
@@ -4082,15 +4082,15 @@
       "description": "markdown for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-external-link",
-        "@billet/core-markdown",
-        "@billet/svelte-view"
+        "@kitbash/core-external-link",
+        "@kitbash/core-markdown",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Markdown.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Markdown.svelte"
+          "target": "kitbash/svelte/Markdown.svelte"
         }
       ]
     },
@@ -4101,14 +4101,14 @@
       "description": "menu for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-menu",
-        "@billet/svelte-view"
+        "@kitbash/core-menu",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Menu.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Menu.svelte"
+          "target": "kitbash/svelte/Menu.svelte"
         }
       ]
     },
@@ -4119,14 +4119,14 @@
       "description": "meter for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-meter",
-        "@billet/svelte-view"
+        "@kitbash/core-meter",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Meter.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Meter.svelte"
+          "target": "kitbash/svelte/Meter.svelte"
         }
       ]
     },
@@ -4137,14 +4137,14 @@
       "description": "number-ticker for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-number-ticker",
-        "@billet/svelte-view"
+        "@kitbash/core-number-ticker",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/NumberTicker.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/NumberTicker.svelte"
+          "target": "kitbash/svelte/NumberTicker.svelte"
         }
       ]
     },
@@ -4155,13 +4155,13 @@
       "description": "pane for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-panes"
+        "@kitbash/core-panes"
       ],
       "files": [
         {
           "path": "src/svelte/Pane.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Pane.svelte"
+          "target": "kitbash/svelte/Pane.svelte"
         }
       ]
     },
@@ -4172,13 +4172,13 @@
       "description": "panel for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-panel"
+        "@kitbash/core-panel"
       ],
       "files": [
         {
           "path": "src/svelte/Panel.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Panel.svelte"
+          "target": "kitbash/svelte/Panel.svelte"
         }
       ]
     },
@@ -4189,14 +4189,14 @@
       "description": "panes for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-panes"
+        "@kitbash/core",
+        "@kitbash/core-panes"
       ],
       "files": [
         {
           "path": "src/svelte/Panes.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Panes.svelte"
+          "target": "kitbash/svelte/Panes.svelte"
         }
       ]
     },
@@ -4207,14 +4207,14 @@
       "description": "pipeline for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-pipeline",
-        "@billet/svelte-view"
+        "@kitbash/core-pipeline",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Pipeline.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Pipeline.svelte"
+          "target": "kitbash/svelte/Pipeline.svelte"
         }
       ]
     },
@@ -4225,13 +4225,13 @@
       "description": "radio for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-radio"
+        "@kitbash/core-radio"
       ],
       "files": [
         {
           "path": "src/svelte/Radio.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Radio.svelte"
+          "target": "kitbash/svelte/Radio.svelte"
         }
       ]
     },
@@ -4242,16 +4242,16 @@
       "description": "radio-group for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-fieldset",
-        "@billet/core-radio",
-        "@billet/svelte-fieldset",
-        "@billet/svelte-radio"
+        "@kitbash/core-fieldset",
+        "@kitbash/core-radio",
+        "@kitbash/svelte-fieldset",
+        "@kitbash/svelte-radio"
       ],
       "files": [
         {
           "path": "src/svelte/RadioGroup.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/RadioGroup.svelte"
+          "target": "kitbash/svelte/RadioGroup.svelte"
         }
       ]
     },
@@ -4262,14 +4262,14 @@
       "description": "run-tape for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-run-tape",
-        "@billet/svelte-chart"
+        "@kitbash/core-run-tape",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/RunTape.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/RunTape.svelte"
+          "target": "kitbash/svelte/RunTape.svelte"
         }
       ]
     },
@@ -4280,14 +4280,14 @@
       "description": "schema-form for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-schema-form",
-        "@billet/svelte-view"
+        "@kitbash/core-schema-form",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/SchemaForm.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/SchemaForm.svelte"
+          "target": "kitbash/svelte/SchemaForm.svelte"
         }
       ]
     },
@@ -4298,13 +4298,13 @@
       "description": "scroll-follow for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-follow"
+        "@kitbash/core-follow"
       ],
       "files": [
         {
           "path": "src/svelte/ScrollFollow.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/ScrollFollow.svelte"
+          "target": "kitbash/svelte/ScrollFollow.svelte"
         }
       ]
     },
@@ -4315,14 +4315,14 @@
       "description": "segmented for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-fieldset",
-        "@billet/core-segmented"
+        "@kitbash/core-fieldset",
+        "@kitbash/core-segmented"
       ],
       "files": [
         {
           "path": "src/svelte/Segmented.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Segmented.svelte"
+          "target": "kitbash/svelte/Segmented.svelte"
         }
       ]
     },
@@ -4333,13 +4333,13 @@
       "description": "select for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-field"
+        "@kitbash/core-field"
       ],
       "files": [
         {
           "path": "src/svelte/Select.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Select.svelte"
+          "target": "kitbash/svelte/Select.svelte"
         }
       ]
     },
@@ -4350,14 +4350,14 @@
       "description": "sparkline for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-sparkline",
-        "@billet/svelte-chart"
+        "@kitbash/core-sparkline",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/Sparkline.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Sparkline.svelte"
+          "target": "kitbash/svelte/Sparkline.svelte"
         }
       ]
     },
@@ -4368,14 +4368,14 @@
       "description": "stamp for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-stamp",
-        "@billet/svelte-view"
+        "@kitbash/core-stamp",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Stamp.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Stamp.svelte"
+          "target": "kitbash/svelte/Stamp.svelte"
         }
       ]
     },
@@ -4386,14 +4386,14 @@
       "description": "stat for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-stat",
-        "@billet/svelte-view"
+        "@kitbash/core-stat",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Stat.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Stat.svelte"
+          "target": "kitbash/svelte/Stat.svelte"
         }
       ]
     },
@@ -4404,13 +4404,13 @@
       "description": "stat-row for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-stat-row"
+        "@kitbash/core-stat-row"
       ],
       "files": [
         {
           "path": "src/svelte/StatRow.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/StatRow.svelte"
+          "target": "kitbash/svelte/StatRow.svelte"
         }
       ]
     },
@@ -4421,14 +4421,14 @@
       "description": "status-lamp for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-status-lamp",
-        "@billet/svelte-view"
+        "@kitbash/core-status-lamp",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/StatusLamp.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/StatusLamp.svelte"
+          "target": "kitbash/svelte/StatusLamp.svelte"
         }
       ]
     },
@@ -4439,13 +4439,13 @@
       "description": "switch for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-switch"
+        "@kitbash/core-switch"
       ],
       "files": [
         {
           "path": "src/svelte/Switch.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Switch.svelte"
+          "target": "kitbash/svelte/Switch.svelte"
         }
       ]
     },
@@ -4456,33 +4456,33 @@
       "description": "tabs for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-tabs"
+        "@kitbash/core-tabs"
       ],
       "files": [
         {
           "path": "src/svelte/Tab.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Tab.svelte"
+          "target": "kitbash/svelte/Tab.svelte"
         },
         {
           "path": "src/svelte/TabList.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/TabList.svelte"
+          "target": "kitbash/svelte/TabList.svelte"
         },
         {
           "path": "src/svelte/TabPanel.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/TabPanel.svelte"
+          "target": "kitbash/svelte/TabPanel.svelte"
         },
         {
           "path": "src/svelte/Tabs.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Tabs.svelte"
+          "target": "kitbash/svelte/Tabs.svelte"
         },
         {
           "path": "src/svelte/tabs-context.ts",
           "type": "registry:file",
-          "target": "billet/svelte/tabs-context.ts"
+          "target": "kitbash/svelte/tabs-context.ts"
         }
       ]
     },
@@ -4493,15 +4493,15 @@
       "description": "task-graph for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-selectable",
-        "@billet/core-task-graph",
-        "@billet/svelte-chart"
+        "@kitbash/core-selectable",
+        "@kitbash/core-task-graph",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/TaskGraph.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/TaskGraph.svelte"
+          "target": "kitbash/svelte/TaskGraph.svelte"
         }
       ]
     },
@@ -4512,15 +4512,15 @@
       "description": "textarea for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-commands",
-        "@billet/core-field",
-        "@billet/svelte-view"
+        "@kitbash/core-commands",
+        "@kitbash/core-field",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Textarea.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Textarea.svelte"
+          "target": "kitbash/svelte/Textarea.svelte"
         }
       ]
     },
@@ -4531,14 +4531,14 @@
       "description": "texture for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-texture"
+        "@kitbash/core",
+        "@kitbash/core-texture"
       ],
       "files": [
         {
           "path": "src/svelte/Texture.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Texture.svelte"
+          "target": "kitbash/svelte/Texture.svelte"
         }
       ]
     },
@@ -4549,13 +4549,13 @@
       "description": "theme-state for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-theme"
+        "@kitbash/core-theme"
       ],
       "files": [
         {
           "path": "src/svelte/theme-state.ts",
           "type": "registry:file",
-          "target": "billet/svelte/theme-state.ts"
+          "target": "kitbash/svelte/theme-state.ts"
         }
       ]
     },
@@ -4566,14 +4566,14 @@
       "description": "timeline for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-timeline",
-        "@billet/svelte-chart"
+        "@kitbash/core-timeline",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/Timeline.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Timeline.svelte"
+          "target": "kitbash/svelte/Timeline.svelte"
         }
       ]
     },
@@ -4584,14 +4584,14 @@
       "description": "toaster for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-toast",
-        "@billet/svelte-view"
+        "@kitbash/core-toast",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/Toaster.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Toaster.svelte"
+          "target": "kitbash/svelte/Toaster.svelte"
         }
       ]
     },
@@ -4602,14 +4602,14 @@
       "description": "tooltip for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core",
-        "@billet/core-tooltip"
+        "@kitbash/core",
+        "@kitbash/core-tooltip"
       ],
       "files": [
         {
           "path": "src/svelte/Tooltip.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/Tooltip.svelte"
+          "target": "kitbash/svelte/Tooltip.svelte"
         }
       ]
     },
@@ -4620,14 +4620,14 @@
       "description": "trend-chart for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-trend-chart",
-        "@billet/svelte-chart"
+        "@kitbash/core-trend-chart",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/TrendChart.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/TrendChart.svelte"
+          "target": "kitbash/svelte/TrendChart.svelte"
         }
       ]
     },
@@ -4638,14 +4638,14 @@
       "description": "usage-list for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-usage-list",
-        "@billet/svelte-view"
+        "@kitbash/core-usage-list",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/UsageList.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/UsageList.svelte"
+          "target": "kitbash/svelte/UsageList.svelte"
         }
       ]
     },
@@ -4656,13 +4656,13 @@
       "description": "view for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core"
+        "@kitbash/core"
       ],
       "files": [
         {
           "path": "src/svelte/View.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/View.svelte"
+          "target": "kitbash/svelte/View.svelte"
         }
       ]
     },
@@ -4673,14 +4673,14 @@
       "description": "work-order-list for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-work-order-list",
-        "@billet/svelte-view"
+        "@kitbash/core-work-order-list",
+        "@kitbash/svelte-view"
       ],
       "files": [
         {
           "path": "src/svelte/WorkOrderList.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/WorkOrderList.svelte"
+          "target": "kitbash/svelte/WorkOrderList.svelte"
         }
       ]
     },
@@ -4691,14 +4691,14 @@
       "description": "yield-gauge for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@billet/core-yield-gauge",
-        "@billet/svelte-chart"
+        "@kitbash/core-yield-gauge",
+        "@kitbash/svelte-chart"
       ],
       "files": [
         {
           "path": "src/svelte/YieldGauge.svelte",
           "type": "registry:file",
-          "target": "billet/svelte/YieldGauge.svelte"
+          "target": "kitbash/svelte/YieldGauge.svelte"
         }
       ]
     },
@@ -4706,7 +4706,7 @@
       "name": "theme",
       "type": "registry:item",
       "title": "theme",
-      "description": "Design tokens, textures, motion and typefaces. Import billet.css and fonts.css once in your app.",
+      "description": "Design tokens, textures, motion and typefaces. Import kitbash.css and fonts.css once in your app.",
       "dependencies": [
         "@fontsource/ibm-plex-mono",
         "@fontsource/ibm-plex-sans",
@@ -4716,14 +4716,14 @@
       "registryDependencies": [],
       "files": [
         {
-          "path": "src/styles/billet.css",
+          "path": "src/styles/kitbash.css",
           "type": "registry:file",
-          "target": "billet/styles/billet.css"
+          "target": "kitbash/styles/kitbash.css"
         },
         {
           "path": "src/styles/fonts.css",
           "type": "registry:file",
-          "target": "billet/styles/fonts.css"
+          "target": "kitbash/styles/fonts.css"
         }
       ]
     }

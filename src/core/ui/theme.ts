@@ -57,7 +57,7 @@ function keep(key: string | undefined, choice: ThemeChoice): void {
 }
 
 /**
- * The theme of a page: sets `data-theme` on the root element (which is all Billet's styles read), follows the
+ * The theme of a page: sets `data-theme` on the root element (which is all Kitbash's styles read), follows the
  * system while the choice is `system`, and keeps the reader's choice between visits when given a `storageKey`.
  * Make one per page, outside any component: `export const theme = createTheme({ storageKey: "my-app.theme" })`;
  * render with `useTheme(theme)` (React) or `themeState(theme)` (Svelte). Without a document (server rendering) it

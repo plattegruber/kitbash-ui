@@ -6,14 +6,14 @@
   "description": "stat for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-stat",
-    "@billet/svelte-view"
+    "@kitbash/core-stat",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Stat.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Stat.svelte",
+      "target": "kitbash/svelte/Stat.svelte",
       "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import { statClass, statHead, type StatOptions } from \"../core/ui/stat\";\n  import View from \"./View.svelte\";\n\n  // `children` is the slot under the value, typically a <Sparkline />.\n  let { class: className, children, ...head }: StatOptions & { children?: Snippet } = $props();\n</script>\n\n<div class={statClass(className)}>\n  <View node={statHead(head)} />\n  {@render children?.()}\n</div>\n"
     }
   ]

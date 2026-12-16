@@ -6,15 +6,15 @@
   "description": "copy-button for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-button",
-    "@billet/core-copy-button",
-    "@billet/react-view"
+    "@kitbash/core-button",
+    "@kitbash/core-copy-button",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/copy-button.tsx",
       "type": "registry:file",
-      "target": "billet/react/copy-button.tsx",
+      "target": "kitbash/react/copy-button.tsx",
       "content": "import { useEffect, useRef, useState, type ButtonHTMLAttributes } from \"react\";\nimport { buttonClass } from \"../core/ui/button\";\nimport {\n  copyAnnouncement,\n  copyButtonContent,\n  copyWords,\n  createCopy,\n  type Copier,\n  type CopyButtonOptions,\n  type CopyState,\n} from \"../core/ui/copy-button\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type CopyButtonProps = ReactProps<CopyButtonOptions> & Omit<ButtonHTMLAttributes<HTMLButtonElement>, \"children\">;\n/**\n * A button that copies `text` and then says so: \"Copied\" with the `done` glyph for about two seconds, or \"Copy\n * failed\" with the `failed` glyph until the next press. A polite live region announces either.\n */\nexport function CopyButton({ text, label, variant, size, className, onClick, ...props }: CopyButtonProps) {\n  const [state, setState] = useState<CopyState>(\"idle\");\n  const copier = useRef<Copier>(null);\n  useEffect(() => {\n    const c = (copier.current = createCopy(setState));\n    return c.dispose;\n  }, []);\n  const iconOnly = size === \"icon\" || size === \"icon-sm\";\n  return (\n    <>\n      <button\n        type=\"button\"\n        aria-label={iconOnly ? copyWords(state, label) : undefined}\n        {...props}\n        onClick={(e) => {\n          onClick?.(e);\n          if (!e.defaultPrevented) void copier.current?.copy(text);\n        }}\n        className={buttonClass({ variant, size, class: className })}\n      >\n        {render(copyButtonContent({ state, label, iconOnly }))}\n      </button>\n      <span aria-live=\"polite\" className=\"sr-only\">\n        {copyAnnouncement(state)}\n      </span>\n    </>\n  );\n}\n"
     }
   ]

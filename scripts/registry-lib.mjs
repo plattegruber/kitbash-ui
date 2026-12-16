@@ -20,7 +20,7 @@ const base = (f) =>
 /** Which registry item a source file belongs to. */
 export function itemOf(path) {
   const file = path.replace(/\\/g, "/"); // a Windows path classifies the same as a POSIX one
-  if (file === "src/styles/billet.css" || file === "src/styles/fonts.css") return "theme";
+  if (file === "src/styles/kitbash.css" || file === "src/styles/fonts.css") return "theme";
   if (/^src\/core\/[^/]+\.ts$/.test(file)) return "core";
   if (file === "src/core/charts/kit.ts") return "core-chart";
   if (/^src\/core\/iso\/(projection|scene|parts)\.ts$/.test(file)) return "core-iso";

@@ -1,14 +1,25 @@
 # Changelog
 
-Billet is copied into your repository (shadcn registry or a checkout), so there are no package versions yet. Entries
+Kitbash is copied into your repository (shadcn registry or a checkout), so there are no package versions yet. Entries
 are by date and by the commit on `main` they end at. Each change names the feedback item it answers (`#12`), from the
-notes written while building Works. **Upgrade notes** list what can change an app that already uses Billet; read them
+notes written while building Works. **Upgrade notes** list what can change an app that already uses Kitbash; read them
 before you pull.
 
 ## Unreleased: round two (Works feedback #23–#39)
 
 ### Upgrade notes
 
+- **Billet is now Kitbash**, and lives at [plattegruber/kitbash-ui](https://github.com/plattegruber/kitbash-ui). Class
+  names, tokens, component names and props are unchanged. What an app changes:
+  - The stylesheet: import `styles/kitbash.css` in place of `styles/billet.css` (and `styles/fonts.css` as before).
+  - From the registry: in `components.json`, replace the `@billet` entry with
+    `"@kitbash": "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/r/{name}.json"`. New items land in
+    `kitbash/`, not `billet/`: rename your `billet/` folder and its imports before you add or update items, or the
+    two copies will sit side by side.
+  - From a checkout: clone `kitbash-ui` and point the alias (and tsconfig `paths`) at `../kitbash-ui/src`. The
+    README's recipe uses `@kitbash` as the alias; an app may keep its own alias name.
+  - The docs pages and the demo keep the theme under `kitbash.docs.theme` / `kitbash.demo.theme`, so a reader's
+    theme choice there resets once.
 - **`Meter`: name it with `label`.** `ariaLabel` still works but is deprecated. For a meter whose name should not be
   drawn (inside a `Stat`), pass `label` with `hideLabel` (#29).
 - **`Callout` without a `status`** is now a neutral notice (info icon, hairline border, read as a status). If you
@@ -28,7 +39,7 @@ before you pull.
   `section` should use `[data-column]` (and `[data-part=column-header]` for the title row).
 - **`Chat` lists the agent's slash commands.** When the reader types "/" in a chat whose agent advertises commands
   (`state.commands`), the composer offers them. Pass `commands={[]}` to keep the old behaviour, or your own list.
-- **React `ChatComposer` no longer controls its textarea through React.** Billet writes `value` into the box itself
+- **React `ChatComposer` no longer controls its textarea through React.** Kitbash writes `value` into the box itself
   and keeps the caret where it was. A parent that refuses an edit (by not updating `value`) no longer reverts what is
   in the box; correct the text by passing the value you want.
 - **Svelte `Chat` / `ChatComposer`: `draft` follows the prop.** A new `draft` replaces the text in the box; before,
@@ -101,7 +112,7 @@ collapsed })` on your "Hide side panels" button for `aria-controls` and `aria-ex
 
 ### Upgrade notes
 
-- **Scroll containers are positioned.** Every scroller in Billet (`AppFrame` regions, `Panel` bodies, `DataTable`,
+- **Scroll containers are positioned.** Every scroller in Kitbash (`AppFrame` regions, `Panel` bodies, `DataTable`,
   `Dialog` body, `Tabs`, `Board`, `CodeBlock`, `Diff`, `LogStream`, Markdown tables, `ScrollFollow`, the chat plan)
   is now `relative`, so screen-reader-only text inside it cannot make the page scroll away (#1). An absolutely
   positioned element of yours inside one of them is now placed against the scroller.
@@ -147,7 +158,7 @@ collapsed })` on your "Hide side panels" button for `aria-controls` and `aria-ex
 - **`Markdown schemes`** and `safeHref(url, schemes)`: the app's own link schemes (`tower://`) are kept.
   `javascript:`, `data:`, `file:` and the like are always refused (#2).
 - **`styles/fonts.css`**: the seven font files in one import (#5).
-- **`billet.css`** declares `@source ".."`, so Tailwind generates Billet's classes wherever the folder lives (#5).
+- **`kitbash.css`** declares `@source ".."`, so Tailwind generates Kitbash's classes wherever the folder lives (#5).
 
 ### Fixed
 

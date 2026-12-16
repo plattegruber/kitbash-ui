@@ -6,14 +6,14 @@
   "description": "stat for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-stat",
-    "@billet/react-view"
+    "@kitbash/core-stat",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/stat.tsx",
       "type": "registry:file",
-      "target": "billet/react/stat.tsx",
+      "target": "kitbash/react/stat.tsx",
       "content": "import { type ReactNode } from \"react\";\nimport { statClass, statHead, type StatOptions } from \"../core/ui/stat\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type StatProps = ReactProps<StatOptions> & {\n  /** Slot under the value, typically a <Sparkline />. */ children?: ReactNode;\n};\nexport function Stat({ className, children, ...p }: StatProps) {\n  return (\n    <div className={statClass(className)}>\n      {render(statHead(p))}\n      {children}\n    </div>\n  );\n}\n"
     }
   ]

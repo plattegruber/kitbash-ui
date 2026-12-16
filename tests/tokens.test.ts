@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // Charts and scenes draw text over shapes, where a browser audit cannot judge contrast. This checks the tokens themselves.
-const css = readFileSync(new URL("../src/styles/billet.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
 const block = (selector: string) => {
   const start = css.indexOf(`${selector} {`);
   const body = css.slice(start, css.indexOf("}", start));

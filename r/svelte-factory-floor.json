@@ -6,15 +6,15 @@
   "description": "factory-floor for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-factory-floor",
-    "@billet/core-selectable",
-    "@billet/svelte-iso-scene"
+    "@kitbash/core-factory-floor",
+    "@kitbash/core-selectable",
+    "@kitbash/svelte-iso-scene"
   ],
   "files": [
     {
       "path": "src/svelte/FactoryFloor.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/FactoryFloor.svelte",
+      "target": "kitbash/svelte/FactoryFloor.svelte",
       "content": "<script lang=\"ts\">\n  // A whole production line drawn from a `stations` array. With onSelect, stations and items are buttons.\n  import { factoryFloor, type FactoryFloorProps } from \"../core/iso/factory-floor\";\n  import type { SelectHandlers } from \"../core/ui/selectable\";\n  import IsoScene from \"./IsoScene.svelte\";\n\n  let { onSelect, ...props }: Omit<FactoryFloorProps, \"selectable\"> & SelectHandlers = $props();\n</script>\n\n<IsoScene {...factoryFloor({ ...props, selectable: !!onSelect })} {onSelect} />\n"
     }
   ]

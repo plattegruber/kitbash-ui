@@ -1,5 +1,5 @@
 import "@/styles/fonts.css";
-import "@/styles/billet.css";
+import "@/styles/kitbash.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";

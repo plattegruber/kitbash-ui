@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for texture.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/texture.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/texture.ts",
+      "target": "kitbash/core/ui/texture.ts",
       "content": "import { cn } from \"../cn\";\nimport { TONE_TEXT, type Tone } from \"../status\";\n\nexport type TextureKind = \"hatch\" | \"hatch-dense\" | \"cross\" | \"dots\" | \"grid\";\nconst TEXTURE_CLASS: Record<TextureKind, string> = {\n  hatch: \"tx-hatch\",\n  \"hatch-dense\": \"tx-hatch-dense\",\n  cross: \"tx-cross\",\n  dots: \"tx-dots\",\n  grid: \"tx-grid\",\n};\n/** Classes for a textured fill (legend swatch, empty state). hatch = in progress · cross = scrap · dots = waiting. */\nexport function textureClass(kind: TextureKind, tone: Tone = \"neutral\", className?: string) {\n  return cn(TEXTURE_CLASS[kind], TONE_TEXT[tone], className);\n}\n"
     }
   ]

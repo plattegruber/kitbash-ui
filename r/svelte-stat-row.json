@@ -6,13 +6,13 @@
   "description": "stat-row for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-stat-row"
+    "@kitbash/core-stat-row"
   ],
   "files": [
     {
       "path": "src/svelte/StatRow.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/StatRow.svelte",
+      "target": "kitbash/svelte/StatRow.svelte",
       "content": "<script lang=\"ts\">\n  // A row of Stats with hairlines between them at every width: two across when narrow, `columns` across when wide.\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { STAT_ROW, type StatRowOptions } from \"../core/ui/stat-row\";\n\n  interface Props extends StatRowOptions, Omit<HTMLAttributes<HTMLDivElement>, \"class\"> {\n    children?: Snippet;\n  }\n  let { columns, class: className, children, ...rest }: Props = $props();\n</script>\n\n<div {...rest} class={STAT_ROW.root(className)}>\n  <div data-part=\"grid\" class={STAT_ROW.grid({ columns })}>{@render children?.()}</div>\n</div>\n"
     }
   ]

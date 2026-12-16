@@ -6,13 +6,13 @@
   "description": "pane for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-panes"
+    "@kitbash/core-panes"
   ],
   "files": [
     {
       "path": "src/svelte/Pane.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Pane.svelte",
+      "target": "kitbash/svelte/Pane.svelte",
       "content": "<script lang=\"ts\">\n  // One region of Panes. It scrolls on its own and the keyboard can scroll it (`scroll`, default true).\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { PANES, type PaneOptions } from \"../core/ui/panes\";\n\n  interface Props extends PaneOptions, Omit<HTMLAttributes<HTMLElement>, \"class\"> {\n    /** Names the pane: it becomes a region landmark. */\n    label?: string;\n    children?: Snippet;\n  }\n  let { label, scroll = true, collapsed, class: className, children, ...rest }: Props = $props();\n</script>\n\n<!-- svelte-ignore a11y_no_noninteractive_tabindex -->\n<svelte:element\n  this={label ? \"section\" : \"div\"}\n  aria-label={label}\n  tabindex={scroll ? 0 : undefined}\n  {...rest}\n  hidden={collapsed || rest.hidden}\n  class={PANES.pane({ scroll, class: className })}\n>\n  {@render children?.()}\n</svelte:element>\n"
     }
   ]

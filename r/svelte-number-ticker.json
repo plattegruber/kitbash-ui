@@ -6,14 +6,14 @@
   "description": "number-ticker for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-number-ticker",
-    "@billet/svelte-view"
+    "@kitbash/core-number-ticker",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/NumberTicker.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/NumberTicker.svelte",
+      "target": "kitbash/svelte/NumberTicker.svelte",
       "content": "<script lang=\"ts\">\n  import { numberTicker, type NumberTickerProps } from \"../core/ui/number-ticker\";\n  import View from \"./View.svelte\";\n\n  let props: NumberTickerProps = $props();\n</script>\n\n<View node={numberTicker(props)} />\n"
     }
   ]

@@ -6,14 +6,14 @@
   "description": "diff for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-diff",
-    "@billet/react-view"
+    "@kitbash/core-diff",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/diff.tsx",
       "type": "registry:file",
-      "target": "billet/react/diff.tsx",
+      "target": "kitbash/react/diff.tsx",
       "content": "import { diff, type DiffProps as CoreDiffProps } from \"../core/ui/diff\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type DiffProps = ReactProps<CoreDiffProps>;\nexport const Diff = ({ className, ...p }: DiffProps) => render(diff({ ...p, class: className }));\n"
     }
   ]

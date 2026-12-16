@@ -6,14 +6,14 @@
   "description": "kbd for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core",
-    "@billet/core-kbd"
+    "@kitbash/core",
+    "@kitbash/core-kbd"
   ],
   "files": [
     {
       "path": "src/svelte/Kbd.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Kbd.svelte",
+      "target": "kitbash/svelte/Kbd.svelte",
       "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { cn } from \"../core/cn\";\n  import { KBD_CLASS } from \"../core/ui/kbd\";\n\n  let {\n    class: className,\n    children,\n    ...rest\n  }: Omit<HTMLAttributes<HTMLElement>, \"class\"> & { class?: string; children?: Snippet } = $props();\n</script>\n\n<kbd {...rest} class={cn(KBD_CLASS, className)}>{@render children?.()}</kbd>\n"
     }
   ]

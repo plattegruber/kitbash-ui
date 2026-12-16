@@ -6,14 +6,14 @@
   "description": "yield-gauge for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-yield-gauge",
-    "@billet/react-chart"
+    "@kitbash/core-yield-gauge",
+    "@kitbash/react-chart"
   ],
   "files": [
     {
       "path": "src/react/yield-gauge.tsx",
       "type": "registry:file",
-      "target": "billet/react/yield-gauge.tsx",
+      "target": "kitbash/react/yield-gauge.tsx",
       "content": "import { yieldGauge, type YieldGaugeProps as CoreYieldGaugeProps } from \"../core/charts/yield-gauge\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type YieldGaugeProps = WithClassName<CoreYieldGaugeProps>;\nexport const YieldGauge = chartComponent(yieldGauge);\n"
     }
   ]

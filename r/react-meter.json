@@ -6,14 +6,14 @@
   "description": "meter for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-meter",
-    "@billet/react-view"
+    "@kitbash/core-meter",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/meter.tsx",
       "type": "registry:file",
-      "target": "billet/react/meter.tsx",
+      "target": "kitbash/react/meter.tsx",
       "content": "import { meter, type MeterProps as CoreMeterProps } from \"../core/ui/meter\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type MeterProps = ReactProps<CoreMeterProps>;\nexport const Meter = ({ className, ...p }: MeterProps) => render(meter({ ...p, class: className }));\n"
     }
   ]

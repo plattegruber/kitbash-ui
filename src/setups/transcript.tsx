@@ -1,4 +1,4 @@
-// How the five setups draw a conversation with the foreman. One renderer over Billet's chat state, in three looks:
+// How the five setups draw a conversation with the foreman. One renderer over Kitbash's chat state, in three looks:
 // `page` (a reading column), `bubbles` (a phone) and `terminal` (a REPL). The state is the store's; this only draws
 // it and sends the reader's answers back.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";

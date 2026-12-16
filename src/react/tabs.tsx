@@ -14,7 +14,7 @@ import { TABS } from "../core/ui/tabs";
 
 type ClassName<P> = Omit<P, "className"> & { className?: string };
 
-// The props below are Billet's, the same in every shell. Anything else is passed on to React Aria Components.
+// The props below are Kitbash's, the same in every shell. Anything else is passed on to React Aria Components.
 export interface TabsProps extends ClassName<AriaTabsProps> {
   /** The id of the tab that is shown. Leave it out (or use `defaultSelected`) to let the tabs keep their own state. */
   selected?: string;

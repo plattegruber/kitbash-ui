@@ -84,6 +84,6 @@ export function Chart<P>({ chart, props, className }: { chart: ChartFn<P>; props
 
 /** Make a component from a core chart function. */
 export const chartComponent = <P,>(chart: ChartFn<P>) =>
-  function BilletChart({ className, ...props }: WithClassName<P>) {
+  function KitbashChart({ className, ...props }: WithClassName<P>) {
     return <Chart chart={chart} props={props as P} className={className} />;
   };

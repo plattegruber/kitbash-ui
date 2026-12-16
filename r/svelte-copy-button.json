@@ -6,15 +6,15 @@
   "description": "copy-button for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-button",
-    "@billet/core-copy-button",
-    "@billet/svelte-view"
+    "@kitbash/core-button",
+    "@kitbash/core-copy-button",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/CopyButton.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/CopyButton.svelte",
+      "target": "kitbash/svelte/CopyButton.svelte",
       "content": "<script lang=\"ts\">\n  // A button that copies `text` and then says so: \"Copied\" with the `done` glyph for about two seconds, or \"Copy\n  // failed\" with the `failed` glyph until the next press. A polite live region announces either.\n  import type { HTMLButtonAttributes } from \"svelte/elements\";\n  import { buttonClass } from \"../core/ui/button\";\n  import {\n    copyAnnouncement,\n    copyButtonContent,\n    copyWords,\n    createCopy,\n    type CopyButtonOptions,\n    type CopyState,\n  } from \"../core/ui/copy-button\";\n  import View from \"./View.svelte\";\n\n  let {\n    text,\n    label,\n    variant,\n    size,\n    class: className,\n    onclick,\n    ...rest\n  }: CopyButtonOptions & Omit<HTMLButtonAttributes, \"class\" | \"children\"> = $props();\n  let state = $state<CopyState>(\"idle\");\n  const copier = createCopy((next) => (state = next));\n  $effect(() => copier.dispose);\n  const iconOnly = $derived(size === \"icon\" || size === \"icon-sm\");\n</script>\n\n<button\n  type=\"button\"\n  aria-label={iconOnly ? copyWords(state, label) : undefined}\n  {...rest}\n  onclick={(e) => {\n    onclick?.(e);\n    if (!e.defaultPrevented) void copier.copy(text);\n  }}\n  class={buttonClass({ variant, size, class: className })}\n>\n  <View node={copyButtonContent({ state, label, iconOnly })} />\n</button>\n<span aria-live=\"polite\" class=\"sr-only\">{copyAnnouncement(state)}</span>\n"
     }
   ]

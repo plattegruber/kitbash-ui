@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A native <select> with Billet's border and chevron. Pass <option> elements as children.
+  // A native <select> with Kitbash's border and chevron. Pass <option> elements as children.
   import type { Snippet } from "svelte";
   import type { HTMLSelectAttributes } from "svelte/elements";
   import { SELECT, type InputOptions } from "../core/ui/field";

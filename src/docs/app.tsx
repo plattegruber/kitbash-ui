@@ -102,7 +102,7 @@ function useFactorySim(live: boolean) {
 const HOURS = Array.from({ length: 24 }, (_, i) => `${String((i + 15) % 24).padStart(2, "0")}:00`);
 
 /** The page's theme: follows the system until the reader picks one, and keeps that choice. */
-const theme = createTheme({ storageKey: "billet.docs.theme" });
+const theme = createTheme({ storageKey: "kitbash.docs.theme" });
 
 export function App() {
   const dark = useTheme(theme).theme === "dark";
@@ -120,7 +120,7 @@ export function App() {
         <div className="mx-auto flex min-h-12 max-w-[1180px] flex-wrap items-center gap-x-4 gap-y-1 px-5 py-1.5">
           <a href="#top" className="flex items-center gap-2 outline-none focus-visible:focus-ring">
             <Mark />
-            <span className="label text-lg font-bold tracking-[0.18em]">Billet</span>
+            <span className="label text-lg font-bold tracking-[0.18em]">Kitbash</span>
           </a>
           {/* more links than a tablet has room for: the row scrolls sideways instead of widening the page */}
           <nav className="relative label ml-4 hidden min-w-0 flex-1 basis-0 gap-3 overflow-x-auto px-1 py-2 whitespace-nowrap text-ink-3 [scrollbar-width:none] md:flex xl:gap-4">
@@ -172,7 +172,7 @@ export function App() {
               Raw stock for the people building the machines that build software.
             </h1>
             <p className="max-w-2xl text-base leading-7 text-ink-2">
-              Billet is a component library for agent fleets, pipelines and work queues: controls, textured charts and
+              Kitbash is a component library for agent fleets, pipelines and work queues: controls, textured charts and
               an isometric kit that draws the state of your line. A framework-free TypeScript core with thin React and
               Svelte shells, styled with Tailwind v4. You copy the source and own it.
             </p>
@@ -1014,7 +1014,7 @@ export function App() {
               ],
               [
                 "registry.json",
-                "A shadcn registry with one item per component, generated from the import graph. `npx shadcn add @billet/react-board` copies that component and the core files it needs into your repo, so the model edits real files, not a black-box package.",
+                "A shadcn registry with one item per component, generated from the import graph. `npx shadcn add @kitbash/react-board` copies that component and the core files it needs into your repo, so the model edits real files, not a black-box package.",
               ],
             ].map(([name, body]) => (
               <Panel key={name} title={name}>
@@ -1028,7 +1028,7 @@ export function App() {
       <footer className="relative z-1 border-t border-ink">
         <div className="mx-auto flex max-w-[1180px] items-center gap-3 px-5 py-4">
           <Mark />
-          <span className="label text-ink-3">Billet · MIT · cut to length, finish to taste</span>
+          <span className="label text-ink-3">Kitbash · MIT · cut to length, finish to taste</span>
         </div>
       </footer>
       <Toaster toaster={toaster} />

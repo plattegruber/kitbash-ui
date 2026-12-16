@@ -6,14 +6,14 @@
   "description": "empty-state for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-empty-state",
-    "@billet/svelte-view"
+    "@kitbash/core-empty-state",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/EmptyState.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/EmptyState.svelte",
+      "target": "kitbash/svelte/EmptyState.svelte",
       "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { EMPTY_STATE, emptyStateHead, type EmptyStateProps } from \"../core/ui/empty-state\";\n  import View from \"./View.svelte\";\n\n  // `children` is the actions slot under the text: the button that fills the region.\n  let {\n    title,\n    detail,\n    class: className,\n    children,\n    ...rest\n  }: EmptyStateProps & Omit<HTMLAttributes<HTMLDivElement>, \"class\" | \"title\"> & { children?: Snippet } = $props();\n</script>\n\n<div {...rest} class={EMPTY_STATE.root(className)}>\n  <View node={emptyStateHead({ title, detail })} />\n  {#if children}<div data-part=\"actions\" class={EMPTY_STATE.actions}>{@render children()}</div>{/if}\n</div>\n"
     }
   ]

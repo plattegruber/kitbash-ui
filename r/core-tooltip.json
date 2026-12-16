@@ -10,7 +10,7 @@
     {
       "path": "src/core/ui/tooltip.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/tooltip.ts",
+      "target": "kitbash/core/ui/tooltip.ts",
       "content": "/** Classes for the tooltip bubble: ink-on-paper inverted so it reads as an annotation. */\nexport const TOOLTIP_CLASS = \"max-w-64 rounded-xs bg-ink px-2 py-1 text-xs text-paper\";\n\n/**\n * Add `id` to an element's `aria-describedby` without disturbing what is already there (a field's hint or error).\n * Returns a cleanup that takes out only that id.\n */\nexport function describeWith(el: Element, id: string): () => void {\n  const read = () => (el.getAttribute(\"aria-describedby\") ?? \"\").split(/\\s+/).filter(Boolean);\n  if (!read().includes(id)) el.setAttribute(\"aria-describedby\", [...read(), id].join(\" \"));\n  return () => {\n    const rest = read().filter((x) => x !== id);\n    if (rest.length) el.setAttribute(\"aria-describedby\", rest.join(\" \"));\n    else el.removeAttribute(\"aria-describedby\");\n  };\n}\n"
     }
   ]

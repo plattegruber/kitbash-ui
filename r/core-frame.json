@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for frame.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/frame.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/frame.ts",
+      "target": "kitbash/core/ui/frame.ts",
       "content": "import { cn } from \"../cn\";\n\n/** Which edge the aside sits on. */\nexport type FrameSide = \"left\" | \"right\";\n/** `prose` = a reading column (a transcript, a form); `page` = the full working width. */\nexport type FrameContainer = \"prose\" | \"page\";\n\nconst FRAME_ASIDE: Record<FrameSide, string> = { left: \"border-r\", right: \"order-last border-l\" };\nconst FRAME_CONTAINER: Record<FrameContainer, string> = { prose: \"max-w-3xl px-4\", page: \"max-w-[1180px] px-5\" };\n\n/**\n * Classes for a full-height app layout in which exactly one region scrolls: a bar on top, an optional aside, and a\n * main column made of a scrolling region with a dock pinned under it (a transcript above a composer).\n * The safe-area paddings take effect when the page's viewport meta tag has `viewport-fit=cover`.\n */\nexport const FRAME = {\n  root: (className?: string) => cn(\"relative flex h-dvh min-h-0 flex-col overflow-hidden bg-paper text-ink\", className),\n  /** Top bar: a toolbar row with a rule below, clear of a phone's status bar. */\n  bar: \"flex min-h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-3 border-b border-ink bg-paper px-4 pt-[env(safe-area-inset-top)]\",\n  /** The row under the bar: aside and main side by side. */\n  body: \"flex min-h-0 flex-1\",\n  /** Side column, shown from `md:` up. On a phone put the same content in a `Dialog` with `side=\"right\"`. */\n  aside: (side: FrameSide = \"left\") =>\n    cn(\"relative hidden w-64 shrink-0 overflow-y-auto border-line md:block\", FRAME_ASIDE[side]),\n  main: \"flex min-h-0 min-w-0 flex-1 flex-col\",\n  /** The one region that scrolls. */\n  scroll:\n    \"relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:focus-ring focus-visible:-outline-offset-2\",\n  /** In place of `scroll` when the content brings its own scroller (a `ScrollFollow`): one cell that its child fills. */\n  fill: \"grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]\",\n  /** Pinned under the scrolling region, with a rule above, clear of a phone's home indicator. */\n  dock: \"shrink-0 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]\",\n  /** A centred column for the content of a region, so the transcript and the composer under it line up. */\n  container: (size: FrameContainer = \"page\", className?: string) =>\n    cn(\"mx-auto w-full\", FRAME_CONTAINER[size], className),\n};\n"
     }
   ]

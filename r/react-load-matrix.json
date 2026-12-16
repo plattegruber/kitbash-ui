@@ -6,14 +6,14 @@
   "description": "load-matrix for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-load-matrix",
-    "@billet/react-chart"
+    "@kitbash/core-load-matrix",
+    "@kitbash/react-chart"
   ],
   "files": [
     {
       "path": "src/react/load-matrix.tsx",
       "type": "registry:file",
-      "target": "billet/react/load-matrix.tsx",
+      "target": "kitbash/react/load-matrix.tsx",
       "content": "import { loadMatrix, type LoadMatrixProps as CoreLoadMatrixProps } from \"../core/charts/load-matrix\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type LoadMatrixProps = WithClassName<CoreLoadMatrixProps>;\nexport const LoadMatrix = chartComponent(loadMatrix);\n"
     }
   ]

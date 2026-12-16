@@ -6,14 +6,14 @@
   "description": "identity-plate for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-identity-plate",
-    "@billet/svelte-view"
+    "@kitbash/core-identity-plate",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/IdentityPlate.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/IdentityPlate.svelte",
+      "target": "kitbash/svelte/IdentityPlate.svelte",
       "content": "<script lang=\"ts\">\n  import { identityPlate, type IdentityPlateProps } from \"../core/ui/identity-plate\";\n  import View from \"./View.svelte\";\n\n  let props: IdentityPlateProps = $props();\n</script>\n\n<View node={identityPlate(props)} />\n"
     }
   ]

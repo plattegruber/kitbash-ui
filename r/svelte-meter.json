@@ -6,14 +6,14 @@
   "description": "meter for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-meter",
-    "@billet/svelte-view"
+    "@kitbash/core-meter",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Meter.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Meter.svelte",
+      "target": "kitbash/svelte/Meter.svelte",
       "content": "<script lang=\"ts\">\n  import { meter, type MeterProps } from \"../core/ui/meter\";\n  import View from \"./View.svelte\";\n\n  let props: MeterProps = $props();\n</script>\n\n<View node={meter(props)} />\n"
     }
   ]

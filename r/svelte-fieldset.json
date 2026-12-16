@@ -6,15 +6,15 @@
   "description": "fieldset for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-field",
-    "@billet/core-fieldset",
-    "@billet/svelte-view"
+    "@kitbash/core-field",
+    "@kitbash/core-fieldset",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Fieldset.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Fieldset.svelte",
+      "target": "kitbash/svelte/Fieldset.svelte",
       "content": "<script lang=\"ts\">\n  // A labelled set of controls on a native <fieldset>: radios, checkboxes, option cards. The hint or error describes\n  // the group; `disabled` disables everything inside. Native attributes pass through.\n  import type { Snippet } from \"svelte\";\n  import type { HTMLFieldsetAttributes } from \"svelte/elements\";\n  import { fieldIds, fieldNoteId, joinIds, requiredMark } from \"../core/ui/field\";\n  import { FIELDSET, type FieldsetOptions } from \"../core/ui/fieldset\";\n  import View from \"./View.svelte\";\n\n  interface Props extends FieldsetOptions, Omit<HTMLFieldsetAttributes, \"class\" | \"disabled\"> {\n    children?: Snippet;\n  }\n  let { label, hint, error, required, orientation, class: className, children, ...rest }: Props = $props();\n  const id = $props.id();\n  const ids = fieldIds(id);\n  const note = $derived(fieldNoteId(ids, { hasHint: !!hint, hasError: !!error }));\n</script>\n\n<fieldset {...rest} aria-describedby={joinIds(rest[\"aria-describedby\"], note)} class={FIELDSET.root(className)}>\n  <legend data-part=\"label\" class={FIELDSET.legend}>\n    {label}{#if required}<View node={requiredMark()} />{/if}\n  </legend>\n  <div data-part=\"body\" class={FIELDSET.body(orientation)}>{@render children?.()}</div>\n  {#if error}\n    <p id={ids.error} role=\"alert\" data-part=\"error\" class={FIELDSET.error}>{error}</p>\n  {:else if hint}\n    <p id={ids.hint} data-part=\"hint\" class={FIELDSET.hint}>{hint}</p>\n  {/if}\n</fieldset>\n"
     }
   ]

@@ -6,14 +6,14 @@
   "description": "divider for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-divider",
-    "@billet/react-view"
+    "@kitbash/core-divider",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/divider.tsx",
       "type": "registry:file",
-      "target": "billet/react/divider.tsx",
+      "target": "kitbash/react/divider.tsx",
       "content": "import { type HTMLAttributes } from \"react\";\nimport { DIVIDER, dividerClass, type DividerOptions } from \"../core/ui/divider\";\nimport { type ReactProps } from \"./view\";\n\nexport type DividerProps = ReactProps<DividerOptions> &\n  Omit<HTMLAttributes<HTMLElement>, \"children\"> & {\n    /** A caption in the middle of the rule (\"Today\"). Without one it is a plain `<hr>`. */\n    label?: string;\n  };\nexport function Divider({ label, className, ...props }: DividerProps) {\n  if (!label) return <hr {...props} className={dividerClass({ class: className })} />;\n  return (\n    <div role=\"separator\" aria-label={label} {...props} className={DIVIDER.root(className)}>\n      <span data-part=\"label\" aria-hidden className={DIVIDER.label}>\n        {label}\n      </span>\n    </div>\n  );\n}\n"
     }
   ]

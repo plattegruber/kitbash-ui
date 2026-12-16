@@ -6,14 +6,14 @@
   "description": "data-table for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-data-table",
-    "@billet/react-view"
+    "@kitbash/core-data-table",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/data-table.tsx",
       "type": "registry:file",
-      "target": "billet/react/data-table.tsx",
+      "target": "kitbash/react/data-table.tsx",
       "content": "import { dataTable, tableIntent, type DataTableProps as CoreDataTableProps } from \"../core/ui/data-table\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type DataTableProps = ReactProps<Omit<CoreDataTableProps, \"selectable\">> & {\n  /** A sortable header was pressed. Apply it with the core's `nextSort` and `sortRows`. */\n  onSort?: (column: string) => void;\n  /** Makes rows pressable. */\n  onSelect?: (id: string) => void;\n};\nexport function DataTable({ onSort, onSelect, className, ...p }: DataTableProps) {\n  return (\n    <div\n      onClick={(e) => {\n        const intent = tableIntent(e.target);\n        if (intent && \"sort\" in intent) onSort?.(intent.sort);\n        else if (intent) onSelect?.(intent.select);\n      }}\n    >\n      {render(dataTable({ ...p, selectable: !!onSelect, class: className }))}\n    </div>\n  );\n}\n"
     }
   ]

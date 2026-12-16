@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for number-ticker.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/number-ticker.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/number-ticker.ts",
+      "target": "kitbash/core/ui/number-ticker.ts",
       "content": "import { cn } from \"../cn\";\nimport { h, type VNode } from \"../vnode\";\n\nconst DIGITS = [\"0\", \"1\", \"2\", \"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\"];\n\nexport interface NumberTickerProps {\n  /** The already-formatted value, e.g. \"1,284\" or \"93.4%\". Digits roll; other characters stay put. */\n  value: string;\n  class?: string;\n}\n\n/** A mechanical counter: each digit is a wheel that rolls to its new position when the value changes. */\nexport function numberTicker({ value, class: className }: NumberTickerProps): VNode {\n  const chars = value.split(\"\");\n  return h(\n    \"span\",\n    { class: cn(\"num inline-flex whitespace-pre\", className) },\n    h(\"span\", { class: \"sr-only\" }, value),\n    h(\n      \"span\",\n      { \"aria-hidden\": \"true\", class: \"inline-flex\" },\n      chars.map((ch, i) => {\n        // Keyed from the right so \"99\" → \"100\" keeps the low digits' wheels mounted.\n        const key = `${chars.length - i}`;\n        const digit = DIGITS.indexOf(ch);\n        if (digit === -1) return h(\"span\", { key: `${key}c` }, ch);\n        return h(\n          \"span\",\n          { key, class: \"inline-block h-[1lh] overflow-hidden\" },\n          h(\n            \"span\",\n            {\n              class: \"flex flex-col transition-transform duration-500 ease-snap\",\n              style: { transform: `translateY(-${digit}lh)` },\n            },\n            DIGITS.map((d) => h(\"span\", { class: \"h-[1lh]\" }, d)),\n          ),\n        );\n      }),\n    ),\n  );\n}\n"
     }
   ]

@@ -6,14 +6,14 @@
   "description": "pipeline for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-pipeline",
-    "@billet/svelte-view"
+    "@kitbash/core-pipeline",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Pipeline.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Pipeline.svelte",
+      "target": "kitbash/svelte/Pipeline.svelte",
       "content": "<script lang=\"ts\">\n  import { pipeline, type PipelineProps } from \"../core/ui/pipeline\";\n  import View from \"./View.svelte\";\n\n  let props: PipelineProps = $props();\n</script>\n\n<View node={pipeline(props)} />\n"
     }
   ]

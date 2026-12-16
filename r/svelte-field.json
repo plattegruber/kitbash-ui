@@ -6,14 +6,14 @@
   "description": "field for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-field",
-    "@billet/svelte-view"
+    "@kitbash/core-field",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Field.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Field.svelte",
+      "target": "kitbash/svelte/Field.svelte",
       "content": "<script lang=\"ts\">\n  // A labelled form row: label, one control, then a hint or an error. The message describes the control, it is not\n  // part of its name. A single Checkbox or Switch has its own label and does not need a Field; put a set of them,\n  // or of radios, in a Fieldset.\n  import type { Snippet } from \"svelte\";\n  import { FIELD, fieldIds, requiredMark, wireField, type FieldOptions } from \"../core/ui/field\";\n  import View from \"./View.svelte\";\n\n  interface Props extends FieldOptions {\n    /** One control. It is found and wired to the label and the message for you, so it needs no `id`. */\n    children?: Snippet;\n  }\n  let { label, hint, error, required, class: className, children }: Props = $props();\n  const id = $props.id();\n  const ids = fieldIds(id);\n  const hasHint = $derived(!!hint);\n  const hasError = $derived(!!error);\n  let root: HTMLDivElement;\n  $effect(() => wireField(root, ids, { hasHint, hasError }));\n</script>\n\n<div bind:this={root} class={FIELD.root(className)}>\n  <label for={ids.control} data-part=\"label\" class={FIELD.label}>\n    {label}{#if required}<View node={requiredMark()} />{/if}\n  </label>\n  {@render children?.()}\n  {#if error}\n    <p id={ids.error} role=\"alert\" data-part=\"error\" class={FIELD.error}>{error}</p>\n  {:else if hint}\n    <p id={ids.hint} data-part=\"hint\" class={FIELD.hint}>{hint}</p>\n  {/if}\n</div>\n"
     }
   ]

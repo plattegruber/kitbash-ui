@@ -38,7 +38,7 @@ const svelte = walk("src/svelte").filter((f) => !f.endsWith("index.ts"));
 
 /* ── registry: one item per component, dependencies read from the imports ── */
 
-const NAMESPACE = "@billet";
+const NAMESPACE = "@kitbash";
 const FRAMEWORK = new Set(["react", "react-dom", "svelte"]); // assumed present in the consumer's project
 const pkg = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
 const resolveImport = (from, spec) => {
@@ -48,7 +48,7 @@ const resolveImport = (from, spec) => {
 
 const items = new Map();
 const ensure = (name) => items.get(name) ?? items.set(name, { files: [], npm: new Set(), needs: new Set() }).get(name);
-for (const file of ["src/styles/billet.css", "src/styles/fonts.css", ...core, ...react, ...svelte]) {
+for (const file of ["src/styles/kitbash.css", "src/styles/fonts.css", ...core, ...react, ...svelte]) {
   const item = ensure(itemOf(file));
   item.files.push(file);
   if (file.endsWith(".css")) continue;
@@ -79,18 +79,18 @@ for (const shell of ["react", "svelte"]) {
 }
 
 const DESCRIBE = {
-  theme: "Design tokens, textures, motion and typefaces. Import billet.css and fonts.css once in your app.",
+  theme: "Design tokens, textures, motion and typefaces. Import kitbash.css and fonts.css once in your app.",
   core: "Status vocabulary, VNode, cn and formatters. Everything depends on it.",
-  react: "Every Billet component for React 19.",
-  svelte: "Every Billet component for Svelte 5.",
+  react: "Every Kitbash component for React 19.",
+  svelte: "Every Kitbash component for Svelte 5.",
 };
 const describe = (name) =>
   DESCRIBE[name] ??
   (name.startsWith("core-")
     ? `Framework-free drawing and logic for ${name.slice(5)}.`
     : `${name.replace(/^(react|svelte)-/, "")} for ${name.startsWith("react") ? "React 19" : "Svelte 5"}: a thin shell over the core.`);
-/** Files install under billet/ and keep their layout, so the relative imports between them keep working. */
-const target = (path) => `billet/${path.replace(/^src\//, "")}`;
+/** Files install under kitbash/ and keep their layout, so the relative imports between them keep working. */
+const target = (path) => `kitbash/${path.replace(/^src\//, "")}`;
 const toItem = (name, { files, npm, needs }, withContent) => ({
   ...(withContent && { $schema: "https://ui.shadcn.com/schema/registry-item.json" }),
   name,
@@ -110,12 +110,12 @@ const toItem = (name, { files, npm, needs }, withContent) => ({
 const sorted = [...items].sort(([a], [b]) => a.localeCompare(b));
 const registry = {
   $schema: "https://ui.shadcn.com/schema/registry.json",
-  name: "billet",
-  homepage: "https://github.com/plattegruber/billet",
+  name: "kitbash",
+  homepage: "https://github.com/plattegruber/kitbash-ui",
   items: sorted.map(([n, it]) => toItem(n, it, false)),
 };
 writeFileSync("registry.json", JSON.stringify(registry, null, 2) + "\n");
-// r/<name>.json: what `npx shadcn add @billet/<name>` fetches, with file contents inlined
+// r/<name>.json: what `npx shadcn add @kitbash/<name>` fetches, with file contents inlined
 rmSync("r", { recursive: true, force: true });
 mkdirSync("r");
 for (const [n, it] of sorted) writeFileSync(`r/${n}.json`, JSON.stringify(toItem(n, it, true), null, 2) + "\n");
@@ -129,7 +129,7 @@ const reactNames = [
   ),
 ].sort();
 
-let llms = `# Billet
+let llms = `# Kitbash
 
 > A UI library for software development factories (agent fleets, pipelines, work queues): 2D controls, textured charts and a composable isometric scene kit. A framework-free TypeScript core with thin React and Svelte shells. Source is copied into your repo; you own it.
 
@@ -137,10 +137,10 @@ Read AGENTS.md first: it holds the rules (tokens, status vocabulary, texture mea
 
 ## How to use it
 
-- Install with the shadcn CLI: \`npx shadcn@latest add @billet/react-<component>\` (or \`svelte-<component>\`, or \`@billet/react\` for everything). Files land in \`billet/\` and are yours to edit.
-- Components come from the shell: \`billet/react/<component>\` or \`billet/svelte/<Component>.svelte\`. Both shells have the same names and props.
+- Install with the shadcn CLI: \`npx shadcn@latest add @kitbash/react-<component>\` (or \`svelte-<component>\`, or \`@kitbash/react\` for everything). Files land in \`kitbash/\` and are yours to edit.
+- Components come from the shell: \`kitbash/react/<component>\` or \`kitbash/svelte/<Component>.svelte\`. Both shells have the same names and props.
 - Types, formatters, the status vocabulary and the \`iso*\` part functions come from the core file named in each heading below.
-- If everything is installed, the barrels \`billet/core\`, \`billet/react\` and \`billet/svelte\` export it all.
+- If everything is installed, the barrels \`kitbash/core\`, \`kitbash/react\` and \`kitbash/svelte\` export it all.
 - Props are documented once, below, on the core types. Shells differ only where frameworks do:
   React uses \`className\`, \`children\` and \`onClick\`; Svelte uses \`class\`, snippets and \`onclick\`.
 - Isometric scenes take data, not children: \`<IsoScene extent={[w, d, h]} label="…" parts={[isoFloor({…}), isoStation({…})]} />\`.

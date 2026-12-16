@@ -6,15 +6,15 @@
   "description": "log-stream for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-follow",
-    "@billet/core-log-stream",
-    "@billet/svelte-view"
+    "@kitbash/core-follow",
+    "@kitbash/core-log-stream",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/LogStream.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/LogStream.svelte",
+      "target": "kitbash/svelte/LogStream.svelte",
       "content": "<script lang=\"ts\">\n  import { attachFollow } from \"../core/ui/follow\";\n  import { logStreamClass, logStreamLines, type LogStreamProps } from \"../core/ui/log-stream\";\n  import View from \"./View.svelte\";\n\n  let { lines, live, class: className }: LogStreamProps = $props();\n  let el: HTMLDivElement;\n\n  // Follow new output only while the reader is at the bottom.\n  $effect(() => attachFollow(el));\n</script>\n\n<!-- svelte-ignore a11y_no_noninteractive_tabindex -->\n<div bind:this={el} role=\"log\" aria-live=\"polite\" tabindex=\"0\" class={logStreamClass(className)}>\n  <View node={logStreamLines({ lines, live })} />\n</div>\n"
     }
   ]

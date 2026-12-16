@@ -1,6 +1,6 @@
 /*
- * The typefaces Billet is drawn in: IBM Plex Sans, Sans Condensed (the `label` role) and Mono (the `num` role), Latin
- * only, in the weights the components use. Import this once beside billet.css, or import other subsets yourself.
+ * The typefaces Kitbash is drawn in: IBM Plex Sans, Sans Condensed (the `label` role) and Mono (the `num` role), Latin
+ * only, in the weights the components use. Import this once beside kitbash.css, or import other subsets yourself.
  */
 @import "@fontsource/ibm-plex-sans/latin-400.css";
 @import "@fontsource/ibm-plex-sans/latin-500.css";

@@ -6,14 +6,14 @@
   "description": "sparkline for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-sparkline",
-    "@billet/react-chart"
+    "@kitbash/core-sparkline",
+    "@kitbash/react-chart"
   ],
   "files": [
     {
       "path": "src/react/sparkline.tsx",
       "type": "registry:file",
-      "target": "billet/react/sparkline.tsx",
+      "target": "kitbash/react/sparkline.tsx",
       "content": "import { sparkline, type SparklineProps as CoreSparklineProps } from \"../core/charts/sparkline\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type SparklineProps = WithClassName<CoreSparklineProps>;\nexport const Sparkline = chartComponent(sparkline);\n"
     }
   ]

@@ -6,14 +6,14 @@
   "description": "stamp for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-stamp",
-    "@billet/react-view"
+    "@kitbash/core-stamp",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/stamp.tsx",
       "type": "registry:file",
-      "target": "billet/react/stamp.tsx",
+      "target": "kitbash/react/stamp.tsx",
       "content": "import { stamp, type StampProps as CoreStampProps } from \"../core/ui/stamp\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type StampProps = ReactProps<CoreStampProps>;\nexport const Stamp = ({ className, ...p }: StampProps) => render(stamp({ ...p, class: className }));\n"
     }
   ]

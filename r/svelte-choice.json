@@ -6,15 +6,15 @@
   "description": "choice for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-choice",
-    "@billet/core-field",
-    "@billet/core-radio"
+    "@kitbash/core-choice",
+    "@kitbash/core-field",
+    "@kitbash/core-radio"
   ],
   "files": [
     {
       "path": "src/svelte/Choice.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Choice.svelte",
+      "target": "kitbash/svelte/Choice.svelte",
       "content": "<script lang=\"ts\">\n  // An option card: a title and a line of description on a row you can press anywhere. It is a native radio (cards\n  // sharing a `name` are one choice) or, with type=\"checkbox\", a native checkbox; every input attribute passes\n  // through. Put a set of them in a Fieldset.\n  import type { HTMLInputAttributes } from \"svelte/elements\";\n  import { CHOICE, type ChoiceOptions } from \"../core/ui/choice\";\n  import { CHECKBOX } from \"../core/ui/field\";\n  import { RADIO } from \"../core/ui/radio\";\n\n  let {\n    type = \"radio\",\n    title,\n    description,\n    class: className,\n    ...rest\n  }: ChoiceOptions & Omit<HTMLInputAttributes, \"class\" | \"type\" | \"title\" | \"children\"> = $props();\n</script>\n\n<label class={CHOICE.root(className)}>\n  <input {...rest} {type} class={CHOICE.input} />\n  <span class={CHOICE.mark(type)}>\n    {#if type === \"radio\"}\n      <span class={RADIO.dot}></span>\n    {:else}\n      <svg viewBox=\"0 0 12 12\" aria-hidden=\"true\" class=\"size-3\">\n        <path d={CHECKBOX.markPath} fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\n      </svg>\n    {/if}\n  </span>\n  <span class={CHOICE.body}>\n    <span data-part=\"title\" class={CHOICE.title}>{title}</span>\n    {#if description}<span data-part=\"description\" class={CHOICE.description}>{description}</span>{/if}\n  </span>\n</label>\n"
     }
   ]

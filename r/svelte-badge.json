@@ -6,13 +6,13 @@
   "description": "badge for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-badge"
+    "@kitbash/core-badge"
   ],
   "files": [
     {
       "path": "src/svelte/Badge.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Badge.svelte",
+      "target": "kitbash/svelte/Badge.svelte",
       "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { badgeClass, badgeTextClass, type BadgeOptions } from \"../core/ui/badge\";\n\n  let {\n    tone,\n    variant,\n    class: className,\n    children,\n    ...rest\n  }: BadgeOptions & Omit<HTMLAttributes<HTMLSpanElement>, \"class\"> & { children?: Snippet } = $props();\n</script>\n\n<span {...rest} class={badgeClass({ tone, variant, class: className })}>\n  <span class={badgeTextClass(variant)}>{@render children?.()}</span>\n</span>\n"
     }
   ]

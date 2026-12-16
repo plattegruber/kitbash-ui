@@ -6,14 +6,14 @@
   "description": "schema-form for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-schema-form",
-    "@billet/svelte-view"
+    "@kitbash/core-schema-form",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/SchemaForm.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/SchemaForm.svelte",
+      "target": "kitbash/svelte/SchemaForm.svelte",
       "content": "<script lang=\"ts\">\n  // The fields of a form an agent asks for, as native, uncontrolled controls. Put it in your own <form novalidate>,\n  // read it on submit with readSchemaForm(form, fields), and pass the `errors` that gives back in here.\n  import { schemaForm, type SchemaFormProps } from \"../core/ui/schema-form\";\n  import View from \"./View.svelte\";\n\n  interface Props extends Omit<SchemaFormProps, \"idPrefix\"> {\n    /** A base for the ids of the controls. Left out, one that is unique in the page is made. */\n    idPrefix?: string;\n  }\n  let { idPrefix, ...props }: Props = $props();\n  const id = $props.id();\n</script>\n\n<View node={schemaForm({ ...props, idPrefix: idPrefix ?? id })} />\n"
     }
   ]

@@ -6,16 +6,16 @@
   "description": "chat-question for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-chat-model",
-    "@billet/core-chat-question",
-    "@billet/core-chat-thread",
-    "@billet/react-view"
+    "@kitbash/core-chat-model",
+    "@kitbash/core-chat-question",
+    "@kitbash/core-chat-thread",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/chat-question.tsx",
       "type": "registry:file",
-      "target": "billet/react/chat-question.tsx",
+      "target": "kitbash/react/chat-question.tsx",
       "content": "import { Fragment, useEffect, useId, useRef, useState } from \"react\";\nimport type { ChatAnswer } from \"../core/chat/chat-model\";\nimport { chatQuestion, type ChatQuestionProps as CoreChatQuestionProps } from \"../core/chat/chat-question\";\nimport { attachChat, heldEdited, heldInvalid, questionErrors, questionHeld } from \"../core/chat/chat-thread\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type ChatQuestionProps = ReactProps<Omit<CoreChatQuestionProps, \"idPrefix\" | \"errors\">> & {\n  /** The reader answered. Hand it to the store (`chat.answer(id, answer)`); the card changes when `question` does. */\n  onAnswer: (questionId: string, answer: ChatAnswer) => void;\n  /** Opens a question's page for the reader, in place of a new window. Throw or reject: not opened. */\n  onOpen?: (href: string) => void | Promise<void>;\n};\n/**\n * One question on its own, outside a transcript: the card while it is open, one line once it has ended. A form's\n * mistakes are kept here and shown under its fields, and the card starts over when another question is handed to it.\n * In a transcript, `ChatThread` draws the questions itself.\n */\nexport function ChatQuestion({ question, onAnswer, onOpen, className, ...p }: ChatQuestionProps) {\n  const id = useId();\n  const ref = useRef<HTMLDivElement>(null);\n  const [stored, setHeld] = useState(() => questionHeld(undefined, question));\n  // what is held follows the question: kept while it is the same one, started over when another stands in its place\n  const held = questionHeld(stored, question);\n  if (held !== stored) setHeld(held);\n  // The controller reads these when something happens, so a new question or handler does not attach it again:\n  // attaching again would make a card that is already there deaf for a moment.\n  const latest = useRef({ question, onAnswer, onOpen });\n  latest.current = { question, onAnswer, onOpen };\n  useEffect(\n    () =>\n      attachChat(ref.current!, {\n        items: () => [latest.current.question],\n        onAnswer: (questionId, answer) => latest.current.onAnswer(questionId, answer),\n        onInvalid: (questionId, messages) => setHeld((now) => heldInvalid(now, questionId, messages)),\n        onEdit: (questionId, fieldKey) => setHeld((now) => heldEdited(now, questionId, fieldKey)),\n        get onOpen() {\n          return latest.current.onOpen;\n        },\n      }),\n    [],\n  );\n  return (\n    <div ref={ref} className=\"contents\">\n      <Fragment key={held.epoch}>\n        {render(\n          chatQuestion({\n            ...p,\n            question,\n            idPrefix: `${id}-${held.epoch}`,\n            errors: questionErrors(held.errors, question.id),\n            class: className,\n          }),\n        )}\n      </Fragment>\n    </div>\n  );\n}\n"
     }
   ]

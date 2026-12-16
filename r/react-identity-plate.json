@@ -6,14 +6,14 @@
   "description": "identity-plate for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-identity-plate",
-    "@billet/react-view"
+    "@kitbash/core-identity-plate",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/identity-plate.tsx",
       "type": "registry:file",
-      "target": "billet/react/identity-plate.tsx",
+      "target": "kitbash/react/identity-plate.tsx",
       "content": "import { identityPlate, type IdentityPlateProps as CoreIdentityPlateProps } from \"../core/ui/identity-plate\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type IdentityPlateProps = ReactProps<CoreIdentityPlateProps>;\nexport const IdentityPlate = ({ className, ...p }: IdentityPlateProps) =>\n  render(identityPlate({ ...p, class: className }));\n"
     }
   ]

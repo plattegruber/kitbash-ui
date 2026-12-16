@@ -266,13 +266,13 @@ export function createChatSim({
 let page: ChatSim | undefined;
 /**
  * The one scripted agent of a page, made the first time it is asked for. `?pace=0.25` in the address plays it four
- * times as fast (0: as fast as the page draws). It is also `billetChatSim` in the console, for trying your own ACP
- * messages against the components: `billetChatSim.chat.elicit({ mode: "form", … })`.
+ * times as fast (0: as fast as the page draws). It is also `kitbashChatSim` in the console, for trying your own ACP
+ * messages against the components: `kitbashChatSim.chat.elicit({ mode: "form", … })`.
  */
 export function pageChatSim(): ChatSim {
   if (page) return page;
   const asked = Number(new URLSearchParams(globalThis.location?.search ?? "").get("pace") ?? "1");
   page = createChatSim({ pace: Number.isFinite(asked) && asked >= 0 ? asked : 1 });
-  (globalThis as { billetChatSim?: ChatSim }).billetChatSim = page;
+  (globalThis as { kitbashChatSim?: ChatSim }).kitbashChatSim = page;
   return page;
 }

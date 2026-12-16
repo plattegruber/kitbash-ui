@@ -873,7 +873,7 @@ export function App() {
           className="label ml-auto text-ink-2 underline underline-offset-4"
           href={import.meta.env.DEV ? "/" : "./docs.html"}
         >
-          Built with Billet →
+          Built with Kitbash →
         </a>
       </footer>
 

@@ -6,14 +6,14 @@
   "description": "chat-plan for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-chat-plan",
-    "@billet/svelte-view"
+    "@kitbash/core-chat-plan",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/ChatPlan.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/ChatPlan.svelte",
+      "target": "kitbash/svelte/ChatPlan.svelte",
       "content": "<script lang=\"ts\">\n  // The agent's plan as one closed row that opens to the whole list. Nothing is rendered for a plan with no entries.\n  import { chatPlan, type ChatPlanProps } from \"../core/chat/chat-plan\";\n  import View from \"./View.svelte\";\n\n  let props: ChatPlanProps = $props();\n</script>\n\n<View node={chatPlan(props) ?? []} />\n"
     }
   ]

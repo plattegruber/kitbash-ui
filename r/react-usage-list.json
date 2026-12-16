@@ -6,14 +6,14 @@
   "description": "usage-list for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-usage-list",
-    "@billet/react-view"
+    "@kitbash/core-usage-list",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/usage-list.tsx",
       "type": "registry:file",
-      "target": "billet/react/usage-list.tsx",
+      "target": "kitbash/react/usage-list.tsx",
       "content": "import { usageList, type UsageListProps as CoreUsageListProps } from \"../core/ui/usage-list\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type UsageListProps = ReactProps<CoreUsageListProps>;\nexport const UsageList = ({ className, ...p }: UsageListProps) => render(usageList({ ...p, class: className }));\n"
     }
   ]

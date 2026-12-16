@@ -6,13 +6,13 @@
   "description": "panel for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-panel"
+    "@kitbash/core-panel"
   ],
   "files": [
     {
       "path": "src/svelte/Panel.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Panel.svelte",
+      "target": "kitbash/svelte/Panel.svelte",
       "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { PANEL, type PanelOptions } from \"../core/ui/panel\";\n\n  interface Props extends PanelOptions, Omit<HTMLAttributes<HTMLElement>, \"title\" | \"class\"> {\n    /** Short uppercase heading. */\n    title?: string;\n    /** Drawing-sheet style reference shown before the title, e.g. \"A-02\". */\n    code?: string;\n    /** Right-aligned header slot for buttons, badges or a status lamp. */\n    actions?: Snippet;\n    /** Bottom-edge slot under a rule: totals, a legend, the panel's own actions. */\n    footer?: Snippet;\n    /** Heading level of the title, to fit the page outline. Default 3. */\n    level?: 2 | 3 | 4 | 5;\n    children?: Snippet;\n  }\n  let {\n    title,\n    code,\n    actions,\n    footer,\n    flush,\n    grain,\n    fill,\n    scroll,\n    level = 3,\n    class: className,\n    children,\n    ...rest\n  }: Props = $props();\n</script>\n\n<section {...rest} class={PANEL.root({ grain, fill, scroll, footer: !!footer, class: className })}>\n  {#each PANEL.ticks as tick}<span aria-hidden=\"true\" class={tick}></span>{/each}\n  {#if title || code || actions}\n    <header data-part=\"header\" class={PANEL.header}>\n      {#if code}<span data-part=\"code\" class={PANEL.code}>{code}</span>{/if}\n      {#if title}\n        <svelte:element this={`h${level}`} data-part=\"title\" class={PANEL.title}>{title}</svelte:element>\n      {/if}\n      {#if actions}<div data-part=\"actions\" class={PANEL.actions}>{@render actions()}</div>{/if}\n    </header>\n  {/if}\n  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->\n  <div data-part=\"body\" tabindex={scroll ? 0 : undefined} class={PANEL.body({ flush, fill, scroll, footer: !!footer })}>\n    {@render children?.()}\n  </div>\n  {#if footer}<footer data-part=\"footer\" class={PANEL.footer}>{@render footer()}</footer>{/if}\n</section>\n"
     }
   ]

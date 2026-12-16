@@ -6,16 +6,16 @@
   "description": "factory-floor for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-factory-floor",
-    "@billet/core-selectable",
-    "@billet/react-iso-scene",
-    "@billet/react-view"
+    "@kitbash/core-factory-floor",
+    "@kitbash/core-selectable",
+    "@kitbash/react-iso-scene",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/factory-floor.tsx",
       "type": "registry:file",
-      "target": "billet/react/factory-floor.tsx",
+      "target": "kitbash/react/factory-floor.tsx",
       "content": "import { factoryFloor, type FactoryFloorProps as CoreFactoryFloorProps } from \"../core/iso/factory-floor\";\nimport type { SelectHandlers } from \"../core/ui/selectable\";\nimport { IsoScene } from \"./iso-scene\";\nimport type { ReactProps } from \"./view\";\n\nexport type FactoryFloorProps = ReactProps<Omit<CoreFactoryFloorProps, \"selectable\">> & SelectHandlers;\n/** A whole production line drawn from a `stations` array. With `onSelect`, stations and items are buttons. */\nexport function FactoryFloor({ className, onSelect, ...props }: FactoryFloorProps) {\n  return <IsoScene {...factoryFloor({ ...props, selectable: !!onSelect })} onSelect={onSelect} className={className} />;\n}\n"
     }
   ]

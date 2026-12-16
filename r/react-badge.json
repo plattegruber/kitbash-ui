@@ -6,14 +6,14 @@
   "description": "badge for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-badge",
-    "@billet/react-view"
+    "@kitbash/core-badge",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/badge.tsx",
       "type": "registry:file",
-      "target": "billet/react/badge.tsx",
+      "target": "kitbash/react/badge.tsx",
       "content": "import { type HTMLAttributes } from \"react\";\nimport { badgeClass, badgeTextClass, type BadgeOptions } from \"../core/ui/badge\";\nimport { type ReactProps } from \"./view\";\n\nexport type BadgeProps = ReactProps<BadgeOptions> & HTMLAttributes<HTMLSpanElement>;\nexport function Badge({ tone, variant, className, children, ...props }: BadgeProps) {\n  return (\n    <span {...props} className={badgeClass({ tone, variant, class: className })}>\n      <span className={badgeTextClass(variant)}>{children}</span>\n    </span>\n  );\n}\n"
     }
   ]

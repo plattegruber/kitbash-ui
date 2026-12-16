@@ -6,14 +6,14 @@
   "description": "chat-state for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-chat",
-    "@billet/core-chat-model"
+    "@kitbash/core-chat",
+    "@kitbash/core-chat-model"
   ],
   "files": [
     {
       "path": "src/svelte/chat-state.ts",
       "type": "registry:file",
-      "target": "billet/svelte/chat-state.ts",
+      "target": "kitbash/svelte/chat-state.ts",
       "content": "import { createSubscriber } from \"svelte/reactivity\";\nimport { chatFrames, type ChatSource } from \"../core/chat/chat\";\nimport type { ChatState } from \"../core/chat/chat-model\";\n\n/** What `chatState` returns: read `current` in a template, a `$derived` or an `$effect`, and it is followed. */\nexport interface ChatStateBinding<T = ChatState> {\n  /** The store's state, as of the last animation frame. */\n  readonly current: T;\n}\n\n/**\n * The state of a chat store, for rendering: `const chat = chatState(store)`, then `<Chat state={chat.current} … />`.\n * Any object with `get` and `subscribe` will do (`createChat()`, `createAcpChat()`, your own). However fast the\n * store changes, what reads `current` runs at most once per animation frame (see the core's `chatFrames`), and\n * always ends on the store's last state. The store is listened to only while something reads `current`. For a store\n * that can be replaced (a prop), make the binding follow it: `const chat = $derived(chatState(store))`.\n */\nexport function chatState<T = ChatState>(store: ChatSource<T>): ChatStateBinding<T> {\n  const frames = chatFrames(store);\n  const subscribe = createSubscriber((update) => frames.subscribe(update));\n  return {\n    get current() {\n      subscribe();\n      return frames.get();\n    },\n  };\n}\n"
     }
   ]

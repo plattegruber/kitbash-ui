@@ -141,7 +141,7 @@ async function connect(script: Script = {}): Promise<Harness> {
 
   const chat = script.chat ?? createAcpChat();
   chat.subscribe(check);
-  const connection = client({ name: "billet" })
+  const connection = client({ name: "kitbash" })
     .onNotification("session/update", chat.sessionUpdate)
     .onRequest("session/request_permission", chat.requestPermission)
     .onRequest("elicitation/create", chat.elicit)

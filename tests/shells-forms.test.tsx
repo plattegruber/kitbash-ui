@@ -864,7 +864,7 @@ describe.each(SHELLS)("%s Input, Textarea and Select", (shell) => {
 });
 
 describe.each(SHELLS)("%s Checkbox and Switch", (shell) => {
-  it("onChange is Billet's own: it is handed the new checked state, not an event", () => {
+  it("onChange is Kitbash's own: it is handed the new checked state, not an event", () => {
     const onChange = vi.fn();
     const { el } =
       shell === "react"

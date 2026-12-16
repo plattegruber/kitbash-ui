@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for stat-row.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/stat-row.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/stat-row.ts",
+      "target": "kitbash/core/ui/stat-row.ts",
       "content": "import { cn } from \"../cn\";\n\nexport interface StatRowOptions {\n  /** How many across once the row is wide enough: 2, 3 or 4. Default 4. Narrower, it is always two. */\n  columns?: 2 | 3 | 4;\n  class?: string;\n}\n\n// Rules go before every cell that is not first in its row (left) and under every row but the first (top), so a short\n// last row leaves its empty places blank instead of filling them with a rule colour. Each width has its own set and\n// the sets never meet, so none has to undo another.\nconst STAT_ROW_COLUMNS: Record<NonNullable<StatRowOptions[\"columns\"]>, string> = {\n  2: \"*:nth-[2n]:border-l *:nth-[n+3]:border-t\",\n  3: \"@max-2xl:*:nth-[2n]:border-l @max-2xl:*:nth-[n+3]:border-t @2xl:grid-cols-3 @2xl:*:not-nth-[3n+1]:border-l @2xl:*:nth-[n+4]:border-t\",\n  4: \"@max-3xl:*:nth-[2n]:border-l @max-3xl:*:nth-[n+3]:border-t @3xl:grid-cols-4 @3xl:*:not-nth-[4n+1]:border-l @3xl:*:nth-[n+5]:border-t\",\n};\n\n/**\n * Classes for a row of `Stat`s with hairlines between them at every width: two across in a narrow box, `columns`\n * across in a wide one (`@2xl` for three, `@3xl` for four, measured on the row's own box, so a row in a side pane\n * stays two across). The root is a size container; the grid inside it (`data-part=\"grid\"`) holds the cells. Each\n * direct child of the grid is a cell, padded `p-3.5`: restyle from the root, `[&_[data-part=grid]>*]:p-2`.\n */\nexport const STAT_ROW = {\n  /** The size container the grid measures. */\n  root: (className?: string) => cn(\"@container min-w-0\", className),\n  /** The cells' grid, with the rules. */\n  grid: ({ columns = 4 }: Pick<StatRowOptions, \"columns\"> = {}) =>\n    cn(\"grid grid-cols-2 *:min-w-0 *:border-line *:p-3.5\", STAT_ROW_COLUMNS[columns] ?? STAT_ROW_COLUMNS[4]),\n};\n"
     }
   ]

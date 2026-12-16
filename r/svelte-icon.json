@@ -6,14 +6,14 @@
   "description": "icon for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-icon",
-    "@billet/svelte-view"
+    "@kitbash/core-icon",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Icon.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Icon.svelte",
+      "target": "kitbash/svelte/Icon.svelte",
       "content": "<script lang=\"ts\">\n  import { icon, type IconProps } from \"../core/ui/icon\";\n  import View from \"./View.svelte\";\n\n  let props: IconProps = $props();\n</script>\n\n<View node={icon(props)} />\n"
     }
   ]

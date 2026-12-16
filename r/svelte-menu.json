@@ -6,14 +6,14 @@
   "description": "menu for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-menu",
-    "@billet/svelte-view"
+    "@kitbash/core-menu",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Menu.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Menu.svelte",
+      "target": "kitbash/svelte/Menu.svelte",
       "content": "<script lang=\"ts\">\n  import { attachMenu, menu, type MenuProps } from \"../core/ui/menu\";\n  import View from \"./View.svelte\";\n\n  let { onSelect, ...props }: MenuProps & { onSelect?: (id: string) => void } = $props();\n  let el: HTMLSpanElement;\n  $effect(() => attachMenu(el, { onSelect: (id) => onSelect?.(id) }));\n</script>\n\n<span bind:this={el} class=\"inline-flex\"><View node={menu(props)} /></span>\n"
     }
   ]

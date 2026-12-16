@@ -6,14 +6,14 @@
   "description": "Framework-free drawing and logic for sparkline.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core",
-    "@billet/core-chart"
+    "@kitbash/core",
+    "@kitbash/core-chart"
   ],
   "files": [
     {
       "path": "src/core/charts/sparkline.ts",
       "type": "registry:file",
-      "target": "billet/core/charts/sparkline.ts",
+      "target": "kitbash/core/charts/sparkline.ts",
       "content": "import { TONE_VAR, type Tone } from \"../status\";\nimport { h } from \"../vnode\";\nimport { clamp, emptyChart, finite, linePath, texturePattern, type ChartFn } from \"./kit\";\n\nexport interface SparklineProps {\n  data: number[];\n  height?: number;\n  tone?: Tone;\n  /** Fill under the line with a hatch. Default true. */\n  area?: boolean;\n  /** Format the hovered value. */\n  format?: (value: number, index: number) => string;\n  /** Accessible summary, e.g. \"Throughput, last 24 hours\". */\n  label: string;\n}\n\n/** A word-sized trend line. The last point is marked because \"now\" is the point that matters. */\nexport const sparkline: ChartFn<SparklineProps> = (\n  { data: input, height = 36, tone = \"neutral\", area = true, format = String, label },\n  { width, pointer, id },\n) => {\n  const data = input.filter(finite);\n  if (!data.length) return emptyChart({ width, height, label });\n  const pad = 4;\n  const min = Math.min(...data),\n    max = Math.max(...data);\n  const span = max - min || 1;\n  const last = data.length - 1;\n  const x = (i: number) => pad + (i / Math.max(1, last)) * (width - pad * 2);\n  const y = (v: number) => pad + (1 - (v - min) / span) * (height - pad * 2);\n  const line = linePath(data.map((v, i) => [x(i), y(v)]));\n  const color = TONE_VAR[tone];\n  const hover = pointer ? clamp(Math.round(((pointer.x - pad) / (width - pad * 2)) * last), 0, last) : null;\n  const at = hover ?? last;\n  return {\n    svg: h(\n      \"svg\",\n      {\n        width,\n        height,\n        role: \"img\",\n        \"aria-label\": `${label}: latest ${format(data[last], last)}, range ${format(min, 0)} to ${format(max, 0)}`,\n        class: \"block overflow-visible\",\n      },\n      h(\"defs\", null, texturePattern(id, \"hatch\", color, 4)),\n      area && h(\"path\", { d: `${line}L${x(last)} ${height}L${x(0)} ${height}Z`, fill: `url(#${id})`, opacity: 0.45 }),\n      h(\"path\", {\n        d: line,\n        fill: \"none\",\n        stroke: color,\n        \"stroke-width\": 1.5,\n        \"stroke-linejoin\": \"round\",\n        pathLength: 1,\n        \"stroke-dasharray\": 1,\n        class: \"animate-draw\",\n      }),\n      hover !== null &&\n        h(\"line\", {\n          key: \"x\",\n          x1: x(at),\n          x2: x(at),\n          y1: 0,\n          y2: height,\n          stroke: \"var(--color-ink-3)\",\n          \"stroke-width\": 1,\n        }),\n      h(\"circle\", {\n        key: \"dot\",\n        cx: x(at),\n        cy: y(data[at]),\n        r: 3,\n        fill: hover === null ? \"var(--color-signal)\" : color,\n        stroke: \"var(--color-surface)\",\n        \"stroke-width\": 1.5,\n      }),\n    ),\n    tip:\n      hover === null\n        ? undefined\n        : { x: x(at), y: -6, flip: x(at) > width * 0.6, rows: [{ label: format(data[at], at) }] },\n  };\n};\n"
     }
   ]

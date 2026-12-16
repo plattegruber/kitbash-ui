@@ -6,15 +6,15 @@
   "description": "collapsible for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-collapsible",
-    "@billet/core-icon",
-    "@billet/react-view"
+    "@kitbash/core-collapsible",
+    "@kitbash/core-icon",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/collapsible.tsx",
       "type": "registry:file",
-      "target": "billet/react/collapsible.tsx",
+      "target": "kitbash/react/collapsible.tsx",
       "content": "import { useId, useState, type HTMLAttributes, type ReactNode } from \"react\";\nimport { COLLAPSIBLE, collapsibleIds, type CollapsibleOptions } from \"../core/ui/collapsible\";\nimport { icon } from \"../core/ui/icon\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type CollapsibleProps = ReactProps<CollapsibleOptions> &\n  Omit<HTMLAttributes<HTMLDivElement>, \"title\"> & {\n    /** The heading: what the toggle says. */\n    title: ReactNode;\n    /** Beside the title, outside the toggle: they stay visible and pressable while the body is closed. */\n    actions?: ReactNode;\n    /** Under the header, shown closed or open: a line of context, badges. */\n    detail?: ReactNode;\n    /** Called with the state the reader asked for. When `open` is set, apply it there: the component follows the prop. */\n    onOpenChange?: (open: boolean) => void;\n  };\n/**\n * A section that opens and closes, whose header row also holds actions that stay pressable while it is closed. The\n * toggle is a native `<button>` inside the heading; the body is `hidden` while closed. With no children, the title\n * is shown without a toggle. For a plain section with nothing beside its title, use `Disclosure` (native `<details>`).\n */\nexport function Collapsible({\n  title,\n  actions,\n  detail,\n  open,\n  defaultOpen,\n  onOpenChange,\n  level = 3,\n  className,\n  children,\n  ...props\n}: CollapsibleProps) {\n  const ids = collapsibleIds(useId());\n  const [own, setOwn] = useState(defaultOpen ?? false);\n  const shown = open ?? own;\n  const Heading = `h${level}` as const;\n  const body = children !== undefined && children !== null && children !== false;\n  return (\n    <div {...props} className={COLLAPSIBLE.root(className)}>\n      <div data-part=\"header\" className={COLLAPSIBLE.header}>\n        <Heading id={ids.title} className={COLLAPSIBLE.heading}>\n          {body ? (\n            <button\n              type=\"button\"\n              aria-expanded={shown}\n              aria-controls={ids.body}\n              className={COLLAPSIBLE.toggle}\n              onClick={() => {\n                const next = !shown;\n                if (open === undefined) setOwn(next);\n                onOpenChange?.(next);\n              }}\n            >\n              {render(icon({ name: \"chevron-right\", class: COLLAPSIBLE.chevron }))}\n              <span data-part=\"title\" className={COLLAPSIBLE.title}>\n                {title}\n              </span>\n            </button>\n          ) : (\n            <span className={COLLAPSIBLE.still}>\n              <span aria-hidden className={COLLAPSIBLE.gap} />\n              <span data-part=\"title\" className={COLLAPSIBLE.title}>\n                {title}\n              </span>\n            </span>\n          )}\n        </Heading>\n        {actions && (\n          <div data-part=\"actions\" className={COLLAPSIBLE.actions}>\n            {actions}\n          </div>\n        )}\n      </div>\n      {detail && (\n        <div data-part=\"detail\" className={COLLAPSIBLE.detail}>\n          {detail}\n        </div>\n      )}\n      {body && (\n        <div id={ids.body} data-part=\"body\" hidden={!shown} className={COLLAPSIBLE.body}>\n          {children}\n        </div>\n      )}\n    </div>\n  );\n}\n"
     }
   ]

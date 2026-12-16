@@ -6,14 +6,14 @@
   "description": "timeline for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-timeline",
-    "@billet/react-chart"
+    "@kitbash/core-timeline",
+    "@kitbash/react-chart"
   ],
   "files": [
     {
       "path": "src/react/timeline.tsx",
       "type": "registry:file",
-      "target": "billet/react/timeline.tsx",
+      "target": "kitbash/react/timeline.tsx",
       "content": "import { timeline, type TimelineProps as CoreTimelineProps } from \"../core/charts/timeline\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type TimelineProps = WithClassName<CoreTimelineProps>;\nexport const Timeline = chartComponent(timeline);\n"
     }
   ]

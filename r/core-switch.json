@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for switch.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/switch.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/switch.ts",
+      "target": "kitbash/core/ui/switch.ts",
       "content": "import { cn } from \"../cn\";\n\n/** Classes for a breaker switch built on `<label><input type=\"checkbox\" role=\"switch\">`. */\nexport const SWITCH = {\n  root: (className?: string) =>\n    cn(\"group inline-flex cursor-default items-center gap-2 text-sm text-ink has-disabled:opacity-45\", className),\n  input: \"peer sr-only\",\n  track:\n    \"tx-hatch relative h-5 w-9 shrink-0 rounded-xs border border-ink bg-sunk text-ink-3 transition-colors duration-150 peer-checked:bg-signal peer-checked:bg-none peer-focus-visible:focus-ring peer-checked:*:translate-x-4 group-active:*:scale-x-125\",\n  handle:\n    \"absolute top-0.5 left-0.5 size-3.5 rounded-xs border border-ink bg-surface transition-transform duration-200 ease-settle\",\n};\n"
     }
   ]

@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for identity-plate.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/identity-plate.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/identity-plate.ts",
+      "target": "kitbash/core/ui/identity-plate.ts",
       "content": "import { cn } from \"../cn\";\nimport { h, type VNode } from \"../vnode\";\n\nexport interface IdentityPlateProps {\n  /** Seeds the pattern: the same name always draws the same plate. */\n  name: string;\n  /** Working right now: the plate turns signal. */\n  active?: boolean;\n  /** `md` (32 px) stands beside a name and role; `sm` (14 px) sits inline with small text. Default `md`. */\n  size?: \"sm\" | \"md\";\n  class?: string;\n}\n\nconst PLATE_SIZE = { sm: \"size-3.5 p-px\", md: \"size-8 p-0.5\" } as const;\n\n/** A 4×4 punched plate derived from a name, so workers are recognisable without avatars. Decoration: show the name too. */\nexport function identityPlate({ name, active, size = \"md\", class: className }: IdentityPlateProps): VNode {\n  let hash = 2166136261;\n  for (let i = 0; i < name.length; i++) hash = Math.imul(hash ^ name.charCodeAt(i), 16777619);\n  const cells: VNode[] = [];\n  for (let i = 0; i < 8; i++) {\n    if (((hash >>> i) & 1) !== 1) continue;\n    const x = i % 2,\n      y = Math.floor(i / 2);\n    // mirrored left/right so every plate is symmetric\n    cells.push(\n      h(\"rect\", { x: x * 4, y: y * 4, width: 3.4, height: 3.4, fill: \"currentColor\" }),\n      h(\"rect\", { x: (3 - x) * 4, y: y * 4, width: 3.4, height: 3.4, fill: \"currentColor\" }),\n    );\n  }\n  return h(\n    \"svg\",\n    {\n      viewBox: \"0 0 16 16\",\n      \"aria-hidden\": \"true\",\n      class: cn(\n        \"shrink-0 rounded-xs border border-ink bg-paper\",\n        PLATE_SIZE[size] ?? PLATE_SIZE.md,\n        active ? \"text-signal\" : \"text-ink\",\n        className,\n      ),\n    },\n    cells,\n  );\n}\n"
     }
   ]

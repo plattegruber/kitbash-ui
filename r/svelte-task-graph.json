@@ -6,15 +6,15 @@
   "description": "task-graph for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-selectable",
-    "@billet/core-task-graph",
-    "@billet/svelte-chart"
+    "@kitbash/core-selectable",
+    "@kitbash/core-task-graph",
+    "@kitbash/svelte-chart"
   ],
   "files": [
     {
       "path": "src/svelte/TaskGraph.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/TaskGraph.svelte",
+      "target": "kitbash/svelte/TaskGraph.svelte",
       "content": "<script lang=\"ts\">\n  // A dependency graph. With onSelect, every node is a button; a node with an href is a link.\n  import { taskGraph, type TaskGraphProps } from \"../core/charts/task-graph\";\n  import { attachSelect, type SelectHandlers } from \"../core/ui/selectable\";\n  import Chart from \"./Chart.svelte\";\n\n  let {\n    class: className,\n    onSelect,\n    ...props\n  }: Omit<TaskGraphProps, \"selectable\"> & SelectHandlers & { class?: string } = $props();\n  let el: HTMLDivElement;\n  $effect(() => attachSelect(el, { onSelect: (id) => onSelect?.(id) }));\n</script>\n\n<div bind:this={el} class=\"contents\">\n  <Chart chart={taskGraph} props={{ ...props, selectable: !!onSelect }} class={className} />\n</div>\n"
     }
   ]

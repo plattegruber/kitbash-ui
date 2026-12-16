@@ -1,14 +1,14 @@
-# Working in Billet
+# Working in Kitbash
 
-Billet is a UI library for software factory UIs. This file is the contract. If you are a coding agent,
+Kitbash is a UI library for software factory UIs. This file is the contract. If you are a coding agent,
 follow it exactly; if a request conflicts with it, say so instead of improvising.
 
-`llms.txt` lists every core function and prop type. Read it before writing code that uses Billet.
+`llms.txt` lists every core function and prop type. Read it before writing code that uses Kitbash.
 
 ## Architecture: one core, thin shells
 
 ```
-src/styles/billet.css   tokens, textures, keyframes: the only file with raw colour values
+src/styles/kitbash.css   tokens, textures, keyframes: the only file with raw colour values
 src/core/               framework-free TypeScript: ALL drawing, geometry, logic, class recipes and prop types
   vnode.ts              h() and VNode: a plain description of markup; toHtml() serialises it
   ui/<component>.ts     2D components, one file each: view functions (data in, VNode out) and class recipes
@@ -57,7 +57,7 @@ Svelte 5 (runes). Charts and scenes are hand-written SVG: do not add a chart or 
 
 1. **Tokens only.** Use the semantic utilities: `bg-paper bg-surface bg-sunk`, `text-ink text-ink-2 text-ink-3`,
    `border-line border-ink`, `signal info ok warn fail`, `series-1…4`. In SVG use `var(--color-*)`.
-   Never write a hex value, `gray-500`, or an arbitrary colour outside `billet.css`.
+   Never write a hex value, `gray-500`, or an arbitrary colour outside `kitbash.css`.
 2. **One status vocabulary.** State is always a `Status`: `idle | queued | running | blocked | failed | done`
    (`src/core/status.ts`). Do not invent `"success"`, `"error"`, `"pending"` or boolean flags like `isFailed`.
    Map your domain's states onto these six at the edge of your app.
@@ -83,7 +83,7 @@ Svelte 5 (runes). Charts and scenes are hand-written SVG: do not add a chart or 
 
 ## One file per component, relative imports
 
-Each component is installable on its own with the shadcn CLI (`@billet/react-board` pulls `core-board` and what
+Each component is installable on its own with the shadcn CLI (`@kitbash/react-board` pulls `core-board` and what
 that needs). The registry is generated from the import graph, so:
 
 - Inside `src/core`, `src/react` and `src/svelte`, import with **relative paths to the specific file**
@@ -131,7 +131,7 @@ stand in for a member of the form.
 ## Shell conventions
 
 - Same component names and props in every shell. The only differences are the framework's own idioms:
-  React `className` / `children` / `onClick`; Svelte `class` / snippets / `onclick`. Callback props that Billet
+  React `className` / `children` / `onClick`; Svelte `class` / snippets / `onclick`. Callback props that Kitbash
   defines keep one spelling in both (`onSelect`, `onChange`).
 - A shell component for a view function is one line: render `fn(props)`. If it is growing, logic is leaking.
 - Charts go through the shell's generic `Chart` host, which measures width, tracks the pointer and renders
@@ -173,5 +173,5 @@ stand in for a member of the form.
    `npm run a11y` (axe in a real browser, both themes). If you touched the chat, run `npm run e2e` too. New text colours must reach 4.5:1 on paper, surface and
    sunk; `tests/tokens.test.ts` checks the tokens.
 7. Add an entry to `CHANGELOG.md` under "Unreleased": what an app can now do, in the words an app author would use,
-   with the prop or function names. Anything that can change an app that already uses Billet (markup, layout, a
+   with the prop or function names. Anything that can change an app that already uses Kitbash (markup, layout, a
    default, a renamed or deprecated prop) goes under "Upgrade notes" with what to do about it.

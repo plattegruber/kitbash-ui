@@ -6,14 +6,14 @@
   "description": "stamp for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-stamp",
-    "@billet/svelte-view"
+    "@kitbash/core-stamp",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Stamp.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Stamp.svelte",
+      "target": "kitbash/svelte/Stamp.svelte",
       "content": "<script lang=\"ts\">\n  import { stamp, type StampProps } from \"../core/ui/stamp\";\n  import View from \"./View.svelte\";\n\n  let props: StampProps = $props();\n</script>\n\n<View node={stamp(props)} />\n"
     }
   ]

@@ -6,14 +6,14 @@
   "description": "flow-ribbon for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-flow-ribbon",
-    "@billet/react-chart"
+    "@kitbash/core-flow-ribbon",
+    "@kitbash/react-chart"
   ],
   "files": [
     {
       "path": "src/react/flow-ribbon.tsx",
       "type": "registry:file",
-      "target": "billet/react/flow-ribbon.tsx",
+      "target": "kitbash/react/flow-ribbon.tsx",
       "content": "import { flowRibbon, type FlowRibbonProps as CoreFlowRibbonProps } from \"../core/charts/flow-ribbon\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type FlowRibbonProps = WithClassName<CoreFlowRibbonProps>;\nexport const FlowRibbon = chartComponent(flowRibbon);\n"
     }
   ]

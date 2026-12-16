@@ -6,14 +6,14 @@
   "description": "usage-list for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-usage-list",
-    "@billet/svelte-view"
+    "@kitbash/core-usage-list",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/UsageList.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/UsageList.svelte",
+      "target": "kitbash/svelte/UsageList.svelte",
       "content": "<script lang=\"ts\">\n  import { usageList, type UsageListProps } from \"../core/ui/usage-list\";\n  import View from \"./View.svelte\";\n\n  let props: UsageListProps = $props();\n</script>\n\n<View node={usageList(props)} />\n"
     }
   ]

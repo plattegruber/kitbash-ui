@@ -1,4 +1,4 @@
-// A small app built only from Billet components: one simulated line, five views, one selected work order
+// A small app built only from Kitbash components: one simulated line, five views, one selected work order
 // that is followed everywhere, and a chat with a scripted agent. Phone first.
 import { useEffect, useReducer, useState } from "react";
 import { STATUS_META, formatDuration, formatNumber, quantile, type BoardCard, type Status } from "@/core";
@@ -38,7 +38,7 @@ const STAGES = ["Intake", "Plan", "Build", "Test", "Review", "Ship"];
 const LIMITS: Record<string, number> = { Plan: 2, Build: 3, Test: 2, Review: 2 };
 
 /** The app's theme: follows the system until the reader picks one, and keeps that choice. */
-const theme = createTheme({ storageKey: "billet.demo.theme" });
+const theme = createTheme({ storageKey: "kitbash.demo.theme" });
 
 export function App() {
   const [live, setLive] = useState(true);
@@ -294,7 +294,7 @@ export function App() {
         </Tabs>
 
         <footer className="mt-8 flex items-center gap-3 border-t border-line pt-3">
-          <span className="label text-ink-3">Built with Billet · simulated data</span>
+          <span className="label text-ink-3">Built with Kitbash · simulated data</span>
           <Button
             size="sm"
             variant="ghost"

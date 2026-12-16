@@ -10,7 +10,7 @@
     {
       "path": "src/core/ui/marks.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/marks.ts",
+      "target": "kitbash/core/ui/marks.ts",
       "content": "/**\n * Marks that turn the order of the letters around them (the Unicode embeddings, overrides and isolates). They draw\n * nothing themselves, so with one a name can be shown as another: `a<U+202E>gnp.exe` reads \"aexe.png\".\n */\nconst TURNS = /[‪-‮⁦-⁩]/g;\n\n/**\n * Text someone else wrote (an agent, a tool, a file), for a place where the reader decides on it: a mark that would\n * reorder the letters is written out as `<U+202E>` instead of being obeyed. Other text comes back as it is.\n */\nexport function showMarks(text: string): string {\n  return text.replace(TURNS, (mark) => `<U+${mark.charCodeAt(0).toString(16).toUpperCase()}>`);\n}\n"
     }
   ]

@@ -6,15 +6,15 @@
   "description": "log-stream for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-follow",
-    "@billet/core-log-stream",
-    "@billet/react-view"
+    "@kitbash/core-follow",
+    "@kitbash/core-log-stream",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/log-stream.tsx",
       "type": "registry:file",
-      "target": "billet/react/log-stream.tsx",
+      "target": "kitbash/react/log-stream.tsx",
       "content": "import { useEffect, useRef } from \"react\";\nimport { attachFollow } from \"../core/ui/follow\";\nimport { logStreamClass, logStreamLines, type LogStreamProps as CoreLogStreamProps } from \"../core/ui/log-stream\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type LogStreamProps = ReactProps<CoreLogStreamProps>;\nexport function LogStream({ lines, live, className }: LogStreamProps) {\n  const ref = useRef<HTMLDivElement>(null);\n  // follows new output only while the reader is at the bottom\n  useEffect(() => attachFollow(ref.current!), []);\n  return (\n    <div ref={ref} role=\"log\" aria-live=\"polite\" tabIndex={0} className={logStreamClass(className)}>\n      {render(logStreamLines({ lines, live }))}\n    </div>\n  );\n}\n"
     }
   ]

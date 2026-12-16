@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for key-values.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/key-values.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/key-values.ts",
+      "target": "kitbash/core/ui/key-values.ts",
       "content": "import { cn } from \"../cn\";\nimport { h, type VNode } from \"../vnode\";\n\nexport interface KeyValueItem {\n  label: string;\n  /** Already formatted. */\n  value: string;\n  /** Sets the value in the tabular mono face: numbers, ids, paths. */\n  numeric?: boolean;\n}\n\nexport interface KeyValuesProps {\n  items: KeyValueItem[];\n  /** `rows` (default) = one pair per line, value at the right; `inline` = pairs side by side, label above value. */\n  layout?: \"rows\" | \"inline\";\n  class?: string;\n}\n\n/** A list of facts as a native `<dl>`: run metadata, tool arguments, a spec sheet. */\nexport function keyValues({ items, layout = \"rows\", class: className }: KeyValuesProps): VNode {\n  const inline = layout === \"inline\";\n  return h(\n    \"dl\",\n    { class: cn(inline ? \"flex flex-wrap gap-x-4 gap-y-2\" : \"flex flex-col\", className) },\n    items.map((item, i) =>\n      h(\n        \"div\",\n        {\n          key: `${i}:${item.label}`,\n          class: inline\n            ? \"min-w-0\"\n            : \"flex items-baseline justify-between gap-4 border-b border-line py-1.5 last:border-b-0\",\n        },\n        h(\"dt\", { \"data-part\": \"label\", class: \"label shrink-0 text-ink-3\" }, item.label),\n        h(\n          \"dd\",\n          {\n            \"data-part\": \"value\",\n            class: cn(\n              \"min-w-0 text-ink\",\n              inline ? \"truncate text-xs\" : \"text-right text-sm break-words\",\n              item.numeric && (inline ? \"num\" : \"num text-[13px]\"),\n              // after the sizes: a font size merged in later would drop the line height, and rows would differ\n              !inline && \"leading-5\",\n            ),\n          },\n          item.value,\n        ),\n      ),\n    ),\n  );\n}\n"
     }
   ]

@@ -6,15 +6,15 @@
   "description": "markdown for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-external-link",
-    "@billet/core-markdown",
-    "@billet/svelte-view"
+    "@kitbash/core-external-link",
+    "@kitbash/core-markdown",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Markdown.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Markdown.svelte",
+      "target": "kitbash/svelte/Markdown.svelte",
       "content": "<script lang=\"ts\">\n  // With `onOpen`, the app opens the text's links itself (attachLinks): no click handler at the document is needed.\n  import { attachLinks, type LinkHandlers } from \"../core/ui/external-link\";\n  import { markdown, type MarkdownProps } from \"../core/ui/markdown\";\n  import View from \"./View.svelte\";\n\n  let { onOpen, ...props }: MarkdownProps & LinkHandlers = $props();\n  const node = $derived(markdown(props));\n  let el = $state<Element>();\n  // the controller reads the handler when a link is clicked, so it is attached once per element\n  $effect(() => {\n    if (!el) return;\n    return attachLinks(el, {\n      get onOpen() {\n        return onOpen;\n      },\n    });\n  });\n</script>\n\n<svelte:element this={node.tag} bind:this={el} {...node.attrs}><View node={node.children} /></svelte:element>\n"
     }
   ]

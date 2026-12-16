@@ -6,13 +6,13 @@
   "description": "checkbox for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-field"
+    "@kitbash/core-field"
   ],
   "files": [
     {
       "path": "src/react/checkbox.tsx",
       "type": "registry:file",
-      "target": "billet/react/checkbox.tsx",
+      "target": "kitbash/react/checkbox.tsx",
       "content": "import { type ComponentProps } from \"react\";\nimport { CHECKBOX } from \"../core/ui/field\";\n\nexport interface CheckboxProps extends Omit<ComponentProps<\"input\">, \"type\" | \"onChange\" | \"checked\"> {\n  checked?: boolean;\n  onChange?: (checked: boolean) => void;\n}\nexport function Checkbox({ className, children, onChange, ...props }: CheckboxProps) {\n  return (\n    <label className={CHECKBOX.root(className)}>\n      <input {...props} type=\"checkbox\" className={CHECKBOX.input} onChange={(e) => onChange?.(e.target.checked)} />\n      <span className={CHECKBOX.box}>\n        <svg viewBox=\"0 0 12 12\" aria-hidden className=\"size-3\">\n          <path d={CHECKBOX.markPath} fill=\"none\" stroke=\"currentColor\" strokeWidth={2} />\n        </svg>\n      </span>\n      {children}\n    </label>\n  );\n}\n"
     }
   ]

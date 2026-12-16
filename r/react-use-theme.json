@@ -6,13 +6,13 @@
   "description": "use-theme for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-theme"
+    "@kitbash/core-theme"
   ],
   "files": [
     {
       "path": "src/react/use-theme.ts",
       "type": "registry:file",
-      "target": "billet/react/use-theme.ts",
+      "target": "kitbash/react/use-theme.ts",
       "content": "import { useSyncExternalStore } from \"react\";\nimport type { Theme, ThemeState } from \"../core/ui/theme\";\n\n/**\n * The page's theme, for rendering: `const { theme: drawn, choice } = useTheme(theme)`, where `theme` is the one\n * `createTheme()` made for the page. Change it with `theme.set(…)` or `theme.toggle()`; every component that reads\n * it renders again.\n */\nexport function useTheme(theme: Theme): ThemeState {\n  return useSyncExternalStore(theme.subscribe, theme.get, theme.get);\n}\n"
     }
   ]

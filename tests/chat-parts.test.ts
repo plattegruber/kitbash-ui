@@ -569,7 +569,7 @@ describe("chatTool: the row", () => {
     const view = chatTool({
       tool: tool({
         title: "Read the model",
-        locations: [{ path: "/home/u/billet/src/core/chat/chat-model.ts", line: 120 }],
+        locations: [{ path: "/home/u/kitbash/src/core/chat/chat-model.ts", line: 120 }],
       }),
     });
     const where = one(view, part("detail"));

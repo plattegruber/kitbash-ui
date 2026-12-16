@@ -6,14 +6,14 @@
   "description": "code-block for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-code-block",
-    "@billet/react-view"
+    "@kitbash/core-code-block",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/code-block.tsx",
       "type": "registry:file",
-      "target": "billet/react/code-block.tsx",
+      "target": "kitbash/react/code-block.tsx",
       "content": "import { useEffect, useRef } from \"react\";\nimport { attachCopy, codeBlock, type CodeBlockProps as CoreCodeBlockProps } from \"../core/ui/code-block\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type CodeBlockProps = ReactProps<CoreCodeBlockProps> & {\n  /** Called with the text after the copy button put it on the clipboard. */\n  onCopy?: (text: string) => void;\n};\nexport function CodeBlock({ onCopy, className, ...p }: CodeBlockProps) {\n  const ref = useRef<HTMLDivElement>(null);\n  const handler = useRef(onCopy);\n  handler.current = onCopy;\n  useEffect(() => attachCopy(ref.current!, { onCopy: (text) => handler.current?.(text) }), []);\n  return (\n    <div ref={ref} className=\"contents\">\n      {render(codeBlock({ ...p, class: className }))}\n    </div>\n  );\n}\n"
     }
   ]

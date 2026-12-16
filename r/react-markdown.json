@@ -6,15 +6,15 @@
   "description": "markdown for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-external-link",
-    "@billet/core-markdown",
-    "@billet/react-view"
+    "@kitbash/core-external-link",
+    "@kitbash/core-markdown",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/markdown.tsx",
       "type": "registry:file",
-      "target": "billet/react/markdown.tsx",
+      "target": "kitbash/react/markdown.tsx",
       "content": "import { cloneElement, useCallback, useRef, type ReactElement, type RefCallback } from \"react\";\nimport { attachLinks, type LinkHandlers } from \"../core/ui/external-link\";\nimport { markdown, type MarkdownProps as CoreMarkdownProps } from \"../core/ui/markdown\";\nimport { render, type ReactProps } from \"./view\";\n\n/** With `onOpen`, the app opens the text's links itself (`attachLinks`): no click handler at the document is needed. */\nexport type MarkdownProps = ReactProps<CoreMarkdownProps> & LinkHandlers;\nexport function Markdown({ className, onOpen, ...p }: MarkdownProps) {\n  // the controller reads the handler when a link is clicked, so it is attached once per element\n  const on = useRef<LinkHandlers>({}).current;\n  on.onOpen = onOpen;\n  const attach = useCallback<RefCallback<Element>>((el) => (el ? attachLinks(el, on) : undefined), [on]);\n  return cloneElement(render(markdown({ ...p, class: className })) as ReactElement<{ ref?: RefCallback<Element> }>, {\n    ref: attach,\n  });\n}\n"
     }
   ]

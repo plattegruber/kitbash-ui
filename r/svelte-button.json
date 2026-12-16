@@ -6,13 +6,13 @@
   "description": "button for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-button"
+    "@kitbash/core-button"
   ],
   "files": [
     {
       "path": "src/svelte/Button.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Button.svelte",
+      "target": "kitbash/svelte/Button.svelte",
       "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { HTMLButtonAttributes } from \"svelte/elements\";\n  import {\n    BUTTON_CONTENT_CLASS,\n    BUTTON_PENDING_CLASS,\n    blockWhilePending,\n    buttonClass,\n    type ButtonOptions,\n  } from \"../core/ui/button\";\n\n  let {\n    variant,\n    size,\n    pending,\n    class: className,\n    children,\n    onclick,\n    ...rest\n  }: ButtonOptions & Omit<HTMLButtonAttributes, \"class\"> & { children?: Snippet } = $props();\n</script>\n\n<button\n  type=\"button\"\n  {...rest}\n  aria-busy={pending || undefined}\n  aria-disabled={pending || rest[\"aria-disabled\"]}\n  onclick={(e) => blockWhilePending(pending, e) || onclick?.(e)}\n  class={buttonClass({ variant, size, pending, class: className })}\n>\n  {#if pending}<span aria-hidden=\"true\" class={BUTTON_PENDING_CLASS}></span>{/if}\n  <span class={BUTTON_CONTENT_CLASS}>{@render children?.()}</span>\n</button>\n"
     }
   ]

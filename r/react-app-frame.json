@@ -6,13 +6,13 @@
   "description": "app-frame for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-frame"
+    "@kitbash/core-frame"
   ],
   "files": [
     {
       "path": "src/react/app-frame.tsx",
       "type": "registry:file",
-      "target": "billet/react/app-frame.tsx",
+      "target": "kitbash/react/app-frame.tsx",
       "content": "import { type HTMLAttributes, type ReactNode } from \"react\";\nimport { FRAME, type FrameSide } from \"../core/ui/frame\";\n\nexport interface AppFrameProps extends HTMLAttributes<HTMLDivElement> {\n  /** Top bar: the title, a status lamp, a menu. */\n  bar?: ReactNode;\n  /** Side column, shown from `md:` up (a session list). On a phone put the same content in a `Dialog` sheet. */\n  aside?: ReactNode;\n  /** Which edge the aside sits on. Default \"left\". */\n  side?: FrameSide;\n  /** Pinned under the content: a composer, a save bar. */\n  dock?: ReactNode;\n  /** The content region scrolls. Default true; false when the child brings its own scroller (a `ScrollFollow`) and should fill the region. */\n  scroll?: boolean;\n  /** Draw the bar, the aside and the main column as page landmarks. Default true; false for a frame shown inside another page. */\n  landmarks?: boolean;\n}\n/** A full-height app layout in which one region scrolls: bar on top, optional aside, content above a pinned dock. */\nexport function AppFrame({\n  bar,\n  aside,\n  side,\n  dock,\n  scroll = true,\n  landmarks = true,\n  className,\n  children,\n  ...props\n}: AppFrameProps) {\n  const Bar = landmarks ? \"header\" : \"div\";\n  const Aside = landmarks ? \"aside\" : \"div\";\n  const Main = landmarks ? \"main\" : \"div\";\n  return (\n    <div {...props} className={FRAME.root(className)}>\n      {bar && (\n        <Bar data-part=\"bar\" className={FRAME.bar}>\n          {bar}\n        </Bar>\n      )}\n      <div className={FRAME.body}>\n        {aside && (\n          <Aside data-part=\"aside\" className={FRAME.aside(side)}>\n            {aside}\n          </Aside>\n        )}\n        <Main data-part=\"main\" className={FRAME.main}>\n          <div data-part=\"content\" tabIndex={scroll ? 0 : undefined} className={scroll ? FRAME.scroll : FRAME.fill}>\n            {children}\n          </div>\n          {dock && (\n            <div data-part=\"dock\" className={FRAME.dock}>\n              {dock}\n            </div>\n          )}\n        </Main>\n      </div>\n    </div>\n  );\n}\n"
     }
   ]

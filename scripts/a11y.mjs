@@ -104,7 +104,7 @@ const DOCS_CHAT = `#chat ${CHAT}`;
 /** Set-up: answers the question that waits through the store, as the page would. */
 const answerChat = (page, answer) =>
   page.evaluate((answer) => {
-    const { chat } = window.billetChatSim;
+    const { chat } = window.kitbashChatSim;
     const open = chat.get().items.find((item) => item.kind === "question" && item.outcome === undefined);
     chat.answer(open.id, answer);
   }, answer);
@@ -137,7 +137,7 @@ async function auditChat(page, name, show, chat = CHAT) {
   await page.locator(`${open} [data-answer-action="accept"]`).waitFor();
   await answerChat(page, { type: "accept" });
   await page.waitForFunction(() => {
-    const state = window.billetChatSim.chat.get();
+    const state = window.kitbashChatSim.chat.get();
     return state.turn !== "running" && !state.items.some((item) => item.kind === "question" && !item.outcome);
   });
   await page.locator(`${chat} button[data-part="action"]`).filter({ hasText: "Send" }).waitFor();

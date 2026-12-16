@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for cursor.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/cursor.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/cursor.ts",
+      "target": "kitbash/core/ui/cursor.ts",
       "content": "import { cn } from \"../cn\";\nimport { h, type VNode } from \"../vnode\";\n\n/** Classes for the blinking block at the end of output that is still being produced. Hide it from assistive technology. */\nexport const CURSOR_CLASS = \"ml-0.5 inline-block h-3 w-1.5 animate-blink bg-signal align-[-2px]\";\n\nexport interface CursorProps {\n  class?: string;\n}\n\n/** The cursor that follows streaming text. Motion means compute: draw it only while output is arriving. */\nexport function cursor({ class: className }: CursorProps = {}): VNode {\n  return h(\"span\", { key: \"cursor\", \"aria-hidden\": \"true\", \"data-part\": \"cursor\", class: cn(CURSOR_CLASS, className) });\n}\n"
     }
   ]

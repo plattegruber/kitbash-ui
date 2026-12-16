@@ -6,14 +6,14 @@
   "description": "cycle-strip for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-cycle-strip",
-    "@billet/react-chart"
+    "@kitbash/core-cycle-strip",
+    "@kitbash/react-chart"
   ],
   "files": [
     {
       "path": "src/react/cycle-strip.tsx",
       "type": "registry:file",
-      "target": "billet/react/cycle-strip.tsx",
+      "target": "kitbash/react/cycle-strip.tsx",
       "content": "import { cycleStrip, type CycleStripProps as CoreCycleStripProps } from \"../core/charts/cycle-strip\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type CycleStripProps = WithClassName<CoreCycleStripProps>;\nexport const CycleStrip = chartComponent(cycleStrip);\n"
     }
   ]

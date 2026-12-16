@@ -6,14 +6,14 @@
   "description": "agent-card for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-agent-card",
-    "@billet/svelte-view"
+    "@kitbash/core-agent-card",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/AgentCard.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/AgentCard.svelte",
+      "target": "kitbash/svelte/AgentCard.svelte",
       "content": "<script lang=\"ts\">\n  import { agentCard, type AgentCardProps } from \"../core/ui/agent-card\";\n  import View from \"./View.svelte\";\n\n  let props: AgentCardProps = $props();\n</script>\n\n<View node={agentCard(props)} />\n"
     }
   ]

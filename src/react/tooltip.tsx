@@ -6,7 +6,7 @@ import { TOOLTIP_CLASS } from "../core/ui/tooltip";
 export interface TooltipProps {
   /** Tooltip text. */
   content: ReactNode;
-  /** The trigger: a Billet `Button` or any DOM element. */
+  /** The trigger: a Kitbash `Button` or any DOM element. */
   children: ReactElement;
   delay?: number;
   className?: string;

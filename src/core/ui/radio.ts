@@ -3,7 +3,7 @@ import type { FieldsetOptions } from "./fieldset";
 
 /**
  * Classes for a radio built on `<label><input type="radio">`. The frame is square like the checkbox (nothing in
- * Billet is round); what tells them apart is the mark: an inner square here, a tick there.
+ * Kitbash is round); what tells them apart is the mark: an inner square here, a tick there.
  */
 export const RADIO = {
   root: (className?: string) =>

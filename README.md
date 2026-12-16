@@ -1,4 +1,4 @@
-# Billet
+# Kitbash
 
 A UI library for engineers building software development factories: agent fleets, pipelines, work queues and
 the control rooms around them.
@@ -18,12 +18,12 @@ All drawing, geometry, logic, class recipes and prop types live in `src/core`, w
 framework. `src/react` and `src/svelte` are thin shells that render what the core returns. The same component
 names and props work in both, and the core can also emit an HTML/SVG string for servers or pages with no framework.
 
-| Layer                   | What it is                                                    |
-| ----------------------- | ------------------------------------------------------------- |
-| `src/styles/billet.css` | Tokens, textures, motion. Tailwind v4. Light and dark themes. |
-| `src/core`              | Framework-free. Depends only on `clsx` and `tailwind-merge`.  |
-| `src/react`             | React 19. React Aria Components for tabs and tooltip.         |
-| `src/svelte`            | Svelte 5 (runes). No extra dependencies.                      |
+| Layer                    | What it is                                                    |
+| ------------------------ | ------------------------------------------------------------- |
+| `src/styles/kitbash.css` | Tokens, textures, motion. Tailwind v4. Light and dark themes. |
+| `src/core`               | Framework-free. Depends only on `clsx` and `tailwind-merge`.  |
+| `src/react`              | React 19. React Aria Components for tabs and tooltip.         |
+| `src/svelte`             | Svelte 5 (runes). No extra dependencies.                      |
 
 ## Run the docs
 
@@ -43,7 +43,7 @@ but it answers: approve or send back a pull request, ask the foreman for somethi
 `/setups.html` puts the chat with the foreman first: five setups (`src/setups/`) showing how different engineers
 might talk to the same crew. Pocket is a phone chat, Terminal is slash commands in a tmux pane, Studio is chat
 beside a live canvas, Crew is one thread that fans out to sub-agents, and Digest is a morning letter of decisions.
-Each page drives a real Billet chat store from a canned script (`src/setups/engine.ts`).
+Each page drives a real Kitbash chat store from a canned script (`src/setups/engine.ts`).
 `.github/workflows/pages.yml` publishes the setups to GitHub Pages as the front page, with The Shed at
 `factory.html` and the docs at `docs.html`.
 
@@ -51,35 +51,35 @@ CI (`.github/workflows/ci.yml`) runs all of the above and fails if the generated
 
 ## Use it
 
-Billet is source you own, not a package you pin. When you pull a newer copy, read [CHANGELOG.md](CHANGELOG.md)
-first: its upgrade notes list what can change an app that already uses Billet. Install it with the
+Kitbash is source you own, not a package you pin. When you pull a newer copy, read [CHANGELOG.md](CHANGELOG.md)
+first: its upgrade notes list what can change an app that already uses Kitbash. Install it with the
 [shadcn CLI](https://ui.shadcn.com/docs/cli), one component at a time or all at once. Add the registry to your
 `components.json`:
 
 ```json
 {
   "registries": {
-    "@billet": "https://raw.githubusercontent.com/plattegruber/billet/main/r/{name}.json"
+    "@kitbash": "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/r/{name}.json"
   }
 }
 ```
 
 ```sh
-npx shadcn@latest add @billet/react-board      # one component, plus the core files and theme it needs
-npx shadcn@latest add @billet/svelte-timeline  # the same for Svelte
-npx shadcn@latest add @billet/react            # everything for React (or @billet/svelte)
+npx shadcn@latest add @kitbash/react-board      # one component, plus the core files and theme it needs
+npx shadcn@latest add @kitbash/svelte-timeline  # the same for Svelte
+npx shadcn@latest add @kitbash/react            # everything for React (or @kitbash/svelte)
 ```
 
 Items are named `react-<component>`, `svelte-<component>` and `core-<part>`; `registry.json` lists them all.
-Files land in `billet/` inside your source folder and keep their layout (`billet/core`, `billet/react`,
-`billet/svelte`, `billet/styles`). They import each other with relative paths, so you can move the folder.
-Then import `billet/styles/fonts.css` and `billet/styles/billet.css` once, and edit anything: restyle a token in
-the CSS, or open a component's core file and change its markup. `billet.css` tells Tailwind to scan the folder it is
+Files land in `kitbash/` inside your source folder and keep their layout (`kitbash/core`, `kitbash/react`,
+`kitbash/svelte`, `kitbash/styles`). They import each other with relative paths, so you can move the folder.
+Then import `kitbash/styles/fonts.css` and `kitbash/styles/kitbash.css` once, and edit anything: restyle a token in
+the CSS, or open a component's core file and change its markup. `kitbash.css` tells Tailwind to scan the folder it is
 in (`@source ".."`), so the components' class names are generated wherever the folder sits.
 
 ### From a checkout, in a Vite, Electron or Tauri app
 
-To follow Billet as it changes instead of copying it, point your app at a checkout (a sibling folder or a git
+To follow Kitbash as it changes instead of copying it, point your app at a checkout (a sibling folder or a git
 submodule). This is what it takes, and all of it; it was tried in a fresh Vite app for each shell (types, build, and
 the page in Chromium), not inside Electron or Tauri, whose renderers are Vite apps like it.
 
@@ -88,8 +88,8 @@ the page in Chromium), not inside Electron or Tauri, whose renderers are Vite ap
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { "@billet": fileURLToPath(new URL("../billet/src", import.meta.url)) },
-    // Billet's files import react from the checkout's own node_modules: without this the page has two Reacts and
+    alias: { "@kitbash": fileURLToPath(new URL("../kitbash-ui/src", import.meta.url)) },
+    // Kitbash's files import react from the checkout's own node_modules: without this the page has two Reacts and
     // the first hook fails ("Cannot read properties of null (reading 'useSyncExternalStore')")
     dedupe: ["react", "react-dom"],
   },
@@ -98,8 +98,8 @@ export default defineConfig({
 
 ```css
 /* your app's CSS, once */
-@import "@billet/styles/fonts.css";
-@import "@billet/styles/billet.css";
+@import "@kitbash/styles/fonts.css";
+@import "@kitbash/styles/kitbash.css";
 ```
 
 ```jsonc
@@ -107,7 +107,7 @@ export default defineConfig({
 {
   "compilerOptions": {
     "paths": {
-      "@billet/*": ["../billet/src/*"],
+      "@kitbash/*": ["../kitbash-ui/src/*"],
       // only when your @types/react is not the checkout's version: one copy of React's types for both
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
@@ -118,11 +118,11 @@ export default defineConfig({
 }
 ```
 
-Then `import { Panel } from "@billet/react"` (or `@billet/svelte`), and `@billet/core` for the rest. Run `npm ci` in
+Then `import { Panel } from "@kitbash/react"` (or `@kitbash/svelte`), and `@kitbash/core` for the rest. Run `npm ci` in
 the checkout once: its files find their own packages (`clsx`, `react-aria-components`, the fonts) there. Tailwind
 then scans the whole checkout, docs included, so the CSS is larger than with registry items.
 
-`createTheme()` holds the page's light or dark theme: it sets `data-theme` on the root element (all that Billet's
+`createTheme()` holds the page's light or dark theme: it sets `data-theme` on the root element (all that Kitbash's
 styles read), follows the system until the reader chooses, and keeps the choice under `storageKey`. Read it with
 `useTheme(theme)` in React and `themeState(theme).current` in Svelte:
 
@@ -136,12 +136,12 @@ const { theme: drawn } = useTheme(theme);
 ```
 
 The examples below use this repo's own paths (`@/core`, `@/react`); in your project they are
-`@/billet/core/...` and `@/billet/react/...`, or the `index.ts` barrels if you installed everything.
+`@/kitbash/core/...` and `@/kitbash/react/...`, or the `index.ts` barrels if you installed everything.
 
 React:
 
 ```tsx
-import "@/styles/billet.css";
+import "@/styles/kitbash.css";
 import { isoFloor, isoStation, isoConveyor } from "@/core";
 import { FactoryFloor, IsoScene, Panel, StatusLamp } from "@/react";
 
@@ -433,7 +433,7 @@ to ask. Both docs pages have a Chat section in which a scripted agent plays one 
 
 ### Wiring
 
-The SDK is yours to install (`@agentclientprotocol/sdk`, with `zod` as its peer); nothing in Billet imports it. This
+The SDK is yours to install (`@agentclientprotocol/sdk`, with `zod` as its peer); nothing in Kitbash imports it. This
 is the wiring that `tests/acp-sdk.test.ts` runs with the SDK at both ends. The two snippets below are compiled as
 written and run, mounted in both shells, against an agent built with the SDK (`tests/shells-acp-sdk.test.tsx`):
 
@@ -620,7 +620,7 @@ The composer takes the app's own things: `composerStart` and `composerEnd` on `C
 the box while the app owns the state. That line is the box's description and not a live region, so a clock in it
 does not chatter; a state that must be heard needs its own signal (a toggle's `aria-pressed`). Where the addons
 leave the text too little room, the text takes a line of its own. `Icon` has `mic`; the microphone is the app's,
-and Billet records nothing. The Plain chat section of both docs pages has a context chip and a Dictate button that
+and Kitbash records nothing. The Plain chat section of both docs pages has a context chip and a Dictate button that
 toggles a simulated recording, with a `StatusLamp` while it records.
 
 ```tsx
@@ -691,7 +691,7 @@ Whichever you choose:
   in this README to an agent built with the real SDK, the reader acting through the page and the agent's side
   compared (`tests/shells-acp-sdk.test.tsx`); and the scripted agent of the docs, every message of which is put
   through the SDK's own validators.
-- **Checked by a script** (`npm run rules`): no raw colours outside `billet.css`, no palette classes, no
+- **Checked by a script** (`npm run rules`): no raw colours outside `kitbash.css`, no palette classes, no
   string-built class names, no blur or pills, no framework imports in the core, no barrel or alias imports in
   library files, no one-shot transition or animation longer than 700 ms (loops that show work are exempt).
 - **Checked by compiling** (`npm run registry:consumer`): fifteen registry items are resolved through their

@@ -6,14 +6,14 @@
   "description": "callout for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-callout",
-    "@billet/svelte-view"
+    "@kitbash/core-callout",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Callout.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Callout.svelte",
+      "target": "kitbash/svelte/Callout.svelte",
       "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { CALLOUT, calloutHead, calloutRole, type CalloutProps } from \"../core/ui/callout\";\n  import View from \"./View.svelte\";\n\n  // `children` is the actions slot after the text: a retry button, a link.\n  let {\n    status,\n    title,\n    detail,\n    live = true,\n    class: className,\n    children,\n    ...rest\n  }: CalloutProps & Omit<HTMLAttributes<HTMLDivElement>, \"class\" | \"title\"> & { children?: Snippet } = $props();\n</script>\n\n<div role={live ? calloutRole(status) : undefined} {...rest} class={CALLOUT.root(status, className)}>\n  <View node={calloutHead({ status, title, detail })} />\n  {#if children}<div data-part=\"actions\" class={CALLOUT.actions}>{@render children()}</div>{/if}\n</div>\n"
     }
   ]

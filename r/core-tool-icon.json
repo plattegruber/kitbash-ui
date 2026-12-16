@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for tool-icon.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-icon"
+    "@kitbash/core-icon"
   ],
   "files": [
     {
       "path": "src/core/chat/tool-icon.ts",
       "type": "registry:file",
-      "target": "billet/core/chat/tool-icon.ts",
+      "target": "kitbash/core/chat/tool-icon.ts",
       "content": "import type { IconName } from \"../ui/icon\";\n\n/** The icon for each kind of tool an agent names. Kinds are open words: one that is not here gets no icon. */\nexport const TOOL_ICON: Readonly<Record<string, IconName>> = {\n  read: \"file\",\n  edit: \"edit\",\n  delete: \"minus\",\n  move: \"folder\",\n  search: \"search\",\n  execute: \"terminal\",\n  think: \"more\",\n  fetch: \"external\",\n  switch_mode: \"refresh\",\n};\n"
     }
   ]

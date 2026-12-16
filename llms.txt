@@ -1,4 +1,4 @@
-# Billet
+# Kitbash
 
 > A UI library for software development factories (agent fleets, pipelines, work queues): 2D controls, textured charts and a composable isometric scene kit. A framework-free TypeScript core with thin React and Svelte shells. Source is copied into your repo; you own it.
 
@@ -6,10 +6,10 @@ Read AGENTS.md first: it holds the rules (tokens, status vocabulary, texture mea
 
 ## How to use it
 
-- Install with the shadcn CLI: `npx shadcn@latest add @billet/react-<component>` (or `svelte-<component>`, or `@billet/react` for everything). Files land in `billet/` and are yours to edit.
-- Components come from the shell: `billet/react/<component>` or `billet/svelte/<Component>.svelte`. Both shells have the same names and props.
+- Install with the shadcn CLI: `npx shadcn@latest add @kitbash/react-<component>` (or `svelte-<component>`, or `@kitbash/react` for everything). Files land in `kitbash/` and are yours to edit.
+- Components come from the shell: `kitbash/react/<component>` or `kitbash/svelte/<Component>.svelte`. Both shells have the same names and props.
 - Types, formatters, the status vocabulary and the `iso*` part functions come from the core file named in each heading below.
-- If everything is installed, the barrels `billet/core`, `billet/react` and `billet/svelte` export it all.
+- If everything is installed, the barrels `kitbash/core`, `kitbash/react` and `kitbash/svelte` export it all.
 - Props are documented once, below, on the core types. Shells differ only where frameworks do:
   React uses `className`, `children` and `onClick`; Svelte uses `class`, snippets and `onclick`.
 - Isometric scenes take data, not children: `<IsoScene extent={[w, d, h]} label="…" parts={[isoFloor({…}), isoStation({…})]} />`.
@@ -2051,7 +2051,7 @@ export interface IsoSceneProps {
 
 ## src/core/status.ts
 
-- `STATUSES` — The one status vocabulary shared by every Billet component (2D, chart and isometric). Anything in a factory — a work order, a station, an agent, a run — is in one of these states.
+- `STATUSES` — The one status vocabulary shared by every Kitbash component (2D, chart and isometric). Anything in a factory — a work order, a station, an agent, a run — is in one of these states.
 - `STATUS_META`
 - `TONE_VAR` — CSS colour for a tone, usable in `style`, SVG `fill` and `stroke`.
 - `TONE_TEXT` — Tailwind text-colour class for a tone (sets `currentColor`, which textures inherit).
@@ -3159,12 +3159,12 @@ export interface PipelineProps {
 
 ## src/core/ui/prose.ts
 
-- `PROSE_CLASS` — Class for long-form text such as rendered Markdown: 14 px sans on a 24 px line with a steady vertical rhythm. It styles descendants by element (`p`, `ul` / `ol` / `li` including nested and task-list items, `blockquote`, `a`, `strong`, `em`, `del`, inline `code`, `hr`, `img`, `table` / `th` / `td`) and headings by attribute (`data-heading="1"` … `"4"` on any element, so a heading level is never hard-coded). Every rule has zero specificity: a utility class on an element inside always wins. On a `span` (one line of it) it keeps the size, leading and colour of what holds it. Defined in `billet.css`.
+- `PROSE_CLASS` — Class for long-form text such as rendered Markdown: 14 px sans on a 24 px line with a steady vertical rhythm. It styles descendants by element (`p`, `ul` / `ol` / `li` including nested and task-list items, `blockquote`, `a`, `strong`, `em`, `del`, inline `code`, `hr`, `img`, `table` / `th` / `td`) and headings by attribute (`data-heading="1"` … `"4"` on any element, so a heading level is never hard-coded). Every rule has zero specificity: a utility class on an element inside always wins. On a `span` (one line of it) it keeps the size, leading and colour of what holds it. Defined in `kitbash.css`.
 - `LINK_CLASS` — Classes for a text link outside `prose`: ink with a hairline underline that darkens on hover.
 
 ## src/core/ui/radio.ts
 
-- `RADIO` — Classes for a radio built on `<label><input type="radio">`. The frame is square like the checkbox (nothing in Billet is round); what tells them apart is the mark: an inner square here, a tick there.
+- `RADIO` — Classes for a radio built on `<label><input type="radio">`. The frame is square like the checkbox (nothing in Kitbash is round); what tells them apart is the mark: an inner square here, a tick there.
 
 ```ts
 export interface RadioOption {
@@ -3477,7 +3477,7 @@ export type TextureKind = "hatch" | "hatch-dense" | "cross" | "dots" | "grid";
 
 ## src/core/ui/theme.ts
 
-- `createTheme` — The theme of a page: sets `data-theme` on the root element (which is all Billet's styles read), follows the system while the choice is `system`, and keeps the reader's choice between visits when given a `storageKey`. Make one per page, outside any component: `export const theme = createTheme({ storageKey: "my-app.theme" })`; render with `useTheme(theme)` (React) or `themeState(theme)` (Svelte). Without a document (server rendering) it draws `light` (or the `initial` theme) and touches nothing. A page drawn dark before its script runs needs the attribute in its HTML; the store then takes over.
+- `createTheme` — The theme of a page: sets `data-theme` on the root element (which is all Kitbash's styles read), follows the system while the choice is `system`, and keeps the reader's choice between visits when given a `storageKey`. Make one per page, outside any component: `export const theme = createTheme({ storageKey: "my-app.theme" })`; render with `useTheme(theme)` (React) or `themeState(theme)` (Svelte). Without a document (server rendering) it draws `light` (or the `initial` theme) and touches nothing. A page drawn dark before its script runs needs the attribute in its HTML; the store then takes over.
 
 ```ts
 export type ThemeChoice = "light" | "dark" | "system";

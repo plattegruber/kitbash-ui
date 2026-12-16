@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for empty-state.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/empty-state.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/empty-state.ts",
+      "target": "kitbash/core/ui/empty-state.ts",
       "content": "import { cn } from \"../cn\";\nimport { h, type VNode } from \"../vnode\";\n\nexport interface EmptyStateProps {\n  /** What is missing, in a few words: \"No runs yet\". */\n  title: string;\n  /** One sentence on why, or what to do next. */\n  detail?: string;\n  class?: string;\n}\n\n/**\n * Classes for the parts of an EmptyState: a dotted field (dots = waiting / capacity) with the text on chips of the\n * ground colour so it stays readable. Standing on a well, pass `bg-sunk`: the chips follow.\n */\nexport const EMPTY_STATE = {\n  root: (className?: string) =>\n    cn(\n      \"tx-dots flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-sm bg-surface px-4 py-8 text-center text-ink-3\",\n      className,\n    ),\n  title: \"label bg-inherit px-1.5 text-ink-2\",\n  detail: \"max-w-[60ch] bg-inherit px-1.5 text-xs leading-5 text-ink-3\",\n  actions: \"mt-1.5 flex flex-wrap items-center justify-center gap-2\",\n};\n\n/** The title and detail of an empty state. The shell appends an `actions` slot after them. */\nexport function emptyStateHead({ title, detail }: Omit<EmptyStateProps, \"class\">): VNode[] {\n  return [\n    h(\"div\", { \"data-part\": \"title\", class: EMPTY_STATE.title }, title),\n    detail && h(\"div\", { key: \"detail\", \"data-part\": \"detail\", class: EMPTY_STATE.detail }, detail),\n  ].filter((n): n is VNode => !!n);\n}\n\n/** What a region shows when it has nothing to show yet. Static: waiting is not work, so nothing moves. */\nexport function emptyState({ class: className, ...props }: EmptyStateProps): VNode {\n  return h(\"div\", { class: EMPTY_STATE.root(className) }, emptyStateHead(props));\n}\n"
     }
   ]

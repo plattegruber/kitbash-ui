@@ -1315,7 +1315,7 @@ const leftListening = () =>
 
 /**
  * What each framework leaves on its own account: listeners it puts on single elements, which go with the element,
- * and Svelte's one listener for forms that are reset, which it keeps for the page. Nothing of Billet's.
+ * and Svelte's one listener for forms that are reset, which it keeps for the page. Nothing of Kitbash's.
  */
 const FRAMEWORKS_OWN: Record<Shell, string[]> = {
   react: [

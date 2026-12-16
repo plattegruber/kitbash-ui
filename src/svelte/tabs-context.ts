@@ -11,6 +11,6 @@ export interface TabsContext {
    */
   register: (id: () => string, disabled: () => boolean) => () => void;
 }
-const KEY = Symbol("billet-tabs");
+const KEY = Symbol("kitbash-tabs");
 export const setTabs = (ctx: TabsContext) => setContext(KEY, ctx);
 export const getTabs = () => getContext<TabsContext>(KEY);

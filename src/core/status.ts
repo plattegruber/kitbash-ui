@@ -1,5 +1,5 @@
 /**
- * The one status vocabulary shared by every Billet component (2D, chart and isometric).
+ * The one status vocabulary shared by every Kitbash component (2D, chart and isometric).
  * Anything in a factory — a work order, a station, an agent, a run — is in one of these states.
  */
 export const STATUSES = ["idle", "queued", "running", "blocked", "failed", "done"] as const;

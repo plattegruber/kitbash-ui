@@ -6,13 +6,13 @@
   "description": "Framework-free drawing and logic for tabs.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core"
+    "@kitbash/core"
   ],
   "files": [
     {
       "path": "src/core/ui/tabs.ts",
       "type": "registry:file",
-      "target": "billet/core/ui/tabs.ts",
+      "target": "kitbash/core/ui/tabs.ts",
       "content": "import { cn } from \"../cn\";\n\n/**\n * Classes for tabs. The selected tab carries `data-selected`; its marker grows from the centre.\n * A list wider than its container scrolls sideways, so the rule under it is drawn inside the list and the focus\n * ring inside the tab: neither can be clipped by the scroll box.\n */\nexport const TABS = {\n  root: (className?: string) => cn(\"flex min-w-0 flex-col\", className),\n  list: (className?: string) =>\n    cn(\n      \"relative flex gap-0 overflow-x-auto shadow-[inset_0_-1px_0_0_var(--color-line)] [scrollbar-width:none]\",\n      className,\n    ),\n  tab: (className?: string) =>\n    cn(\n      \"label group relative shrink-0 cursor-default px-3 py-2.5 whitespace-nowrap text-ink-3 outline-none transition-colors duration-150\",\n      \"hover:text-ink data-selected:text-ink focus-visible:focus-ring focus-visible:-outline-offset-2 data-focus-visible:focus-ring data-focus-visible:-outline-offset-2 disabled:opacity-40 data-disabled:opacity-40\",\n      className,\n    ),\n  marker:\n    \"absolute inset-x-2 bottom-0 h-0.5 origin-center scale-x-0 bg-signal transition-transform duration-200 ease-snap group-data-selected:scale-x-100\",\n  panel: (className?: string) => cn(\"pt-3.5 outline-none focus-visible:focus-ring\", className),\n};\n\n/** Roving-focus arithmetic for a tab list: which index a key press moves to (or null to ignore the key). */\nexport function nextTabIndex(key: string, current: number, count: number) {\n  if (key === \"ArrowRight\") return (current + 1) % count;\n  if (key === \"ArrowLeft\") return (current - 1 + count) % count;\n  if (key === \"Home\") return 0;\n  if (key === \"End\") return count - 1;\n  return null;\n}\n\n/**\n * Which tab is current: the wanted one if it exists and is enabled, otherwise the first enabled tab, so the\n * list always has a keyboard entry point. `undefined` only when every tab is disabled or there are none.\n */\nexport function resolveTab(wanted: string | undefined, tabs: { id: string; disabled?: boolean }[]) {\n  const enabled = tabs.filter((t) => !t.disabled);\n  return (enabled.find((t) => t.id === wanted) ?? enabled[0])?.id;\n}\n"
     }
   ]

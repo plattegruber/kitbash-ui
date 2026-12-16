@@ -6,13 +6,13 @@
   "description": "app-frame for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-frame"
+    "@kitbash/core-frame"
   ],
   "files": [
     {
       "path": "src/svelte/AppFrame.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/AppFrame.svelte",
+      "target": "kitbash/svelte/AppFrame.svelte",
       "content": "<script lang=\"ts\">\n  // A full-height app layout in which one region scrolls: bar on top, optional aside, content above a pinned dock.\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { FRAME, type FrameSide } from \"../core/ui/frame\";\n\n  interface Props extends Omit<HTMLAttributes<HTMLDivElement>, \"class\"> {\n    /** Top bar: the title, a status lamp, a menu. */\n    bar?: Snippet;\n    /** Side column, shown from `md:` up (a session list). On a phone put the same content in a `Dialog` sheet. */\n    aside?: Snippet;\n    /** Which edge the aside sits on. Default \"left\". */\n    side?: FrameSide;\n    /** Pinned under the content: a composer, a save bar. */\n    dock?: Snippet;\n    /** The content region scrolls. Default true; false when the child brings its own scroller (a `ScrollFollow`) and should fill the region. */\n    scroll?: boolean;\n    /** Draw the bar, the aside and the main column as page landmarks. Default true; false for a frame shown inside another page. */\n    landmarks?: boolean;\n    class?: string;\n    children?: Snippet;\n  }\n  let {\n    bar,\n    aside,\n    side,\n    dock,\n    scroll = true,\n    landmarks = true,\n    class: className,\n    children,\n    ...rest\n  }: Props = $props();\n</script>\n\n<div {...rest} class={FRAME.root(className)}>\n  {#if bar}\n    <svelte:element this={landmarks ? \"header\" : \"div\"} data-part=\"bar\" class={FRAME.bar}>\n      {@render bar()}\n    </svelte:element>\n  {/if}\n  <div class={FRAME.body}>\n    {#if aside}\n      <svelte:element this={landmarks ? \"aside\" : \"div\"} data-part=\"aside\" class={FRAME.aside(side)}>\n        {@render aside()}\n      </svelte:element>\n    {/if}\n    <svelte:element this={landmarks ? \"main\" : \"div\"} data-part=\"main\" class={FRAME.main}>\n      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->\n      <div data-part=\"content\" tabindex={scroll ? 0 : undefined} class={scroll ? FRAME.scroll : FRAME.fill}>\n        {@render children?.()}\n      </div>\n      {#if dock}<div data-part=\"dock\" class={FRAME.dock}>{@render dock()}</div>{/if}\n    </svelte:element>\n  </div>\n</div>\n"
     }
   ]

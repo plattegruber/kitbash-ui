@@ -6,14 +6,14 @@
   "description": "texture for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core",
-    "@billet/core-texture"
+    "@kitbash/core",
+    "@kitbash/core-texture"
   ],
   "files": [
     {
       "path": "src/react/texture.tsx",
       "type": "registry:file",
-      "target": "billet/react/texture.tsx",
+      "target": "kitbash/react/texture.tsx",
       "content": "import { type HTMLAttributes } from \"react\";\nimport { type Tone } from \"../core/status\";\nimport { textureClass, type TextureKind } from \"../core/ui/texture\";\n\nexport interface TextureProps extends HTMLAttributes<HTMLDivElement> {\n  kind: TextureKind;\n  tone?: Tone;\n}\nexport function Texture({ kind, tone, className, ...props }: TextureProps) {\n  return <div aria-hidden {...props} className={textureClass(kind, tone, className)} />;\n}\n"
     }
   ]

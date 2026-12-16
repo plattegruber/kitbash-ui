@@ -6,13 +6,13 @@
   "description": "radio for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-radio"
+    "@kitbash/core-radio"
   ],
   "files": [
     {
       "path": "src/svelte/Radio.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Radio.svelte",
+      "target": "kitbash/svelte/Radio.svelte",
       "content": "<script lang=\"ts\">\n  // One native radio with a drawn mark. Everything a radio takes (name, value, checked, onchange, required …) is\n  // passed through to the input; radios sharing a `name` are one group. For a labelled set built from data use\n  // RadioGroup.\n  import type { Snippet } from \"svelte\";\n  import type { HTMLInputAttributes } from \"svelte/elements\";\n  import { RADIO } from \"../core/ui/radio\";\n\n  interface Props extends Omit<HTMLInputAttributes, \"class\" | \"type\" | \"children\"> {\n    class?: string;\n    children?: Snippet;\n  }\n  let { class: className, children, ...rest }: Props = $props();\n</script>\n\n<label class={RADIO.root(className)}>\n  <input {...rest} type=\"radio\" class={RADIO.input} />\n  <span class={RADIO.box}><span class={RADIO.dot}></span></span>\n  {@render children?.()}\n</label>\n"
     }
   ]

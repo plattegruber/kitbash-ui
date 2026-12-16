@@ -1,6 +1,6 @@
 // End-to-end check of the chat: the Chat section of both docs pages, driven in a real browser the way a reader
 // drives it (keys, clicks, double clicks, taps, the wheel), against the scripted agent of src/docs/chat-sim.ts.
-// What the agent's side received is read back from the page (`billetChatSim.received`) and compared exactly.
+// What the agent's side received is read back from the page (`kitbashChatSim.received`) and compared exactly.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser.
 // One line per check; the exit code is 1 when any failed.
 import assert from "node:assert/strict";
@@ -22,7 +22,7 @@ const ACTION = `${LIVE} button[data-part="action"]`;
 /** A press sooner than this after a question appears is taken for an accident and dropped (ANSWER_GUARD_MS, STOP_GUARD_MS). */
 const GUARD_MS = 450;
 const SESSION = "sess_wo1099";
-const PAGE_URL = "https://example.com/oauth/authorize?client_id=billet-docs&state=wo-1099";
+const PAGE_URL = "https://example.com/oauth/authorize?client_id=kitbash-docs&state=wo-1099";
 /** Svelte may spend this many times React's script time on one streamed piece of a long session. */
 const BUDGET = 4;
 /** Below this many milliseconds a piece, React's time is noise: the budget is measured against at least this. */
@@ -139,7 +139,7 @@ async function visit(page, checks, options, run) {
 /* ── what a visit does ── */
 
 /** Everything the agent's side received in this session. */
-const received = (tab) => tab.evaluate(() => window.billetChatSim.received.get());
+const received = (tab) => tab.evaluate(() => window.kitbashChatSim.received.get());
 const responses = (frames, method) =>
   frames.filter((frame) => frame.kind === "response" && frame.method === method).map((frame) => frame.body);
 const sent = (frames, kind, method) =>
@@ -159,21 +159,21 @@ async function question(tab, kind) {
 /** Set-up only: answers the open question through the store, as the page would. */
 const answer = (tab, value) =>
   tab.evaluate((value) => {
-    const { chat } = window.billetChatSim;
+    const { chat } = window.kitbashChatSim;
     const open = chat.get().items.find((item) => item.kind === "question" && item.outcome === undefined);
     chat.answer(open.id, value);
   }, value);
 /** Set-up only: ends the turn, so the chat is idle with a session. */
 async function idle(tab) {
   await question(tab, "form");
-  await tab.evaluate(() => window.billetChatSim.link.stop());
-  await tab.waitForFunction(() => window.billetChatSim.chat.get().turn !== "running");
+  await tab.evaluate(() => window.kitbashChatSim.link.stop());
+  await tab.waitForFunction(() => window.kitbashChatSim.chat.get().turn !== "running");
   await tab.locator(ACTION).filter({ hasText: "Send" }).waitFor();
 }
 const turnEnded = (tab) =>
   tab.waitForFunction(
     () => {
-      const state = window.billetChatSim.chat.get();
+      const state = window.kitbashChatSim.chat.get();
       return (
         state.turn !== "running" && !state.items.some((item) => item.kind === "question" && item.outcome === undefined)
       );
@@ -206,7 +206,7 @@ const permit = (tab, requestId, title) =>
   tab.evaluate(
     ({ requestId, title, sessionId }) => {
       window.__answers ??= {};
-      void window.billetChatSim.chat
+      void window.kitbashChatSim.chat
         .requestPermission({
           params: {
             sessionId,
@@ -246,7 +246,7 @@ const gap = (tab) =>
 const stream = (tab, pieces, every) =>
   tab.evaluate(
     ({ pieces, every }) => {
-      const { chat } = window.billetChatSim;
+      const { chat } = window.kitbashChatSim;
       let n = 0;
       window.__streaming = true;
       const timer = setInterval(() => {
@@ -270,7 +270,7 @@ const ask = (tab, message, requestedSchema, requestId = 1) =>
   tab.evaluate(
     ({ message, requestedSchema, sessionId, requestId }) => {
       window.__answer = undefined;
-      void window.billetChatSim.chat
+      void window.kitbashChatSim.chat
         .elicit({ params: { mode: "form", sessionId, message, requestedSchema }, requestId })
         .then((response) => (window.__answer = response));
     },
@@ -285,7 +285,7 @@ async function primaryStep(t, step) {
   seen[t.shell].steps++;
   const look = () =>
     t.tab.evaluate((live) => {
-      const state = window.billetChatSim.chat.get();
+      const state = window.kitbashChatSim.chat.get();
       const waits = state.items.some((item) => item.kind === "question" && item.outcome === undefined);
       return {
         expected: waits || state.turn !== "running" ? 1 : 0,
@@ -364,7 +364,7 @@ async function plays(t) {
   await live.locator('[role="group"][aria-label="Mode"] [data-menu-trigger]').click();
   await live.locator('[role="menu"][data-open] [data-id="plan"]').click();
   await tab.waitForFunction(() =>
-    window.billetChatSim.received.get().some((frame) => frame.method === "session/set_config_option"),
+    window.kitbashChatSim.received.get().some((frame) => frame.method === "session/set_config_option"),
   );
   assert.deepEqual(sent(await received(tab), "request", "session/set_config_option"), [
     { sessionId: SESSION, configId: "mode", value: "plan" },
@@ -398,7 +398,7 @@ async function keyboard(t) {
   await tab.waitForTimeout(GUARD_MS);
   await tab.keyboard.press("Enter");
   await tab.waitForFunction(
-    () => window.billetChatSim.received.get().some((frame) => frame.method === "session/request_permission"),
+    () => window.kitbashChatSim.received.get().some((frame) => frame.method === "session/request_permission"),
     undefined,
     { timeout: 5000 },
   );
@@ -472,7 +472,7 @@ async function form(t) {
   await card.locator('label:has(input[data-field="1"][value="run.failed"])').click();
   await card.locator('[data-field="2"]').fill("5");
   await press(tab, card.locator('button[type="submit"]'));
-  await tab.waitForFunction(() => window.billetChatSim.received.get().length > 1);
+  await tab.waitForFunction(() => window.kitbashChatSim.received.get().length > 1);
   assert.deepEqual(responses(await received(tab), "elicitation/create"), [
     {
       action: "accept",
@@ -519,7 +519,7 @@ async function stop(t) {
   assert.deepEqual(responses(frames, "session/request_permission"), [{ outcome: { outcome: "cancelled" } }]);
   assert.deepEqual(sent(frames, "notification", "session/cancel"), [{ sessionId: SESSION }]);
   await tab.locator(`${LIVE} [data-question][data-outcome="cancelled"]`).filter({ hasText: "send.ts" }).waitFor();
-  assert.equal(await tab.evaluate(() => window.billetChatSim.chat.get().turn === "running"), false);
+  assert.equal(await tab.evaluate(() => window.kitbashChatSim.chat.get().turn === "running"), false);
   assert.equal(await tab.locator(OPEN).count(), 0, "no question is left open");
   await primaryStep(t, "after Stop");
   t.ok(STOP);
@@ -552,7 +552,7 @@ async function enter(t) {
   assert.equal(sent(await received(tab), "request", "session/prompt").length, 1, "Shift+Enter sent nothing");
   await tab.keyboard.press("Enter");
   await tab.waitForFunction(
-    () => window.billetChatSim.received.get().filter((frame) => frame.method === "session/prompt").length === 2,
+    () => window.kitbashChatSim.received.get().filter((frame) => frame.method === "session/prompt").length === 2,
   );
   assert.deepEqual(sent(await received(tab), "request", "session/prompt")[1], {
     sessionId: SESSION,
@@ -580,7 +580,7 @@ async function touchEnter(t) {
   assert.match(await tab.locator(`${LIVE} [data-part="hint"]`).textContent(), /Enter adds a line\. The button sends\./);
   await press(tab, tab.locator(ACTION).filter({ hasText: "Send" }), "tap");
   await tab.waitForFunction(
-    () => window.billetChatSim.received.get().filter((frame) => frame.method === "session/prompt").length === 2,
+    () => window.kitbashChatSim.received.get().filter((frame) => frame.method === "session/prompt").length === 2,
   );
   assert.deepEqual(sent(await received(tab), "request", "session/prompt")[1], {
     sessionId: SESSION,
@@ -707,7 +707,7 @@ function next(name, how, sizes) {
     await tab.waitForFunction(() => window.__answers[9201] !== undefined, undefined, { timeout: 5000 });
     assert.deepEqual(await permitted(tab), { 9201: ALLOWED });
     await tab.evaluate((sessionId) => {
-      window.billetChatSim.chat.sessionUpdate({
+      window.kitbashChatSim.chat.sessionUpdate({
         sessionId,
         update: {
           sessionUpdate: "agent_message_chunk",
@@ -775,7 +775,7 @@ async function withdrawn(t) {
   );
   const card = await question(tab, "form");
   const id = await card.getAttribute("data-question");
-  assert.equal(await tab.evaluate(() => window.billetChatSim.chat.withdrawRequest(4711)), true);
+  assert.equal(await tab.evaluate(() => window.kitbashChatSim.chat.withdrawRequest(4711)), true);
   await tab.locator(`${LIVE} [data-question="${id}"][data-outcome="withdrawn"]`).waitFor();
   await tab.waitForFunction(() => window.__answer !== undefined, undefined, { timeout: 5000 });
   assert.deepEqual(await tab.evaluate(() => window.__answer), { action: "cancel" });
@@ -839,7 +839,7 @@ async function longSession(t) {
   await idle(tab);
   await tab.evaluate(
     ({ rows, sessionId }) => {
-      const { chat } = window.billetChatSim;
+      const { chat } = window.kitbashChatSim;
       for (let n = 0; n < rows / 2; n++) {
         chat.sessionUpdate({
           sessionId,
@@ -872,7 +872,7 @@ async function longSession(t) {
   const piece = (count) =>
     tab.evaluate(
       async ({ count, sessionId }) => {
-        const { chat } = window.billetChatSim;
+        const { chat } = window.kitbashChatSim;
         const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         for (let n = 0; n < count; n++) {
           chat.sessionUpdate({

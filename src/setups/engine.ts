@@ -1,4 +1,4 @@
-// A scripted foreman. It plays "beats" into a real Billet chat store (`createChat`), the same store a live agent
+// A scripted foreman. It plays "beats" into a real Kitbash chat store (`createChat`), the same store a live agent
 // connection would drive: streamed text, thoughts, tool calls with diffs and output, a plan, questions that wait for
 // the reader and branch on their answer, notices. Nothing is sent anywhere; the scripts are canned.
 import {

@@ -1,4 +1,4 @@
-/** Billet core: framework-free. Shells (React, Svelte) render what these functions return. */
+/** Kitbash core: framework-free. Shells (React, Svelte) render what these functions return. */
 export * from "./cn";
 export * from "./format";
 export * from "./status";

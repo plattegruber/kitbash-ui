@@ -6,14 +6,14 @@
   "description": "schema-form for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-schema-form",
-    "@billet/react-view"
+    "@kitbash/core-schema-form",
+    "@kitbash/react-view"
   ],
   "files": [
     {
       "path": "src/react/schema-form.tsx",
       "type": "registry:file",
-      "target": "billet/react/schema-form.tsx",
+      "target": "kitbash/react/schema-form.tsx",
       "content": "import { useId } from \"react\";\nimport { schemaForm, type SchemaFormProps as CoreSchemaFormProps } from \"../core/ui/schema-form\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type SchemaFormProps = Omit<ReactProps<CoreSchemaFormProps>, \"idPrefix\"> & {\n  /** A base for the ids of the controls. Left out, one that is unique in the page is made. */\n  idPrefix?: string;\n};\n/**\n * The fields of a form an agent asks for, as native, uncontrolled controls. Put it in your own `<form noValidate>`,\n * read it on submit with `readSchemaForm(form, fields)`, and pass the `errors` that gives back in here.\n */\nexport function SchemaForm({ className, idPrefix, ...p }: SchemaFormProps) {\n  const id = useId();\n  return render(schemaForm({ ...p, idPrefix: idPrefix ?? id, class: className }));\n}\n"
     }
   ]

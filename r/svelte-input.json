@@ -6,14 +6,14 @@
   "description": "input for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-field",
-    "@billet/svelte-view"
+    "@kitbash/core-field",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/Input.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Input.svelte",
+      "target": "kitbash/svelte/Input.svelte",
       "content": "<script lang=\"ts\">\n  import type { HTMLInputAttributes } from \"svelte/elements\";\n  import {\n    inputClass,\n    suggestionList,\n    suggestionsId,\n    type InputOptions,\n    type InputSuggestOptions,\n  } from \"../core/ui/field\";\n  import View from \"./View.svelte\";\n\n  let {\n    invalid,\n    size,\n    suggestions,\n    class: className,\n    value = $bindable(),\n    ...rest\n  }: InputOptions & InputSuggestOptions & Omit<HTMLInputAttributes, \"class\" | \"size\"> = $props();\n  const base = $props.id();\n  const list = suggestionsId(base);\n  const suggest = $derived(suggestions !== undefined && suggestions.length > 0);\n</script>\n\n<input\n  {...rest}\n  list={suggest ? list : rest.list}\n  bind:value\n  aria-invalid={invalid ? true : rest[\"aria-invalid\"]}\n  class={inputClass({ invalid, size, class: className })}\n/>\n{#if suggest && suggestions}<View node={suggestionList(list, suggestions)} />{/if}\n"
     }
   ]

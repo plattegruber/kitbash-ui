@@ -6,14 +6,14 @@
   "description": "sparkline for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-sparkline",
-    "@billet/svelte-chart"
+    "@kitbash/core-sparkline",
+    "@kitbash/svelte-chart"
   ],
   "files": [
     {
       "path": "src/svelte/Sparkline.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/Sparkline.svelte",
+      "target": "kitbash/svelte/Sparkline.svelte",
       "content": "<script lang=\"ts\">\n  import { sparkline, type SparklineProps } from \"../core/charts/sparkline\";\n  import Chart from \"./Chart.svelte\";\n\n  let { class: className, ...props }: SparklineProps & { class?: string } = $props();\n</script>\n\n<Chart chart={sparkline} {props} class={className} />\n"
     }
   ]

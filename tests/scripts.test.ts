@@ -25,11 +25,11 @@ describe("design rule checker", () => {
     const line = 'style: { transition: "opacity 900ms" }';
     expect(names("src/core/ui/x.ts", line)).toContain("slow-motion");
     expect(names("src/svelte/X.svelte", line)).toContain("slow-motion");
-    expect(names("src/styles/billet.css", "--animate-x: bl-x 2s both;")).toContain("slow-motion");
+    expect(names("src/styles/kitbash.css", "--animate-x: bl-x 2s both;")).toContain("slow-motion");
   });
   it("catches raw colours, palette classes, built class names, glass and framework imports in the core", () => {
     expect(names("src/core/ui/x.ts", 'fill: "#ff0000"')).toContain("raw-colour");
-    expect(names("src/styles/billet.css", "--bl-ink: #15171c;")).toEqual([]);
+    expect(names("src/styles/kitbash.css", "--bl-ink: #15171c;")).toEqual([]);
     expect(names("src/react/x.tsx", 'className="text-gray-500"')).toContain("palette-class");
     expect(names("src/core/ui/x.ts", "class: `bg-${tone}`")).toContain("built-class");
     expect(names("src/docs/app.tsx", 'className="backdrop-blur-sm"')).toContain("soft-shadow");
@@ -71,7 +71,7 @@ describe("design rule checker", () => {
       expect(names("src/react/x.tsx", `className="${family} text-lg"`)).toEqual(["font-family"]);
     expect(names("src/docs/app.tsx", 'className="font-label text-lg font-bold uppercase"')).toEqual(["font-family"]);
     expect(names("src/core/ui/x.ts", 'class: "label num font-bold font-medium text-ink"')).toEqual([]);
-    expect(names("src/styles/billet.css", "font-family: var(--font-label);")).toEqual([]);
+    expect(names("src/styles/kitbash.css", "font-family: var(--font-label);")).toEqual([]);
   });
   it("leaves comments and explicitly ignored lines alone", () => {
     expect(names("src/core/ui/x.ts", "  // e.g. PR #381 fixed it")).toEqual([]);
@@ -88,7 +88,7 @@ describe("registry generator", () => {
     expect(itemOf("src\\core\\ui\\board.ts")).toBe("core-board");
     expect(itemOf("src/core/cn.ts")).toBe("core");
     expect(itemOf("src/svelte/tabs-context.ts")).toBe("svelte-tabs");
-    expect(itemOf("src\\styles\\billet.css")).toBe("theme");
+    expect(itemOf("src\\styles\\kitbash.css")).toBe("theme");
   });
   it("reads imports in any quote style, including side-effect and type imports", () => {
     const source = `import a from "./a";\nimport { b } from './b';\nimport type { C } from "../c";\nimport "./side";\nexport * from "./d";`;

@@ -39,7 +39,7 @@ function unanchoredScrollers(line) {
 
 /** [name, which files, pattern or a function from a line to what it found, why] */
 export const RULES = [
-  ["raw-colour", (f) => !f.endsWith("billet.css"), rawColours, "Rule 1: colours live in billet.css; use a token"],
+  ["raw-colour", (f) => !f.endsWith("kitbash.css"), rawColours, "Rule 1: colours live in kitbash.css; use a token"],
   [
     "palette-class",
     () => true,

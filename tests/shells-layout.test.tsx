@@ -469,7 +469,7 @@ describe.each(SHELLS)("%s Tabs: one API", (shell) => {
 });
 
 describe("react Tabs: React Aria's own props", () => {
-  it("still pass through next to the Billet names, and both callbacks hear a change", () => {
+  it("still pass through next to the Kitbash names, and both callbacks hear a change", () => {
     const onSelectionChange = vi.fn();
     const onChange = vi.fn();
     const { el } = react(() => (

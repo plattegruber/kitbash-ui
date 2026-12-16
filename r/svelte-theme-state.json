@@ -6,13 +6,13 @@
   "description": "theme-state for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-theme"
+    "@kitbash/core-theme"
   ],
   "files": [
     {
       "path": "src/svelte/theme-state.ts",
       "type": "registry:file",
-      "target": "billet/svelte/theme-state.ts",
+      "target": "kitbash/svelte/theme-state.ts",
       "content": "import { createSubscriber } from \"svelte/reactivity\";\nimport type { Theme, ThemeState } from \"../core/ui/theme\";\n\n/** What `themeState` returns: read `current` in a template, a `$derived` or an `$effect`, and it is followed. */\nexport interface ThemeStateBinding {\n  /** The choice and the theme drawn. */\n  readonly current: ThemeState;\n}\n\n/**\n * The page's theme, for rendering: `const page = themeState(theme)`, then `page.current.theme`, where `theme` is\n * the one `createTheme()` made for the page. Change it with `theme.set(…)` or `theme.toggle()`. The theme is\n * listened to only while something reads `current`.\n */\nexport function themeState(theme: Theme): ThemeStateBinding {\n  const subscribe = createSubscriber((update) => theme.subscribe(update));\n  return {\n    get current() {\n      subscribe();\n      return theme.get();\n    },\n  };\n}\n"
     }
   ]

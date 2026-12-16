@@ -6,14 +6,14 @@
   "description": "run-tape for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-run-tape",
-    "@billet/react-chart"
+    "@kitbash/core-run-tape",
+    "@kitbash/react-chart"
   ],
   "files": [
     {
       "path": "src/react/run-tape.tsx",
       "type": "registry:file",
-      "target": "billet/react/run-tape.tsx",
+      "target": "kitbash/react/run-tape.tsx",
       "content": "import { runTape, type RunTapeProps as CoreRunTapeProps } from \"../core/charts/run-tape\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type RunTapeProps = WithClassName<CoreRunTapeProps>;\nexport const RunTape = chartComponent(runTape);\n"
     }
   ]

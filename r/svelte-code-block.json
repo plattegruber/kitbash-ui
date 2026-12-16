@@ -6,14 +6,14 @@
   "description": "code-block for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-code-block",
-    "@billet/svelte-view"
+    "@kitbash/core-code-block",
+    "@kitbash/svelte-view"
   ],
   "files": [
     {
       "path": "src/svelte/CodeBlock.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/CodeBlock.svelte",
+      "target": "kitbash/svelte/CodeBlock.svelte",
       "content": "<script lang=\"ts\">\n  import { attachCopy, codeBlock, type CodeBlockProps } from \"../core/ui/code-block\";\n  import View from \"./View.svelte\";\n\n  // `onCopy` is called with the text after the copy button put it on the clipboard.\n  let { onCopy, ...props }: CodeBlockProps & { onCopy?: (text: string) => void } = $props();\n  let el: HTMLDivElement;\n  $effect(() => attachCopy(el, { onCopy: (text) => onCopy?.(text) }));\n</script>\n\n<div bind:this={el} class=\"contents\"><View node={codeBlock(props)} /></div>\n"
     }
   ]

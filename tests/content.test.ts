@@ -1118,9 +1118,9 @@ describe("recipes", () => {
   });
 });
 
-describe("prose and base styles in billet.css", () => {
+describe("prose and base styles in kitbash.css", () => {
   // under jsdom `import.meta.url` is not a file URL; tests run from the repository root
-  const css = readFileSync("src/styles/billet.css", "utf8");
+  const css = readFileSync("src/styles/kitbash.css", "utf8");
   const start = css.indexOf("@utility prose {");
   const prose = css.slice(start, css.indexOf("\n}\n", start));
   it("PROSE_CLASS names a utility that exists", () => {

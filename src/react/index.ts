@@ -1,4 +1,4 @@
-/** Billet for React: the components. Types, formatters and the `iso*` part functions come from `@/core`. */
+/** Kitbash for React: the components. Types, formatters and the `iso*` part functions come from `@/core`. */
 
 export * from "./agent-card";
 export * from "./app-frame";

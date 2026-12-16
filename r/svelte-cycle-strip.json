@@ -6,14 +6,14 @@
   "description": "cycle-strip for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
-    "@billet/core-cycle-strip",
-    "@billet/svelte-chart"
+    "@kitbash/core-cycle-strip",
+    "@kitbash/svelte-chart"
   ],
   "files": [
     {
       "path": "src/svelte/CycleStrip.svelte",
       "type": "registry:file",
-      "target": "billet/svelte/CycleStrip.svelte",
+      "target": "kitbash/svelte/CycleStrip.svelte",
       "content": "<script lang=\"ts\">\n  import { cycleStrip, type CycleStripProps } from \"../core/charts/cycle-strip\";\n  import Chart from \"./Chart.svelte\";\n\n  let { class: className, ...props }: CycleStripProps & { class?: string } = $props();\n</script>\n\n<Chart chart={cycleStrip} {props} class={className} />\n"
     }
   ]

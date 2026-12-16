@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const out = join(root, ".consumer-check");
 const bin = (name) => join(root, "node_modules", ".bin", process.platform === "win32" ? `${name}.cmd` : name);
 
-/** Every file `npx shadcn add @billet/<name>` would write, by following the dependency graph. */
+/** Every file `npx shadcn add @kitbash/<name>` would write, by following the dependency graph. */
 function install(name, dir, seen = new Set()) {
   if (seen.has(name)) return seen;
   seen.add(name);
@@ -23,7 +23,7 @@ function install(name, dir, seen = new Set()) {
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, file.content);
   }
-  for (const dep of item.registryDependencies) install(dep.replace(/^@billet\//, ""), dir, seen);
+  for (const dep of item.registryDependencies) install(dep.replace(/^@kitbash\//, ""), dir, seen);
   return seen;
 }
 
@@ -78,7 +78,7 @@ let failed = 0;
 for (const { name, check } of TARGETS) {
   const dir = join(out, name);
   const items = install(name, dir);
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["billet"] }, null, 2));
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["kitbash"] }, null, 2));
   try {
     if (check === "tsc") execFileSync(bin("tsc"), ["-p", dir], { stdio: "pipe" });
     else

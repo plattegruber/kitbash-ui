@@ -1,4 +1,4 @@
-/** Billet for Svelte 5: the components. Types, formatters and the `iso*` part functions come from `@/core`. */
+/** Kitbash for Svelte 5: the components. Types, formatters and the `iso*` part functions come from `@/core`. */
 
 export { default as AgentCard } from "./AgentCard.svelte";
 export { default as AppFrame } from "./AppFrame.svelte";
