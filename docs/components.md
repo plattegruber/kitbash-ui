@@ -1,0 +1,232 @@
+[← README](../README.md)
+
+# Components and patterns
+
+The examples use this repository's own import paths (`@/core`, `@/react`, `@/svelte`). In your project they are
+`@/kitbash/core/...` and `@/kitbash/react/...` (one file per component), or the `index.ts` barrels if you installed
+everything.
+
+## Project views
+
+A kanban `Board` (WIP limits, drag-and-drop, keyboard moves), a `Timeline` (schedule with dependencies) and a
+`TaskGraph` (dependency graph). The board is controlled: it reports a move, you apply it.
+
+```tsx
+import { moveCard, type BoardCard } from "@/core";
+import { Board } from "@/react";
+
+const [cards, setCards] = useState<BoardCard[]>(initial);
+
+<Board
+  label="Work orders by stage"
+  columns={[
+    { id: "building", label: "Building", limit: 3 },
+    { id: "review", label: "Review", limit: 2 },
+  ]}
+  cards={cards}
+  onMove={(id, column, beforeId) => setCards((c) => moveCard(c, id, column, beforeId))}
+/>;
+```
+
+Drag with a mouse, press and hold on a touch screen, or focus a card and press `Shift` + arrow keys. Leave out `onMove` for a read-only board.
+
+## More floor parts
+
+```ts
+isoRover({
+  route: [
+    [1, 4, 0],
+    [9, 4, 0],
+  ],
+  loop: "shuttle",
+  status: "running",
+  carrying: "info",
+}); // drives a route
+isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }); // gantry; put belts or stacks under it
+isoShed({ at: [1, 1, 0], status: "running", code: "H1" }); // a hall: lit glazing, smokes while running
+isoTank({ at: [7, 1, 0], level: 0.6 }); // something that fills up
+isoTower({ at: [5, 1, 0], status: "running", load: 0.8 }); // something that oversees; floors light with load
+```
+
+`<FactoryFloor rovers={1} />` adds a cart shuttling along the aisle. A rover's `route` needs at least one waypoint
+(one means parked) and a pipe at least two points; fewer is an error that names the part.
+
+## Tracked work items
+
+Pass `items` and each one becomes a crate waiting on the belt into its station. Change an item's `at` and the
+crate travels along the belt, into the machine and out the other side. `highlight` picks one out to follow.
+A station shows up to four crates in a row; with more waiting, the last place becomes a pile marked `+N`, and
+the highlighted crate always keeps a place in the row. `placeItems` is that rule as a pure function.
+
+```tsx
+<FactoryFloor
+  stations={stations}
+  items={[
+    { id: "WO-1093", at: "build", status: "running" },
+    { id: "WO-1094", at: "test", status: "queued" },
+  ]}
+  highlight="WO-1093"
+/>
+```
+
+## Forms, overlays and tables
+
+The plain parts of an app, in the same hand. All of them sit on native elements, so focus, Escape and form
+submission behave the way the platform does.
+
+```tsx
+import { createToaster, nextSort, sortRows } from "@/core";
+import { Checkbox, DataTable, Dialog, Field, Input, Menu, Select, Toaster } from "@/react";
+
+const toaster = createToaster(); // one per app; push from anywhere
+
+<Field label="Title" error={missing ? "A work order needs a title." : undefined}>
+  <Input value={title} invalid={missing} onChange={(e) => setTitle(e.target.value)} />
+</Field>
+<Menu label="Order actions" items={[{ id: "retry", label: "Retry run" }, { id: "scrap", label: "Scrap", danger: true }]} onSelect={run} />
+<Dialog open={open} onClose={() => setOpen(false)} title="Scrap WO-1093?" footer={<Button variant="danger">Scrap</Button>}>…</Dialog>
+<DataTable label="Recent runs" columns={columns} rows={sortRows(rows, sort)} sort={sort} onSort={(c) => setSort(nextSort(sort, c))} onSelect={open} />
+<Toaster toaster={toaster} /> {/* once, near the root */}
+```
+
+Sorting, like card moves, is reported rather than performed: the table tells you which header was pressed and
+`sortRows` / `nextSort` are there if you want the default behaviour.
+
+A `pending` button stays focusable and announces itself as busy, but ignores presses, including the form
+submission a `type="submit"` button would cause. `disabled` is the native attribute and is yours alone.
+
+## More form controls, content and layout
+
+The rest of what an app's plain screens need, on the same rules. Every one is in both shells and on both docs pages
+(sections Forms, Content and Layout).
+
+- **Forms**: `Fieldset` (a group with one legend, hint and error), `Radio` / `RadioGroup`, `Choice` (a radio or
+  checkbox drawn as a card with a description), `Segmented` (a few exclusive options in a row), `InputGroup` (an
+  input with an icon, a prefix, a unit or a button inside its border), and `Textarea` with `autosize`.
+- **Content**: `Icon` (25 drawn icons), `Callout` (a message in the status vocabulary, with actions), `Disclosure`
+  (native `<details>`), `CodeBlock` with a copy button, `Diff`, `KeyValues`, `EmptyState`, `Divider`,
+  `IdentityPlate`, and `Markdown`.
+- **Layout**: `AppFrame` (a bar, an aside and a dock around one region that scrolls), `ScrollFollow` (a container that stays at its
+  end while the reader is there, and leaves them alone when they scroll up), `Panel` with `footer`, `fill` and
+  `scroll`, `Dialog` as a sheet (`side="right"` or `"bottom"`), and `Menu` that opens upwards and can tick items.
+
+```tsx
+<AppFrame bar={<Toolbar />} dock={<Composer />} scroll={false}>
+  <ScrollFollow label="Transcript" onPinnedChange={setAtEnd}>
+    <Markdown text={reply} live={stillArriving} />
+  </ScrollFollow>
+</AppFrame>
+```
+
+`Markdown` is for text you did not write, such as an agent's reply. Raw HTML in it is shown as text, links and
+images go through an allowlist of URL schemes (`safeHref`, `safeImageSrc`), and every prefix of a reply draws, so it
+can be rendered while it arrives: pass `live` and the text ends in a cursor. A text that only grew is not parsed
+again from the start; blocks that were already complete keep their elements. It covers CommonMark's everyday
+subset plus tables, task lists and strikethrough. There is no syntax highlighting, and no setext headings,
+reference links or footnotes.
+
+With `inline`, `Markdown` draws one line in a `span`, in the size and colour of what holds it: emphasis, code and
+links only, block syntax as text, line ends as spaces. Use it for a title, an option's label or a table cell whose
+words someone else wrote (`<Markdown inline text={decision.title} className="font-medium" />`).
+
+**Opening links in an Electron or Tauri app.** Pass `onOpen` to `Markdown` and `ExternalLink` (and `Chat`): an
+ordinary click then calls it with the target (`shell.openExternal`, Tauri's opener) and cancels the click, and a
+new-tab click stays the browser's. Do not also catch link clicks at the document, or each click opens twice; if
+you must have such a handler for links of your own, skip events that are already `defaultPrevented`.
+
+A chat for agent sessions is built on these: see [Chat over ACP](acp-chat.md).
+
+## Decisions, commands, and more views than cells
+
+- **A decision outside a chat** is a `ChatQuestion`: `decisionQuestion({ title, detail, options, other })` makes it,
+  `answeredQuestion(question, answer)` settles it. An option with a `detail` (what choosing it leads to) makes every
+  option a full-width row with its line under it; `recommended` marks one "Recommended" and makes it the primary
+  button when the card is told it holds the view's (`primary`). `other` adds an answer in words, `{ type: "text",
+text }`; a blank one is refused with a message under the box. ACP has no answer in words: an agent's question never
+  offers one, and `acpAnswer` gives `null` for one.
+- **Commands**: `Textarea`, `ChatComposer` and `Chat` take `commands` (`{ id, label, detail? }`) and `onCommand`.
+  Typing "/" at the start or after a space lists them above the box; the arrow keys move, Enter or Tab takes one
+  (the word becomes `/label `), Escape closes the list and keeps the text, and while it is open Enter does not send.
+  The box keeps focus: it points at the list with `aria-activedescendant`. A text area cannot be a `combobox` nor
+  take `aria-expanded`, so the list being open is said by `aria-controls` and a status line ("2 commands").
+- **Segmented with `max`**: the options past it go into a last cell that is a native select ("More", then the rest),
+  drawn chosen while the value is one of them; the radios keep their arrow keys and the select is the next stop.
+  An option's `count` ("25") is drawn after its label in tabular figures with room for two digits, so a count that
+  ticks does not move the cells.
+
+```tsx
+const [question, setQuestion] = useState(() =>
+  decisionQuestion({ title: "Drop five deliveries?", options, other: { label: "Something else" } }),
+);
+<ChatQuestion question={question} primary onAnswer={(id, answer) => setQuestion((q) => answeredQuestion(q, answer))} />;
+```
+
+## Charts with nothing to show
+
+Every chart accepts an empty array, and the number charts skip values that are not finite. An empty chart is a
+dotted baseline with "No data yet" and a label that says so; an unknown `YieldGauge` value shows a dash.
+`quantile(values, 0.5)` is the same interpolation `CycleStrip` uses, so a headline figure can match the chart.
+
+## Restyling
+
+You own the files, so anything can be edited. Short of that: every component takes `className` / `class`
+(merged last, so yours wins), and inner elements carry `data-part` hooks:
+
+```tsx
+<AgentCard className="[&_[data-part=name]]:text-base" … />
+<Panel level={2} title="…" /> // heading level fits your page outline
+```
+
+## Your states, in six words
+
+Every part speaks the same six statuses, so a lamp, a card, a station and a chart all agree. Map your own states
+onto them at the edge of your app by what the reader must do, and keep your own words in `label`, which a lamp
+shows, or reads out when its label is hidden:
+
+| Your state                           | Status    | Why                                                                   |
+| ------------------------------------ | --------- | --------------------------------------------------------------------- |
+| needs you, awaiting approval         | `blocked` | it cannot go on until something outside it happens: here, the reader  |
+| waiting on another job, rate-limited | `blocked` | the same, and the label says what it waits for (`"Waiting on WO-12"`) |
+| in review, scheduled                 | `queued`  | it will go on by itself                                               |
+| broken, stalled with an error        | `failed`  | something went wrong that someone must look at                        |
+| merged, shipped                      | `done`    |                                                                       |
+
+`blocked` covers "waiting on you" and "waiting on something else", and the label tells them apart. If your readers
+must tell them apart at a glance, put the ones waiting on them in a place of their own (a queue of
+`AttentionCard`s) rather than adding a seventh status: the colour would mean two things and the queue already says
+"yours".
+
+A queue still holds one primary button. Give it to the card the reader should act on first, and draw the others'
+leading actions as secondary; when the first is done, the next one takes it:
+
+```tsx
+const lead = attentionPrimary(queue); // the first card waiting on its owner, or -1
+queue.map((item, i) => (
+  <AttentionCard
+    key={item.id}
+    status={item.status}
+    title={item.title}
+    primary={i === lead}
+    actions={(variant) => (
+      <Button variant={variant} onClick={() => approve(item)}>
+        Approve
+      </Button>
+    )}
+  />
+));
+```
+
+When no card waits on the reader (`-1`), none is primary and the view's own action keeps it.
+
+## A toast or a callout
+
+- A **toast** (`createToaster()`, `<Toaster>`) reports the result of something the reader just did and needs nothing
+  more from them: "Retried WO-1093", "Saved". It goes by itself after five seconds; a failed one stays until
+  dismissed. Nothing on the page should depend on it being read.
+- A **callout** (`<Callout>`) is a state of the page that lasts: a failure with a way out ("Retry"), a warning, a
+  decision to make. It sits next to what it is about and stays until that changes or the reader dismisses it.
+  Without a `status` it is a notice, which is not a state: "GitHub's hourly limit is used up, this is the last
+  known state".
+
+When an action fails, use both only if the reader may have moved on: the toast says it failed, the callout at the
+place says what to do.

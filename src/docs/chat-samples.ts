@@ -178,7 +178,7 @@ export const FORM_FIELDS: SchemaField[] = schemaFields(FORM_SCHEMA);
 
 /* ── wiring ── */
 
-/** The SDK wiring: the README's example, word for word (a test compares them), and the one tests/acp-sdk.test.ts runs. */
+/** The SDK wiring: the example of docs/acp-chat.md, word for word (a test compares them), and the one tests/acp-sdk.test.ts runs. */
 export const CHAT_WIRING = `import { client, PROTOCOL_VERSION, type InitializeResponse, type Stream } from "@agentclientprotocol/sdk";
 import { acpClientCapabilities, connectAcpChat, createAcpChat } from "@/core";
 

@@ -17,7 +17,7 @@ before you pull.
     `kitbash/`, not `billet/`: rename your `billet/` folder and its imports before you add or update items, or the
     two copies will sit side by side.
   - From a checkout: clone `kitbash-ui` and point the alias (and tsconfig `paths`) at `../kitbash-ui/src`. The
-    README's recipe uses `@kitbash` as the alias; an app may keep its own alias name.
+    recipe in `docs/checkout.md` uses `@kitbash` as the alias; an app may keep its own alias name.
   - The docs pages and the demo keep the theme under `kitbash.docs.theme` / `kitbash.demo.theme`, so a reader's
     theme choice there resets once.
 - **`Meter`: name it with `label`.** `ariaLabel` still works but is deprecated. For a meter whose name should not be
@@ -101,8 +101,15 @@ collapsed })` on your "Hide side panels" button for `aria-controls` and `aria-ex
 
 ### Docs
 
-- README: opening links in an Electron or Tauri app (#26); a notice in "A toast or a callout" (#31).
-- README: "Decisions, commands, and more views than cells", and a draft the app holds in the chat sections.
+- **A new README with pictures**: a light and dark view of The Shed, the factory floor running, two chat setups, the
+  project views and the charts (in `docs/assets/`), then a quick start, usage in each shell and the design rules.
+  The long sections moved into guides, each linked from the README: `docs/acp-chat.md` (Chat over ACP, and a chat
+  without it), `docs/components.md`, `docs/checkout.md` (a checkout or submodule, and the theme helper),
+  `docs/tauri.md` and `docs/verification.md`. The tests that hold the chat wiring sample word for word now read
+  `docs/acp-chat.md`.
+- `docs/components.md`: opening links in an Electron or Tauri app (#26); a notice in "A toast or a callout" (#31);
+  "Decisions, commands, and more views than cells".
+- `docs/acp-chat.md`: a draft the app holds.
 - Docs pages: a GitHub rate-limit notice, a one-line Markdown title whose link the app opens, an item group, a usage
   list, a copy button, side panes that collapse, board cards with references and actions, a decision, a composer with
   commands and dictation into its box, and a segmented control with more views than cells. Both pages and the
@@ -133,7 +140,7 @@ collapsed })` on your "Hide side panels" button for `aria-controls` and `aria-ex
 - **Chat without ACP** (#6):
   - `upsertMessage` / `upsertMessages` take whole messages (`{ messageId, from, text | parts }`). They replace a
     message in place by id, confirm the reader's own copy, and return the same state for the same input, so polling is
-    safe. See README "A chat without ACP".
+    safe. See "A chat without ACP" in `docs/acp-chat.md`.
 - **An extensible composer** (#7, #18):
   - `Chat` takes `composerStart` and `composerEnd` slots and a `composerHint`; `ChatComposer` takes `hint`.
   - New `mic` icon.

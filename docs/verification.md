@@ -1,0 +1,43 @@
+[← README](../README.md)
+
+# What is checked, and what is not
+
+- **Checked by tests** (`npm test`): the pure logic (card moves and drop targets, table sorting, toasts, formatting,
+  quantiles, the scene's draw order, rover banding, where tracked crates sit); every chart with empty, single-point
+  and non-finite data; the DOM controllers (menu and board keyboard behaviour, drag cleanup); the colour tokens'
+  contrast in both themes; the rule checker and registry generator themselves; and a small set of **mounted React
+  and Svelte components** (a pending submit button, checkbox and switch inside a form, tabs with disabled and
+  removed tabs, tooltip descriptions, element keys). For the chat: the state model and store; the ACP edge, against
+  messages written out by hand and against the real SDK at both ends (`tests/acp-sdk.test.ts`); the schema form;
+  the views and their DOM controllers; both shells mounted through a whole session; both shells mounted and wired as
+  in [Chat over ACP](acp-chat.md) to an agent built with the real SDK, the reader acting through the page and the agent's side
+  compared (`tests/shells-acp-sdk.test.tsx`); and the scripted agent of the docs, every message of which is put
+  through the SDK's own validators.
+- **Checked by a script** (`npm run rules`): no raw colours outside `kitbash.css`, no palette classes, no
+  string-built class names, no blur or pills, no framework imports in the core, no barrel or alias imports in
+  library files, no one-shot transition or animation longer than 700 ms (loops that show work are exempt).
+- **Checked by compiling** (`npm run registry:consumer`): fifteen registry items are resolved through their
+  `registryDependencies` into an empty folder and type-checked there, so a missing dependency fails the build.
+  This does not run the shadcn CLI itself.
+- **Checked in a browser** (`npm run a11y`): axe-core, WCAG 2.1 A and AA plus best practices, on the docs pages, the demo app, The Shed and the five setups, in
+  both themes, with the menu, dialog, both sheets and a toast open, and the chat in four states (a form with its
+  mistakes shown, a permission waiting, the Mode menu open, the session ended). Contrast is judged twice (as drawn,
+  and with decorative pseudo-elements removed so more text can be measured) and failures from either pass count.
+  About a sixth of text nodes still cannot be judged automatically.
+- **Checked end to end** (`npm run e2e`): the Chat section of both docs pages in Chromium, driven by keys, clicks,
+  double clicks, taps and the wheel against the scripted agent, with what the agent received compared exactly. The
+  session plays to its end; a permission is answered with the keyboard alone; a real double click on Allow answers
+  once, a press on the next question in the moment after is dropped, and a double click on Stop does not send a draft;
+  a form sent empty shows its mistake, sends nothing and moves focus, and the corrected form arrives as filled in; a
+  page question opens its page and waits for the agent; Stop with a permission open cancels it; a question the agent
+  takes back ends as withdrawn; Enter sends and Shift+Enter adds a line, and on an emulated 390 px touch screen Enter
+  adds a line and the button sends; the transcript follows its end, lets go when the reader scrolls up and comes back
+  with Latest; after the last answer the agent's next words are in view, also on that touch screen, where the buttons
+  that answer (a form's and a permission's), Show, Latest, Send and Stop are at least 44 px tall; a form whose keys
+  are `parentNode`, `setAttribute`, `remove`, `querySelectorAll` and `""` is filled and sent; long unbroken labels do
+  not make a 390 px page scroll sideways; there is never more than one primary button in the chat; the console stays
+  clean; and in a session of 1,200 rows Svelte's script time for one streamed piece stays within four times React's.
+- **Not checked**: the chat has never been run against a real agent process or inside Tauri (see
+  [Chat over ACP](acp-chat.md)); nobody has used this with a screen reader yet; touch dragging has only been run in an emulated
+  phone; native drag-and-drop is exercised by hand in Chromium, not in CI; nothing has been run in Safari, Firefox
+  or on Windows.

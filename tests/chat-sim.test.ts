@@ -659,8 +659,8 @@ describe("createChatSim: time", () => {
 /* ── the wiring sample ── */
 
 describe("the wiring sample on the docs pages", () => {
-  it("is the README's example, word for word", () => {
-    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  it("is the example of docs/acp-chat.md, word for word", () => {
+    const readme = readFileSync(new URL("../docs/acp-chat.md", import.meta.url), "utf8");
     expect(readme).toContain("```ts\n" + CHAT_WIRING + "\n```");
   });
 });

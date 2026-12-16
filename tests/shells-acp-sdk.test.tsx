@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// The README's wiring, run as written: a real ACP agent (the SDK's `agent()`) at one end of a pair of streams, the
-// README's `agentSession()` at the other, and the README's component mounted in each shell. The reader acts through
+// The wiring of docs/acp-chat.md, run as written: a real ACP agent (the SDK's `agent()`) at one end of a pair of
+// streams, its `agentSession()` at the other, and its component mounted in each shell. The reader acts through
 // the page (types, clicks, sends a form), and what is asserted is what the AGENT received: the params its handlers
 // were called with, what its own requests were answered with, and the JSON that crossed the wire.
 //
 // The three samples are files (tests/fixtures/readme-session.ts, ReadmeAgentChat.tsx, ReadmeAgentChat.svelte), so
-// `npm run typecheck` compiles them, and the first tests here hold the README and the docs pages to those files.
+// `npm run typecheck` compiles them, and the first tests here hold docs/acp-chat.md and the docs pages to those files.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,11 +44,11 @@ describe("the wiring samples", () => {
   // by path: under jsdom `URL` is the page's, which `readFileSync` does not take
   const here = dirname(fileURLToPath(import.meta.url));
   const file = (name: string) => readFileSync(join(here, "fixtures", name), "utf8").trimEnd();
-  const readme = readFileSync(join(here, "..", "README.md"), "utf8");
-  const wiring = readme.slice(readme.indexOf("### Wiring"), readme.indexOf("### How a question reaches"));
+  const readme = readFileSync(join(here, "..", "docs", "acp-chat.md"), "utf8");
+  const wiring = readme.slice(readme.indexOf("## Wiring"), readme.indexOf("## How a question reaches"));
   const blocks = [...wiring.matchAll(/```(\w+)\n([\s\S]*?)\n```/g)].map((match) => [match[1], match[2]]);
 
-  it("the README's two snippets are the fixtures the type checker compiles and these tests run", () => {
+  it("the two snippets of docs/acp-chat.md are the fixtures the type checker compiles and these tests run", () => {
     expect(blocks.map(([language]) => language)).toEqual(["ts", "tsx"]);
     expect(blocks[0][1]).toBe(file("readme-session.ts"));
     expect(blocks[1][1]).toBe(file("ReadmeAgentChat.tsx"));
@@ -270,7 +270,7 @@ async function connect(shell: Shell, script: Script = {}): Promise<Session> {
     .onNotification("session/cancel", (ctx) => void got.cancels.push(ctx.params))
     .connect(agentStream);
 
-  // the README's `agentSession()`, as written: the handshake runs over the wire while the event loop turns
+  // `agentSession()` of docs/acp-chat.md, as written: the handshake runs over the wire while the event loop turns
   let ready: Awaited<ReturnType<typeof agentSession>> | undefined;
   let failed: unknown;
   agentSession(clientStream, "/work").then(
@@ -285,7 +285,7 @@ async function connect(shell: Shell, script: Script = {}): Promise<Session> {
     for (const end of ends) end();
   });
 
-  // the README's component, as written, in each shell
+  // the component of docs/acp-chat.md, as written, in each shell
   const el = document.body.appendChild(document.createElement("div"));
   if (shell === "react") {
     let root!: Root;
@@ -414,7 +414,7 @@ const idle = (at: Session) => until("the turn to end", () => at.chat.get().turn 
 /* ── what the reader does, and what the agent then holds ── */
 
 describe.each(SHELLS)("a real SDK agent and the mounted chat: %s", (shell) => {
-  it("the handshake of the README: the agent received these capabilities and this session request", async () => {
+  it("the handshake of docs/acp-chat.md: the agent received these capabilities and this session request", async () => {
     const at = await connect(shell);
     // on the wire: exactly what `acpClientCapabilities()` builds
     expect(at.sent("client", "initialize")).toEqual([
