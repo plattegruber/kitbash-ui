@@ -42,7 +42,10 @@ export interface IsoPlaneProps {
   decal?: VInput;
 }
 
-/** Draw a single flat face. Anything in `decal` lies on that face. (A drawing helper: returns a VNode, not a part.) */
+/**
+ * Draw a single flat face. Anything in `decal` lies on that face. (A drawing helper: returns a VNode, not a part.)
+ * Points are in the part's own space: it adds `ctx.offset`.
+ */
 export function drawPlane(
   ctx: IsoCtx,
   { plane, at, size, fill = "paper", tone = "neutral", outline = true, decal }: IsoPlaneProps,
@@ -72,7 +75,10 @@ export interface IsoPolygonProps {
   tone?: Tone;
 }
 
-/** Draw a flat polygon between any world points. Textures on it are not skewed to the face. (A drawing helper.) */
+/**
+ * Draw a flat polygon between any world points. Textures on it are not skewed to the face. (A drawing helper.)
+ * Points are in the part's own space: it adds `ctx.offset`.
+ */
 export function drawPolygon(ctx: IsoCtx, { points, fill = "paper", tone = "neutral" }: IsoPolygonProps): VNode {
   const pts = points
     .map((p) =>
@@ -112,7 +118,7 @@ export interface IsoBoxProps {
   key?: string;
 }
 
-/** Draw a box. (A drawing helper for building parts: returns a VNode.) */
+/** Draw a box. (A drawing helper for building parts: returns a VNode.) `at` is in the part's own space: it adds `ctx.offset`. */
 export function drawBox(
   ctx: IsoCtx,
   { at = [0, 0, 0], size, tone = "neutral", top = "paper", left = "paper", right = "hatch", decals }: IsoBoxProps,
@@ -505,8 +511,13 @@ function conveyorPath({
         { height: CRATE, key: copyKey },
       );
     };
+    const still = crate(null, key && `${key}-crate${c}`);
+    if (!motion.active) {
+      parts.push(still);
+      continue;
+    }
     parts.push({
-      ...crate(null, key && `${key}-crate${c}`),
+      ...still,
       travel: {
         pose: (f) => {
           const p = motion.point(f).p;
@@ -637,7 +648,7 @@ export interface IsoBeaconProps {
   key?: string;
 }
 
-/** Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) */
+/** Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`. */
 export function drawBeacon(ctx: IsoCtx, { at, status, height = 0.45 }: IsoBeaconProps): VNode {
   const meta = STATUS_META[status];
   const [bx, by] = project(add(ctx.offset, at), ctx.unit);
@@ -905,7 +916,7 @@ export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...wa
       (ctx) => motion.carrier(ctx, show, [drawAgent({ ...ctx, offset: [0, 0, 0] }, centred, status)]),
       { height, depth, key: copyKey },
     );
-  if (depth !== undefined) return copy(null, key);
+  if (depth !== undefined || !motion.active) return copy(null, key);
   return {
     ...copy(null, key),
     travel: {

@@ -63,7 +63,7 @@ describe("without the new props, the drawings are exactly as before", () => {
       "fbc5bf7a10f852be384abf5b3e9be209f0949647311874e2b8aa303bcf308d35",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, and the aisle to keep its parts apart
-      "a37ca77bc4a817f43d8c239cfbc02149859741d00d9ef7892f7edf8ceda39768",
+      "32324f6108c79880290276d11f55a950b579a66ec5785a8d632c9051767dda1b",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

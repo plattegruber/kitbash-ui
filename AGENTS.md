@@ -156,8 +156,9 @@ stand in for a member of the form.
   carries) implements `travel`: the scene follows it round its cycle, finds each stretch in which it stands in a
   different place in the order (and each way it faces), and draws one copy per stretch, shown only then. It goes behind and in front of things,
   under beams and over roofs, without a script. Two movers on cycles equally long (a convoy on one circuit, a belt's
-  crates) are ordered as they stand at each moment; any other two only where one moves wholly behind or below the
-  other, so give their routes room. An arm picks from the end of a belt and places on its start, never mid-belt.
+  crates) are ordered as they stand at each moment; any other two only where one moves wholly behind, in front of or
+  over the other, so give routes that cross one cycle length (a shuttle's is twice its `period`). A stopped mover is a
+  still part. An arm picks from the end of a belt and places on its start, never mid-belt.
   Shells keep a scene's motion right across updates (`attachMotion`): loops on the page's clock, so a part's phase
   depends only on the time and its `delay`, however often the scene updates, and the glide of an element the
   renderer moved or sent on mid-glide. Write animation timing inside the `animation` shorthand, never as

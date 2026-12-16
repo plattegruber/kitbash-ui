@@ -50,7 +50,7 @@ const parts = [
     status: "running",
     carrying: "info",
   }),
-  isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }), // gantry; put belts or stacks under it
+  isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }), // gantry; its load clears belts and low stacks under it
   isoRack({ at: [1, 6, 0], count: 7 }), // stored work: slots fill bottom up, empty ones read as capacity
   // walks from the rack and back
   isoAgent({
@@ -70,7 +70,6 @@ const parts = [
     ],
     running: true,
   }), // a belt that turns corners
-  // takes crates off the belt (its top is at 0.4) and puts them down in the staging area
   // it picks from the staging area and places onto the start of the belt, never into the middle of a running one
   isoArm({ at: [3.65, 6.6, 0], pick: [4.8, 6.6, 0], place: [3.25, 7.8, 0.4], status: "running", carrying: "info" }),
   isoZone({ at: [4.8, 5.6, 0], size: [1.4, 1.2], fill: "dots", title: "staging" }), // a painted area
@@ -100,11 +99,16 @@ spin while it runs.
   drives under a crane beam, a crate rides under a raised belt and a drone flies over a roof; two boxes that share
   space fall back to comparing centres, which is where wrong overlaps come from.
 - A part's `at` is its far corner, on the floor. Movers (`isoRover`, a routed `isoAgent`, conveyor crates) take
-  `route` waypoints instead, at the height they travel. Give two movers' routes room: they are not sorted against
-  each other.
-- An arm reaches 1.15 from the middle of its base, and its links swing at 0.8: what it reaches over must be lower.
-- `isoGroup` moves a set of parts together and sorts them as one machine; labels, zones and pipes in it still draw
-  in their own layers.
+  `route` waypoints instead, at the height they travel. Movers whose cycles are equally long (a shuttle's cycle is
+  twice its `period`) are ordered against each other as they move; others only where one passes wholly behind, in
+  front of or over the other. So give routes on different clocks room, and give routes that cross one cycle length.
+- An arm reaches 1.15 from the middle of its base and its links swing 0.8 over the higher of `pick` and `place`:
+  what it reaches over must be lower, so keep racks and machines out of its reach. It picks from the end of a belt
+  and places onto the start of one, never mid-belt.
+- `isoGroup` moves a set of parts together and sorts them as one machine, by the box round its parts unless you
+  give `size` and `height`; labels, zones and pipes in it still draw in their own layers. In a part of your own,
+  `drawBox`, `drawPlane`, `drawPolygon` and `drawBeacon` take points in the part's own space and add the group's
+  offset themselves.
 - Zones and pipes lie on the floor under everything, so draw areas first in your head and put machines on them.
 - Motion is CSS and follows `status`: a part that is not running stands still, so a quiet floor looks quiet.
 

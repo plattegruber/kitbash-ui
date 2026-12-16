@@ -33,7 +33,10 @@ export interface IsoStationProps {
   status?: Status;
   /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
   load?: number;
-  /** Short reference painted on the left face, e.g. "B-02". */
+  /**
+   * Short reference stencilled on the station, e.g. "B-02": on the base's left face (machine, press), on the pad's
+   * top beside the machine (scanner, arm, dock). Left out where it does not fit at the scene's unit, so keep it short.
+   */
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
   reverse?: boolean;
@@ -103,7 +106,12 @@ export function isoStation({
       const tone = meta.tone;
       const wash = status === "idle" ? "paper" : "tint";
       const color = TONE_VAR[tone];
-      const codeDecal = code ? h("text", { x: 8, y: 16, class: "num fill-ink text-[11px] font-medium" }, code) : null;
+      // the code on the left face of the base, `faceH` tall, ending before `room` px along it: raised to fit a low face,
+      // and left out where it cannot fit
+      const codeDecal = (faceH: number, room: number) =>
+        code && faceH * unit >= 12 && code.length * 6.7 + 8 <= room
+          ? h("text", { x: 8, y: Math.min(16, faceH * unit - 3), class: "num fill-ink text-[11px] font-medium" }, code)
+          : null;
 
       if (variant === "dock") {
         const cx = (w * unit) / 2,
@@ -119,13 +127,19 @@ export function isoStation({
             right: "solid",
             left: "hatch",
             decals: {
-              top: h(
-                "g",
-                { fill: "none", stroke: status === "idle" ? "var(--color-ink-3)" : color, "stroke-width": 2 },
-                [-10, 0, 10].map((o) =>
-                  h("path", { d: reverse ? `M${cx + o + 5} ${cy - 9}l-8 9 8 9` : `M${cx + o - 5} ${cy - 9}l8 9-8 9` }),
+              top: [
+                h(
+                  "g",
+                  { fill: "none", stroke: status === "idle" ? "var(--color-ink-3)" : color, "stroke-width": 2 },
+                  [-10, 0, 10].map((o) =>
+                    h("path", {
+                      d: reverse ? `M${cx + o + 5} ${cy - 9}l-8 9 8 9` : `M${cx + o - 5} ${cy - 9}l8 9-8 9`,
+                    }),
+                  ),
                 ),
-              ),
+                // in the near corner: under the arrows where the pad is deep enough, else beside them
+                padCode(code, unit, d, [cy - 9 >= 16 ? w : Math.max(0, (cx - 19) / unit), d / 2]),
+              ],
             },
           }),
         );
@@ -167,7 +181,7 @@ export function isoStation({
             left: wash,
             right: "hatch",
             top: "dots",
-            decals: { left: codeDecal },
+            decals: { left: codeDecal(baseH, w * unit - 8) },
           }),
           post(x + 0.1),
           h(
@@ -211,7 +225,7 @@ export function isoStation({
           right: "hatch",
           decals: {
             left: [
-              codeDecal,
+              codeDecal(baseH, w * unit - 28),
               h(
                 "g",
                 { stroke: INK, "stroke-width": 1.25 },

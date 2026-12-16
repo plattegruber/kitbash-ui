@@ -149,7 +149,8 @@ export function factoryFloor({
   const rows = u ? 2 : 1;
   const floorW = MARGIN * 2 + cols * W + (cols - 1) * GAP;
   // each rover drives a lane of its own across the aisle (see below); a line grows a little for a third
-  const lanes = Math.min(Math.max(0, rovers), 3);
+  // whole rovers, at most three: a count that is not a number draws none
+  const lanes = Math.min(3, Math.max(0, Math.floor(rovers) || 0));
   const floorD = MARGIN + rows * D + (rows - 1) * GAP + (u ? 1.9 : Math.max(1.9, LANE0 + (lanes - 1) * LANE + 0.43));
   // Back row runs left→right; the front row comes home right→left.
   const cell = (i: number) => (i < cols ? { col: i, row: 0 } : { col: cols - 1 - (i - cols), row: 1 });
@@ -292,8 +293,8 @@ export function factoryFloor({
     if (s.queue && !items)
       parts.push(isoStack({ key: `${s.id}-queue`, at: [x - 0.3, y + D + 0.12, 0], count: s.queue }));
     // the crew, in one row in front of the station: at work each walks a stretch of its own along it, otherwise
-    // they wait at its start. One row, never passing each other, so they are always drawn in the right order (two
-    // movers are not sorted against each other). Where the line turns, a belt runs down the middle of the front,
+    // they wait at its start. One row, never passing each other, so each is drawn in the right order against the
+    // others and the rovers, whatever their clocks. Where the line turns, a belt runs down the middle of the front,
     // so the row starts past it.
     const crew = Math.min(s.agents ?? 0, 3);
     const turns = !!next && cell(i + 1).row !== row;
@@ -321,8 +322,8 @@ export function factoryFloor({
 
   const working = stations.some((s) => STATUS_META[s.status].active);
   // The aisle, in front of the piles and the crews (which reach 1.04 in front of the stations). Each rover shuttles a
-  // lane of its own, a cart's width from the next: two movers are ordered against each other only where one stays
-  // wholly beyond the other, so carts that could meet would be drawn in no particular order. In a U the lanes stop
+  // lane of its own, a cart's width from the next: movers on different clocks are ordered against each other only
+  // where one passes wholly beyond the other, so carts that could meet would be drawn in no particular order. In a U the lanes stop
   // short of the belt that turns the line, and start further left when there is only one column.
   const lastX = MARGIN + (cols - 1) * (W + GAP);
   const end = u ? lastX + (W - BELT) / 2 - 0.4 : floorW - MARGIN - 0.3;

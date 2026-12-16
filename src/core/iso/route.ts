@@ -18,7 +18,11 @@ export interface IsoRouteProps {
   loop?: "circuit" | "shuttle" | "once";
   /** It moves only while running. Blocked and failed movers stop where `progress` puts them. */
   status?: Status;
-  /** Seconds for one trip along the route (a shuttle takes this long each way). */
+  /**
+   * Seconds for one trip along the route (a shuttle takes this long each way, so its cycle is twice this). Movers
+   * whose cycles are equally long are ordered against each other as they move: give movers whose routes cross one
+   * cycle length, and spread them with `delay`.
+   */
   period?: number;
   /** Seconds into the trip to start at, so several movers on one route are spread out. */
   delay?: number;

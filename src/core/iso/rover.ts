@@ -71,7 +71,8 @@ export function isoRover(props: IsoRoverProps): IsoPart {
     };
   };
   const whole = copy(null, pose(here.p, here.heading).look, key);
-  if (depth !== undefined) return whole;
+  // standing still, it is one box where it stands: sorted exactly, like anything else
+  if (depth !== undefined || !motion.active) return whole;
   return {
     ...whole,
     travel: {

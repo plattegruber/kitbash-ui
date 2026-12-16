@@ -4,7 +4,11 @@
 import { describe, expect, it } from "vitest";
 import {
   factoryFloor,
+  isoAgent,
   isoArm,
+  isoBox,
+  isoCrane,
+  isoFloor,
   isoConveyor,
   isoRover,
   drawOrder,
@@ -45,6 +49,11 @@ function timing(part: IsoPart): { seconds: number; delay: number; show: IsoSpan[
   return { seconds: Number(anim[2]), delay: -Number(anim[3]), show: spans };
 }
 
+const boxOf = (p: IsoPart): IsoBox => ({
+  min: p.at,
+  max: [p.at[0] + p.footprint[0], p.at[1] + p.footprint[1], p.height === undefined ? Infinity : p.at[2] + p.height],
+});
+
 const boxAt = (p: IsoPart, f: number): IsoBox => {
   const { at, size } = p.travel!.pose(f);
   return { min: at, max: [at[0] + size[0], at[1] + size[1], at[2] + size[2]] };
@@ -65,23 +74,40 @@ function wrongOrders(input: IsoChild[], seconds = 40, step = 0.05): string[] {
       return mover && { mover, index, key: p.key!, time: timing(p) };
     })
     .filter((c) => !!c);
-  const shown = (c: (typeof copies)[number], t: number) => {
-    if (!c.time) return { on: true, f: 0 };
-    const f = ((((t + c.time.delay) / c.time.seconds) % 1) + 1) % 1;
-    return { on: !c.time.show || c.time.show.some(([a, b]) => f >= a && f < b), f };
-  };
   const wrong = new Set<string>();
+  // where a copy is at time t, and whether it is shown: one copy alone moves by its part's clock
+  const shown = (c: (typeof copies)[number], t: number) => {
+    const clock = c.time ?? c.mover.travel!.clock;
+    if (!clock) return { on: true, box: boxOf(c.mover) };
+    const f = ((((t + clock.delay) / clock.seconds) % 1) + 1) % 1;
+    const show = c.time?.show ?? null;
+    const on = !show || show.some(([a, b]) => f >= a && f < b);
+    // a mover not there at that moment (an arm's crate before it is picked up) has no copy shown
+    if (on && c.mover.travel!.pose(f).hidden) wrong.add(`${c.key} shown while hidden`);
+    return { on: on && !c.mover.travel!.pose(f).hidden, box: boxAt(c.mover, f) };
+  };
+  // and the still objects, against which each copy must stand right too
+  const still = order
+    .map((p, index) => ({ p, index }))
+    .filter(({ p }) => p.layer === 0 && !copies.some((c) => c.index === order.indexOf(p)));
   for (let t = 0; t < seconds; t += step) {
     const on = copies.map((c) => ({ c, ...shown(c, t) })).filter((s) => s.on);
-    for (let i = 0; i < on.length; i++)
+    for (let i = 0; i < on.length; i++) {
+      const A = on[i];
       for (let j = i + 1; j < on.length; j++) {
-        const A = on[i],
-          B = on[j];
+        const B = on[j];
         if (A.c.mover === B.c.mover) continue;
-        const r = relate(boxAt(A.c.mover, A.f), boxAt(B.c.mover, B.f));
+        const r = relate(A.box, B.box);
         if ((r === -1 && A.c.index > B.c.index) || (r === 1 && A.c.index < B.c.index))
           wrong.add(`${A.c.key} / ${B.c.key}`);
       }
+      for (const s of still) {
+        if (s.p.depth !== undefined) continue;
+        const r = relate(A.box, boxOf(s.p));
+        if ((r === -1 && A.c.index > s.index) || (r === 1 && A.c.index < s.index))
+          wrong.add(`${A.c.key} / still ${s.p.key ?? s.index}`);
+      }
+    }
   }
   return [...wrong];
 }
@@ -113,18 +139,165 @@ describe("movers against movers", () => {
     expect(wrongOrders(convoy)).toEqual([]);
   });
 
-  it("an arm's crate swings over a running belt's crates, drawn after them", () => {
+  it("an arm picking from the end of one belt and placing on the start of the next is drawn in order", () => {
+    // the setup the arm is made for, with every period left at its default: the arm keeps its own time
     const parts = [
       isoConveyor({
         points: [
           [0.5, 2.5, 0],
-          [6, 2.5, 0],
+          [3, 2.5, 0],
         ],
         running: true,
+        items: 3,
       }),
-      isoArm({ at: [2, 0.9, 0], pick: [1.6, 2.5, 0.4], place: [3.3, 1.2, 0], carrying: "info" }),
+      isoArm({ at: [3, 1.6, 0], pick: [2.85, 2.5, 0.4], place: [4.4, 2.5, 0.4], carrying: "info" }),
+      isoConveyor({
+        points: [
+          [4.25, 2.5, 0],
+          [7.5, 2.5, 0],
+        ],
+        running: true,
+        items: 3,
+      }),
     ];
-    expect(wrongOrders(parts)).toEqual([]);
+    expect(wrongOrders(parts, 120, 0.01)).toEqual([]);
+  });
+
+  it("a drone that takes off and lands is drawn over a cart crossing under its flight, on another clock", () => {
+    const parts = [
+      isoRover({
+        variant: "drone",
+        route: [
+          [1, 1, 0.3],
+          [1, 1, 1.5],
+          [6, 1, 1.5],
+          [6, 1, 0.3],
+        ],
+        loop: "shuttle",
+        period: 6,
+        carrying: "signal",
+      }),
+      isoRover({
+        route: [
+          [3.5, 0.3, 0],
+          [3.5, 4, 0],
+        ],
+        loop: "shuttle",
+        period: 4,
+        carrying: "info",
+      }),
+    ];
+    expect(wrongOrders(parts, 60)).toEqual([]);
+  });
+
+  it("a circuit round a shuttle, on another clock, is drawn in front on its near leg and behind on its far one", () => {
+    const parts = [
+      isoFloor({ size: [8, 6] }),
+      isoRover({
+        route: [
+          [2, 2.2, 0],
+          [6, 2.2, 0],
+          [6, 3.8, 0],
+          [2, 3.8, 0],
+        ],
+        period: 9,
+      }),
+      isoRover({
+        route: [
+          [3, 3, 0],
+          [5, 3, 0],
+        ],
+        loop: "shuttle",
+        period: 4,
+      }),
+    ];
+    expect(wrongOrders(parts, 60)).toEqual([]);
+  });
+
+  it("a stopped cart is a box where it stands: a cart passing behind it is drawn behind it", () => {
+    for (const route of [
+      [
+        [3.5, 6, 0],
+        [3.5, 0.5, 0],
+      ],
+      [
+        [3.5, 0.5, 0],
+        [3.5, 6, 0],
+      ],
+    ] as [Vec3, Vec3][]) {
+      const parked = isoRover({ route, loop: "shuttle", status: "blocked", progress: 0.5, carrying: "fail" });
+      expect(parked.travel).toBeUndefined();
+      const passing = isoRover({
+        route: [
+          [0.5, 2.2, 0],
+          [7, 2.2, 0],
+        ],
+        loop: "shuttle",
+        period: 5,
+        carrying: "info",
+      });
+      expect(wrongOrders([parked, passing], 30)).toEqual([]);
+    }
+  });
+
+  it("crossing routes on cycles equally long are drawn in order, a worker's and a cart's alike", () => {
+    const across = isoRover({
+      route: [
+        [0.5, 3.2, 0],
+        [6, 3.2, 0],
+      ],
+      loop: "shuttle",
+      period: 5,
+    });
+    const agent = isoAgent({
+      route: [
+        [3, 0.5, 0],
+        [3, 5, 0],
+      ],
+      loop: "shuttle",
+      period: 5,
+      delay: 1.3,
+    });
+    const cart = isoRover({
+      route: [
+        [3.5, 0.5, 0],
+        [3.5, 6, 0],
+      ],
+      loop: "shuttle",
+      period: 5,
+      delay: 2.6,
+    });
+    expect(wrongOrders([across, agent, cart, isoBox({ at: [1, 1, 0], size: [1, 1, 0.6] })], 30)).toEqual([]);
+  });
+
+  it("a convoy stays a few copies a cart, however long", () => {
+    const route: [Vec3, ...Vec3[]] = [
+      [1, 1, 0],
+      [8, 1, 0],
+      [8, 1.6, 0],
+      [1, 1.6, 0],
+    ];
+    const convoy = (n: number) =>
+      Array.from({ length: n }, (_, i) => isoRover({ route, period: 12, delay: (i * 12) / n, carrying: "info" }));
+    const copies = drawOrder(convoy(10)).length;
+    expect(copies).toBeLessThan(10 * 12);
+    expect(wrongOrders(convoy(6), 24)).toEqual([]);
+  });
+
+  it("a belt's crates pass under a crane's load, drawn under it", () => {
+    const parts = [
+      isoCrane({ at: [0.5, 1.3, 0], span: 5, status: "running", carrying: "warn", period: 4 }),
+      isoConveyor({
+        points: [
+          [3, 0.2, 0],
+          [3, 3.8, 0],
+        ],
+        running: true,
+        items: 4,
+        period: 3,
+      }),
+    ];
+    expect(wrongOrders(parts, 30)).toEqual([]);
   });
 
   it("FactoryFloor's rovers and crews never draw out of order", () => {

@@ -14,11 +14,14 @@ export interface IsoCraneProps {
   axis?: "x" | "y";
   /** Footprint across the span. Default 1.4. */
   width?: number;
-  /** Height of the beam. Default 2.1. */
+  /**
+   * Height of the beam. Default 2.1. The load hangs with its bottom 0.85 over the floor, clear of a belt's crates and
+   * of a stack of up to 8; at least 1.55 leaves it a rope to hang from.
+   */
   height?: number;
   /** The trolley travels only while running. */
   status?: Status;
-  /** Tone of the crate on the hook. Omit for an empty hook. */
+  /** Tone of the crate on the hook. Omit for an empty hook, which hangs where the load's top would be. */
   carrying?: Tone;
   /** Seconds for the trolley to cross the span. */
   period?: number;
@@ -28,8 +31,8 @@ export interface IsoCraneProps {
 }
 
 /**
- * A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, stacks
- * or docks. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under
+ * A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, docks or
+ * stacks of up to 8 crates: its load clears them. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under
  * the beam), so whatever stands or drives underneath sorts between them.
  */
 export function isoCrane({
@@ -56,7 +59,9 @@ export function isoCrane({
   const meta = STATUS_META[status];
   const BEAM = height + 0.14;
   const T = 0.44; // trolley length
-  const hang = height * 0.42;
+  // the rope: long enough to bring the load down to just over what stands under the crane, and no further
+  const CLEAR = 0.85;
+  const hang = Math.max(0.15, height - 0.12 - 0.38 - CLEAR);
   const low = height - 0.12 - hang - (carrying ? 0.38 : 0.12); // the bottom of the load, or of the hook
 
   const frame = (a: number, name: string): IsoPart => ({

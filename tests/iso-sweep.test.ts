@@ -8,7 +8,8 @@ import { isoLane } from "../src/core/iso/lane";
 import { isoBox, isoConveyor, isoZone } from "../src/core/iso/parts";
 import { isoRack } from "../src/core/iso/rack";
 import { isoRover } from "../src/core/iso/rover";
-import { drawOrder, isoScene, relate, type IsoBox, type IsoChild, type IsoPart } from "../src/core/iso/scene";
+import { drawOrder, isoGroup, isoScene, relate, type IsoBox, type IsoChild, type IsoPart } from "../src/core/iso/scene";
+import { drawBox, isoCrate, isoStack } from "../src/core/iso/parts";
 import { isoStation } from "../src/core/iso/station";
 import type { Vec3 } from "../src/core/iso/projection";
 import { toHtml, type VNode } from "../src/core/vnode";
@@ -292,5 +293,91 @@ describe("station codes", () => {
     });
     const out = toHtml(isoScene(props, "s"));
     for (const code of ["01", "02", "03"]) expect(out).toContain(`>${code}</text>`);
+  });
+
+  it("every station draws its code where it fits: a press's on its low base, a dock's on its pad", () => {
+    const one = (variant: "machine" | "press" | "dock", unit: number) =>
+      html([isoStation({ variant, code: "B-01", status: "running" })], unit);
+    for (const variant of ["machine", "press", "dock"] as const) expect(one(variant, 32)).toContain(">B-01</text>");
+    // the press's base is 12.5px tall at the default unit: the code sits on it, not below it
+    const y = Number(/<text x="8" y="([\d.]+)"[^>]*>B-01</.exec(one("press", 32))![1]);
+    expect(y).toBeLessThanOrEqual(1.3 * 0.3 * 32 - 3 + 1e-9);
+    // too small a face: left out
+    expect(one("press", 20)).not.toContain(">B-01</text>");
+  });
+});
+
+describe("round four", () => {
+  it("FactoryFloor draws whole rovers on a floor that holds them, and none for a count that is not a number", () => {
+    const stations = [0, 1, 2].map((i) => ({ id: `s${i}`, label: `S${i}`, status: "running" as const }));
+    expect(toHtml(isoScene(factoryFloor({ stations, rovers: NaN }), "s"))).not.toContain("NaN");
+    for (const rovers of [1.5, 2.5]) {
+      const props = factoryFloor({ stations, rovers });
+      const carts = props.parts.flat(4).filter((p) => p && (p as IsoPart).key?.startsWith("rover")) as IsoPart[];
+      expect(carts.length).toBe(Math.floor(rovers));
+      for (const c of carts) expect(c.at[1] + c.footprint[1]).toBeLessThanOrEqual(props.extent[1]);
+    }
+  });
+
+  it("a crane's load clears a belt's crates and a stack of 8 under it", () => {
+    const trolley = isoCrane({ at: [0, 0, 0], span: 5, status: "running", carrying: "warn", key: "c" }).find(
+      (p) => p.key === "c-trolley",
+    )!;
+    expect(trolley.at[2]).toBeGreaterThanOrEqual(0.85 - 1e-9);
+    expect(isoStack({ count: 8 }).height!).toBeLessThan(0.85);
+    const belt = isoConveyor({
+      points: [
+        [2, 0, 0],
+        [2, 3, 0],
+      ],
+      items: 2,
+    });
+    for (const crate of belt.slice(1)) expect(crate.at[2] + crate.height!).toBeLessThan(0.85);
+  });
+
+  it("an entry turning on or off renames no other part", () => {
+    const keys = (on: boolean) =>
+      isoScene(
+        {
+          extent: [6, 6, 3],
+          label: "x",
+          parts: [
+            isoBox({ at: [0, 0, 0], size: [1, 1, 1] }),
+            on && isoStack({ at: [3, 3, 0], count: 3 }),
+            isoStation({ at: [2, 0, 0], status: "running" }),
+            isoCrate({ at: [5, 5, 0] }),
+          ],
+        },
+        "s",
+      )
+        .children.filter((c): c is VNode => typeof c !== "string" && c.tag === "g")
+        .map((c) => c.key);
+    const off = keys(false),
+      on = keys(true);
+    expect(on.filter((k) => !off.includes(k))).toHaveLength(1);
+    for (const k of off) expect(on).toContain(k);
+  });
+
+  it("a group without a size is sorted by the box round its parts", () => {
+    const machine = isoGroup({ at: [1, 1, 0], key: "m" }, [isoBox({ size: [2, 2, 1.2] })]);
+    expect(machine.at).toEqual([1, 1, 0]);
+    expect(machine.footprint).toEqual([2, 2]);
+    expect(machine.height).toBeCloseTo(1.2);
+    const order = drawOrder([machine, isoCrate({ at: [2.2, 0.4, 0], key: "behind" })]).map((p) => p.key);
+    expect(order).toEqual(["behind", "m"]);
+  });
+
+  it("a part of your own draws in its group's place: the draw helpers add the group's offset", () => {
+    const mine: IsoPart = {
+      at: [0, 0, 0],
+      footprint: [1, 1],
+      height: 1,
+      layer: 0,
+      render: (ctx) => drawBox(ctx, { at: [0, 0, 0], size: [1, 1, 1] }),
+    };
+    const alone = html([isoBox({ at: [2, 2, 0], size: [1, 1, 1] })]);
+    const grouped = html([isoGroup({ at: [2, 2, 0] }, [mine])]);
+    const pts = (m: string) => [...m.matchAll(/points="([^"]+)"/g)].map((x) => x[1]);
+    expect(pts(grouped)).toEqual(pts(alone));
   });
 });

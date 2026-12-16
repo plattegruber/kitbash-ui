@@ -42,6 +42,18 @@ before you pull.
 - **`FactoryFloor` draws differently**: crews at running stations walk, the front row is turned (`reverse`), and a
   lane sorts as the crates in it (0.36 high) rather than as its whole volume. Each rover drives a lane of its own, so
   a line with two rovers is 0.35 deeper, and with three 0.85. Pinned snapshots of a floor need re-pinning.
+- **Unkeyed scene parts are named by their slot in `parts`**, counting falsy entries, so `cond && part` turning on
+  or off no longer renames every part after it (which remounted them and dropped their transitions). A part in a
+  nested list is named `<slot>.<place>`; every unkeyed part remounts once when you pull this.
+- **A stopped mover is a still part**: `isoRover`, a routed `isoAgent` and a belt's crates have no `travel` while
+  they do not move, and are sorted as the box they stand in. A test that read `travel` off a stopped one needs to
+  check for it.
+- **`isoGroup` without `size` or `height` is sorted by the box round its parts** (it was a point at `at`, reaching
+  all the way up). Give `size` and `height` to keep a box of your own.
+- **`isoCrane` hangs its load from a fixed clearance**: the bottom of the load is 0.85 over the floor (it was 0.72 at
+  the default height), clear of a belt's crates and a stack of up to 8. A crane under 1.55 high keeps a short rope.
+- **Station codes**: a press's code sits on its low base (it ran off it at small units) and a dock now draws its
+  code on its pad; a machine leaves out a code too long to fit beside its vents.
 - **`isoRover` faces the way it drives**: along y the cart is drawn turned, with its wheels on the right-hand face.
   Rovers that drove along y and were keyed by slot (`key-slot3`) are now keyed `key-0`, `key-1` …
 
@@ -67,7 +79,9 @@ before you pull.
   under a scene itself, from where the crate is at that moment.
 - Two movers were drawn in no particular order: a cart over the cart in front of it, an arm's crate under the belt
   crates it swung over. The scene now orders two movers whose cycles are equally long (a convoy on one circuit, a
-  belt's crates) as they stand at each moment, and any two others wherever one moves wholly behind or below the other.
+  belt's crates) as they stand at each moment, and any two others wherever one moves wholly behind, in front of or
+  over the other: a drone that lands and takes off over a cart crossing its flight, a cart circling a shuttle.
+  A convoy draws a few copies per cart, however long it is (ten carts drew 381 copies; now 40).
   `FactoryFloor`'s rovers drove through each other in lanes 0.1 apart; on a U of one column they did not move.
 - An arm's carried crate was sorted with the links above it, so a short bin in front of the pick was drawn under the
   crate there. The crate now travels: the scene follows it round the arm's cycle, down into each dip and across.
@@ -83,7 +97,13 @@ before you pull.
   was the last object it was in front of, which could come after an object it was behind; it was a point, not a box,
   so its nose crossed corners first; and it switched copies only every 1/240 of its cycle. It now joins the same
   sort as the objects, as a box, and switches at the exact moment it passes an edge.
-- A cart under a crane was drawn over the beam and the load; a stack under a crane, over the trolley.
+- A cart under a crane was drawn over the beam and the load; a stack under a crane, over the trolley. A crane's load
+  hung into the belts and stacks under it, and was drawn behind a belt's crates.
+- A blocked cart waiting at a crossing was sorted as if it swept its whole route: a cart passing behind it was drawn
+  over it, depending on which way its route was written.
+- `FactoryFloor` with `rovers: NaN` drew `NaN`; a fractional count drew a cart off the floor.
+- `IsoCtx.offset` said to add the offset yourself; the draw helpers already do, so a part of your own in a group was
+  drawn twice as far off. The docs now say so.
 
 ### Added
 
@@ -98,6 +118,8 @@ before you pull.
   group's labels). Use it in a machine you write when a piece of it stands above or beside the rest.
 - **`IsoTravel.clock`** (`{ seconds, delay }`): the clock a part you wrote moves by. Movers on cycles equally long are
   ordered against each other at every moment; the built-in movers set it.
+- **`IsoPose.hidden`**: a moment at which a part you wrote is not there (an arm's crate before it is picked up). The
+  scene draws no copy and orders nothing for it then.
 - **`relate(a, b)`** and **`IsoBox`**: which of two boxes the scene draws first, for testing parts you write.
 - **`isoArm`**: a robot arm that picks from one point and places at another while it runs (`pick`, `place`, within
   1.15 of its base). It returns its pedestal and its swing as two parts, so it can reach over a belt.

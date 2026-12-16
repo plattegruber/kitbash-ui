@@ -1541,7 +1541,7 @@ export interface ChatAnnouncer {
 
 ## src/core/iso/arm.ts
 
-- `isoArm` — A pick-and-place arm: work being handled by an agent. While running it swings from `pick` to `place`, lowers its quill at each end and carries a crate across; blocked, failed or idle, it rests over `pick`. Place it between two belts, or beside a rack.
+- `isoArm` — A pick-and-place arm: work being handled by an agent. While running it swings from `pick` to `place`, lowers its quill at each end and carries a crate across; blocked, failed or idle, it rests over `pick`. Place it between two belts, or between a pad and a belt (a staging area, a bin): its links swing over what stands in reach, so keep taller things (a rack, a machine) out of it.
 - `armDrawing` — The arm's two pieces as boxes (for sorting) and as drawings: the pedestal, and everything that turns above it. `isoArm` makes them two parts; `isoStation({ variant: "arm" })` draws both on its pad.
 
 ```ts
@@ -1631,7 +1631,7 @@ export interface IsoTowerProps {
 
 ## src/core/iso/crane.ts
 
-- `isoCrane` — A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, stacks or docks. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under the beam), so whatever stands or drives underneath sorts between them.
+- `isoCrane` — A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, docks or stacks of up to 8 crates: its load clears them. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under the beam), so whatever stands or drives underneath sorts between them.
 
 ```ts
 export interface IsoCraneProps {
@@ -1642,11 +1642,14 @@ export interface IsoCraneProps {
   axis?: "x" | "y";
   /** Footprint across the span. Default 1.4. */
   width?: number;
-  /** Height of the beam. Default 2.1. */
+  /**
+   * Height of the beam. Default 2.1. The load hangs with its bottom 0.85 over the floor, clear of a belt's crates and
+   * of a stack of up to 8; at least 1.55 leaves it a rope to hang from.
+   */
   height?: number;
   /** The trolley travels only while running. */
   status?: Status;
-  /** Tone of the crate on the hook. Omit for an empty hook. */
+  /** Tone of the crate on the hook. Omit for an empty hook, which hangs where the load's top would be. */
   carrying?: Tone;
   /** Seconds for the trolley to cross the span. */
   period?: number;
@@ -1781,16 +1784,16 @@ export interface IsoLaneProps {
 
 ## src/core/iso/parts.ts
 
-- `drawPlane` — Draw a single flat face. Anything in `decal` lies on that face. (A drawing helper: returns a VNode, not a part.)
-- `drawPolygon` — Draw a flat polygon between any world points. Textures on it are not skewed to the face. (A drawing helper.)
-- `drawBox` — Draw a box. (A drawing helper for building parts: returns a VNode.)
+- `drawPlane` — Draw a single flat face. Anything in `decal` lies on that face. (A drawing helper: returns a VNode, not a part.) Points are in the part's own space: it adds `ctx.offset`.
+- `drawPolygon` — Draw a flat polygon between any world points. Textures on it are not skewed to the face. (A drawing helper.) Points are in the part's own space: it adds `ctx.offset`.
+- `drawBox` — Draw a box. (A drawing helper for building parts: returns a VNode.) `at` is in the part's own space: it adds `ctx.offset`.
 - `isoBox` — The basic solid. Everything else in the kit is made of these.
 - `isoFloor` — The ground slab. Always drawn first. The grid is the same one you position parts on.
 - `isoZone` — A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor.
 - `isoCrate` — One unit of work: a ticket, a PR, a build artifact.
 - `isoStack` — A pile of waiting work on a pallet: queue depth you can see from across the room.
 - `isoConveyor` — A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its turntables and its crates as separate parts, so whatever stands in the bend sorts correctly.
-- `drawBeacon` — Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.)
+- `drawBeacon` — Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`.
 - `isoBeacon` — A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still.
 - `isoLabel` — A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are.
 - `isoPipe` — A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead.
@@ -2029,7 +2032,11 @@ export interface IsoRouteProps {
   loop?: "circuit" | "shuttle" | "once";
   /** It moves only while running. Blocked and failed movers stop where `progress` puts them. */
   status?: Status;
-  /** Seconds for one trip along the route (a shuttle takes this long each way). */
+  /**
+   * Seconds for one trip along the route (a shuttle takes this long each way, so its cycle is twice this). Movers
+   * whose cycles are equally long are ordered against each other as they move: give movers whose routes cross one
+   * cycle length, and spread them with `delay`.
+   */
   period?: number;
   /** Seconds into the trip to start at, so several movers on one route are spread out. */
   delay?: number;
@@ -2086,7 +2093,10 @@ export interface IsoCtx {
   unit: number;
   /** Prefix of the scene's texture pattern ids: `url(#${pid}-hatch-signal)`. */
   pid: string;
-  /** World offset contributed by enclosing groups. Add it to your own position before projecting. */
+  /**
+   * World offset contributed by enclosing groups. `drawBox`, `drawPlane`, `drawPolygon` and `drawBeacon` add it for
+   * you; add it yourself only to a point you pass to `project`.
+   */
   offset: Vec3;
 }
 
@@ -2134,6 +2144,8 @@ export interface IsoPose {
   size: Vec3;
   /** Copies are drawn per look as well as per place in the order: a cart driving along x, or along y. */
   look?: string;
+  /** Not there at this moment (a crate an arm has not picked up yet): nothing is drawn for it, and nothing ordered. */
+  hidden?: boolean;
 }
 
 export type IsoSpan = [from: number, to: number];
@@ -2166,9 +2178,12 @@ export interface IsoBox {
 export interface IsoGroupProps {
   /** World position of the group's origin. Parts inside are positioned relative to it. */
   at?: Vec3;
-  /** Footprint [w, d] used to depth-sort the group as one object among its siblings. */
+  /**
+   * Footprint [w, d] used to depth-sort the group as one object among its siblings. Leave it out and the group is
+   * sorted by the box round its parts.
+   */
   size?: [number, number];
-  /** How far the group reaches up from `at`, for sorting against things above or below it. */
+  /** How far the group reaches up from `at`, for sorting against things above or below it. Default: its tallest part. */
   height?: number;
   depth?: number;
   key?: string;
@@ -2216,7 +2231,10 @@ export interface IsoStationProps {
   status?: Status;
   /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
   load?: number;
-  /** Short reference painted on the left face, e.g. "B-02". */
+  /**
+   * Short reference stencilled on the station, e.g. "B-02": on the base's left face (machine, press), on the pad's
+   * top beside the machine (scanner, arm, dock). Left out where it does not fit at the scene's unit, so keep it short.
+   */
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
   reverse?: boolean;

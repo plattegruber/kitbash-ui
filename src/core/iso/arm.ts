@@ -83,7 +83,8 @@ function reach(dx: number, dy: number, elbow: 1 | -1): [number, number] {
 /**
  * A pick-and-place arm: work being handled by an agent. While running it swings from `pick` to `place`, lowers its
  * quill at each end and carries a crate across; blocked, failed or idle, it rests over `pick`. Place it between two
- * belts, or beside a rack.
+ * belts, or between a pad and a belt (a staging area, a bin): its links swing over what stands in reach, so keep
+ * taller things (a rack, a machine) out of it.
  */
 export function isoArm(props: IsoArmProps = {}): IsoPart[] {
   const arm = armDrawing(props);
@@ -269,7 +270,9 @@ export function armDrawing({
     // a dip is a look of its own, so the swing between is ordered on its own: high over a belt's crates, it is
     // always drawn after them, while in a dip it meets them where it picks and places
     const look = (f >= 0 && f < 0.12) || (f >= 0.42 && f < 0.54) ? "dip" : "swing";
-    return { at: [tx - CRATE / 2, ty - CRATE / 2, bottom], size: [CRATE, CRATE, top - bottom], look };
+    // it holds the crate from the bottom of the first dip to the bottom of the second (iso-grip): not there otherwise
+    const hidden = f < 0.06 || f >= 0.48;
+    return { at: [tx - CRATE / 2, ty - CRATE / 2, bottom], size: [CRATE, CRATE, top - bottom], look, hidden };
   };
   /** The crate it carries: shown from the bottom of the first dip to the bottom of the second. */
   const drawLoad = (ctx: IsoCtx) => {
@@ -314,7 +317,7 @@ export function armDrawing({
   const load = (depth: number | undefined, key: string | undefined): IsoPart | null =>
     carrying && active
       ? {
-          ...loadPose(0),
+          at: loadPose(0).at,
           footprint: [CRATE, CRATE],
           height: CRATE,
           layer: 0,
@@ -324,7 +327,7 @@ export function armDrawing({
           travel: {
             pose: loadPose,
             copy: (show, _look, k) => ({
-              ...loadPose(0),
+              at: loadPose(0).at,
               footprint: [CRATE, CRATE],
               height: CRATE,
               layer: 0,
