@@ -5,6 +5,38 @@ are by date and by the commit on `main` they end at. Each change names the feedb
 notes written while building Works. **Upgrade notes** list what can change an app that already uses Kitbash; read them
 before you pull.
 
+## Unreleased: the isometric kit
+
+### Upgrade notes
+
+- **Scenes sort in three dimensions.** `IsoPart` has a new `height`; every built-in part sets it, so a cart under a
+  crane beam, a crate under a raised conveyor and a drone over a roof are drawn in the right order. A part you wrote
+  without `height` is treated as reaching all the way up, which is how it sorted before; give it a `height` to let
+  things pass over or under it.
+- **`IsoPart.expand` is replaced by `travel`** (`{ pose(f), copy(show, look, key) }`). Only a part you wrote that
+  moved needs changing: return the box it fills at each fraction of its cycle from `pose`, and a copy shown only
+  during `show` from `copy`. `depthBands` is gone; `visibilityFrames` now writes three decimals.
+- **`isoCrane` returns five parts** (two frames, the trolley, the beam and the lamp) instead of two. Spread it into
+  `parts` as before; a test that counted its parts needs the new number.
+- **`isoRover` faces the way it drives**: along y the cart is drawn turned, with its wheels on the right-hand face.
+  Rovers that drove along y and were keyed by slot (`key-slot3`) are now keyed `key-0`, `key-1` …
+
+### Fixed
+
+- A rover, a walking agent or any mover could be drawn over something it had gone behind: its place in the order
+  was the last object it was in front of, which could come after an object it was behind; it was a point, not a box,
+  so its nose crossed corners first; and it switched copies only every 1/240 of its cycle. It now joins the same
+  sort as the objects, as a box, and switches at the exact moment it passes an edge.
+- A cart under a crane was drawn over the beam and the load; a stack under a crane, over the trolley.
+
+### Added
+
+- **`isoRover({ variant: "drone" })`**: a quadcopter that flies its route at the height of its waypoints, rotors
+  spinning while it runs, with an optional slung crate (`carrying`).
+- **`isoAgent({ route })`**: a worker that walks a route (station to station, to a rack and back) while it runs, with
+  the rover's `loop`, `period`, `delay` and `progress`.
+- **`relate(a, b)`** and **`IsoBox`**: which of two boxes the scene draws first, for testing parts you write.
+
 ## Unreleased: round two (Works feedback #23–#39)
 
 ### Upgrade notes

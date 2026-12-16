@@ -48,6 +48,8 @@ export function isoShed({
   return {
     at,
     footprint: [w, d],
+    // the roof, then the chimney and its smoke, or the beacon
+    height: hgt + rise + (chimney ? 1.3 : 0.6),
     layer: 0,
     depth,
     key,
@@ -186,6 +188,7 @@ export function isoTank({
   return {
     at,
     footprint: [radius * 2, radius * 2],
+    height,
     layer: 0,
     depth,
     key,
@@ -293,6 +296,8 @@ export function isoTower({
   return {
     at,
     footprint: [w, d],
+    // the cab overhangs the shaft a little; the mast and its lamp stand on top
+    height: hgt + 0.7,
     layer: 0,
     depth,
     key,

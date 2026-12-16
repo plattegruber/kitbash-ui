@@ -886,6 +886,7 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
+        "@kitbash/core-route",
         "@kitbash/core-selectable",
         "@kitbash/core-status-lamp"
       ],
@@ -1187,6 +1188,24 @@
       ]
     },
     {
+      "name": "core-route",
+      "type": "registry:item",
+      "title": "core-route",
+      "description": "Framework-free drawing and logic for route.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-iso"
+      ],
+      "files": [
+        {
+          "path": "src/core/iso/route.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/route.ts"
+        }
+      ]
+    },
+    {
       "name": "core-rover",
       "type": "registry:item",
       "title": "core-rover",
@@ -1194,7 +1213,8 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
-        "@kitbash/core-iso"
+        "@kitbash/core-iso",
+        "@kitbash/core-route"
       ],
       "files": [
         {
@@ -1679,6 +1699,7 @@
         "@kitbash/core-pipeline",
         "@kitbash/core-prose",
         "@kitbash/core-radio",
+        "@kitbash/core-route",
         "@kitbash/core-rover",
         "@kitbash/core-run-tape",
         "@kitbash/core-schema-fields",
@@ -3204,6 +3225,7 @@
         "@kitbash/core-pipeline",
         "@kitbash/core-prose",
         "@kitbash/core-radio",
+        "@kitbash/core-route",
         "@kitbash/core-rover",
         "@kitbash/core-run-tape",
         "@kitbash/core-schema-fields",

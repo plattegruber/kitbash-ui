@@ -17,10 +17,16 @@ export interface IsoCtx {
  * to make your own, return one from a function, usually by combining built-in parts with `isoGroup`.
  */
 export interface IsoPart {
-  /** World position, used with `footprint` for depth sorting. */
+  /** World position, used with `footprint` and `height` for depth sorting. */
   at: Vec3;
   /** Ground footprint [w, d] in world units. */
   footprint: [number, number];
+  /**
+   * How far the part reaches up from `at`, in world units, including anything on top (a beacon, a chimney). With it
+   * the scene can also sort things above and below each other: a cart under a crane beam, a drone over a roof.
+   * Leave it out and the part is treated as reaching all the way up.
+   */
+  height?: number;
   /** -2 = floor, -1 = ground markings, 0 = objects, 1 = overlay (labels). */
   layer: number;
   /** Explicit sort key; overrides the one derived from `at` and `footprint`. */
@@ -29,17 +35,40 @@ export interface IsoPart {
   key?: string;
   render: (ctx: IsoCtx) => VNode;
   /**
-   * For parts that move across the floor. Given the ground bounds of the scene's other objects in drawing
-   * order, return the copies to draw instead of this one, each with the index of the object it is drawn after
-   * (-1 = before them all). See `isoRover`, which shows one copy per position in the order that it passes through.
+   * For parts that move. The scene follows the part around its cycle, finds the stretches during which it stands
+   * in a different place among the other objects, and draws one copy for each stretch, shown only then. A part
+   * that travels this way is never drawn over something it has gone behind. See `isoRover`.
    */
-  expand?: (objects: IsoBounds[]) => { after: number; part: IsoPart }[];
+  travel?: IsoTravel;
   /**
    * The box this part draws on screen, `[minX, minY, maxX, maxY]` in pixels, when it can reach past the scene's
    * world extent: something drawn at a fixed size whatever the `unit`, such as a label. The scene widens its frame
    * to hold it. Parts drawn in world units leave this out.
    */
   screen?: (ctx: IsoCtx) => ScreenBox;
+}
+
+/** Where a travelling part is at one moment: the box it fills, and how it looks (a cart faces the way it drives). */
+export interface IsoPose {
+  /** Far-bottom corner of the box, in the same space as the part's `at`. */
+  at: Vec3;
+  /** [w, d, h] of the box. */
+  size: Vec3;
+  /** Copies are drawn per look as well as per place in the order: a cart driving along x, or along y. */
+  look?: string;
+}
+
+/** A stretch of a cycle, as fractions 0–1. */
+export type IsoSpan = [from: number, to: number];
+
+export interface IsoTravel {
+  /** Where the part is at fraction `f` (0–1) of its cycle. */
+  pose: (f: number) => IsoPose;
+  /**
+   * The copy to draw for one stretch: visible only during `show` (null: always, the one copy), looking like `look`.
+   * `key` is the copy's key when the part has one; the scene names unkeyed copies itself.
+   */
+  copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined) => IsoPart;
 }
 
 /** A box on screen in pixels: `[minX, minY, maxX, maxY]`. */
@@ -56,106 +85,233 @@ function screenOf(parts: IsoChild[], ctx: IsoCtx): ScreenBox | null {
   return box;
 }
 
-/** A part's footprint on the ground: its far corner and its near corner. */
-export interface IsoBounds {
-  min: [x: number, y: number];
-  max: [x: number, y: number];
-}
-
 /** What a parts list accepts: a part, a list of parts (flattened), or a falsy value (skipped). */
 export type IsoChild = IsoPart | null | undefined | false | IsoChild[];
 
 const flatten = (parts: IsoChild[]): (IsoPart | null | undefined | false)[] =>
   parts.flatMap((p) => (Array.isArray(p) ? flatten(p) : [p]));
 
-const depthOf = (p: IsoPart) => p.depth ?? p.at[0] + p.footprint[0] / 2 + p.at[1] + p.footprint[1] / 2 + p.at[2] * 0.01;
-const boundsOf = (p: IsoPart): IsoBounds => ({
-  min: [p.at[0], p.at[1]],
-  max: [p.at[0] + p.footprint[0], p.at[1] + p.footprint[1]],
+/** A box in the world, for sorting: its min and max corners. A part without a height reaches to +∞. */
+export interface IsoBox {
+  min: Vec3;
+  max: Vec3;
+}
+
+const boxOf = (at: Vec3, footprint: [number, number], height: number | undefined): IsoBox => ({
+  min: at,
+  max: [at[0] + footprint[0], at[1] + footprint[1], height === undefined ? Infinity : at[2] + height],
 });
 
-interface Sortable {
-  p: IsoPart;
-  i: number;
-  depth: number;
-  /** Identity for a generated copy of a moving part. */
-  name?: string;
+/** Centre of a box along the line of sight, for the cases geometry cannot settle. */
+const centreDepth = (b: IsoBox) =>
+  (b.min[0] + b.max[0]) / 2 +
+  (b.min[1] + b.max[1]) / 2 +
+  (Number.isFinite(b.max[2]) ? (b.min[2] + b.max[2]) / 2 : b.min[2] * 0.01);
+
+const EPS = 1e-6;
+
+/**
+ * Whether two boxes can cover each other on screen. A box projects to a hexagon whose edges run along the three
+ * axes, so two of them are apart exactly when they are apart along x − y, z − y or z − x.
+ */
+function overlapOnScreen(a: IsoBox, b: IsoBox): boolean {
+  const apart = (lo1: number, hi1: number, lo2: number, hi2: number) => hi1 <= lo2 + EPS || hi2 <= lo1 + EPS;
+  if (apart(a.min[0] - a.max[1], a.max[0] - a.min[1], b.min[0] - b.max[1], b.max[0] - b.min[1])) return false;
+  if (apart(a.min[2] - a.max[1], a.max[2] - a.min[1], b.min[2] - b.max[1], b.max[2] - b.min[1])) return false;
+  if (apart(a.min[2] - a.max[0], a.max[2] - a.min[0], b.min[2] - b.max[0], b.max[2] - b.min[0])) return false;
+  return true;
 }
 
 /**
- * Order objects back to front. Two objects whose footprints do not overlap are ordered exactly: whichever lies
- * wholly beyond the other's far edge (in x or in y) is behind it. Only overlapping footprints, and parts with
- * an explicit `depth`, fall back to comparing centre points.
+ * Which of two boxes is drawn first: -1 = a, 1 = b, 0 = either (they cannot overlap on screen), null = they
+ * share space, so geometry cannot say. One box is behind another when it lies wholly beyond the other's far side
+ * along x, along y, or below it along z: the eye looks along −x, −y and −z at once.
  */
-function orderObjects(items: Sortable[]): Sortable[] {
-  const EPS = 1e-6;
-  const byDepth = (a: Sortable, b: Sortable) => a.depth - b.depth || a.i - b.i;
-  const bounds = items.map((s) => boundsOf(s.p));
-  // before[b] = how many objects must be drawn before b; after[a] = the objects that wait for a
-  const before = items.map(() => 0);
-  const after = items.map((): number[] => []);
-  for (let a = 0; a < items.length; a++) {
-    for (let b = a + 1; b < items.length; b++) {
-      const A = bounds[a],
-        B = bounds[b];
-      let first: number | null;
-      if (items[a].p.depth !== undefined || items[b].p.depth !== undefined)
-        first = byDepth(items[a], items[b]) <= 0 ? a : b;
+export function relate(a: IsoBox, b: IsoBox): -1 | 0 | 1 | null {
+  if (!overlapOnScreen(a, b)) return 0;
+  const aFirst = a.max[0] <= b.min[0] + EPS || a.max[1] <= b.min[1] + EPS || a.max[2] <= b.min[2] + EPS;
+  const bFirst = b.max[0] <= a.min[0] + EPS || b.max[1] <= a.min[1] + EPS || b.max[2] <= a.min[2] + EPS;
+  if (aFirst === bFirst) return aFirst ? 0 : null;
+  return aFirst ? -1 : 1;
+}
+
+interface Node {
+  /** The part to draw. */
+  p: IsoPart;
+  /** Position in the flattened input, for stable ties. */
+  i: number;
+  depth: number;
+  /** Explicit depth: compared by number with everything. */
+  fixed: boolean;
+  box: IsoBox;
+  /** Identity for a generated copy of a travelling part. */
+  name?: string;
+  /** For a copy: the objects (by node index) it must be drawn after, and before. */
+  after?: number[];
+  before?: number[];
+}
+
+const byDepth = (a: Node, b: Node) => a.depth - b.depth || a.i - b.i;
+
+/** -1 = a first, 1 = b first, 0 = no constraint, for two fixed objects. */
+function pairOrder(a: Node, b: Node): -1 | 0 | 1 {
+  if (a.fixed || b.fixed) return byDepth(a, b) <= 0 ? -1 : 1;
+  const r = relate(a.box, b.box);
+  if (r !== null) return r;
+  return byDepth(a, b) <= 0 ? -1 : 1;
+}
+
+/** How many samples of a cycle to take when following a travelling part; boundaries are then found by bisection. */
+const SAMPLES = 360;
+
+/**
+ * Follow a travelling part around its cycle against `objects` and split the cycle into stretches in which its
+ * place in the order (and its look) stays the same. Returns one entry per distinct place, with its stretches.
+ */
+function followTravel(
+  travel: IsoTravel,
+  objects: Node[],
+): { show: IsoSpan[]; look: string | undefined; after: number[]; before: number[]; depth: number }[] {
+  const at = (f: number) => {
+    const pose = travel.pose(Math.min(1, Math.max(0, f)));
+    const box = boxOf(pose.at, [pose.size[0], pose.size[1]], pose.size[2]);
+    const after: number[] = [],
+      before: number[] = [];
+    const depth = centreDepth(box);
+    objects.forEach((o, k) => {
+      let r: -1 | 0 | 1 | null;
+      if (o.fixed) r = o.depth <= depth ? 1 : -1;
       else {
-        const aBehind = A.max[0] <= B.min[0] + EPS || A.max[1] <= B.min[1] + EPS;
-        const bBehind = B.max[0] <= A.min[0] + EPS || B.max[1] <= A.min[1] + EPS;
-        if (aBehind && bBehind)
-          first = null; // side by side: they cannot overlap on screen
-        else if (aBehind) first = a;
-        else if (bBehind) first = b;
-        else first = byDepth(items[a], items[b]) <= 0 ? a : b;
+        r = relate(box, o.box);
+        if (r === null) r = centreDepth(o.box) <= depth ? 1 : -1;
       }
-      if (first === null) continue;
-      const second = first === a ? b : a;
-      after[first].push(second);
-      before[second]++;
+      if (r === 1) after.push(k);
+      else if (r === -1) before.push(k);
+    });
+    return { look: pose.look, after, before, depth, sig: `${pose.look ?? ""}|${after.join(",")}|${before.join(",")}` };
+  };
+  // walk the cycle; where the place changes between two samples, bisect to the moment it changes
+  const cuts: number[] = [0];
+  let prev = at(0);
+  for (let n = 1; n <= SAMPLES; n++) {
+    const f = n / SAMPLES;
+    const here = at(f);
+    if (here.sig !== prev.sig) {
+      let lo = (n - 1) / SAMPLES,
+        hi = f;
+      for (let k = 0; k < 18; k++) {
+        const mid = (lo + hi) / 2;
+        if (at(mid).sig === prev.sig) lo = mid;
+        else hi = mid;
+      }
+      cuts.push(hi);
+    }
+    prev = here;
+  }
+  cuts.push(1);
+  const groups = new Map<string, ReturnType<typeof followTravel>[number]>();
+  for (let c = 0; c < cuts.length - 1; c++) {
+    const [a, b] = [cuts[c], cuts[c + 1]];
+    if (b - a < 1e-9) continue;
+    const s = at((a + b) / 2);
+    const g = groups.get(s.sig);
+    if (g) g.show.push([a, b]);
+    else groups.set(s.sig, { show: [[a, b]], look: s.look, after: s.after, before: s.before, depth: s.depth });
+  }
+  // neighbouring stretches of one place join up, including across the end of the cycle
+  for (const g of groups.values()) g.show = joinSpans(g.show);
+  return [...groups.values()];
+}
+
+/** Merge touching spans, in order. */
+function joinSpans(spans: IsoSpan[]): IsoSpan[] {
+  const out: IsoSpan[] = [];
+  for (const s of [...spans].sort((x, y) => x[0] - y[0])) {
+    const last = out[out.length - 1];
+    if (last && s[0] <= last[1] + 1e-9) last[1] = Math.max(last[1], s[1]);
+    else out.push([s[0], s[1]]);
+  }
+  return out;
+}
+
+/**
+ * Order objects back to front, and slot in the copies of travelling parts. Two objects that cannot overlap on
+ * screen are left free; otherwise the one wholly behind (beyond along x or y, or below) goes first. Only objects that
+ * share space, and parts with an explicit `depth`, fall back to comparing centres.
+ */
+function orderObjects(nodes: Node[]): Node[] {
+  const n = nodes.length;
+  const waits = nodes.map(() => 0);
+  const next = nodes.map((): number[] => []);
+  const edge = (first: number, second: number) => {
+    next[first].push(second);
+    waits[second]++;
+  };
+  for (let a = 0; a < n; a++) {
+    const A = nodes[a];
+    if (A.after) {
+      for (const k of A.after) edge(k, a);
+      for (const k of A.before!) edge(a, k);
+      continue;
+    }
+    for (let b = a + 1; b < n; b++) {
+      if (nodes[b].after) continue;
+      const r = pairOrder(A, nodes[b]);
+      if (r === -1) edge(a, b);
+      else if (r === 1) edge(b, a);
     }
   }
-  const out: Sortable[] = [];
-  const left = new Set(items.map((_, k) => k));
+  const out: Node[] = [];
+  const left = new Set(nodes.map((_, k) => k));
   while (left.size) {
-    const ready = [...left].filter((k) => before[k] === 0);
+    let pick = -1;
+    for (const k of left) if (waits[k] === 0 && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
     // a cycle (three objects each partly in front of the next) has no right answer: take the furthest
-    const next = (ready.length ? ready : [...left]).reduce((best, k) =>
-      byDepth(items[k], items[best]) < 0 ? k : best,
-    );
-    left.delete(next);
-    out.push(items[next]);
-    for (const k of after[next]) before[k]--;
+    if (pick < 0) for (const k of left) if (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0) pick = k;
+    left.delete(pick);
+    out.push(nodes[pick]);
+    for (const k of next[pick]) waits[k]--;
   }
   return out;
 }
 
 /** Painter's algorithm: lower layers first; within the object layer, back to front. */
-function sortParts(parts: IsoChild[]): Sortable[] {
-  const flat = flatten(parts)
+function sortParts(parts: IsoChild[]): Node[] {
+  const flat: Node[] = flatten(parts)
     .filter((p): p is IsoPart => !!p)
-    .map((p, i) => ({ p, i, depth: depthOf(p) }));
-  const fixed = flat.filter((s) => !s.p.expand);
-  const below = fixed
+    .map((p, i) => {
+      const box = boxOf(p.at, p.footprint, p.height);
+      return { p, i, box, fixed: p.depth !== undefined, depth: p.depth ?? centreDepth(box) };
+    });
+  const still = flat.filter((s) => !s.p.travel || s.p.depth !== undefined);
+  const below = still
     .filter((s) => s.p.layer < 0)
     .sort((a, b) => a.p.layer - b.p.layer || a.depth - b.depth || a.i - b.i);
-  const above = fixed
+  const above = still
     .filter((s) => s.p.layer > 0)
     .sort((a, b) => a.p.layer - b.p.layer || a.depth - b.depth || a.i - b.i);
-  const objects = orderObjects(fixed.filter((s) => s.p.layer === 0));
-  // moving parts slot their copies in between the objects
-  const slots = new Map<number, Sortable[]>();
-  const bounds = objects.map((s) => boundsOf(s.p));
-  for (const mover of flat.filter((s) => s.p.expand)) {
-    mover.p.expand!(bounds).forEach(({ after, part }, n) => {
-      const at = Math.max(-1, Math.min(objects.length - 1, after));
-      // a copy without a key of its own is named after its part and its slot, so it survives re-sorting
-      const copy = { p: part, i: mover.i + n / 1000, depth: 0, name: `${mover.i}@${after}` };
-      slots.set(at, [...(slots.get(at) ?? []), copy]);
+  const objects = still.filter((s) => s.p.layer === 0);
+  const copies: Node[] = [];
+  for (const mover of flat.filter((s) => s.p.travel && s.p.depth === undefined)) {
+    const travel = mover.p.travel!;
+    followTravel(travel, objects).forEach((g, n, all) => {
+      const show = all.length === 1 ? null : g.show;
+      const key = mover.p.key === undefined ? undefined : all.length === 1 ? mover.p.key : `${mover.p.key}-${n}`;
+      const part = travel.copy(show, g.look, key);
+      copies.push({
+        p: part,
+        i: mover.i + n / 1000,
+        box: boxOf(part.at, part.footprint, part.height),
+        fixed: false,
+        depth: g.depth,
+        // a copy without a key of its own is named after its part and its place, so it survives re-sorting
+        name: `${mover.i}@${n}`,
+        after: g.after,
+        before: g.before,
+      });
     });
   }
-  return [...below, ...(slots.get(-1) ?? []), ...objects.flatMap((s, k) => [s, ...(slots.get(k) ?? [])]), ...above];
+  return [...below, ...orderObjects([...objects, ...copies]), ...above];
 }
 
 /** The order a scene will draw these parts in, back to front. Useful for testing a part you wrote. */
@@ -177,15 +333,21 @@ export interface IsoGroupProps {
   at?: Vec3;
   /** Footprint [w, d] used to depth-sort the group as one object among its siblings. */
   size?: [number, number];
+  /** How far the group reaches up from `at`, for sorting against things above or below it. */
+  height?: number;
   depth?: number;
   key?: string;
 }
 
 /** Move a set of parts together and sort them as one unit. This is how you build your own machines. */
-export function isoGroup({ at = [0, 0, 0], size = [0, 0], depth, key }: IsoGroupProps, parts: IsoChild[]): IsoPart {
+export function isoGroup(
+  { at = [0, 0, 0], size = [0, 0], height, depth, key }: IsoGroupProps,
+  parts: IsoChild[],
+): IsoPart {
   return {
     at,
     footprint: size,
+    height,
     layer: 0,
     depth,
     key,

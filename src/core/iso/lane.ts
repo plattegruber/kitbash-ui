@@ -55,6 +55,7 @@ export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key
   return {
     at,
     footprint: size,
+    height,
     layer: 0,
     depth,
     key,

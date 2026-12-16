@@ -3,7 +3,8 @@ import { selectArea, selectButton } from "../ui/selectable";
 import { statusGlyph } from "../ui/status-lamp";
 import { h, type VInput, type VNode } from "../vnode";
 import { add, planeMatrix, project, type IsoPlaneName, type Vec3 } from "./projection";
-import type { IsoCtx, IsoPart } from "./scene";
+import { routeMotion, type IsoRouteProps } from "./route";
+import type { IsoCtx, IsoPart, IsoSpan } from "./scene";
 
 const INK = "var(--color-ink)";
 const part = (at: Vec3, footprint: [number, number], render: IsoPart["render"], extra?: Partial<IsoPart>): IsoPart => ({
@@ -139,6 +140,7 @@ export function drawBox(
 /** The basic solid. Everything else in the kit is made of these. */
 export function isoBox(props: IsoBoxProps): IsoPart {
   return part(props.at ?? [0, 0, 0], [props.size[0], props.size[1]], (ctx) => drawBox(ctx, props), {
+    height: props.size[2],
     depth: props.depth,
     key: props.key,
   });
@@ -215,7 +217,11 @@ const drawCrate = (ctx: IsoCtx, { at = [0, 0, 0], size = CRATE, tone = "signal",
 /** One unit of work: a ticket, a PR, a build artifact. */
 export function isoCrate(props: IsoCrateProps = {}): IsoPart {
   const s = props.size ?? CRATE;
-  return part(props.at ?? [0, 0, 0], [s, s], (ctx) => drawCrate(ctx, props), { depth: props.depth, key: props.key });
+  return part(props.at ?? [0, 0, 0], [s, s], (ctx) => drawCrate(ctx, props), {
+    height: s,
+    depth: props.depth,
+    key: props.key,
+  });
 }
 
 export interface IsoStackProps {
@@ -259,7 +265,7 @@ export function isoStack({ at = [0, 0, 0], count, max = 12, tone = "info", depth
         crates,
       );
     },
-    { depth, key },
+    { height: 0.08 + Math.ceil(Math.min(Math.max(0, count), max) / 4) * CRATE, depth, key },
   );
 }
 
@@ -382,7 +388,7 @@ export function isoConveyor({
         ),
       );
     },
-    { depth, key },
+    { height: height + (items > 0 ? CRATE : 0), depth, key },
   );
 }
 
@@ -434,7 +440,11 @@ export function drawBeacon(ctx: IsoCtx, { at, status, height = 0.45 }: IsoBeacon
 
 /** A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still. */
 export function isoBeacon(props: IsoBeaconProps): IsoPart {
-  return part(props.at, [0, 0], (ctx) => drawBeacon(ctx, props), { depth: props.depth, key: props.key });
+  return part(props.at, [0, 0], (ctx) => drawBeacon(ctx, props), {
+    height: (props.height ?? 0.45) + 0.15,
+    depth: props.depth,
+    key: props.key,
+  });
 }
 
 export interface IsoLabelProps {
@@ -596,54 +606,83 @@ export function isoPipe({ points, tone = "neutral", flow, dashed, key }: IsoPipe
 
 /* ── Agent ───────────────────────────────────────────────────────────────── */
 
-export interface IsoAgentProps {
+export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
+  /** Far corner of where it stands. With a `route`, it walks that instead and `at` is not used. */
   at?: Vec3;
   status?: Status;
   depth?: number;
   key?: string;
 }
 
-/** A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. */
-export function isoAgent({ at = [0, 0, 0], status = "running", depth, key }: IsoAgentProps = {}): IsoPart {
-  const s = 0.38;
-  return part(
-    at,
-    [s, s],
-    (ctx) => {
-      const { unit, offset } = ctx;
-      const meta = STATUS_META[status];
-      const [x, y, z] = at;
-      const lift = meta.active ? 0.2 : 0;
-      const [gx, gy] = project(add(offset, [x + s / 2, y + s / 2, z]), unit);
-      const [tx, ty] = project(add(offset, [x + s / 2, y + s / 2, z + lift + s]), unit);
-      const eye = unit * s;
-      return h(
-        "g",
-        null,
-        h("ellipse", { cx: gx, cy: gy, rx: unit * 0.26, ry: unit * 0.13, fill: INK, opacity: 0.16 }),
-        h(
-          "g",
-          { style: meta.active ? { animation: "iso-hover 1.6s ease-in-out infinite" } : undefined },
-          drawBox(ctx, {
-            at: [x, y, z + lift],
-            size: [s, s, s],
-            tone: meta.tone,
-            top: status === "idle" ? "paper" : "solid",
-            right: "dense",
-            decals: {
-              left: [
-                h("rect", { x: eye * 0.2, y: eye * 0.3, width: eye * 0.18, height: eye * 0.22, fill: INK }),
-                h("rect", { x: eye * 0.6, y: eye * 0.3, width: eye * 0.18, height: eye * 0.22, fill: INK }),
-              ],
-            },
-          }),
-          h("line", { x1: tx, y1: ty, x2: tx, y2: ty - 6, stroke: INK, "stroke-width": 1.25 }),
-          h("circle", { cx: tx, cy: ty - 7, r: 1.8, fill: TONE_VAR[meta.tone], stroke: INK, "stroke-width": 1 }),
-        ),
-      );
-    },
-    { depth, key },
+const AGENT = 0.38;
+
+/** One drawing of an agent with its far corner at `at`. */
+function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
+  const { unit, offset } = ctx;
+  const s = AGENT;
+  const meta = STATUS_META[status];
+  const [x, y, z] = at;
+  const lift = meta.active ? 0.2 : 0;
+  const [gx, gy] = project(add(offset, [x + s / 2, y + s / 2, z]), unit);
+  const [tx, ty] = project(add(offset, [x + s / 2, y + s / 2, z + lift + s]), unit);
+  const eye = unit * s;
+  return h(
+    "g",
+    null,
+    h("ellipse", { cx: gx, cy: gy, rx: unit * 0.26, ry: unit * 0.13, fill: INK, opacity: 0.16 }),
+    h(
+      "g",
+      { style: meta.active ? { animation: "iso-hover 1.6s ease-in-out infinite" } : undefined },
+      drawBox(ctx, {
+        at: [x, y, z + lift],
+        size: [s, s, s],
+        tone: meta.tone,
+        top: status === "idle" ? "paper" : "solid",
+        right: "dense",
+        decals: {
+          left: [
+            h("rect", { x: eye * 0.2, y: eye * 0.3, width: eye * 0.18, height: eye * 0.22, fill: INK }),
+            h("rect", { x: eye * 0.6, y: eye * 0.3, width: eye * 0.18, height: eye * 0.22, fill: INK }),
+          ],
+        },
+      }),
+      h("line", { x1: tx, y1: ty, x2: tx, y2: ty - 6, stroke: INK, "stroke-width": 1.25 }),
+      h("circle", { cx: tx, cy: ty - 7, r: 1.8, fill: TONE_VAR[meta.tone], stroke: INK, "stroke-width": 1 }),
+    ),
   );
+}
+
+/**
+ * A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a
+ * `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes
+ * behind and in front of things as a rover does.
+ */
+export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...walk }: IsoAgentProps = {}): IsoPart {
+  const s = AGENT;
+  const height = s + 0.2 + 0.3; // hovering, with its antenna
+  if (!walk.route) return part(at, [s, s], (ctx) => drawAgent(ctx, at, status), { height, depth, key });
+  // walking: drawn around its centre, which the route moves
+  const motion = routeMotion({ ...walk, route: walk.route, status }, "isoAgent");
+  const centred: Vec3 = [-s / 2, -s / 2, 0];
+  const here = motion.point(motion.still).p;
+  const copy = (show: IsoSpan[] | null, copyKey: string | undefined): IsoPart =>
+    part(
+      [here[0] - s / 2, here[1] - s / 2, here[2]],
+      [s, s],
+      (ctx) => motion.carrier(ctx, show, [drawAgent({ ...ctx, offset: [0, 0, 0] }, centred, status)]),
+      { height, depth, key: copyKey },
+    );
+  if (depth !== undefined) return copy(null, key);
+  return {
+    ...copy(null, key),
+    travel: {
+      pose: (f) => {
+        const p = motion.point(f).p;
+        return { at: [p[0] - s / 2, p[1] - s / 2, p[2]], size: [s, s, height] };
+      },
+      copy: (show, _look, copyKey) => copy(show, copyKey),
+    },
+  };
 }
 
 /* ── Station ─────────────────────────────────────────────────────────────── */
@@ -828,6 +867,16 @@ export function isoStation({
         drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + baseH], status }),
       );
     },
-    { depth, key },
+    {
+      // with the beacon on top
+      height:
+        variant === "dock"
+          ? 0.22 + 0.6
+          : variant === "press"
+            ? size[2] + 0.16 + 0.6
+            : Math.max(size[2], size[2] * 0.62 + 0.6),
+      depth,
+      key,
+    },
   );
 }

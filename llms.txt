@@ -1591,7 +1591,7 @@ export interface IsoTowerProps {
 
 ## src/core/iso/crane.ts
 
-- `isoCrane` — A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, stacks or docks. Returns two parts (the far frame, and the rest) so things underneath sort between them.
+- `isoCrane` — A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, stacks or docks. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under the beam), so whatever stands or drives underneath sorts between them.
 
 ```ts
 export interface IsoCraneProps {
@@ -1749,7 +1749,7 @@ export interface IsoLaneProps {
 - `isoBeacon` — A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still.
 - `isoLabel` — A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are.
 - `isoPipe` — A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead.
-- `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not.
+- `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes behind and in front of things as a rover does.
 - `isoStation` — A place where work is done. State is encoded three ways at once (colour wash, beacon and motion), and only a running station moves.
 
 ```ts
@@ -1895,7 +1895,8 @@ export interface IsoPipeProps {
   key?: string;
 }
 
-export interface IsoAgentProps {
+export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
+  /** Far corner of where it stands. With a `route`, it walks that instead and `at` is not used. */
   at?: Vec3;
   status?: Status;
   depth?: number;
@@ -1939,28 +1940,55 @@ export type Vec2 = [x: number, y: number];
 export type IsoPlaneName = "top" | "left" | "right";
 ```
 
-## src/core/iso/rover.ts
+## src/core/iso/route.ts
 
-- `isoRover` — A cart that drives a route across the floor: an AMR, a courier between stations, a job in transit. It is drawn once for each place in the drawing order that its route passes through, and only the copy for where it is now is visible, so it passes behind and in front of other objects without any script.
-- `depthBands` — Walk one cycle (0–1) in `steps` small steps and group it into the stretches spent in each depth slot. `slotAt(f)` says which slot the rover is in at fraction `f`. The stretches of all slots together cover the cycle.
+- `routeMotion` — Follow a route. `name` is used in errors: the part that asked.
 - `visibilityFrames` — The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle).
 
 ```ts
-export interface IsoRoverProps {
-  /** Waypoints on the floor in world units (the rover's centre). It drives them in order. One waypoint = parked there. */
+export interface IsoRouteProps {
+  /** Waypoints in world units (the mover's centre, on the ground or at a height). It travels them in order. One waypoint = parked there. */
   route: [Vec3, ...Vec3[]];
-  /** circuit = after the last waypoint, drive back to the first. shuttle = drive to the end and back the same way. */
+  /** circuit = after the last waypoint, back to the first. shuttle = to the end and back the same way. */
   loop?: "circuit" | "shuttle";
-  /** It drives only while running. Blocked and failed rovers stop where `progress` puts them. */
+  /** It moves only while running. Blocked and failed movers stop where `progress` puts them. */
   status?: Status;
   /** Seconds for one trip along the route (a shuttle takes this long each way). */
   period?: number;
-  /** Seconds into the trip to start at, so several rovers on one route are spread out. */
+  /** Seconds into the trip to start at, so several movers on one route are spread out. */
   delay?: number;
-  /** Tone of the crate on its deck. Omit for an empty deck. */
-  carrying?: Tone;
-  /** 0–1 position along the route while it is not driving. */
+  /** 0–1 position along the route while it is not moving. */
   progress?: number;
+}
+
+export interface IsoRouteMotion {
+  /** Whether it is moving. */
+  active: boolean;
+  /** Where its centre is at fraction `f` (0–1) of the cycle, and which way it is heading there. */
+  point: (f: number) => { p: Vec3; heading: "x" | "y" };
+  /** Where it stands while still: a fraction of the cycle. */
+  still: number;
+  /**
+   * The element that carries one drawing of the mover along the route. Draw the mover around the origin
+   * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always.
+   */
+  carrier: (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string) => VNode;
+}
+```
+
+## src/core/iso/rover.ts
+
+- `isoRover` — A mover that follows a route: a cart on the floor (an AMR, a courier between stations, a job in transit) or a drone in the air. It faces the way it is going and moves only while running. The scene draws one copy for each place in the drawing order that its route passes through and shows only the copy for where it is now, so it goes behind and in front of other objects (under a crane beam, round a tower) without any script.
+
+```ts
+export interface IsoRoverProps extends IsoRouteProps {
+  /**
+   * cart = a low cart on wheels that drives the floor (an AMR, a courier). drone = a quadcopter that flies the route
+   * at the height of its waypoints; give them a `z` above what it flies over.
+   */
+  variant?: "cart" | "drone";
+  /** Tone of the crate it carries. Omit for an empty deck. */
+  carrying?: Tone;
   /** Fix the draw order yourself. By default the rover works it out as it moves. */
   depth?: number;
   key?: string;
@@ -1969,6 +1997,7 @@ export interface IsoRoverProps {
 
 ## src/core/iso/scene.ts
 
+- `relate` — Which of two boxes is drawn first: -1 = a, 1 = b, 0 = either (they cannot overlap on screen), null = they share space, so geometry cannot say. One box is behind another when it lies wholly beyond the other's far side along x, along y, or below it along z: the eye looks along −x, −y and −z at once.
 - `drawOrder` — The order a scene will draw these parts in, back to front. Useful for testing a part you wrote.
 - `isoGroup` — Move a set of parts together and sort them as one unit. This is how you build your own machines.
 - `isoScene` — The canvas for isometric parts. Give it the world bounds to frame and a list of parts; it works out the viewBox, supplies the textures and depth-sorts. `id` must be unique in the document (shells pass one).
@@ -1984,10 +2013,16 @@ export interface IsoCtx {
 }
 
 export interface IsoPart {
-  /** World position, used with `footprint` for depth sorting. */
+  /** World position, used with `footprint` and `height` for depth sorting. */
   at: Vec3;
   /** Ground footprint [w, d] in world units. */
   footprint: [number, number];
+  /**
+   * How far the part reaches up from `at`, in world units, including anything on top (a beacon, a chimney). With it
+   * the scene can also sort things above and below each other: a cart under a crane beam, a drone over a roof.
+   * Leave it out and the part is treated as reaching all the way up.
+   */
+  height?: number;
   /** -2 = floor, -1 = ground markings, 0 = objects, 1 = overlay (labels). */
   layer: number;
   /** Explicit sort key; overrides the one derived from `at` and `footprint`. */
@@ -1996,11 +2031,11 @@ export interface IsoPart {
   key?: string;
   render: (ctx: IsoCtx) => VNode;
   /**
-   * For parts that move across the floor. Given the ground bounds of the scene's other objects in drawing
-   * order, return the copies to draw instead of this one, each with the index of the object it is drawn after
-   * (-1 = before them all). See `isoRover`, which shows one copy per position in the order that it passes through.
+   * For parts that move. The scene follows the part around its cycle, finds the stretches during which it stands
+   * in a different place among the other objects, and draws one copy for each stretch, shown only then. A part
+   * that travels this way is never drawn over something it has gone behind. See `isoRover`.
    */
-  expand?: (objects: IsoBounds[]) => { after: number; part: IsoPart }[];
+  travel?: IsoTravel;
   /**
    * The box this part draws on screen, `[minX, minY, maxX, maxY]` in pixels, when it can reach past the scene's
    * world extent: something drawn at a fixed size whatever the `unit`, such as a label. The scene widens its frame
@@ -2009,20 +2044,43 @@ export interface IsoPart {
   screen?: (ctx: IsoCtx) => ScreenBox;
 }
 
-export type ScreenBox = [number, number, number, number];
-
-export interface IsoBounds {
-  min: [x: number, y: number];
-  max: [x: number, y: number];
+export interface IsoPose {
+  /** Far-bottom corner of the box, in the same space as the part's `at`. */
+  at: Vec3;
+  /** [w, d, h] of the box. */
+  size: Vec3;
+  /** Copies are drawn per look as well as per place in the order: a cart driving along x, or along y. */
+  look?: string;
 }
 
+export type IsoSpan = [from: number, to: number];
+
+export interface IsoTravel {
+  /** Where the part is at fraction `f` (0–1) of its cycle. */
+  pose: (f: number) => IsoPose;
+  /**
+   * The copy to draw for one stretch: visible only during `show` (null: always, the one copy), looking like `look`.
+   * `key` is the copy's key when the part has one; the scene names unkeyed copies itself.
+   */
+  copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined) => IsoPart;
+}
+
+export type ScreenBox = [number, number, number, number];
+
 export type IsoChild = IsoPart | null | undefined | false | IsoChild[];
+
+export interface IsoBox {
+  min: Vec3;
+  max: Vec3;
+}
 
 export interface IsoGroupProps {
   /** World position of the group's origin. Parts inside are positioned relative to it. */
   at?: Vec3;
   /** Footprint [w, d] used to depth-sort the group as one object among its siblings. */
   size?: [number, number];
+  /** How far the group reaches up from `at`, for sorting against things above or below it. */
+  height?: number;
   depth?: number;
   key?: string;
 }

@@ -521,6 +521,11 @@
     offset-distance: 100%;
   }
 }
+@keyframes iso-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @keyframes iso-puff {
   0% {
     transform: translateY(0) scale(0.6);

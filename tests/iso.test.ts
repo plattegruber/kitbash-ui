@@ -3,7 +3,8 @@ import { h, toHtml, type VNode } from "../src/core/vnode";
 import { FLOOR_SLOTS, factoryFloor, placeItems } from "../src/core/iso/factory-floor";
 import { isoBox, isoPipe } from "../src/core/iso/parts";
 import { project } from "../src/core/iso/projection";
-import { depthBands, isoRover, visibilityFrames } from "../src/core/iso/rover";
+import { isoRover } from "../src/core/iso/rover";
+import { visibilityFrames } from "../src/core/iso/route";
 import { drawOrder, isoScene, type IsoPart } from "../src/core/iso/scene";
 
 const block = (
@@ -269,32 +270,17 @@ describe("factoryFloor", () => {
   });
 });
 
-describe("rover depth bands", () => {
-  it("covers the whole cycle exactly once, however the slots alternate", () => {
-    const bands = depthBands((f) => (f < 0.25 ? -1 : f < 0.5 ? 2 : f < 0.75 ? -1 : 0), 100);
-    expect([...bands.keys()].sort()).toEqual([-1, 0, 2]);
-    expect(bands.get(-1)).toEqual([
-      [0, 0.25],
-      [0.5, 0.75],
-    ]);
-    const spans = [...bands.values()].flat().sort((a, b) => a[0] - b[0]);
-    expect(spans[0][0]).toBe(0);
-    expect(spans[spans.length - 1][1]).toBe(1);
-    spans.slice(1).forEach((s, i) => expect(s[0]).toBe(spans[i][1]));
-  });
-  it("is a single band when the rover never changes slot", () => {
-    expect([...depthBands(() => 3)]).toEqual([[3, [[0, 1]]]]);
-  });
+describe("rover visibility", () => {
   it("writes keyframes that show a copy only during its stretches", () => {
-    expect(visibilityFrames([[0, 0.25]])).toBe("0%,100%{visibility:visible}25.00%{visibility:hidden}");
-    expect(visibilityFrames([[0.5, 1]])).toBe("0%,100%{visibility:hidden}50.00%{visibility:visible}");
+    expect(visibilityFrames([[0, 0.25]])).toBe("0%,100%{visibility:visible}25.000%{visibility:hidden}");
+    expect(visibilityFrames([[0.5, 1]])).toBe("0%,100%{visibility:hidden}50.000%{visibility:visible}");
     expect(
       visibilityFrames([
         [0.1, 0.2],
         [0.6, 0.7],
       ]),
     ).toBe(
-      "0%,100%{visibility:hidden}10.00%{visibility:visible}20.00%{visibility:hidden}60.00%{visibility:visible}70.00%{visibility:hidden}",
+      "0%,100%{visibility:hidden}10.000%{visibility:visible}20.000%{visibility:hidden}60.000%{visibility:visible}70.000%{visibility:hidden}",
     );
   });
 });

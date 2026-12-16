@@ -1,202 +1,246 @@
-import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
-import { h } from "../vnode";
-import { drawBox } from "./parts";
-import { add, project, type Vec3 } from "./projection";
-import type { IsoPart } from "./scene";
+import { STATUS_META, TONE_VAR, type Tone } from "../status";
+import { h, type VNode } from "../vnode";
+import { drawBox, drawPlane } from "./parts";
+import { project, type Vec3 } from "./projection";
+import { routeMotion, type IsoRouteProps } from "./route";
+import type { IsoCtx, IsoPart, IsoPose } from "./scene";
 
 const INK = "var(--color-ink)";
 
-export interface IsoRoverProps {
-  /** Waypoints on the floor in world units (the rover's centre). It drives them in order. One waypoint = parked there. */
-  route: [Vec3, ...Vec3[]];
-  /** circuit = after the last waypoint, drive back to the first. shuttle = drive to the end and back the same way. */
-  loop?: "circuit" | "shuttle";
-  /** It drives only while running. Blocked and failed rovers stop where `progress` puts them. */
-  status?: Status;
-  /** Seconds for one trip along the route (a shuttle takes this long each way). */
-  period?: number;
-  /** Seconds into the trip to start at, so several rovers on one route are spread out. */
-  delay?: number;
-  /** Tone of the crate on its deck. Omit for an empty deck. */
+export interface IsoRoverProps extends IsoRouteProps {
+  /**
+   * cart = a low cart on wheels that drives the floor (an AMR, a courier). drone = a quadcopter that flies the route
+   * at the height of its waypoints; give them a `z` above what it flies over.
+   */
+  variant?: "cart" | "drone";
+  /** Tone of the crate it carries. Omit for an empty deck. */
   carrying?: Tone;
-  /** 0–1 position along the route while it is not driving. */
-  progress?: number;
   /** Fix the draw order yourself. By default the rover works it out as it moves. */
   depth?: number;
   key?: string;
 }
 
+/** Cart: length along the way it drives, width across, deck height, ground clearance. */
+const CART = { L: 0.62, W: 0.46, H: 0.16, lift: 0.07 };
+/** Drone: body, rotor reach and height of the whole craft (with a crate slung under it). */
+const DRONE = { body: 0.3, reach: 0.62, H: 0.2 };
+
 /**
- * A cart that drives a route across the floor: an AMR, a courier between stations, a job in transit.
- * It is drawn once for each place in the drawing order that its route passes through, and only the copy for
- * where it is now is visible, so it passes behind and in front of other objects without any script.
+ * A mover that follows a route: a cart on the floor (an AMR, a courier between stations, a job in transit) or a
+ * drone in the air. It faces the way it is going and moves only while running. The scene draws one copy for each
+ * place in the drawing order that its route passes through and shows only the copy for where it is now, so it goes
+ * behind and in front of other objects (under a crane beam, round a tower) without any script.
  */
-export function isoRover({
-  route,
-  loop = "circuit",
-  status = "running",
-  period = 8,
-  delay = 0,
-  carrying,
-  progress = 0,
-  depth,
-  key,
-}: IsoRoverProps): IsoPart {
-  const L = 0.62,
-    Wd = 0.46,
-    H = 0.16,
-    lift = 0.07;
+export function isoRover(props: IsoRoverProps): IsoPart {
+  const { variant = "cart", status = "running", carrying, depth, key } = props;
+  const motion = routeMotion(props, "isoRover");
   const meta = STATUS_META[status];
-  if (!route.length) throw new Error("isoRover: `route` needs at least one waypoint");
-  // The whole cycle as one closed path: a shuttle drives out and back.
-  const cycle =
-    route.length === 1
-      ? [route[0], route[0]] // parked: a path of no length
-      : loop === "circuit"
-        ? [...route, route[0]]
-        : [...route, ...route.slice(0, -1).reverse()];
-  const total = (loop === "circuit" ? 1 : 2) * period;
-  const still = Math.min(1, Math.max(0, progress)) * (loop === "circuit" ? 1 : 0.5);
-  // Distance along the path is measured on screen (that is what offset-distance uses); x and y units are equal there.
-  const lengths = cycle
-    .slice(1)
-    .map((p, i) => Math.hypot(...project([p[0] - cycle[i][0], p[1] - cycle[i][1], p[2] - cycle[i][2]], 1)));
-  const sum = lengths.reduce((a, b) => a + b, 0) || 1;
-  const stops = lengths.reduce<number[]>((acc, l) => [...acc, acc[acc.length - 1] + l / sum], [0]);
-  const nearest = route.reduce((best, p) => (p[0] + p[1] > best[0] + best[1] ? p : best), route[0]);
+  const drone = variant === "drone";
 
-  /** One drawing of the rover. `show` = the parts of the cycle (0–1) during which this copy is the visible one. */
-  const copy = (sortDepth: number | undefined, show: Span[] | null, copyKey: string | undefined): IsoPart => ({
-    at: nearest,
-    footprint: [0, 0],
-    layer: 0,
-    depth: sortDepth,
-    key: copyKey,
-    render: (ctx) => {
-      const { unit, offset } = ctx;
-      const pts = cycle.slice(0, loop === "circuit" ? -1 : undefined).map((p) =>
-        project(add(offset, p), unit)
-          .map((n) => n.toFixed(1))
-          .join(" "),
-      );
-      const path = `path("M${pts.join("L")}${loop === "circuit" ? "Z" : ""}")`;
-      // Drawn around the origin: the route moves that origin.
-      const local = { ...ctx, offset: [0, 0, 0] as Vec3 };
-      const wheel = unit * 0.085;
-      const [mx, my] = project([-L / 2 + 0.06, -Wd / 2 + 0.06, lift + H], unit);
-      const shownAt = (f: number) => !show || within(show, f);
-      const frames = show && visibilityFrames(show);
-      const name = frames && `iso-vis-${hash(frames)}`;
-      return h(
-        "g",
-        {
-          style: {
-            "offset-path": path,
-            "offset-rotate": "0deg",
-            "offset-distance": pct(still),
-            visibility: shownAt(still) ? "visible" : "hidden",
-            ...(meta.active && {
-              animation: `iso-route ${total}s linear infinite${name ? `, ${name} ${total}s step-end infinite` : ""}`,
-              "animation-delay": `${(-delay).toFixed(2)}s`,
-            }),
-          },
-        },
-        name && h("style", { key: "vis" }, `@keyframes ${name}{${frames}}`),
-        h("ellipse", { cx: 0, cy: unit * 0.02, rx: unit * 0.42, ry: unit * 0.2, fill: INK, opacity: 0.14 }),
-        drawBox(local, {
-          at: [-L / 2, -Wd / 2, lift],
-          size: [L, Wd, H],
-          tone: meta.tone,
-          top: status === "idle" ? "paper" : "tint",
-          left: "paper",
-          right: "dense",
-          decals: { left: [0.2, 0.8].map((f) => h("circle", { cx: L * unit * f, cy: H * unit, r: wheel, fill: INK })) },
-        }),
-        carrying &&
-          drawBox(local, {
-            key: "crate",
-            at: [-0.1, -0.15, lift + H],
-            size: [0.3, 0.3, 0.3],
-            tone: carrying,
-            top: "tint",
-            left: "tint",
-            right: "hatch",
-          }),
-        h("line", { x1: mx, y1: my, x2: mx, y2: my - unit * 0.3, stroke: INK, "stroke-width": 1.25 }),
-        h("circle", {
-          cx: mx,
-          cy: my - unit * 0.3,
-          r: 2.2,
-          fill: status === "idle" ? "var(--color-surface)" : TONE_VAR[meta.tone],
-          stroke: INK,
-          "stroke-width": 1,
-          class: status === "failed" ? "animate-blink" : undefined,
-        }),
-      );
-    },
-  });
+  /** The box it fills with its centre at `p`, heading along `heading`. */
+  const pose = (p: Vec3, heading: "x" | "y"): IsoPose => {
+    if (drone) {
+      const r = DRONE.reach / 2,
+        hang = carrying ? 0.34 : 0;
+      return { at: [p[0] - r, p[1] - r, p[2] - hang], size: [DRONE.reach, DRONE.reach, DRONE.H + hang], look: "d" };
+    }
+    const [l, w] = heading === "x" ? [CART.L, CART.W] : [CART.W, CART.L];
+    const tall = CART.lift + CART.H + (carrying ? 0.3 : 0.32); // the mast or the crate, whichever is up
+    return { at: [p[0] - l / 2, p[1] - w / 2, p[2]], size: [l, w, tall], look: heading };
+  };
 
-  const whole = copy(depth, null, key);
+  /** One drawing of the rover around the origin, heading along `look`. */
+  const body = (ctx: IsoCtx, look: string | undefined): VNode[] => {
+    const local = { ...ctx, offset: [0, 0, 0] as Vec3 };
+    return drone
+      ? drawDrone(local, status, meta, carrying)
+      : drawCart(local, look === "y" ? "y" : "x", status, meta, carrying);
+  };
+
+  const here = motion.point(motion.still);
+  const copy = (show: [number, number][] | null, look: string | undefined, copyKey: string | undefined): IsoPart => {
+    const rest = pose(here.p, here.heading);
+    return {
+      at: rest.at,
+      footprint: [rest.size[0], rest.size[1]],
+      height: rest.size[2],
+      layer: 0,
+      depth,
+      key: copyKey,
+      render: (ctx) => motion.carrier(ctx, show, body(ctx, look ?? here.heading)),
+    };
+  };
+  const whole = copy(null, pose(here.p, here.heading).look, key);
   if (depth !== undefined) return whole;
   return {
     ...whole,
-    expand: (objects) => {
-      // At each point of the cycle the rover belongs just after the last object it is in front of.
-      const slotAt = (f: number) => {
-        const i = Math.max(0, Math.min(cycle.length - 2, stops.findIndex((s, k) => k > 0 && f <= s + 1e-9) - 1));
-        const t = (f - stops[i]) / (stops[i + 1] - stops[i] || 1);
-        const px = cycle[i][0] + (cycle[i + 1][0] - cycle[i][0]) * t,
-          py = cycle[i][1] + (cycle[i + 1][1] - cycle[i][1]) * t;
-        let slot = -1;
-        objects.forEach((o, k) => {
-          if (px > o.min[0] && py > o.min[1]) slot = k;
-        });
-        return slot;
-      };
-      const shows = depthBands(slotAt);
-      if (shows.size === 1) return [{ after: [...shows.keys()][0], part: whole }];
-      return [...shows].map(([after, show]) => ({
-        after,
-        // an unkeyed rover leaves naming its copies to the scene, so two of them never share a key
-        part: copy(undefined, show, key === undefined ? undefined : `${key}-slot${after}`),
-      }));
+    travel: {
+      pose: (f) => {
+        const { p, heading } = motion.point(f);
+        return pose(p, heading);
+      },
+      copy: (show, look, copyKey) => copy(show, look, copyKey),
     },
   };
 }
 
-type Span = [from: number, to: number];
-const EPS = 1e-6;
-const pct = (f: number) => `${(f * 100).toFixed(2)}%`;
-const within = (spans: Span[], f: number) => spans.some(([a, b]) => f >= a - EPS && f <= b + EPS);
+type Meta = (typeof STATUS_META)[keyof typeof STATUS_META];
 
-/**
- * Walk one cycle (0–1) in `steps` small steps and group it into the stretches spent in each depth slot.
- * `slotAt(f)` says which slot the rover is in at fraction `f`. The stretches of all slots together cover the cycle.
- */
-export function depthBands(slotAt: (f: number) => number, steps = 240): Map<number, Span[]> {
-  const bands = new Map<number, Span[]>();
-  let start = 0,
-    current = slotAt(0);
-  for (let n = 1; n <= steps; n++) {
-    const slot = n === steps ? NaN : slotAt(n / steps);
-    if (slot === current) continue;
-    bands.set(current, [...(bands.get(current) ?? []), [start / steps, n / steps]]);
-    start = n;
-    current = slot;
-  }
-  return bands;
+function lamp(ctx: IsoCtx, at: Vec3, rise: number, status: string, meta: Meta): VNode[] {
+  const [mx, my] = project(at, ctx.unit);
+  return [
+    h("line", { key: "mast", x1: mx, y1: my, x2: mx, y2: my - rise, stroke: INK, "stroke-width": 1.25 }),
+    h("circle", {
+      key: "lamp",
+      cx: mx,
+      cy: my - rise,
+      r: 2.2,
+      fill: status === "idle" ? "var(--color-surface)" : TONE_VAR[meta.tone],
+      stroke: INK,
+      "stroke-width": 1,
+      class: status === "failed" ? "animate-blink" : undefined,
+    }),
+  ];
 }
 
-/** The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle). */
-export function visibilityFrames(show: Span[]): string {
-  const edges = show.map(
-    ([a, b]) => `${a > EPS ? `${pct(a)}{visibility:visible}` : ""}${b < 1 - EPS ? `${pct(b)}{visibility:hidden}` : ""}`,
+function drawCart(ctx: IsoCtx, heading: "x" | "y", status: string, meta: Meta, carrying?: Tone): VNode[] {
+  const { unit } = ctx;
+  const { L, W, H, lift } = CART;
+  const [l, w] = heading === "x" ? [L, W] : [W, L];
+  const wheel = unit * 0.085;
+  // wheels on the long side the reader sees: the left face when it drives along x, the right face along y
+  const wheels = [0.2, 0.8].map((f) => h("circle", { cx: L * unit * f, cy: H * unit, r: wheel, fill: INK }));
+  return [
+    h("ellipse", { key: "shadow", cx: 0, cy: unit * 0.02, rx: unit * 0.42, ry: unit * 0.2, fill: INK, opacity: 0.14 }),
+    {
+      ...drawBox(ctx, {
+        at: [-l / 2, -w / 2, lift],
+        size: [l, w, H],
+        tone: meta.tone,
+        top: status === "idle" ? "paper" : "tint",
+        left: "paper",
+        right: "dense",
+        decals: heading === "x" ? { left: wheels } : { right: wheels },
+      }),
+      key: "body",
+    },
+    carrying && {
+      ...drawBox(ctx, {
+        at: [-0.15, -0.15, lift + H],
+        size: [0.3, 0.3, 0.3],
+        tone: carrying,
+        top: "tint",
+        left: "tint",
+        right: "hatch",
+      }),
+      key: "crate",
+    },
+    ...lamp(ctx, [-l / 2 + 0.06, -w / 2 + 0.06, lift + H], unit * 0.3, status, meta),
+  ].filter(Boolean) as VNode[];
+}
+
+function drawDrone(ctx: IsoCtx, status: string, meta: Meta, carrying?: Tone): VNode[] {
+  const { unit } = ctx;
+  const { body: b, reach, H } = DRONE;
+  const r = reach / 2;
+  const rotor = 0.15;
+  const spin = meta.active;
+  const rotors = (
+    [
+      [-r + rotor, -r + rotor],
+      [r - rotor, -r + rotor],
+      [-r + rotor, r - rotor],
+      [r - rotor, r - rotor],
+    ] as const
+  ).map(([x, y], i) =>
+    drawPlane(ctx, {
+      plane: "top",
+      at: [x - rotor, y - rotor, H],
+      size: [rotor * 2, rotor * 2],
+      outline: false,
+      fill: "paper",
+      decal: [
+        h("circle", {
+          cx: rotor * unit,
+          cy: rotor * unit,
+          r: rotor * unit,
+          fill: "var(--color-surface)",
+          "fill-opacity": 0.6,
+          stroke: INK,
+          "stroke-width": 1,
+        }),
+        h(
+          "g",
+          {
+            key: `blade${i}`,
+            style: {
+              "transform-origin": `${(rotor * unit).toFixed(1)}px ${(rotor * unit).toFixed(1)}px`,
+              animation: spin ? `iso-spin ${0.35 + i * 0.03}s linear infinite` : undefined,
+            },
+          },
+          h("line", {
+            x1: 1.5,
+            y1: rotor * unit,
+            x2: rotor * unit * 2 - 1.5,
+            y2: rotor * unit,
+            stroke: INK,
+            "stroke-width": 1.5,
+          }),
+        ),
+      ],
+    }),
   );
-  return `0%,100%{visibility:${within(show, 0) ? "visible" : "hidden"}}${edges.join("")}`;
+  const arms = h(
+    "g",
+    { key: "arms", stroke: INK, "stroke-width": 1.5 },
+    [
+      [-r + rotor, -r + rotor],
+      [r - rotor, r - rotor],
+      [r - rotor, -r + rotor],
+      [-r + rotor, r - rotor],
+    ].map(([x, y]) => {
+      const [x1, y1] = project([0, 0, H], unit);
+      const [x2, y2] = project([x, y, H], unit);
+      return h("line", { x1, y1, x2, y2 });
+    }),
+  );
+  const craft = h(
+    "g",
+    { key: "craft", style: spin ? { animation: "iso-hover 1.2s ease-in-out infinite" } : undefined },
+    carrying && [
+      h("line", {
+        key: "sling",
+        ...pair(project([0, 0, H - 0.1], unit), project([0, 0, 0.02 - 0.04], unit)),
+        stroke: INK,
+        "stroke-width": 1,
+      }),
+      {
+        ...drawBox(ctx, {
+          at: [-0.13, -0.13, -0.32],
+          size: [0.26, 0.26, 0.26],
+          tone: carrying,
+          top: "tint",
+          left: "tint",
+          right: "hatch",
+        }),
+        key: "crate",
+      },
+    ],
+    arms,
+    {
+      ...drawBox(ctx, {
+        at: [-b / 2, -b / 2, H - 0.12],
+        size: [b, b, 0.1],
+        tone: meta.tone,
+        top: status === "idle" ? "paper" : "solid",
+        right: "dense",
+      }),
+      key: "body",
+    },
+    rotors,
+    ...lamp(ctx, [b / 2 - 0.04, b / 2 - 0.04, H - 0.02], 0, status, meta).slice(1),
+  );
+  return [craft];
 }
 
-function hash(text: string) {
-  let n = 5381;
-  for (let i = 0; i < text.length; i++) n = (Math.imul(n, 33) ^ text.charCodeAt(i)) >>> 0;
-  return n.toString(36);
-}
+const pair = ([x1, y1]: number[], [x2, y2]: number[]) => ({ x1, y1, x2, y2 });
