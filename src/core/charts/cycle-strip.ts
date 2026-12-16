@@ -42,7 +42,13 @@ export const cycleStrip: ChartFn<CycleStripProps> = (
   });
   const p50 = quantile(values, 0.5),
     p95 = quantile(values, 0.95);
-  const close = Math.abs(x(p95) - x(p50)) < 110;
+  const marks = cycleStripLabels(
+    [
+      { text: `p50 ${format(p50)}`, at: x(p50) },
+      { text: `p95 ${format(p95)}`, at: x(p95) },
+    ],
+    width,
+  );
 
   let hover: number | null = null;
   if (pointer) {
@@ -119,10 +125,10 @@ export const cycleStrip: ChartFn<CycleStripProps> = (
         ),
       (
         [
-          ["p50", p50, undefined],
-          ["p95", p95, "3 2"],
+          ["p50", p50, undefined, marks[0]],
+          ["p95", p95, "3 2", marks[1]],
         ] as const
-      ).map(([name, v, dash]) =>
+      ).map(([name, v, dash, mark]) =>
         h(
           "g",
           { key: name },
@@ -135,16 +141,7 @@ export const cycleStrip: ChartFn<CycleStripProps> = (
             "stroke-width": 1,
             "stroke-dasharray": dash,
           }),
-          h(
-            "text",
-            {
-              x: x(v),
-              y: m.t - 5,
-              "text-anchor": close ? (name === "p50" ? "end" : "start") : "middle",
-              class: "label fill-ink text-[10px]",
-            },
-            `${name} ${format(v)}`,
-          ),
+          h("text", { x: mark.x, y: m.t - 5, class: "label fill-ink text-[10px]" }, mark.text),
         ),
       ),
       h(
@@ -176,3 +173,28 @@ export const cycleStrip: ChartFn<CycleStripProps> = (
     },
   };
 };
+
+/** Roughly how wide a 10px `label` string is drawn (uppercase, tracked), in px. */
+const labelWidth = (text: string) => text.length * 7;
+
+/**
+ * Where the p50 and p95 labels start (both drawn from their left edge): centred over their line when there is room,
+ * otherwise p50 to the left of its line and p95 to the right; then kept inside the chart and apart from each other.
+ */
+export function cycleStripLabels(labels: [{ text: string; at: number }, { text: string; at: number }], width: number) {
+  const [a, b] = labels;
+  const wa = labelWidth(a.text),
+    wb = labelWidth(b.text);
+  const gap = 8;
+  const apart = b.at - a.at >= (wa + wb) / 2 + gap;
+  let xa = apart ? a.at - wa / 2 : a.at - wa - 4;
+  let xb = apart ? b.at - wb / 2 : b.at + 4;
+  const clamp = (v: number, w: number) => Math.max(2, Math.min(width - w - 2, v));
+  xa = clamp(xa, wa);
+  xb = clamp(Math.max(xb, xa + wa + gap), wb);
+  xa = clamp(Math.min(xa, xb - wa - gap), wa);
+  return [
+    { text: a.text, x: xa },
+    { text: b.text, x: xb },
+  ] as const;
+}

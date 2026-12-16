@@ -19,8 +19,8 @@
 - **Checked by compiling** (`npm run registry:consumer`): fifteen registry items are resolved through their
   `registryDependencies` into an empty folder and type-checked there, so a missing dependency fails the build.
   This does not run the shadcn CLI itself.
-- **Checked in a browser** (`npm run a11y`): axe-core, WCAG 2.1 A and AA plus best practices, on the docs pages, the demo app, The Shed and the five setups, in
-  both themes, with the menu, dialog, both sheets and a toast open, and the chat in four states (a form with its
+- **Checked in a browser** (`npm run a11y`): axe-core, WCAG 2.1 A and AA plus best practices, on the docs pages and every tab of the example app (each Control Room view, a
+  question open and answered in its chat, its dialogs and a form showing a mistake), in both themes, with the menu, dialog, both sheets and a toast open, and the chat in four states (a form with its
   mistakes shown, a permission waiting, the Mode menu open, the session ended). Contrast is judged twice (as drawn,
   and with decorative pseudo-elements removed so more text can be measured) and failures from either pass count.
   About a sixth of text nodes still cannot be judged automatically.

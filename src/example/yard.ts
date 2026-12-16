@@ -1,4 +1,4 @@
-// The night-shift yard: the buildings that stand for the factory's slow processes, each showing its state its
+// The yard: the buildings that stand for the factory's slow processes, each showing its state its
 // own way. The hall smokes while the line runs, the tower lights floors with load, the tank is today's budget.
 import { isoFloor, isoLabel, isoRover, isoShed, isoTank, isoTower, type IsoSceneProps, type Status } from "@/core";
 

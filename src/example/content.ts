@@ -1,4 +1,4 @@
-// The fiction behind the personal factory demo: one engineer's side projects, the work their agents pick up,
+// The fiction behind the example app: one engineer's side projects, the work their agents pick up,
 // and what those agents say. Nothing here is real or fetched; it is canned text that the simulation draws from.
 
 export type Kind = "feat" | "fix" | "docs" | "deps" | "chore";
@@ -230,7 +230,7 @@ export const TOOL_LINES = [
   "run tests --changed",
   "grep -rn TODO src/",
   "edit 2 files (+31 −8)",
-  "open branch shed/{n}",
+  "open branch agent/{n}",
   "screenshot /recipes/42 @ 390px",
   "plan: 3 steps, 2 files",
   "lint: clean",
@@ -288,7 +288,7 @@ export function foremanReply(ask: string, n: number, queued: number): Reply {
   }
   const repo = guessRepo(t);
   const title = t.length > 64 ? `${t.slice(0, 62).trimEnd()}…` : t.charAt(0).toUpperCase() + t.slice(1);
-  const branch = `shed/${n}-${t
+  const branch = `agent/${n}-${t
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BACKLOG, changeFor, foremanReply, guessRepo } from "../src/factory/content";
+import { BACKLOG, changeFor, foremanReply, guessRepo } from "../src/example/content";
 import {
   LIMITS,
   STAGES,
@@ -12,7 +12,7 @@ import {
   step,
   waitingOnYou,
   type FactoryState,
-} from "../src/factory/sim";
+} from "../src/example/sim";
 
 const run = (s: FactoryState, ticks: number, onTick?: (s: FactoryState) => FactoryState) => {
   for (let i = 0; i < ticks; i++) s = onTick ? onTick(step(s, "12:00:00")) : step(s, "12:00:00");

@@ -4,13 +4,12 @@
 Built for agent fleets, pipelines, work queues, and the control rooms around them. Source you own, not a package you
 pin.
 
-[Live demos (Setups)](https://plattegruber.github.io/kitbash-ui/) ·
-[The Shed (factory demo)](https://plattegruber.github.io/kitbash-ui/factory.html) ·
+[Live example](https://plattegruber.github.io/kitbash-ui/) ·
 [Component docs (React)](https://plattegruber.github.io/kitbash-ui/docs.html) ·
 [(Svelte)](https://plattegruber.github.io/kitbash-ui/svelte.html) · [`llms.txt`](./llms.txt) ·
 [`AGENTS.md`](./AGENTS.md) · [Changelog](./CHANGELOG.md)
 
-![The Shed, a demo built with Kitbash: an isometric factory floor of agent stations beside a queue of pull requests waiting on review, split diagonally between the light and dark themes](./docs/assets/hero.png)
+![The Control Room of the Kitbash example app: headline numbers, an isometric factory floor of agent stations, and the pull requests waiting on you, split diagonally between the light and dark themes](./docs/assets/hero.png)
 
 > **For coding agents:** Start with [`AGENTS.md`](./AGENTS.md) for architecture and styling rules,
 > [`llms.txt`](./llms.txt) for every core function and prop type, and [`registry.json`](./registry.json) for
@@ -29,7 +28,7 @@ a drone flies over a roof, and all motion is plain CSS that runs only while some
 draws a whole production line from data: give it stations and tracked work items, change an item's `at`, and its
 crate rides the belt into the next machine.
 
-![The Shed's floor at night: crates of work ride the conveyors from the inbox through spec, build and test while the running stations glow](./docs/assets/floor.gif)
+![The example's factory floor at night: crates of work ride the conveyors from the inbox through spec, build and test while the running stations glow](./docs/assets/floor.gif)
 
 ### Agent chat (ACP v1 and polling)
 
@@ -37,7 +36,7 @@ A full session UI for coding agents over the Agent Client Protocol: streaming te
 diffs, plans, permission prompts, JSON Schema forms and URL elicitations, each answered exactly once. Or feed it
 whole messages from your backend with `upsertMessages`, no protocol needed.
 
-![Two chats built on the same store: Crew, a desktop thread whose foreman fans a job out to sub-agents with an inline diff, and Pocket, a phone chat that ends in a Merge, Tonight or Send back decision](./docs/assets/chat.png)
+![The example's chat: the foreman fans a Node 24 upgrade out to sub-agents, one test fails, and it stops to ask whether to fix it or stay on Node 22, beside the crew and what waits on you](./docs/assets/chat.png)
 
 ### Project views
 
@@ -252,7 +251,7 @@ Contracts, edge cases and integration patterns live outside this file:
 
 ```sh
 npm install
-npm run dev                # React docs at /, Svelte docs at /svelte.html, and the demos below
+npm run dev                # React docs at /, Svelte docs at /svelte.html, the example app at /example.html
 npm run build              # tsc + svelte-check + production build
 npm run check              # types, design-rule checker, unit, DOM and mounted-shell tests, formatting
 npm run a11y               # axe-core (WCAG 2.1 A and AA) on every page, light and dark
@@ -261,15 +260,21 @@ npm run registry           # regenerates registry.json, r/*.json and llms.txt
 npm run registry:consumer  # installs a few registry items into an empty folder and compiles them there
 ```
 
-**Demos** (path in `npm run dev`, then on [GitHub Pages](https://plattegruber.github.io/kitbash-ui/)):
+**The example app** (`/example.html` in `npm run dev`; the front page on
+[GitHub Pages](https://plattegruber.github.io/kitbash-ui/)) is a simulated software factory built from Kitbash
+components, the way an app would use them (`src/example/`, React). Its five tabs share one simulation:
 
-- `/setups.html`, the Pages front page: five ways to talk to the same crew of agents, each driving a real Kitbash
-  chat store from a script. _Pocket_ is a phone chat, _Terminal_ slash commands in a tmux pane, _Studio_ a chat
-  beside a live canvas, _Crew_ one thread that fans out to sub-agents, and _Digest_ a morning letter of decisions.
-- `/factory.html`: _The Shed_, a simulated personal software factory where agents spec, build and test changes and
-  queue pull requests for review. It answers: approve or send back, ask the foreman, change the policies.
-- `/` (`docs.html` on Pages) and `/svelte.html`: every component in each shell, on a simulated live line.
-- `/app.html`: _Line 1_, a small control-room app built from the components.
+- **Control Room**: the fleet in seven views (the isometric floor, agent cards, a board, a timeline, a task graph,
+  load and a table). Select a station, an order or an agent in any view and the inspector follows it.
+- **Chat**: the foreman, a scripted agent with slash commands, sub-agents, plans and questions. What you decide there
+  changes the factory.
+- **Review**: the pull requests waiting on you, with the diff, the checks and the builder's notes; approve one or
+  send it back with a note.
+- **Projects**: each repository's live orders, its roadmap as a timeline and a graph, and its health.
+- **Settings**: the model tier, merge policies, the daily budget, notifications drawn from a JSON Schema, and a reset.
+
+The React and Svelte docs (`/`, which is `docs.html` on Pages, and `/svelte.html`) show every component in each
+shell on a simulated live line.
 
 CI (`.github/workflows/ci.yml`) runs all of the checks above and fails if the generated registry or `llms.txt` is
 stale.

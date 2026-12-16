@@ -42,8 +42,10 @@ src/react/              React 19 shell, one file per component: renders core out
 src/svelte/             Svelte 5 shell: the same component names and props
 r/                      generated shadcn registry: one item per component (do not edit by hand)
 src/docs/               React showcase (index.html) and the shared simulation; chat-sim.ts and chat-sim.json are the
-                        scripted ACP agent both docs pages, the demo app and `npm run e2e` talk to
+                        scripted ACP agent both docs pages and `npm run e2e` talk to
 src/docs-svelte/        Svelte showcase (svelte.html)
+src/example/            the example app (example.html, React): a simulated software factory in five tabs, built only
+                        from the barrels as an app would be; the Pages front page
 ```
 
 **The core never imports a framework. Shells never contain drawing, geometry or status logic.**

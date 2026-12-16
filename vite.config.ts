@@ -6,18 +6,12 @@ import { defineConfig } from "vite";
 import { configDefaults } from "vitest/config";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
-// Two docs apps over one core: index.html (React) and svelte.html (Svelte), plus app.html, a small demo app, factory.html, a personal software factory, and setups.html, five ways to talk to its foreman.
-// `--mode single` / `--mode single-svelte` / `--mode single-app` emit one self-contained HTML file each (handy for sharing).
+// Two docs apps over one core, index.html (React) and svelte.html (Svelte), and example.html, an example app: one
+// simulated software factory seen as a control room, a chat, a review queue, projects and settings.
+// `--mode single` / `--mode single-svelte` / `--mode single-example` emit one self-contained HTML file each (handy for sharing).
 export default defineConfig(({ mode }) => {
   const single = mode.startsWith("single");
-  const page =
-    mode === "single-svelte"
-      ? "svelte.html"
-      : mode === "single-app"
-        ? "app.html"
-        : mode === "single-factory"
-          ? "factory.html"
-          : "index.html";
+  const page = mode === "single-svelte" ? "svelte.html" : mode === "single-example" ? "example.html" : "index.html";
   return {
     plugins: [react({ include: /\.tsx$/ }), svelte(), tailwindcss(), ...(single ? [viteSingleFile()] : [])],
     // under Vitest, resolve Svelte to its browser build so components can be mounted in jsdom
@@ -27,7 +21,7 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: single ? `dist-${mode}` : "dist",
       rollupOptions: {
-        input: single ? page : ["index.html", "svelte.html", "app.html", "factory.html", "setups.html"],
+        input: single ? page : ["index.html", "svelte.html", "example.html"],
       },
     },
   };
