@@ -104,7 +104,7 @@ spin while it runs.
   drives under a crane beam, a crate rides under a raised belt and a drone flies over a roof; two boxes that share
   space fall back to comparing centres, which is where wrong overlaps come from.
 - A part's `at` is its far corner, on the floor. A raised belt is lifted by its `at`'s z (or the z of its `points`);
-  its `height` is only its thickness above that, and solid all the way down. Movers (`isoRover`, a routed `isoAgent`, conveyor crates) take
+  its `height` is only its thickness above that, solid down to that z, on stilts below it. Movers (`isoRover`, a routed `isoAgent`, conveyor crates) take
   `route` waypoints instead, at the height they travel. Movers whose cycles fit a common one (equally long, or 4 s
   and 6 s: every 12 s; a shuttle's cycle is twice its `period`) are ordered against each other as they move; others
   (3.6 s and 4 s) only where one passes wholly behind, in front of or over the other. So give crossing routes periods

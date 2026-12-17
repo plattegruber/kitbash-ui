@@ -478,6 +478,23 @@ describe("isoMast", () => {
     expect(out).toMatch(/stroke-width="2"[^>]*>\s*<circle[^>]*iso-wave/);
   });
 
+  it("swells every ring from one size, a third of a swell apart, so no two coincide; at rest their sizes differ", () => {
+    const out = html([isoMast({ status: "running", traffic: 1 })]);
+    const circles = out.match(/<circle[^>]*animation:iso-wave[^>]*>/g) ?? [];
+    const r = circles.map((c) => /\br="([\d.]+)"/.exec(c)![1]);
+    expect(new Set(r).size).toBe(1);
+    // where they stand while they swell: the keyframe's scale (0.6 to 2.4, linear) at each one's phase
+    const phase = circles.map((c) => -Number(/linear (-?[\d.]+)s/.exec(c)![1]) / 1.8);
+    const sizes = (t: number) => phase.map((p) => 0.6 + 1.8 * ((p + t) % 1)).sort((a, b) => a - b);
+    for (let t = 0; t < 1; t += 0.05) {
+      const [a, b, c] = sizes(t);
+      expect(Math.min(b - a, c - b), `at ${t.toFixed(2)} of a swell`).toBeGreaterThan(0.59);
+    }
+    // standing still (reduced motion), their own sizes: largest first
+    const rest = circles.map((c) => Number(/transform:scale\(([\d.]+)\)/.exec(c)![1]));
+    expect(rest).toEqual([1, 0.8, 0.6]);
+  });
+
   it("a failed dish sags, with a transition, and every other stands upright", () => {
     const dish = (status: Status, facing?: "x" | "y") => {
       let style: Record<string, string | number | undefined> | undefined;

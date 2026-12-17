@@ -37,8 +37,9 @@ const DISH = 0.35,
   /** The feed, in front of the dish on its axis. */
   FEED = 0.18;
 /**
- * The rings: their sizes at rest, the largest first, and how far the largest reaches at the top of its swell (the
- * iso-wave keyframe). Sizes that differ keep the count readable where motion is reduced and the rings stand still.
+ * The rings: their sizes at rest, the largest first, and how far a ring reaches at the top of its swell (the iso-wave
+ * keyframe). Every ring swells from the largest's size, a third of the way apart, so three read as three waves evenly
+ * spaced; the sizes that differ are where they stand still, where motion is reduced, so the count still reads.
  */
 const RINGS = [0.3, 0.24, 0.18],
   REACH = 2.4 * 0.3,
@@ -230,12 +231,16 @@ export function isoMast({
         RINGS.slice(0, rings).map((size, i) =>
           h("circle", {
             key: `ring${i}`,
-            r: size * ctx.unit,
+            r: RINGS[0] * ctx.unit,
             class: "iso-ring",
             // as thick on screen at every size and on the dish's slant: a ring that swells does not thin out
             "vector-effect": "non-scaling-stroke",
-            // evenly spaced through the swell: the more traffic, the more often a ring goes out
-            style: { animation: `iso-wave 1.8s linear ${(-i * 1.8) / rings}s infinite` },
+            // all from one size, evenly spaced through the swell (the more traffic, the more often a ring goes out);
+            // the keyframe's scale replaces the one at rest while it runs
+            style: {
+              transform: `scale(${+(size / RINGS[0]).toFixed(3)})`,
+              animation: `iso-wave 1.8s linear ${(-i * 1.8) / rings}s infinite`,
+            },
           }),
         ),
       ),

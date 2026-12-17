@@ -41,18 +41,19 @@ export function yardScene({
       isoTank({ at: [9.4, 0.8, 0], radius: 0.65, height: 1.2, level: 0.35 }),
       // the endpoint: what the dock ships is served from here; an incident rate-limits it
       isoMast({ key: "mast", at: [11.1, 0.7, 0], status: blocked ? "blocked" : run, traffic: load, facing: "y" }),
-      // the cache feeds the hall overhead, clear of the rovers' circuit: up from the tank, across, down into the hall
+      // the cache feeds the hall overhead, clear of the rovers' circuit and behind the crane: up from the tank, across,
+      // back between the hall and the tower, and down into the hall's side
       isoPipe({
         key: "feed",
         tone: "info",
         flow: run === "running",
         points: [
           [8.1, 2.4, 0.6],
-          [8.1, 3.2, 0.6],
-          [8.1, 3.2, 1.5],
-          [3.4, 3.2, 1.5],
-          [3.4, 3.2, 0.6],
-          [3.4, 2.8, 0.6],
+          [8.1, 2.7, 0.6],
+          [8.1, 2.7, 1.5],
+          [5, 2.7, 1.5],
+          [5, 2.7, 0.55],
+          [4.1, 2.7, 0.55],
         ],
       }),
       isoCrane({ key: "crane", at: [0.7, 4.3, 0], span: 4.5, width: 1.7, status: crane, carrying: "info" }),

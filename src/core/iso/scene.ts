@@ -45,8 +45,8 @@ export interface IsoPart {
   travel?: IsoTravel;
   /**
    * The box this part draws on screen, `[minX, minY, maxX, maxY]` in pixels, when its box in the world does not say:
-   * something drawn at a fixed size whatever the `unit`, such as a label. The scene frames this instead of that box.
-   * Parts drawn in world units leave this out.
+   * something drawn at a fixed size whatever the `unit`, such as a label, or a line through points its box leaves out,
+   * such as a pipe on the floor. The scene frames this instead of that box. Parts drawn in world units leave this out.
    */
   screen?: (ctx: IsoCtx) => ScreenBox;
   /**

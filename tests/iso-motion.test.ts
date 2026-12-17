@@ -244,6 +244,84 @@ describe("attachMotion", () => {
     Reflect.deleteProperty(document, "timeline");
   });
 
+  it("a glide sent on in its last moments carries on at the speed it has, not at a rush toward the new place", async () => {
+    // a glide of 100 px in 460 ms at an even speed, after 230 ms of wait; past its end the element reads as its own
+    // value (it fills only backwards), which by then is already the new place
+    for (const left of [10, 16, 1]) {
+      const root = document.createElement("div");
+      document.body.append(root);
+      Object.assign(root, { getAnimations: () => [] });
+      const {
+        els: [el],
+        played,
+      } = crate([{ delay: 230, duration: 460 }]);
+      root.append(el);
+      clock(1000);
+      const off = attachMotion(root);
+      el.style.transform = "translate(100px, 0px)";
+      await settle();
+      const real = window.getComputedStyle;
+      window.getComputedStyle = ((target: Element) => {
+        if (target !== el) return real(target);
+        const t = played[0].anim.currentTime;
+        const x = t > 690 ? parseFloat(el.style.transform.slice(10)) : (Math.max(0, t - 230) / 460) * 100;
+        return { getPropertyValue: () => `matrix(1, 0, 0, 1, ${x}, 0)` };
+      }) as typeof real;
+      clock(1690 - left);
+      played[0].anim.currentTime = 690 - left;
+      el.style.transform = "translate(200px, 0px)";
+      await settle();
+      window.getComputedStyle = real;
+      // it goes on at 100/460 px a ms over the ~100 px left, in 460 ms: a slope of about 1, not about 28
+      const [, y1] = /cubic-bezier\(([\d.]+), ([\d.]+)/.exec(String(played[1].timing.easing))!.slice(1).map(Number);
+      expect(y1, `${left} ms left`).toBeGreaterThan(0.3);
+      expect(y1, `${left} ms left`).toBeLessThan(0.34);
+      // and the glide it took over from is where it was, not moved on
+      expect(played[0].anim.currentTime).toBe(690 - left);
+      off();
+      root.remove();
+      Reflect.deleteProperty(document, "timeline");
+    }
+  });
+
+  it("a glide sent on exactly at its end, or as it sets off, starts at (almost) rest", async () => {
+    for (const t of [690, 230]) {
+      const root = document.createElement("div");
+      document.body.append(root);
+      Object.assign(root, { getAnimations: () => [] });
+      const {
+        els: [el],
+        played,
+      } = crate([{ delay: 230, duration: 460 }]);
+      root.append(el);
+      clock(1000);
+      const off = attachMotion(root);
+      el.style.transform = "translate(100px, 0px)";
+      await settle();
+      const real = window.getComputedStyle;
+      // an eased glide: at rest at either end
+      window.getComputedStyle = ((target: Element) => {
+        if (target !== el) return real(target);
+        const at = played[0].anim.currentTime;
+        const p = Math.min(1, Math.max(0, (at - 230) / 460));
+        const x = at > 690 ? parseFloat(el.style.transform.slice(10)) : (100 * (1 - Math.cos(Math.PI * p))) / 2;
+        return { getPropertyValue: () => `matrix(1, 0, 0, 1, ${x}, 0)` };
+      }) as typeof real;
+      clock(1000 + t);
+      played[0].anim.currentTime = t;
+      el.style.transform = "translate(200px, 0px)";
+      await settle();
+      window.getComputedStyle = real;
+      const easing = String(played[1].timing.easing);
+      if (t === 230) expect(easing).toBe("cubic-bezier(0.45, 0, 0.55, 1)");
+      // at the end it has all but stopped: the new glide leaves gently, not at full slope (y1 1) as if it raced there
+      else expect(Number(/cubic-bezier\([\d.]+, ([\d.]+)/.exec(easing)![1]), easing).toBeLessThan(0.05);
+      off();
+      root.remove();
+      Reflect.deleteProperty(document, "timeline");
+    }
+  });
+
   it("keeps a crate's legs in order when it is sent on, and counts the wait it has served", async () => {
     const root = document.createElement("div");
     document.body.append(root);

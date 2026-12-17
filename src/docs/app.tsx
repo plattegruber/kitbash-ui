@@ -88,6 +88,7 @@ import { ContentSection, FormsSection, LayoutSection } from "./kit-sections";
 import { CRITTER_CARDS, critterCardFigure } from "./kit-samples";
 import { Caption, Section } from "./parts";
 import { AttentionQueueDemo, CollapsibleDemo, StatRowDemo, WorkspaceCardDemo } from "./work-demos";
+import { liftedBeltScene } from "./lifted";
 import { worksScene } from "./works";
 import { yardScene } from "./yard";
 
@@ -773,6 +774,12 @@ export function App() {
                   }),
                 ]}
               />
+            </Part>
+            <Part
+              name="isoConveyor · lifted"
+              note="A belt with `at` above z 0 stands on stilts, no more than 2 apart: a cart drives under it between them."
+            >
+              <IsoScene {...liftedBeltScene({ live })} />
             </Part>
             <Part
               name="isoConveyor · points"
