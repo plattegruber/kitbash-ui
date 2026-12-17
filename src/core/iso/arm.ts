@@ -30,7 +30,12 @@ export interface IsoArmProps {
    * away on the belt it places on. Off the beat, the crate waiting for it and the belt's own meet at the belt's end.
    */
   pick?: Vec3;
-  /** Where it puts work down: 0.2 in from the start of a belt on its centre line, or a pad. Default: to its right. */
+  /**
+   * Where it puts work down: 0.2 in from the start of a belt on its centre line, or a pad. Default: to its right. Where
+   * nothing takes the crate away (a stopped belt, a pad), stand an `isoCrate` on it (`at` 0.18 back from it along x
+   * and y): the crate it puts down lands on that one and stays. Picking from a pad, do the same on `pick`, in the tone
+   * it carries.
+   */
   place?: Vec3;
   /** It swings only while running; otherwise it rests over `pick`. */
   status?: Status;

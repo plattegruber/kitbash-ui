@@ -2,10 +2,10 @@
  * Stations: the places where work is done. Each variant is a different kind of step, and each shows its state three
  * ways at once (colour wash, beacon and motion); only a running station moves.
  */
-import { STATUS_META, TONE_VAR, type Status } from "../status";
+import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { isoArm } from "./arm";
-import { drawBeacon, drawBox } from "./parts";
+import { drawBeacon, drawBox, isoCrate } from "./parts";
 import { add, planeMatrix, project, ratio, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
@@ -81,13 +81,16 @@ function padCode(
 
 /**
  * FactoryFloor's, for an arm station between its belts: where the crates of the belt into it stop (`pick`) and those
- * of the belt out of it start (`place`), each left out where no belt is; and `empty`, for a floor whose work is
- * tracked items, which the arm does not carry.
+ * of the belt out of it start (`place`), each left out where no belt is; `empty`, for an arm that has nothing to carry
+ * (a floor whose work is tracked items, or no work reaches it); and `stock`, the tone of a crate standing still at
+ * either end, where no belt brings the next (the first station's pad) or none takes away the one it puts down (a
+ * stopped belt, the last station's pad).
  */
 interface ArmHand {
   pick?: Vec3;
   place?: Vec3;
   empty?: boolean;
+  stock?: { pick?: Tone; place?: Tone };
 }
 
 /** An arm stands this far from what it picks and places when it can, or midway when they are further apart. */
@@ -160,6 +163,16 @@ export function isoStation(
       depth,
       key: key && `${key}-arm`,
     });
+    // a crate standing still where it picks or places: it lifts the next off the one at its pick, and the one it puts
+    // down lands on the one at its place and stays
+    for (const [end, p] of [
+      ["pick", pick],
+      ["place", place],
+    ] as const) {
+      const tone = hand.stock?.[end];
+      if (tone)
+        arm.push(isoCrate({ at: [p[0] - 0.18, p[1] - 0.18, p[2]], tone, depth, key: key && `${key}-${end}-stock` }));
+    }
   }
   return part(
     at,
