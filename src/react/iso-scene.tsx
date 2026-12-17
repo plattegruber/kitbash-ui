@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { attachMotion } from "../core/iso/motion";
 import { isoScene, type IsoSceneProps as CoreIsoSceneProps } from "../core/iso/scene";
 import { reuse, type VNode } from "../core/vnode";
@@ -12,8 +12,10 @@ export function IsoScene({ className, onSelect, ...props }: IsoSceneProps) {
   const ref = useRef<HTMLDivElement>(null);
   const handlers = useRef<SelectHandlers>({});
   handlers.current = { onSelect };
-  useEffect(() => attachSelect(ref.current!, { onSelect: (id) => handlers.current.onSelect?.(id) }), []);
-  useEffect(() => attachMotion(ref.current!), []);
+  // layout effects, as Svelte's run: before the first paint, so no frame shows the loops off the page's clock or a
+  // button deaf to a click, whatever scheduled the render (a timer, a fetch, a store)
+  useLayoutEffect(() => attachSelect(ref.current!, { onSelect: (id) => handlers.current.onSelect?.(id) }), []);
+  useLayoutEffect(() => attachMotion(ref.current!), []);
   // what did not change since the last render keeps its elements, so React passes over it
   const last = useRef<VNode>(undefined);
   last.current = reuse(last.current, isoScene({ ...props, selectable: !!onSelect, class: className }, `bl${id}`));

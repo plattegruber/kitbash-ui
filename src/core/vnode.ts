@@ -47,20 +47,29 @@ const sameValues = (a: Record<string, unknown> | undefined, b: Record<string, un
  * `next`, with every subtree that describes the same markup as `prev` did at its place handed back as `prev`'s own
  * object. A renderer keeps what it made for a VNode it has seen before, so a view drawn again with little changed
  * (a scene on a dashboard that updates every second) costs a walk over plain objects rather than a new render.
- * Children are matched by `key`, and by position when they have none. Neither tree is changed.
+ * Children are matched by `key` (a key that repeats, in order), and by position when they have none. Neither tree is
+ * changed.
  */
 export function reuse<T extends VChild>(prev: VChild | undefined, next: T): T {
   if (prev === undefined || prev === next || typeof prev === "string" || typeof next === "string") return next;
   if (prev.tag !== next.tag || prev.key !== next.key) return next;
-  const keyed = new Map<string, VNode>();
-  for (const c of prev.children) if (typeof c !== "string" && c.key !== undefined) keyed.set(c.key, c);
+  // a key that repeats among siblings is matched in order: the second "A" now with the second "A" before
+  const keyed = new Map<string, VNode[]>();
+  for (const c of prev.children)
+    if (typeof c !== "string" && c.key !== undefined) keyed.set(c.key, [...(keyed.get(c.key) ?? []), c]);
+  const met = new Map<string, number>();
   let same =
     prev.children.length === next.children.length &&
     sameValues(prev.attrs, next.attrs) &&
     sameValues(prev.style, next.style);
   let moved = false;
   const children = next.children.map((c, i) => {
-    const old = typeof c !== "string" && c.key !== undefined ? keyed.get(c.key) : prev.children[i];
+    let old: VChild | undefined = prev.children[i];
+    if (typeof c !== "string" && c.key !== undefined) {
+      const n = met.get(c.key) ?? 0;
+      met.set(c.key, n + 1);
+      old = keyed.get(c.key)?.[n];
+    }
     const kept = reuse(old, c);
     if (kept !== prev.children[i]) same = false;
     if (kept !== c) moved = true;
@@ -68,6 +77,29 @@ export function reuse<T extends VChild>(prev: VChild | undefined, next: T): T {
   });
   if (same) return prev as T;
   return (moved ? { ...(next as VNode), children } : next) as T;
+}
+
+/**
+ * The key a renderer gives each child of a list, unique among them: `t:<i>` for text, `i:<i>` for a node without a
+ * key, `k:<key>` for one with. A key that repeats among siblings (two items with one id) is made unique rather than
+ * left to the framework, which would throw (Svelte) or warn (React): the n-th repeat is `k:<key>~<n>`. Every renderer
+ * keys children with this, so a list draws the same in each shell, duplicates and all.
+ */
+export function childKeys(children: readonly VChild[]): string[] {
+  const used = new Set<string>();
+  const repeats = new Map<string, number>();
+  return children.map((c, i) => {
+    if (typeof c === "string") return `t:${i}`;
+    if (c.key === undefined) return `i:${i}`;
+    const base = `k:${c.key}`;
+    let key = base;
+    let n = repeats.get(base) ?? 0;
+    // a sibling whose own key reads like a repeat ("A~1") is passed over too: every key in the list stays unique
+    while (used.has(key)) key = `${base}~${++n}`;
+    repeats.set(base, n);
+    used.add(key);
+    return key;
+  });
 }
 
 /** `{ width: "4px", "--x": 1 }` → `"width:4px;--x:1"` */

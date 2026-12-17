@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The shells, mounted. Core tests cannot see what a framework does with props, keys and reconciliation.
-import { act, type ReactNode } from "react";
+import { act, useLayoutEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -271,5 +271,120 @@ describe.each(["react", "svelte"] as const)("%s IsoScene with two of one machine
     expect(el.textContent).toContain("m2");
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+});
+
+describe.each(["react", "svelte"] as const)("%s with a key two siblings share", (shell) => {
+  const list = (order: string[]) =>
+    h(
+      "ul",
+      null,
+      order.map((text) => h("li", { key: text[0] }, text)),
+    );
+  it("draws every child, in order, across an update, without a clash", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const texts = (el: Element) => [...el.querySelectorAll("li")].map((li) => li.textContent);
+    const first = list(["A one", "B two", "A three"]);
+    const next = list(["A three", "A one", "C four", "B two", "A five"]);
+    if (shell === "react") {
+      const { el, rerender } = react(<div>{render(first)}</div>);
+      expect(texts(el)).toEqual(["A one", "B two", "A three"]);
+      rerender(<div>{render(next)}</div>);
+      expect(texts(el)).toEqual(["A three", "A one", "C four", "B two", "A five"]);
+    } else {
+      const { el, set } = svelte(View, { node: first });
+      expect(texts(el)).toEqual(["A one", "B two", "A three"]);
+      set({ node: next });
+      expect(texts(el)).toEqual(["A three", "A one", "C four", "B two", "A five"]);
+    }
+    expect(errors.mock.calls.filter((c) => /same key|duplicate/i.test(String(c[0])))).toEqual([]);
+    errors.mockRestore();
+  });
+  it("a FactoryFloor given two items with one id, and two stations with one id, draws them all", async () => {
+    const { FactoryFloor } = await import("../src/react/factory-floor");
+    const SvelteFactoryFloor = (await import("../src/svelte/FactoryFloor.svelte")).default;
+    const props = {
+      title: "Repeated ids",
+      stations: [
+        { id: "build", label: "Build", status: "running" as const },
+        { id: "test", label: "Test", status: "idle" as const },
+        { id: "test", label: "Test again", status: "idle" as const },
+      ],
+      items: [
+        { id: "w1", at: "build", status: "running" as const },
+        { id: "w1", at: "build", status: "queued" as const },
+      ],
+      onSelect: () => {},
+    };
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { el } = shell === "react" ? react(<FactoryFloor {...props} />) : svelte(SvelteFactoryFloor, props);
+    expect(el.querySelectorAll('[data-select="w1"][role="button"]')).toHaveLength(2);
+    expect(el.textContent).toContain("Test again");
+    expect(errors.mock.calls.filter((c) => /same key|duplicate/i.test(String(c[0])))).toEqual([]);
+    errors.mockRestore();
+  });
+});
+
+describe("react scene controllers attach before the first paint", () => {
+  // A passive effect runs after the browser paints when a timer, a fetch or a store schedules the render: one frame
+  // would show every loop off the page's clock and a drawing deaf to a click. A layout effect runs before; one in a
+  // later sibling sees what the scene's own layout effects did.
+  const probe = (look: () => void) => {
+    function Probe() {
+      useLayoutEffect(look);
+      return null;
+    }
+    return <Probe />;
+  };
+  const hit = (el: Element | null) => el?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  afterEach(() => {
+    delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
+  });
+  it("IsoScene and FactoryFloor: motion pinned and clicks answered", async () => {
+    const { FactoryFloor } = await import("../src/react/factory-floor");
+    const sync = vi.fn(() => []);
+    (Element.prototype as { getAnimations?: unknown }).getAnimations = sync;
+    const onSelect = vi.fn();
+    const seen: { motion: number; selected: unknown[] }[] = [];
+    react(
+      <>
+        <FactoryFloor
+          title="Line"
+          stations={[{ id: "build", label: "Build", status: "running" }]}
+          items={[{ id: "w1", at: "build", status: "running" }]}
+          onSelect={onSelect}
+        />
+        {probe(() => {
+          hit(document.querySelector('[data-select="w1"][role="button"]'));
+          seen.push({ motion: sync.mock.calls.length, selected: onSelect.mock.calls.map((c) => c[0]) });
+        })}
+      </>,
+    );
+    expect(seen[0].motion).toBeGreaterThan(0);
+    expect(seen[0].selected).toEqual(["w1"]);
+  });
+  it("TaskGraph: clicks answered", async () => {
+    const { TaskGraph } = await import("../src/react/task-graph");
+    // the chart host measures its width; jsdom has no layout
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    cleanups.push(() => vi.unstubAllGlobals());
+    const onSelect = vi.fn();
+    const selected: unknown[][] = [];
+    react(
+      <>
+        <TaskGraph label="Graph" nodes={[{ id: "a", label: "A", status: "done" }]} onSelect={onSelect} />
+        {probe(() => {
+          hit(document.querySelector('[data-select="a"]'));
+          selected.push(onSelect.mock.calls.map((c) => c[0]));
+        })}
+      </>,
+    );
+    expect(selected[0]).toEqual(["a"]);
   });
 });

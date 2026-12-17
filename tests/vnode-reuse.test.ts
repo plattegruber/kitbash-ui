@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { h, reuse, toHtml } from "../src/core/vnode";
+import { childKeys, h, reuse, toHtml } from "../src/core/vnode";
 
 const tree = (n: number, extra = false) =>
   h(
@@ -52,5 +52,33 @@ describe("reuse", () => {
     const [a, b] = [JSON.stringify(prev), JSON.stringify(next)];
     reuse(prev, next);
     expect([JSON.stringify(prev), JSON.stringify(next)]).toEqual([a, b]);
+  });
+});
+
+describe("childKeys", () => {
+  it("keys text and unkeyed nodes by place, keyed nodes by key, each with its own prefix", () => {
+    expect(childKeys(["a", h("b", null), h("i", { key: "1" })])).toEqual(["t:0", "i:1", "k:1"]);
+  });
+  it("makes a repeated key unique, in order, and leaves the first as it was", () => {
+    const list = [h("g", { key: "A" }), h("g", { key: "B" }), h("g", { key: "A" }), h("g", { key: "A" })];
+    expect(childKeys(list)).toEqual(["k:A", "k:B", "k:A~1", "k:A~2"]);
+  });
+  it("never gives two siblings one key, even where a key of its own reads like a repeat", () => {
+    const keys = childKeys(["A~1", "A", "A", "A~1", "A"].map((key) => h("g", { key })));
+    expect(new Set(keys).size).toBe(5);
+    expect(keys.slice(0, 2)).toEqual(["k:A~1", "k:A"]);
+  });
+});
+
+describe("reuse with a repeated key", () => {
+  it("matches the n-th of a repeated key with the n-th before", () => {
+    const list = (second: string) =>
+      h("g", null, h("rect", { key: "A", width: 1 }), h("rect", { key: "A", width: second }));
+    const prev = list("2");
+    expect(reuse(prev, list("2"))).toBe(prev);
+    const kept = reuse(prev, list("3"));
+    expect(kept.children[0]).toBe(prev.children[0]);
+    expect(kept.children[1]).not.toBe(prev.children[1]);
+    expect(toHtml(kept)).toBe(toHtml(list("3")));
   });
 });
