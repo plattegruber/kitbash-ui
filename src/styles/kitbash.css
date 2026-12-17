@@ -501,6 +501,23 @@
     opacity: 0;
   }
 }
+/* A mast's rings: each goes out from the dish and stays clear for most of the way, fading only at the end. */
+@keyframes iso-wave {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
 @keyframes iso-shake {
   0%,
   100% {

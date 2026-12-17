@@ -285,8 +285,11 @@ describe("the built-in movers", () => {
     const pose = drone.travel!.pose(0.25);
     expect(pose.at[2]).toBeGreaterThan(2.5);
     // over the hall the drone is above it: every copy shown there is drawn after the hall
-    expect(order.filter((k) => k.startsWith("d")).length).toBeGreaterThanOrEqual(1);
-    expect(order.indexOf("hall")).toBeLessThan(order.lastIndexOf(order.find((k) => k.startsWith("d"))!) + 1);
+    const copy = (k: string) => /^d(-\d+)?$/.test(k);
+    expect(order.filter(copy).length).toBeGreaterThanOrEqual(1);
+    expect(order.indexOf("hall")).toBeLessThan(order.lastIndexOf(order.find(copy)!) + 1);
+    // its mark on the floor is drawn under the hall
+    expect(order.indexOf("d-mark")).toBeLessThan(order.indexOf("hall"));
   });
 
   it("a walking agent passes behind a machine it walks behind", () => {
@@ -359,9 +362,10 @@ describe("isoMast", () => {
 
   it("a drone in front of the dish sorts after its rings, one behind the mast before the mast", () => {
     const mast = isoMast({ key: "m", at: [0, 0, 0], status: "running", traffic: 1 });
-    for (const y of [-0.2, 0.4, 1]) expect(keys([drone(1.4, y), mast])).toEqual(["m", "m-rings", "d"]);
+    // (its mark on the floor is a ground marking: first, under everything)
+    for (const y of [-0.2, 0.4, 1]) expect(keys([drone(1.4, y), mast])).toEqual(["d-mark", "m", "m-rings", "d"]);
     // (further along y than these, it is clear of the mast on screen, and either order is right)
-    for (const y of [-0.2, 0.4]) expect(keys([mast, drone(-0.8, y)])).toEqual(["d", "m", "m-rings"]);
+    for (const y of [-0.2, 0.4]) expect(keys([mast, drone(-0.8, y)])).toEqual(["d-mark", "d", "m", "m-rings"]);
   });
 
   it("a drone flying along the dish's axis through the slab goes behind the mast, then in front of the rings", () => {

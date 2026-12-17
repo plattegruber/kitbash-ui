@@ -529,7 +529,9 @@ describe("movers against movers", () => {
     });
     const order = drawOrder([belt, drone]);
     const copies = order.flatMap((p, index) => {
-      const of = [...belt.slice(1), drone].find((m) => p.key === m.key || p.key?.startsWith(`${m.key}-`));
+      // (the drone's mark on the floor is a ground marking, drawn under every object, not a copy of the drone)
+      const of =
+        p.layer === 0 ? [...belt.slice(1), drone].find((m) => p.key === m.key || p.key?.startsWith(`${m.key}-`)) : null;
       return of?.travel ? [{ of, index, time: timing(p) }] : [];
     });
     const clockOf = (c: (typeof copies)[number]) => c.time ?? c.of.travel!.clock!;

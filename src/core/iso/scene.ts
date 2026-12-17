@@ -906,7 +906,7 @@ export interface IsoGroupProps {
 
 /**
  * Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted
- * areas and pipes in it still draw in their own layers (a label over everything, a zone under it), moved with it.
+ * areas and pipes on the floor in it still draw in their own layers (a label over everything, a zone under it), moved with it.
  * Props first, then the list of parts, placed in the group's own space: `isoGroup({ at: [6, 2, 0], key: "reactor" },
  * [isoBox({ size: [2, 2, 0.3] }), isoBox({ at: [0.5, 0.5, 0.3], size: [1, 1, 1.4], tone: "info" })])`.
  */

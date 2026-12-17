@@ -384,8 +384,8 @@ describe("buildings", () => {
 });
 
 describe("isoMast", () => {
-  /** The rings drawn: animated ones, by their inline animation. */
-  const rings = (out: string) => (out.match(/animation:iso-ring/g) ?? []).length;
+  /** The rings drawn: animated ones, by their inline animation (their own keyframe, iso-wave). */
+  const rings = (out: string) => (out.match(/animation:iso-wave/g) ?? []).length;
 
   it("runs one to three rings with traffic, one for traffic that is not a number, and none unless running", () => {
     const run = (traffic: number) => html([isoMast({ status: "running", traffic })]);
@@ -397,6 +397,17 @@ describe("isoMast", () => {
       if (status !== "running") expect(rings(out)).toBe(0);
       expect(isoMast({ status, traffic: 1 }).apart?.length ?? 0).toBe(status === "running" ? 1 : 0);
     }
+  });
+
+  it("draws its rings as strokes that stay 2px on screen however far they swell, linear so none rushes out", () => {
+    const out = html([isoMast({ status: "running", traffic: 1 })]);
+    const circles = out.match(/<circle[^>]*animation:iso-wave[^>]*>/g) ?? [];
+    expect(circles).toHaveLength(3);
+    for (const c of circles) {
+      expect(c).toContain('vector-effect="non-scaling-stroke"');
+      expect(c).toMatch(/iso-wave 1\.8s linear/);
+    }
+    expect(out).toMatch(/stroke-width="2"[^>]*>\s*<circle[^>]*iso-wave/);
   });
 
   it("a failed dish sags, with a transition, and every other stands upright", () => {

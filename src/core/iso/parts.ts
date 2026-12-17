@@ -412,7 +412,9 @@ export interface IsoConveyorPathProps extends Omit<
 /**
  * A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by
  * `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its
- * turntables and its crates as separate parts, so whatever stands in the bend sorts correctly.
+ * turntables and its crates as separate parts, so whatever stands in the bend sorts correctly. Lifted off the floor
+ * (`at` or `points` above z 0), it stands on a pair of stilts under each end and evenly between, no more than 2
+ * apart, each sorted on its own: route a cart under it between them.
  */
 export function isoConveyor(props: IsoConveyorPathProps): IsoPart[];
 export function isoConveyor(props: IsoConveyorProps): IsoPart;
@@ -680,7 +682,40 @@ function straightConveyor(
         ),
       );
     },
-    { height: height + (crates > 0 ? CRATE : 0), depth, key },
+    {
+      height: height + (crates > 0 ? CRATE : 0),
+      depth,
+      key,
+      apart: at[2] > 0 ? beltStilts(at, size, alongX, key) : undefined,
+    },
+  );
+}
+
+/** A stilt's side, and the most a lifted belt (or an overhead pipe) spans between two of its supports. */
+const STILT = 0.1,
+  LEG_SPAN = 2;
+
+/**
+ * The stilts of a belt lifted off the floor: a pair across it under each end and evenly between, no more than
+ * `LEG_SPAN` apart, each its own part so that a cart drives under the belt between them.
+ */
+function beltStilts(at: Vec3, size: Vec3, alongX: boolean, key: string | undefined): IsoPart[] {
+  const [x, y, z] = at;
+  const [length, width] = alongX ? [size[0], size[1]] : [size[1], size[0]];
+  const lo = 0.12,
+    hi = length - 0.12 - STILT;
+  const gaps = Math.ceil((hi - lo) / LEG_SPAN);
+  const along =
+    hi > lo ? Array.from({ length: gaps + 1 }, (_, k) => lo + ((hi - lo) * k) / gaps) : [(length - STILT) / 2];
+  const across = [0.08, width - 0.08 - STILT];
+  return along.flatMap((a, i) =>
+    across.map((c, j): IsoPart => {
+      const foot: Vec3 = alongX ? [x + a, y + c, 0] : [x + c, y + a, 0];
+      return part(foot, [STILT, STILT], (ctx) => drawBox(ctx, { at: foot, size: [STILT, STILT, z], right: "dense" }), {
+        height: z,
+        key: key && `${key}-stilt${i}${"ab"[j]}`,
+      });
+    }),
   );
 }
 
@@ -862,9 +897,18 @@ export interface IsoPipeProps {
   key?: string;
 }
 
-/** A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead. */
-export function isoPipe({ points, tone = "neutral", flow, dashed, key }: IsoPipeProps): IsoPart {
-  if (points.length < 2) throw new Error("isoPipe: `points` needs at least two points");
+/**
+ * A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead. Give points
+ * above the floor (z > 0) for a pipe overhead between buildings: a tube at that height, on legs down to the floor
+ * where it runs more than 2 units or turns in the air, sorted among the machines so a cart drives under it. Start and
+ * end it at a building's face, not inside it.
+ */
+export function isoPipe(props: IsoPipeProps): IsoPart {
+  const { points, tone = "neutral", flow, dashed, key } = props;
+  if (!points || points.length < 2) throw new Error("isoPipe: `points` needs at least two points");
+  if (!points.every((p) => p.length === 3 && p.every(Number.isFinite)))
+    throw new Error("isoPipe: every point in `points` must be three finite numbers [x, y, z]");
+  if (points.some((p) => p[2] > 0)) return overheadPipe(props);
   return part(
     points[0],
     [0, 0],
@@ -894,6 +938,81 @@ export function isoPipe({ points, tone = "neutral", flow, dashed, key }: IsoPipe
     },
     { layer: -1, key },
   );
+}
+
+/** An overhead pipe: half its thickness, in world units, and the side of a leg under it. */
+const PIPE = 0.07,
+  PIPE_LEG = 0.06;
+
+/**
+ * A pipe in the air: each straight run its own part (so a cart passes under one and a hall stands in front of
+ * another), and legs down to the floor.
+ */
+function overheadPipe({ points, tone = "neutral", flow, dashed, key }: IsoPipeProps): IsoPart {
+  const color = TONE_VAR[tone];
+  const runs = points.slice(1).flatMap((b, i): { a: Vec3; b: Vec3; i: number }[] => {
+    const a = points[i];
+    return a.some((v, k) => Math.abs(v - b[k]) > 1e-9) ? [{ a, b, i }] : [];
+  });
+  if (!runs.length) throw new Error("isoPipe: `points` must not all be the same point");
+  const last = runs[runs.length - 1];
+  const pipes = runs.map(({ a, b, i }): IsoPart => {
+    // its box: along the run end to end (so it meets a building's face, not enters it), and the tube's thickness across
+    const lo = [0, 1, 2].map((k) => Math.min(a[k], b[k]) - (Math.abs(a[k] - b[k]) > 1e-9 ? 0 : PIPE));
+    const hi = [0, 1, 2].map((k) => Math.max(a[k], b[k]) + (Math.abs(a[k] - b[k]) > 1e-9 ? 0 : PIPE));
+    lo[2] = Math.max(0, lo[2]);
+    return part(
+      lo as Vec3,
+      [hi[0] - lo[0], hi[1] - lo[1]],
+      (ctx) => {
+        const [ax, ay] = project(add(ctx.offset, a), ctx.unit);
+        const [bx, by] = project(add(ctx.offset, b), ctx.unit);
+        const d = `M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`;
+        const tube = Math.max(3, 2 * PIPE * ctx.unit);
+        return h(
+          "g",
+          { fill: "none" },
+          h("path", { d, stroke: INK, "stroke-width": +(tube + 2.5).toFixed(1) }),
+          h("path", { d, stroke: "var(--color-surface)", "stroke-width": +tube.toFixed(1) }),
+          h("path", {
+            d,
+            stroke: color,
+            "stroke-width": 1.5,
+            "stroke-dasharray": flow || dashed ? "5 3" : undefined,
+            style: flow ? { animation: "iso-flow 0.8s linear infinite" } : undefined,
+          }),
+          i === last.i &&
+            h("path", {
+              key: "head",
+              d: "M0 0-7-3.5V3.5Z",
+              fill: color,
+              transform: `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${((Math.atan2(by - ay, bx - ax) * 180) / Math.PI).toFixed(1)})`,
+            }),
+        );
+      },
+      { height: hi[2] - lo[2], key: key && (i === runs[0].i ? key : `${key}-${i}`) },
+    );
+  });
+  // legs: under a level run in the air, evenly no more than 2 apart (none for a short hop between two buildings,
+  // which hold it), and under each turn it makes in the air, unless it goes straight down from there
+  const down = (p: Vec3, q: Vec3) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9 && q[2] < p[2];
+  const feet: Vec3[] = [];
+  runs.forEach(({ a, b }, n) => {
+    if (a[2] === b[2] && a[2] > PIPE) {
+      const m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / LEG_SPAN - 1e-9);
+      for (let k = 1; k < m; k++) feet.push([a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m, a[2]]);
+    }
+    const next = runs[n + 1];
+    if (next && b[2] > PIPE && !down(b, a) && !down(b, next.b)) feet.push(b);
+  });
+  const legs = feet.map((f, n): IsoPart => {
+    const at: Vec3 = [f[0] - PIPE_LEG / 2, f[1] - PIPE_LEG / 2, 0];
+    return part(at, [PIPE_LEG, PIPE_LEG], (ctx) => drawBox(ctx, { at, size: [PIPE_LEG, PIPE_LEG, f[2] - PIPE] }), {
+      height: f[2] - PIPE,
+      key: key && `${key}-leg${n}`,
+    });
+  });
+  return { ...pipes[0], apart: [...pipes.slice(1), ...legs] };
 }
 
 /* ── Agent ───────────────────────────────────────────────────────────────── */

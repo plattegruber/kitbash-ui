@@ -38,7 +38,7 @@ const DISH = 0.35,
   FEED = 0.18;
 /**
  * The rings: their sizes at rest, the largest first, and how far the largest reaches at the top of its swell (the
- * iso-ring keyframe). Sizes that differ keep the count readable where motion is reduced and the rings stand still.
+ * iso-wave keyframe). Sizes that differ keep the count readable where motion is reduced and the rings stand still.
  */
 const RINGS = [0.3, 0.24, 0.18],
   REACH = 2.4 * 0.3,
@@ -226,14 +226,16 @@ export function isoMast({
     render: (ctx): VNode =>
       h(
         "g",
-        { transform: flat(ctx, BASE + SLAB / 2), fill: "none", stroke: TONE_VAR[meta.tone], "stroke-width": 1.5 },
+        { transform: flat(ctx, BASE + SLAB / 2), fill: "none", stroke: TONE_VAR[meta.tone], "stroke-width": 2 },
         RINGS.slice(0, rings).map((size, i) =>
           h("circle", {
             key: `ring${i}`,
             r: size * ctx.unit,
             class: "iso-ring",
+            // as thick on screen at every size and on the dish's slant: a ring that swells does not thin out
+            "vector-effect": "non-scaling-stroke",
             // evenly spaced through the swell: the more traffic, the more often a ring goes out
-            style: { animation: `iso-ring 1.8s ease-out ${(-i * 1.8) / rings}s infinite` },
+            style: { animation: `iso-wave 1.8s linear ${(-i * 1.8) / rings}s infinite` },
           }),
         ),
       ),
