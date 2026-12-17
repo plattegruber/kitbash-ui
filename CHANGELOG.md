@@ -65,6 +65,10 @@ before you pull.
 
 ### Fixed
 
+- A `period` of `Infinity` on `isoArm`, `isoConveyor`, a routed mover or a stacker rack wrote `Infinity` into the
+  scene's CSS and stood the part still; it now throws, naming the part and the prop, as 0 and negative periods do.
+- In `FactoryFloor`, a gate in the front row hid its raised boom under its own label; the label now stands over the
+  boom.
 - Two movers on cycles of different lengths whose routes cross (a 4 s cart and a 6 s drone, a belt's crates and a
   walking agent) could be drawn in the wrong order where they met. The scene now follows them over a cycle both keep
   (here 12 s) and orders them at every moment, as it does movers on one clock. Cycles with no small common multiple
@@ -148,7 +152,7 @@ before you pull.
   review, a policy check, a freeze). The boom is raised while work passes (`running`) and once it has (`done`), and
   lowered otherwise, filled with dots while work waits (`queued`, `blocked`) and crossed when it is rejected
   (`failed`); it swings only when the status crosses between open and closed. `FactoryFloor` stations take it too
-  (`variant: "gate"`), and a blocked gate with no `detail` reads "Awaiting approval". The Review stage of the example
+  (`variant: "gate"`), and a blocked gate with no `detail` reads "Needs you". The Review stage of the example
   app and the docs floor are gates now.
 - **`isoRack({ stacker: true })`**: a stacker crane in an aisle along the rack's near face puts work away while
   `status` is `running`: it loads at an in-feed pad past the rack's near end (end a belt there), runs out to the next

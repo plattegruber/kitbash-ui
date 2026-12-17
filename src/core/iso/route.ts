@@ -65,7 +65,8 @@ export function routeMotion(
   if (!route?.length) throw new Error(`${name}: \`route\` needs at least one waypoint`);
   if (!route.every((p) => p.length === 3 && p.every(Number.isFinite)))
     throw new Error(`${name}: every waypoint in \`route\` must be three finite numbers [x, y, z]`);
-  if (!(period > 0)) throw new Error(`${name}: \`period\` must be more than 0 seconds`);
+  if (!(period > 0 && Number.isFinite(period)))
+    throw new Error(`${name}: \`period\` must be a finite number of seconds, more than 0`);
   const active = STATUS_META[status].active && route.length > 1;
   // The whole cycle as one closed path: a shuttle goes out and back.
   const cycle =

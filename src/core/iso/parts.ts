@@ -594,7 +594,7 @@ function straightConveyor(
   }: IsoConveyorProps,
   pace?: number,
 ): IsoPart {
-  if (!(length > 0) || !(period > 0))
+  if (!(length > 0) || !(period > 0 && Number.isFinite(period)))
     throw new Error(`isoConveyor: \`${length > 0 ? "period" : "length"}\` must be more than 0`);
   const alongX = axis === "x";
   // the run a crate rides; a belt too short to carry one carries none. Crates ride far enough apart never to

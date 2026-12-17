@@ -20,7 +20,7 @@ export interface FloorStation {
   queue?: number;
   /** Workers currently assigned here. */
   agents?: number;
-  /** Overrides the label's second line (by default the load, or the status; "Awaiting approval" at a blocked gate). */
+  /** Overrides the label's second line (by default the load, or the status; "Needs you" at a blocked gate). */
   detail?: string;
 }
 
@@ -271,13 +271,17 @@ export function factoryFloor({
         : station,
       isoLabel({
         key: `${s.id}-label`,
-        at: row === 0 ? [x + 0.2, y + 0.2, hgt] : [x + 0.2, y + D - 0.2, hgt],
+        // a front-row label stands in front of the station: over a gate, it clears the raised boom and the lamp
+        at:
+          row === 0
+            ? [x + 0.2, y + 0.2, hgt]
+            : [x + 0.2, y + D - 0.2, s.variant === "gate" ? (station.height ?? hgt) : hgt],
         title: s.label,
         status: s.status,
         detail:
           s.detail ??
           (s.variant === "gate" && s.status === "blocked"
-            ? "Awaiting approval"
+            ? "Needs you"
             : s.load !== undefined && Number.isFinite(s.load)
               ? `${formatPercent(s.load)} load`
               : STATUS_META[s.status].label),

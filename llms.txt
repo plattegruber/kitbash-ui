@@ -1680,7 +1680,7 @@ export interface FloorStation {
   queue?: number;
   /** Workers currently assigned here. */
   agents?: number;
-  /** Overrides the label's second line (by default the load, or the status; "Awaiting approval" at a blocked gate). */
+  /** Overrides the label's second line (by default the load, or the status; "Needs you" at a blocked gate). */
   detail?: string;
 }
 

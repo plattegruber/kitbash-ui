@@ -120,7 +120,8 @@ export function armDrawing({
   period = 3.6,
   delay = 0,
 }: IsoArmProps) {
-  if (!(period > 0)) throw new Error("isoArm: `period` must be more than 0 seconds");
+  if (!(period > 0 && Number.isFinite(period)))
+    throw new Error("isoArm: `period` must be a finite number of seconds, more than 0");
   for (const [name, p] of [
     ["at", at],
     ["pick", pick],

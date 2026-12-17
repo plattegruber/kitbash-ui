@@ -64,7 +64,8 @@ export function isoRack({
   depth,
   key,
 }: IsoRackProps): IsoPart {
-  if (stacker && !(period > 0)) throw new Error("isoRack: `period` must be more than 0 seconds");
+  if (stacker && !(period > 0 && Number.isFinite(period)))
+    throw new Error("isoRack: `period` must be a finite number of seconds, more than 0");
   // a bay or level count that is not a number falls back to the default, as one missing would
   const nb = Number.isFinite(bays) ? Math.max(1, Math.round(bays)) : 3,
     nl = Number.isFinite(levels) ? Math.max(1, Math.round(levels)) : 3;

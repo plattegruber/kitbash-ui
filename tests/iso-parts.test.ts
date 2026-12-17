@@ -8,6 +8,7 @@ import { factoryFloor } from "../src/core/iso/factory-floor";
 import { isoConveyor, isoPipe, isoZone } from "../src/core/iso/parts";
 import { isoRack } from "../src/core/iso/rack";
 import { routeMotion } from "../src/core/iso/route";
+import { isoRover } from "../src/core/iso/rover";
 import { drawOrder, isoScene, type IsoChild, type IsoPart } from "../src/core/iso/scene";
 import { isoStation } from "../src/core/iso/station";
 import type { Vec3 } from "../src/core/iso/projection";
@@ -84,6 +85,7 @@ describe("isoArm", () => {
     }
     expect(html(isoArm({ at: [2, 2, 0], pick: [2.35, 2.35, 0], place: [9, 9, 0] }))).not.toMatch(/NaN|Infinity/);
     expect(() => isoArm({ period: 0 })).toThrow(/isoArm.*period/);
+    expect(() => isoArm({ period: Infinity })).toThrow(/isoArm.*period/);
   });
 });
 
@@ -189,8 +191,19 @@ describe("isoRack with a stacker", () => {
     expect(isoRack({ count: 3 }).apart).toBeUndefined();
   });
 
-  it("needs a period of more than 0 seconds", () => {
+  it("needs a finite period of more than 0 seconds", () => {
     expect(() => isoRack({ count: 1, stacker: true, period: 0 })).toThrow(/isoRack: `period`/);
+    expect(() => isoRack({ count: 1, stacker: true, period: Infinity })).toThrow(/isoRack: `period`/);
+    expect(() => isoConveyor({ length: 3, period: Infinity })).toThrow(/isoConveyor: `period`/);
+    expect(() =>
+      isoRover({
+        route: [
+          [0, 0, 0],
+          [2, 0, 0],
+        ],
+        period: Infinity,
+      }),
+    ).toThrow(/isoRover: `period`/);
     expect(() => isoRack({ count: 1, period: 0 })).not.toThrow();
   });
 });
@@ -330,8 +343,8 @@ describe("isoStation variants", () => {
           "f",
         ),
       );
-    expect(labels()).toMatch(/Awaiting approval/);
-    expect(labels("2 for you")).not.toMatch(/Awaiting approval/);
+    expect(labels()).toMatch(/Needs you/);
+    expect(labels("2 for you")).not.toMatch(/Needs you/);
   });
   it("reverse turns the dock's arrows and the arm's pick and place round", () => {
     const forward = html([isoStation({ variant: "dock", status: "done" })]);
