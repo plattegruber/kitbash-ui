@@ -106,7 +106,7 @@ export interface IsoBoxProps {
   at?: Vec3;
   /** [width along x, depth along y, height along z] in world units. */
   size: Vec3;
-  /** Colour role for tinted, solid and textured faces. */
+  /** Colour role for tinted, solid and textured faces: neutral, signal, info, ok, warn or fail. */
   tone?: Tone;
   /** Face fills. Defaults: light comes from the top-left, so the right face is hatched. */
   top?: IsoFill;
@@ -359,7 +359,7 @@ export function isoStack({ at = [0, 0, 0], count, max = 12, tone = "info", depth
 /* ── Conveyor ────────────────────────────────────────────────────────────── */
 
 export interface IsoConveyorProps {
-  /** World position of the belt's far-bottom corner. */
+  /** World position of the belt's far-bottom corner. Its z lifts the belt off the floor, for one others pass under. */
   at?: Vec3;
   /** Axis of travel. */
   axis?: "x" | "y";
@@ -367,7 +367,10 @@ export interface IsoConveyorProps {
   length: number;
   /** Across the belt. Default 0.7. */
   width?: number;
-  /** Of the belt's top, where crates ride (put an arm's `pick` or a lane's `at` there). Default 0.4. */
+  /**
+   * The belt's thickness: its top, where crates ride, is this far over `at`'s z (put an arm's `pick` or a lane's `at`
+   * there). It is solid down to that z, so raise a belt with `at`'s z (or the z of `points`), not with this. Default 0.4.
+   */
   height?: number;
   /** Travel toward the origin instead of away from it (−x or −y). */
   reverse?: boolean;
@@ -399,8 +402,9 @@ export interface IsoConveyorPathProps extends Omit<
   /** Seconds for a crate to ride the whole path. Default 1.1 per world unit of it, at least 2. */
   period?: number;
   /**
-   * The belt's centre line on the floor, in order of travel: each leg runs along x or along y, and the belt turns on a
-   * turntable at each corner. Crates ride the whole path and go round the corners.
+   * The belt's centre line, in order of travel: each leg runs along x or along y, and the belt turns on a turntable at
+   * each corner. Crates ride the whole path and go round the corners. All on one level: their z is the belt's
+   * underside, 0 on the floor, higher for a belt others pass under.
    */
   points: [Vec3, Vec3, ...Vec3[]];
 }

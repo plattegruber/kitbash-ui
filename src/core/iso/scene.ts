@@ -44,9 +44,9 @@ export interface IsoPart {
    */
   travel?: IsoTravel;
   /**
-   * The box this part draws on screen, `[minX, minY, maxX, maxY]` in pixels, when it can reach past the scene's
-   * world extent: something drawn at a fixed size whatever the `unit`, such as a label. The scene widens its frame
-   * to hold it. Parts drawn in world units leave this out.
+   * The box this part draws on screen, `[minX, minY, maxX, maxY]` in pixels, when its box in the world does not say:
+   * something drawn at a fixed size whatever the `unit`, such as a label. The scene frames this instead of that box.
+   * Parts drawn in world units leave this out.
    */
   screen?: (ctx: IsoCtx) => ScreenBox;
   /**
@@ -107,11 +107,17 @@ export interface IsoTravel {
 /** A box on screen in pixels: `[minX, minY, maxX, maxY]`. */
 export type ScreenBox = [number, number, number, number];
 
-/** The union of the screen boxes of these parts and of the parts in their groups, or null when none has one. */
+/**
+ * The union of what these parts draw on screen, and the parts in their groups: each one's `screen` box, or else its box
+ * in the world, or for a part that travels the space it passes through (a part without a height counts as flat). Null
+ * when there are none.
+ */
 function screenOf(parts: IsoChild[], ctx: IsoCtx): ScreenBox | null {
   let box: ScreenBox | null = null;
   for (const p of flatten(parts)) {
-    const b = p && p.screen?.(ctx);
+    if (!p) continue;
+    const world = p.screen ? null : p.travel ? travelBox(p.travel) : boxOf(p.at, p.footprint, p.height ?? 0);
+    const b = p.screen ? p.screen(ctx) : world && boxOnScreen(world, ctx);
     if (!b || !b.every(Number.isFinite)) continue;
     box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
   }
@@ -147,6 +153,19 @@ const boxOf = (at: Vec3, footprint: [number, number], height: number | undefined
   min: at,
   max: [at[0] + footprint[0], at[1] + footprint[1], height === undefined ? Infinity : at[2] + height],
 });
+
+/** Where a box in the world (moved by the groups round it) falls on screen. Null when it reaches up without end. */
+function boxOnScreen({ min, max }: IsoBox, { unit, offset: o }: IsoCtx): ScreenBox | null {
+  if (!Number.isFinite(max[2])) return null;
+  const [x0, y0, z0] = add(min, o),
+    [x1, y1, z1] = add(max, o);
+  return [
+    (x0 - y1) * ISO_COS * unit,
+    (x0 + y0) * ISO_SIN * unit - z1 * unit,
+    (x1 - y0) * ISO_COS * unit,
+    (x1 + y1) * ISO_SIN * unit - z0 * unit,
+  ];
+}
 
 /** Centre of a box along the line of sight, for the cases geometry cannot settle. */
 const centreDepth = (b: IsoBox) =>
@@ -266,11 +285,8 @@ const poseBox = (travel: IsoTravel, f: number): IsoBox => {
   return boxOf(pose.at, [pose.size[0], pose.size[1]], pose.size[2]);
 };
 
-/**
- * The space a travelling part passes through in a whole cycle, widened by the furthest it moves between two samples
- * so that nothing it reaches between them is missed.
- */
-function routeSweep(travel: IsoTravel): IsoBox | null {
+/** The boxes a travelling part fills at the samples of its cycle, joined, and the furthest it moves between two. */
+function sweepOf(travel: IsoTravel): { box: IsoBox | null; step: number } {
   let box: IsoBox | null = null,
     prev: IsoBox | null = null,
     step = 0;
@@ -287,8 +303,20 @@ function routeSweep(travel: IsoTravel): IsoBox | null {
     box = box ? union(box, b) : b;
     prev = b;
   }
+  return { box, step };
+}
+
+/**
+ * The space a travelling part passes through in a whole cycle, widened by the furthest it moves between two samples
+ * so that nothing it reaches between them is missed.
+ */
+function routeSweep(travel: IsoTravel): IsoBox | null {
+  const { box, step } = sweepOf(travel);
   return box && widen(box, step);
 }
+
+/** Where a travelling part is drawn over its cycle, for framing: its boxes at the samples, joined. */
+const travelBox = (travel: IsoTravel): IsoBox | null => sweepOf(travel).box;
 
 const widen = (b: IsoBox, d: number): IsoBox => ({
   min: [b.min[0] - d, b.min[1] - d, b.min[2] - d],
@@ -879,6 +907,8 @@ export interface IsoGroupProps {
 /**
  * Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted
  * areas and pipes in it still draw in their own layers (a label over everything, a zone under it), moved with it.
+ * Props first, then the list of parts, placed in the group's own space: `isoGroup({ at: [6, 2, 0], key: "reactor" },
+ * [isoBox({ size: [2, 2, 0.3] }), isoBox({ at: [0.5, 0.5, 0.3], size: [1, 1, 1.4], tone: "info" })])`.
  */
 export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupProps, parts: IsoChild[]): IsoPart {
   const all = flatten(parts).filter((p): p is IsoPart => !!p);
@@ -953,7 +983,10 @@ function scenePatterns(pid: string) {
 }
 
 export interface IsoSceneProps {
-  /** World bounds to frame: [width along x, depth along y, height along z]. */
+  /**
+   * World bounds to frame at least: [width along x, depth along y, height along z]. The frame grows to hold every part
+   * (a tall tower, a drone's route, a label), so nothing is cut off; parts inside it leave it as it is.
+   */
   extent: Vec3;
   /** The parts to draw, in any order: the scene depth-sorts them. Falsy entries are skipped; nested lists are flattened. */
   parts: IsoChild[];
@@ -981,7 +1014,7 @@ const reachable = (node: VNode): boolean =>
 
 /**
  * The canvas for isometric parts. Give it the world bounds to frame and a list of parts; it works out the
- * viewBox, supplies the textures and depth-sorts. `id` must be unique in the document (shells pass one).
+ * viewBox (grown to hold any part past those bounds), supplies the textures and depth-sorts. `id` must be unique in the document (shells pass one).
  */
 export function isoScene(
   { extent, parts, unit = 32, padding = 16, label, fit, selectable, class: className }: IsoSceneProps,
@@ -990,7 +1023,7 @@ export function isoScene(
   const [w, d, hgt] = extent;
   const pid = id.replace(/[^a-zA-Z0-9_-]/g, "");
   const ctx: IsoCtx = { unit, pid, offset: [0, 0, 0] };
-  // the world extent, widened to hold what is drawn at a fixed size (labels), with the same margin all round
+  // the world extent, widened to hold every part (a tall one, a mover's route, a label), with the same margin all round
   const drawn = screenOf(parts, ctx);
   const minX = Math.min(-d * ISO_COS * unit, drawn ? drawn[0] : Infinity) - padding;
   const maxX = Math.max(w * ISO_COS * unit, drawn ? drawn[2] : -Infinity) + padding;

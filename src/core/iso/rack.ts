@@ -5,13 +5,13 @@ import { add, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
 export interface IsoRackProps {
-  /** Far corner. */
+  /** Far-bottom corner. The rack is 0.62 deep. */
   at?: Vec3;
   /** Which way its long side runs. Default "x". */
   axis?: "x" | "y";
-  /** Slots along its length. Default 3. */
+  /** Slots along its length, 0.5 each: the rack is `bays` × 0.5 + 0.08 long. Default 3. */
   bays?: number;
-  /** Shelves. Default 3. */
+  /** Shelves, 0.5 apart: the rack is `levels` × 0.5 + 0.05 high, its beacon 0.45 over its near end. Default 3. */
   levels?: number;
   /** How many slots hold a crate, filled from the bottom shelf up. More than fit: the top row turns dense ("and more"). */
   count: number;
