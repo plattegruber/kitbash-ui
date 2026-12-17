@@ -183,7 +183,8 @@ function raiseLabels(labels: IsoLabelProps[], unit: number): number[] {
 /**
  * A whole production line from data: one station per stage, belts between them, queues in front, workers
  * alongside. A belt runs when the station it feeds is running; an `arm` station hands on only what reaches it, and on
- * a stopped belt the crate it puts down stays where it lands. Everything else derives from each station's `status`. Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
+ * a stopped belt the crate it puts down stays where it lands. Everything else derives from each station's `status`.
+ * Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
  */
 export function factoryFloor({
   stations,
@@ -384,10 +385,11 @@ export function factoryFloor({
             empty: !carries[i],
             stock: carries[i]
               ? {
-                  pick: i === 0 ? STATUS_META[s.status].tone : undefined,
-                  // in the tone of the belt it stands on, as that belt's crates are: still, so never signal
+                  // still crates are never signal: at the start of the line, work waiting to go in (a queued
+                  // item's tone); at its end, work done; on a stopped belt, the tone of that belt, as its crates are
+                  pick: i === 0 ? STATUS_META.queued.tone : undefined,
                   place: !next
-                    ? STATUS_META[s.status].tone
+                    ? STATUS_META.done.tone
                     : STATUS_META[next.status].active
                       ? undefined
                       : STATUS_META[next.status].tone,

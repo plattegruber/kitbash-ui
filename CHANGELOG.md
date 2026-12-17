@@ -9,6 +9,12 @@ before you pull.
 
 ### Upgrade notes
 
+- **`FactoryFloor` arm stations follow their neighbours' statuses.** A stopped belt out of a running arm shows one still
+  crate at its start (where the arm's crate lands and stays) instead of its own crates frozen along it; the belt out of
+  an arm that is stopped, or has nothing to carry, runs empty; an arm first or last in the line lifts from or sets down
+  on a still crate on its pad. Snapshots of such floors change.
+- **`FactoryFloor` labels that would meet stand on taller poles**, so at small units (below about 24) or with long
+  titles a floor can be taller. Floors whose labels never met draw exactly as before.
 - **A scene frames every part.** `IsoScene` grows its frame past `extent` to hold whatever reaches beyond it (a tall
   mast, a drone above the extent, a mover's whole route, parts in an `isoGroup`); a scene whose parts all sit inside
   `extent` keeps exactly the frame it had. If you sized a container around an old, clipped frame, check it.
@@ -90,6 +96,18 @@ before you pull.
 
 ### Fixed
 
+- **Nothing vanishes at an arm.** In `FactoryFloor`, a running arm whose next station is not running used to set its
+  crate down on a stopped belt, where it disappeared; it now lands and stays. An arm hands on only what reaches it (a
+  running arm with nothing coming in swings empty), and no belt grows crates beside an arm that is not working. For a
+  standalone `isoArm` placing onto a stopped belt or a pad, stand an `isoCrate` on `place` (its `at` 0.18 back along x
+  and y) and give the stopped belt `items: 0`. Still crates are never signal: queued at the line's start, done at its
+  end.
+- **`FactoryFloor` labels never overlap**, at any `unit` from 14 to 64, in either layout, with long or short titles:
+  where two would meet, the one on the left stands on a taller pole. Keyboard order and selection are unchanged, and a
+  narrow container no longer needs layout `"line"`.
+- **Depth sorting is 3 to 4 times faster** on busy scenes (many belts' crates, arms and carts): a dense scene that took
+  about 45 ms now takes about 12, the docs works scene about 2 instead of 10. The order and the markup are exactly what
+  they were.
 - **An arm no longer mimes.** Following the rule (pick at a belt's end, place on the next one's start), the crate that
   reaches the in-belt's end is the one the arm lifts, and the one it sets down rides away; nothing doubles or blinks
   out. The arm's crate is drawn like a belt's crate of its tone, and a crate set down on a straight belt is drawn on
@@ -111,8 +129,7 @@ before you pull.
 - A scene frames the whole of an `isoPipe` on the floor that runs past `extent`; it framed only its first point.
 - Docs: `isoGroup(props, parts)` shows its call shape with an example; buildings state their drawn footprint and height,
   so a label can stand on them; a belt is raised with `at`'s z or its `points`' z (`height` is its thickness); items at
-  a first station that is not a dock wait on the floor; on a narrow container use layout `"line"` with a smaller
-  `unit`.
+  a first station that is not a dock wait on the floor; on a narrow container a smaller `unit` keeps labels readable.
 - A `period` of `Infinity` on `isoArm`, `isoConveyor`, a routed mover or a stacker rack wrote `Infinity` into the
   scene's CSS and stood the part still; it now throws, naming the part and the prop, as 0 and negative periods do.
 - In `FactoryFloor`, a gate in the front row hid its raised boom under its own label; the label now stands over the

@@ -697,3 +697,31 @@ describe("isoMast", () => {
     expect(text("P1", 26)).toBe(false);
   });
 });
+
+describe("FactoryFloor's still crates", () => {
+  it("are never signal: waiting at the line's start, done at its end, a stopped belt's tone between", () => {
+    const ids = ["a", "b", "c"];
+    for (const after of STATUSES)
+      for (const layout of ["line", "u"] as const) {
+        const floor = factoryFloor({
+          layout,
+          stations: ids.map((id, i) => ({
+            id,
+            label: id,
+            variant: "arm" as const,
+            status: i === 2 ? after : ("running" as Status),
+          })),
+        });
+        const found: VNode[] = [];
+        const walk = (n: VNode | string) => {
+          if (typeof n === "string") return;
+          if (/-stock$/.test(String(n.key ?? ""))) found.push(n);
+          n.children.forEach(walk);
+        };
+        walk(isoScene(floor, "t"));
+        const html = found.map((n) => toHtml(n));
+        expect(html.length, `${layout} ${after}`).toBeGreaterThan(0);
+        for (const h of html) expect(h, `${layout} ${after}`).not.toMatch(/signal/);
+      }
+  });
+});
