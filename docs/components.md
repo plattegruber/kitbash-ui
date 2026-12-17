@@ -163,6 +163,9 @@ failed, and the status glyph on its lid when blocked, done or idle. `highlight` 
 drawn in signal with a pennant, a solid lid on sides that keep their texture (solid when its status shows by a glyph).
 A station shows up to four crates in a row; with more waiting, the last place becomes a pile marked `+N` on its open
 side, away from the row, and the highlighted crate always keeps a place in the row. `placeItems` is that rule as a pure function.
+The count is drawn over everything but the labels, and never under one: where a label, its pole or the pennant stands on
+its open side, it moves a little way off (further out, down beside the pile, centred over it, or over the row); only
+where it finds no such place do the labels nearby rise to make room. Labels make no room for counts there are not.
 
 ```tsx
 <FactoryFloor

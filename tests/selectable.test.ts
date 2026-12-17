@@ -77,8 +77,9 @@ describe("without the new props, the drawings are exactly as before", () => {
       // their station's edge so their poles pass none (here, the front row's), and a front-row dock's label (with
       // tracked items) to stand at its far corner, clear of the count on its own pile; and when a tracked crate began
       // to change height clear of what it rides on (rising off the floor at the start of a move, landing at its end),
-      // which is in each crate's height transition
-      "8ec211de3569138f01c3abf22b2392b28adc225dd19c92c20a6f212c37628327",
+      // which is in each crate's height transition; and when a pile's count moved out of its lane into a part of its
+      // own, drawn over every object, and a front-row dock's label went back to its near corner
+      "0184449976c538166de105d24f3b5b7522f2065656c258f0b928b6bd7b3be2bf",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])
