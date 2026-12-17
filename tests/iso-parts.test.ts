@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { toHtml, type VNode } from "../src/core/vnode";
-import { STATUSES, type Status } from "../src/core/status";
+import { STATUS_META, STATUSES, type Status } from "../src/core/status";
 import { isoArm } from "../src/core/iso/arm";
 import { isoShed } from "../src/core/iso/buildings";
 import { isoMast, mastRings } from "../src/core/iso/mast";
 import { factoryFloor } from "../src/core/iso/factory-floor";
-import { isoConveyor, isoPipe, isoZone } from "../src/core/iso/parts";
+import { isoConveyor, isoCrate, isoPipe, isoZone } from "../src/core/iso/parts";
 import { isoRack } from "../src/core/iso/rack";
 import { routeMotion } from "../src/core/iso/route";
 import { isoRover } from "../src/core/iso/rover";
@@ -166,6 +166,108 @@ describe("isoArm", () => {
           }
         }
       }
+  });
+
+  it("FactoryFloor hands work on in every combination of statuses: no crate comes from nowhere or vanishes", () => {
+    const at = (p: IsoPart, t: number): Vec3 => {
+      const c = p.travel!.clock!;
+      const f = (t + c.delay) / c.seconds;
+      return p.travel!.pose(f - Math.floor(f)).at;
+    };
+    const near = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.02;
+    /** A crate that rides: one on a running belt (a stopped belt's are still, or held where they stand). */
+    const rides = (p: IsoPart) => !!p.travel?.clock && p.travel.clock.held === undefined;
+    const kinds = [undefined, "arm"] as const;
+    // an arm in the middle of a line, at either end of one, and on either side of the turn of a U
+    const places = [
+      { n: 3, arm: 1, layout: "line" as const },
+      { n: 3, arm: 0, layout: "line" as const },
+      { n: 3, arm: 2, layout: "line" as const },
+      { n: 4, arm: 1, layout: "u" as const },
+      { n: 4, arm: 2, layout: "u" as const },
+    ];
+    let checked = 0;
+    for (const { n, arm, layout } of places)
+      for (const before of STATUSES)
+        for (const self of STATUSES)
+          for (const after of STATUSES)
+            for (const pv of kinds)
+              for (const nv of kinds)
+                for (const tracked of [false, true]) {
+                  // the neighbours of the arm take `before` and `after` (and their variants), the rest run
+                  const stations = Array.from({ length: n }, (_, i) => ({
+                    id: `s${i}`,
+                    label: `s${i}`,
+                    status: (i === arm ? self : i === arm - 1 ? before : i === arm + 1 ? after : "running") as Status,
+                    variant: i === arm ? ("arm" as const) : i === arm - 1 ? pv : i === arm + 1 ? nv : undefined,
+                  }));
+                  if (tracked && (pv || nv || before !== after)) continue; // with items, a lighter sweep
+                  const { parts } = factoryFloor({
+                    layout,
+                    stations,
+                    items: tracked ? [{ id: "w", at: `s${arm}` }] : undefined,
+                  });
+                  const all = (parts.flat(4) as (IsoPart | false)[]).flatMap((p) => (p ? [p, ...(p.apart ?? [])] : []));
+                  const crates = (i: number) => all.filter((p) => p.key?.startsWith(`s${i}-belt-crate`));
+                  const what = `${layout} of ${n}, arm at ${arm}: ${pv ?? "machine"} ${before} → arm ${self} → ${nv ?? "machine"} ${after}${tracked ? ", tracked" : ""}`;
+                  // every stopped belt stands still, crates and all
+                  for (let i = 0; i < n - 1; i++)
+                    if (!STATUS_META[stations[i + 1].status].active)
+                      expect(crates(i).filter(rides).length, `belt ${i} stopped, ${what}`).toBe(0);
+                  for (const [a, s] of stations.entries()) {
+                    if (s.variant !== "arm") continue;
+                    const load = all.find((p) => p.key === `s${a}-arm-load`);
+                    const stock = (end: string) => all.find((p) => p.key === `s${a}-${end}-stock`);
+                    const into = a > 0 ? crates(a - 1).filter(rides) : [];
+                    const out = a < n - 1 ? crates(a).filter(rides) : [];
+                    // with tracked items, the arm and the belts carry nothing: the items are the work
+                    if (tracked)
+                      expect([load, ...into, ...out, stock("pick"), stock("place")].filter(Boolean)).toEqual([]);
+                    // what rides into the arm, it takes; what rides out of it, it put down
+                    if (into.length || out.length) expect(load, `arm carries, ${what}`).toBeDefined();
+                    if (!load) {
+                      expect(stock("pick") ?? stock("place"), `no stock without a crate, ${what}`).toBeUndefined();
+                      continue;
+                    }
+                    expect(STATUS_META[s.status].active, what).toBe(true);
+                    for (const t of [1.6, 4.8]) {
+                      const [held, waits] = [at(load, t - 0.001), at(load, t + 0.001)];
+                      // the next it takes: the one the belt in brings to its end, or one standing on the pick
+                      const next =
+                        into.some((c) => near(at(c, t - 0.001), waits)) || near(stock("pick")?.at ?? [9, 9, 9], waits);
+                      expect(next, `pick, ${what}`).toBe(true);
+                      // the one it lets go of: it rides away on the belt out, or lands on the one standing there
+                      const gone =
+                        out.some((c) => near(held, at(c, t + 0.001))) || near(held, stock("place")?.at ?? [9, 9, 9]);
+                      expect(gone, `place, ${what}`).toBe(true);
+                    }
+                    checked++;
+                  }
+                }
+    expect(checked).toBeGreaterThan(500);
+  });
+
+  it("between a running belt and a stopped one, sets its crate down on the crate standing at the stopped one's start", () => {
+    const pick: Vec3 = [1.9, 1.35, 0.4],
+      place: Vec3 = [3.53, 1.35, 0.4];
+    const into = isoConveyor({ at: [0.5, 1, 0], length: 1.6, items: 1, period: 3.2 });
+    const stopped = isoConveyor({ at: [3.33, 1, 0], length: 1.6, items: 0, period: 3.2, running: false });
+    const still = isoCrate({ at: [place[0] - 0.18, place[1] - 0.18, place[2]], tone: "neutral" });
+    const load = isoArm({ key: "a", at: [2.38, 0.55, 0], pick, place, carrying: "info", period: 3.2 }).find(
+      (p) => p.key === "a-load",
+    )!;
+    const at = (p: IsoPart, t: number): Vec3 => {
+      const c = p.travel!.clock!;
+      const f = (t + c.delay) / c.seconds;
+      return p.travel!.pose(f - Math.floor(f)).at;
+    };
+    const near = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.02;
+    expect(stopped.apart ?? []).toEqual([]);
+    for (const t of [1.6, 4.8]) {
+      // it takes the one the running belt brings, and lets go of its own just where the still crate stands
+      expect(near(at(into.apart![0], t - 0.001), at(load, t + 0.001))).toBe(true);
+      expect(near(at(load, t - 0.001), still.at)).toBe(true);
+    }
   });
 
   it("swings round the back, never across the reader", () => {

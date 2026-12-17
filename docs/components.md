@@ -116,8 +116,13 @@ spin while it runs.
   on a belt (the belt's `period` ÷ `items`), its `delay` 0, and the belts' crates ride at least 1 apart (a straight
   belt at least `items` + 0.5 long). The crate that reaches the end waits there for it, and the one it puts down rides
   away on the next belt. At their defaults an arm keeps the beat of a belt short enough to carry one crate (under
-  1.8). `FactoryFloor` does this for its `arm` stations: their pads stand 0.2 in from each side, and the belts reach
-  in to meet them.
+  1.8). Where nothing takes its crate away (a belt that is stopped, a pad), stand an `isoCrate` on `place` (its `at`
+  0.18 back from it along x and y): the crate it puts down lands on that one and stays. `FactoryFloor` does all this
+  for its `arm` stations: their pads stand 0.2 in from each side, and the belts reach in to meet them. A belt there
+  runs when the station it feeds runs, and an arm hands on only what reaches it: a running arm whose belt in brings
+  nothing swings empty, the belt out of a stopped one carries nothing, and on a stopped belt out the crate it puts
+  down stays on a crate at its start. First in the line, it lifts its work off a crate standing on its pad; last,
+  it sets it down on one.
 - A mast's rings sort in a slab just in front of its dish (0.1 deep, 1.44 wide and tall, centred on the dish): keep
   other tall parts out of it, as out of a hall's chimney.
 - A rack with `stacker` has an aisle 0.45 deep along its near face (+y of an x rack, +x of a y rack), running 0.5

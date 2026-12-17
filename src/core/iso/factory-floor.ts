@@ -146,8 +146,8 @@ export function placeItems(
 
 /**
  * A whole production line from data: one station per stage, belts between them, queues in front, workers
- * alongside. A belt runs when the station it feeds is running; everything else derives from each station's
- * `status`. Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
+ * alongside. A belt runs when the station it feeds is running; an `arm` station hands on only what reaches it, and on
+ * a stopped belt the crate it puts down stays where it lands. Everything else derives from each station's `status`. Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
  */
 export function factoryFloor({
   stations,
@@ -302,6 +302,21 @@ export function factoryFloor({
     return reverse ? [ends[1], ends[0]] : ends;
   };
 
+  // What an arm hands along. A belt runs when the station it feeds runs, and a machine (or a pad) gives a running
+  // belt out of it work whatever its own status, out of sight inside it; an arm hands on only what it carries, in
+  // plain sight. A running arm carries a crate when work reaches it: on the belt into it, from a machine or from an
+  // arm that is carrying itself, or, first in the line, off a crate standing on its pad. Otherwise it swings empty,
+  // and the belt out of it, running or not, carries nothing. The crate it puts down rides away on a running belt; on
+  // a stopped one (or its own pad, last in the line) it lands on a crate standing there, and stays.
+  const carries: boolean[] = [];
+  stations.forEach((s, i) => {
+    carries[i] =
+      !items &&
+      s.variant === "arm" &&
+      STATUS_META[s.status].active &&
+      (i === 0 || stations[i - 1].variant !== "arm" || carries[i - 1]);
+  });
+
   let labelDepth = -Infinity;
   stations.forEach((s, i) => {
     const [x, y] = pos(i);
@@ -322,13 +337,25 @@ export function factoryFloor({
         reverse: row === 1,
       },
       // an arm picks where the crates of the belt into it stop and places where those of the belt out of it start, so
-      // the crate it lifts is the one that came, and the one it sets down rides away. With tracked items the belts
-      // carry none, and it carries none either: a crate of its own would read as an item nobody counts.
+      // the crate it lifts is the one that came, and the one it sets down rides away (or stays, on a stopped belt). With
+      // tracked items the belts carry none, and it carries none either: a crate of its own would read as an item
+      // nobody counts.
       s.variant === "arm"
         ? {
             pick: i > 0 ? beltEnds(beltFrom(i - 1))[1] : undefined,
             place: next ? beltEnds(beltFrom(i))[0] : undefined,
-            empty: !!items,
+            empty: !carries[i],
+            stock: carries[i]
+              ? {
+                  pick: i === 0 ? STATUS_META[s.status].tone : undefined,
+                  // in the tone of the belt it stands on, as that belt's crates are: still, so never signal
+                  place: !next
+                    ? STATUS_META[s.status].tone
+                    : STATUS_META[next.status].active
+                      ? undefined
+                      : STATUS_META[next.status].tone,
+                }
+              : undefined,
           }
         : undefined,
     );
@@ -396,13 +423,20 @@ export function factoryFloor({
       },
     );
     if (next) {
+      const running = STATUS_META[next.status].active;
       const belt = {
         key: `${s.id}-belt`,
         length: GAP,
-        running: STATUS_META[next.status].active,
+        running,
         // into and out of an arm station, one crate a beat of its arm (3.2 s), which takes the one that reaches the
-        // end and puts it down as the next starts
-        items: items || next.status === "idle" ? 0 : s.variant === "arm" || next.variant === "arm" ? 1 : 2,
+        // end and puts it down as the next starts. Out of an arm, only what it puts down: nothing while it carries
+        // nothing, and while the belt stands, the one crate it sets down at its start (see `carries`).
+        items:
+          items || next.status === "idle" || (s.variant === "arm" && (running ? !carries[i] : carries[i]))
+            ? 0
+            : s.variant === "arm" || next.variant === "arm"
+              ? 1
+              : 2,
         // signal only on a belt that moves
         tone: STATUS_META[next.status].tone,
         period: 3.2,

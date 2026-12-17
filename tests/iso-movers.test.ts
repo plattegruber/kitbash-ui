@@ -20,6 +20,7 @@ import {
   type IsoChild,
   type IsoPart,
   type IsoSpan,
+  type Status,
   type Vec3,
 } from "../src/core";
 import { docsFloor } from "./fixtures/docs-floor";
@@ -746,18 +747,29 @@ describe("movers against movers", () => {
   });
 
   it("FactoryFloor's arm stations and the crates on their belts never draw out of order", () => {
-    for (const n of [3, 6]) {
+    // all running; and with stations stopped after arms (whose crates then land on the belt out and stay), with an arm
+    // first and last in the line (lifting off a crate standing on its pad, and setting down on one)
+    const lines: [number, (i: number) => boolean, (i: number) => Status][] = [
+      [3, (i) => i % 2 === 1, () => "running"],
+      [6, (i) => i % 2 === 1 || i === 4, () => "running"],
+      [3, () => true, (i) => (i === 2 ? "blocked" : "running")],
+      [6, (i) => i !== 2, (i) => (i === 2 || i === 4 ? "failed" : "running")],
+    ];
+    for (const [n, arm, status] of lines) {
       const stations = Array.from({ length: n }, (_, i) => ({
         id: `s${i}`,
         label: `S${i}`,
-        status: "running" as const,
-        variant: i % 2 === 1 || i === n - 2 ? ("arm" as const) : undefined,
+        status: status(i),
+        variant: arm(i) ? ("arm" as const) : undefined,
       }));
       // a belt's crates and an arm's crate stand apart from the belt and the pad: follow them as parts of their own
       const parts = (factoryFloor({ stations }).parts.flat(4) as (IsoPart | false)[]).flatMap((p) =>
         p ? [{ ...p, apart: undefined }, ...(p.apart ?? [])] : [],
       );
-      expect(wrongOrders(parts, 12.8, 0.02), `${n} stations`).toEqual([]);
+      expect(
+        wrongOrders(parts, 12.8, 0.02),
+        stations.map((s) => `${s.variant ?? "machine"} ${s.status}`).join(", "),
+      ).toEqual([]);
     }
   });
 
