@@ -10,7 +10,7 @@ const INK = "var(--color-ink)";
 export interface IsoRoverProps extends IsoRouteProps {
   /**
    * cart = a low cart on wheels that drives the floor (an AMR, a courier). drone = a quadcopter that flies the route
-   * at the height of its waypoints; give them a `z` above what it flies over.
+   * at the height of its waypoints, with a faint mark on the floor under it; give them a `z` above what it flies over.
    */
   variant?: "cart" | "drone";
   /** Tone of the crate it carries. Omit for an empty deck. */
@@ -75,7 +75,20 @@ export function isoRover(props: IsoRoverProps): IsoPart {
       render: (ctx) => motion.carrier(ctx, show, body(ctx, look ?? here.heading), undefined, laps),
     };
   };
-  const whole = copy(null, pose(here.p, here.heading).look, key);
+  // A drone's mark on the floor right under it, so its height reads: a ground marking, under every object, so what
+  // the drone flies over covers it as it would its shadow
+  const mark: IsoPart | null = drone
+    ? {
+        at: [here.p[0] - DRONE.reach / 2, here.p[1] - DRONE.reach / 2, 0],
+        footprint: [DRONE.reach, DRONE.reach],
+        height: 0,
+        layer: -1,
+        key: key && `${key}-mark`,
+        render: (ctx) =>
+          motion.ground(ctx, [h("ellipse", { rx: ctx.unit * 0.34, ry: ctx.unit * 0.17, fill: INK, opacity: 0.12 })]),
+      }
+    : null;
+  const whole: IsoPart = { ...copy(null, pose(here.p, here.heading).look, key), apart: mark ? [mark] : undefined };
   // standing still, it is one box where it stands: sorted exactly, like anything else
   if (depth !== undefined || !motion.active) return whole;
   return {

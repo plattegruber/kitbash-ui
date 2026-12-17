@@ -5,6 +5,7 @@ import {
   isoFloor,
   isoLabel,
   isoMast,
+  isoPipe,
   isoRover,
   isoShed,
   isoStack,
@@ -31,7 +32,7 @@ export function yardScene({
     extent: [12.4, 8.2, 3.5],
     unit: 28,
     label:
-      "A receiving yard: a hall, a control tower, two tanks and a mast serving what shipped at the back; a gantry crane over the intake belt and a rover circling the dock at the front.",
+      "A receiving yard: a hall, a control tower, two tanks and a mast serving what shipped at the back, and a pipe overhead from the first tank to the hall; a gantry crane over the intake belt and a rover circling the dock at the front.",
     parts: [
       isoFloor({ size: [12.4, 8.2], title: "YARD — RECEIVING" }),
       isoShed({ at: [0.8, 0.8, 0], size: [3.3, 2, 0.9], status: run, code: "H1" }),
@@ -40,6 +41,20 @@ export function yardScene({
       isoTank({ at: [9.4, 0.8, 0], radius: 0.65, height: 1.2, level: 0.35 }),
       // the endpoint: what the dock ships is served from here; an incident rate-limits it
       isoMast({ key: "mast", at: [11.1, 0.7, 0], status: blocked ? "blocked" : run, traffic: load, facing: "y" }),
+      // the cache feeds the hall overhead, clear of the rovers' circuit: up from the tank, across, down into the hall
+      isoPipe({
+        key: "feed",
+        tone: "info",
+        flow: run === "running",
+        points: [
+          [8.1, 2.4, 0.6],
+          [8.1, 3.2, 0.6],
+          [8.1, 3.2, 1.5],
+          [3.4, 3.2, 1.5],
+          [3.4, 3.2, 0.6],
+          [3.4, 2.8, 0.6],
+        ],
+      }),
       isoCrane({ key: "crane", at: [0.7, 4.3, 0], span: 4.5, width: 1.7, status: crane, carrying: "info" }),
       isoConveyor({ at: [1.2, 4.8, 0], length: 3.4, running: run === "running", items: 2 }),
       isoStack({ at: [5.5, 4.5, 0], count: 3 + queue }),

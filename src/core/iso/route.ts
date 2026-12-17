@@ -45,6 +45,11 @@ export interface IsoRouteMotion {
    * they are fractions of `laps` cycles (see `IsoTravel.copy`).
    */
   carrier: (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string, laps?: number) => VNode;
+  /**
+   * The element that carries a drawing along the floor right under the mover, keeping time with it (a drone's mark on
+   * the ground). Draw it around the origin, on the floor.
+   */
+  ground: (ctx: IsoCtx, children: VNode[], key?: string) => VNode;
 }
 
 const EPS = 1e-6;
@@ -128,8 +133,50 @@ export function routeMotion(
       style.animation = `iso-route ${total}s linear ${lag} infinite${paused ? " paused" : ""}${vis.animation ? `, ${vis.animation}` : ""}`;
     return h("g", { key, style }, vis.rule, children);
   };
+  // Under the route on the floor. A leg that climbs is shorter there, or of no length (straight up), so the share of the
+  // path each leg takes differs from the mover's: where it does, the floor's own keyframes map one onto the other.
+  const floorLengths = cycle
+    .slice(1)
+    .map((p, i) => Math.hypot(...project([p[0] - cycle[i][0], p[1] - cycle[i][1], 0], 1)));
+  const floorSum = floorLengths.reduce((a, b) => a + b, 0);
+  const floorStops = floorLengths.reduce<number[]>(
+    (acc, l) => [...acc, acc[acc.length - 1] + (floorSum ? l / floorSum : 0)],
+    [0],
+  );
+  const onFloor = (f: number) => {
+    const i = Math.max(
+      0,
+      stops.findIndex((s, k) => k > 0 && f <= s + 1e-12),
+    );
+    if (i === 0) return floorStops[0];
+    const t = (f - stops[i - 1]) / (stops[i] - stops[i - 1] || 1);
+    return floorStops[i - 1] + (floorStops[i] - floorStops[i - 1]) * Math.min(1, Math.max(0, t));
+  };
+  const same = stops.every((s, i) => Math.abs(s - floorStops[i]) < 1e-6);
+  const ground = (ctx: IsoCtx, children: VNode[], key?: string) => {
+    const pts = cycle.map((p) =>
+      project(add(ctx.offset, [p[0], p[1], 0]), ctx.unit)
+        .map((n) => n.toFixed(2))
+        .join(" "),
+    );
+    const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
+    const frames = same ? null : stops.map((s, i) => `${pct(s)}{offset-distance:${pct(floorStops[i])}}`).join("");
+    const name = frames ? `iso-ground-${hash(frames)}` : "iso-route";
+    const style: StyleMap = {
+      "offset-path": `path("M${pts.join("L")}")`,
+      "offset-rotate": "0deg",
+      "offset-distance": pct(onFloor(still)),
+    };
+    if (active) style.animation = `${name} ${total}s linear ${lag} infinite${paused ? " paused" : ""}`;
+    return h(
+      "g",
+      { key, style },
+      frames && active ? h("style", { key: "ground" }, `@keyframes ${name}{${frames}}`) : null,
+      children,
+    );
+  };
   const clock = active ? { seconds: total, delay: Number.isFinite(delay) ? delay : 0, held } : undefined;
-  return { active, point, still, clock, carrier };
+  return { active, point, still, clock, carrier, ground };
 }
 
 /**

@@ -113,10 +113,14 @@ spin while it runs.
 - A rack with `stacker` has an aisle 0.45 deep along its near face (+y of an x rack, +x of a y rack), running 0.5
   past its near end to the in-feed pad. Keep the aisle clear and end a belt at the pad.
 - `isoGroup` moves a set of parts together and sorts them as one machine, by the box round its parts unless you
-  give `size` and `height`; labels, zones and pipes in it still draw in their own layers. In a part of your own,
+  give `size` and `height`; labels, zones and pipes on the floor in it still draw in their own layers. In a part of your own,
   `drawBox`, `drawPlane`, `drawPolygon` and `drawBeacon` take points in the part's own space and add the group's
   offset themselves.
-- Zones and pipes lie on the floor under everything, so draw areas first in your head and put machines on them.
+- Zones and pipes lie on the floor under everything, so draw areas first in your head and put machines on them. A
+  pipe whose points are above the floor (z > 0) runs overhead instead: a tube on legs, sorted among the machines so a
+  cart drives under it. Start and end it at a building's face, not inside it.
+- A belt lifted off the floor (`at` or `points` above z 0) stands on a pair of stilts under each end and evenly
+  between, no more than 2 apart: route carts under it between them. A drone casts a faint mark on the floor under it.
 - Motion is CSS and follows `status`: a part that is not running stands still, so a quiet floor looks quiet.
 
 `<FactoryFloor rovers={1} />` adds a cart shuttling along the aisle. A rover's `route` needs at least one waypoint

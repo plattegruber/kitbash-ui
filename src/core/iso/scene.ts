@@ -878,7 +878,7 @@ export interface IsoGroupProps {
 
 /**
  * Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted
- * areas and pipes in it still draw in their own layers (a label over everything, a zone under it), moved with it.
+ * areas and pipes on the floor in it still draw in their own layers (a label over everything, a zone under it), moved with it.
  */
 export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupProps, parts: IsoChild[]): IsoPart {
   const all = flatten(parts).filter((p): p is IsoPart => !!p);
