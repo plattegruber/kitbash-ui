@@ -620,25 +620,30 @@ describe("round eight: FactoryFloor", () => {
     }
   });
 
-  it("an arm station carries the crate tone it is given; FactoryFloor keeps signal for the followed item", () => {
+  it("a running arm station carries a signal crate; with tracked items, FactoryFloor's carries none", () => {
     // the parts' own markup, without the scene's textures (which name every tone)
     const drawn = (parts: IsoChild[]) =>
       (parts.flat(9) as IsoPart[])
         .flatMap((p) => [p, ...(p.apart ?? [])])
         .map((p) => toHtml(p.render({ unit: 32, pid: "s", offset: [0, 0, 0] })))
         .join("");
-    const arm = (carrying?: "info") =>
-      drawn([isoStation({ variant: "arm", status: "running", carrying, key: "s", at: [1, 1, 0] })]);
-    expect(arm()).not.toContain("var(--color-info)");
-    expect(arm("info")).toContain("var(--color-info)");
+    const arm = drawn([isoStation({ variant: "arm", status: "running", key: "s", at: [1, 1, 0] })]);
+    expect(arm).toContain("var(--color-signal)");
+    expect(arm).toContain("iso-wait");
     const stations: FloorStation[] = [
       { id: "a", label: "A", status: "running" },
       { id: "b", label: "B", status: "running", variant: "arm" },
+      { id: "c", label: "C", status: "running" },
     ];
     const armParts = (items?: { id: string; at: string }[]) =>
-      drawn(flat({ stations, items }).filter((p) => p.key === "b" || p.key?.startsWith("b-arm")));
-    expect(armParts([{ id: "1", at: "a" }])).toContain("var(--color-info)");
-    expect(armParts()).not.toContain("var(--color-info)");
+      flat({ stations, items }).filter((p) => p.key === "b" || p.key?.startsWith("b-arm"));
+    // without items it hands the belts' crates along; with them, its gripper is empty: no crate waits on its pick
+    // or rides in its gripper that is not an item the floor counts
+    expect(armParts().some((p) => p.key === "b-arm-load")).toBe(true);
+    const tracked = armParts([{ id: "1", at: "a" }]);
+    expect(tracked.some((p) => p.key === "b-arm")).toBe(true);
+    expect(tracked.some((p) => p.key === "b-arm-load")).toBe(false);
+    expect(drawn(tracked)).not.toMatch(/iso-wait|iso-grip/);
   });
 });
 

@@ -7,7 +7,7 @@ import { isoAgent, isoConveyor, isoFloor, isoLabel, isoPipe, isoStack } from "./
 import { add, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
 import { isoStation, type IsoStationProps } from "./station";
-import type { IsoChild, IsoSceneProps } from "./scene";
+import type { IsoChild, IsoPart, IsoSceneProps } from "./scene";
 
 export interface FloorStation {
   id: string;
@@ -92,6 +92,13 @@ const W = 2,
   GAP = 2.6,
   MARGIN = 1.2,
   BELT = 0.7;
+/**
+ * An arm station's pad stands this far in from each side of its bay along x, and the belts along x reach in to meet
+ * it: its arm then reaches both the end of the belt into it and the start of the belt out of it.
+ */
+const ARM_IN = 0.2;
+/** A belt's crates stop and start this far inside its ends, on its top (isoConveyor's). */
+const BELT_END = 0.2;
 
 /** How many crates a station shows side by side. The last place becomes a pile when more are waiting. */
 export const FLOOR_SLOTS = 4;
@@ -264,6 +271,37 @@ export function factoryFloor({
   const lane = (key: string, at: Vec3, size: [number, number]) =>
     items && parts.push(isoLane({ key: `${key}-lane`, at, size, crates, selectable }));
 
+  // how far a station's pad stands in from each side of its bay
+  const padIn = (i: number) => (stations[i]?.variant === "arm" ? ARM_IN : 0);
+  /** The belt from station `i` to the next: across the aisle where the line turns, else along its row. */
+  const beltFrom = (i: number) => {
+    const [x, y] = pos(i);
+    const { row } = cell(i);
+    const reach = padIn(i) + padIn(i + 1);
+    return cell(i + 1).row !== row
+      ? { at: [x + (W - BELT) / 2, y + D, 0] as Vec3, axis: "y" as const, length: GAP, reverse: false }
+      : row === 0
+        ? {
+            at: [x + W - padIn(i), y + (D - BELT) / 2, 0] as Vec3,
+            axis: "x" as const,
+            length: GAP + reach,
+            reverse: false,
+          }
+        : {
+            at: [x - GAP - padIn(i + 1), y + (D - BELT) / 2, 0] as Vec3,
+            axis: "x" as const,
+            length: GAP + reach,
+            reverse: true,
+          };
+  };
+  /** Where a belt's crates start and where they stop: their middles, on its top. */
+  const beltEnds = ({ at, axis, length, reverse }: ReturnType<typeof beltFrom>): [Vec3, Vec3] => {
+    const along = (t: number): Vec3 =>
+      axis === "x" ? [at[0] + t, at[1] + BELT / 2, BELT_H] : [at[0] + BELT / 2, at[1] + t, BELT_H];
+    const ends: [Vec3, Vec3] = [along(BELT_END), along(length - BELT_END)];
+    return reverse ? [ends[1], ends[0]] : ends;
+  };
+
   let labelDepth = -Infinity;
   stations.forEach((s, i) => {
     const [x, y] = pos(i);
@@ -272,16 +310,32 @@ export function factoryFloor({
     const active = STATUS_META[s.status].active;
     const next = stations[i + 1];
     const chosen = s.id === selected;
-    const station = isoStation({
-      key: s.id,
-      at: [x, y, 0],
-      variant: s.variant,
-      status: s.status,
-      load: s.load,
-      code: String(i + 1).padStart(2, "0"),
-      reverse: row === 1,
-      // with tracked items, signal is the followed item's: an arm moves a plain crate
-      carrying: items ? "info" : undefined,
+    const station = isoStation(
+      {
+        key: s.id,
+        at: [x + padIn(i), y, 0],
+        size: [W - 2 * padIn(i), D, 1.3],
+        variant: s.variant,
+        status: s.status,
+        load: s.load,
+        code: String(i + 1).padStart(2, "0"),
+        reverse: row === 1,
+      },
+      // an arm picks where the crates of the belt into it stop and places where those of the belt out of it start, so
+      // the crate it lifts is the one that came, and the one it sets down rides away. With tracked items the belts
+      // carry none, and it carries none either: a crate of its own would read as an item nobody counts.
+      s.variant === "arm"
+        ? {
+            pick: i > 0 ? beltEnds(beltFrom(i - 1))[1] : undefined,
+            place: next ? beltEnds(beltFrom(i))[0] : undefined,
+            empty: !!items,
+          }
+        : undefined,
+    );
+    // a click on the machine selects it too, on an arm (which stands apart from its pad) as well
+    const target = (p: IsoPart): IsoPart => ({
+      ...p,
+      render: (ctx) => h("g", selectTarget(s.id), p.render(ctx)),
     });
     // A front-row label stands in front of the station: over a gate, it clears the raised boom and the lamp; on a
     // dock, behind the code painted at the pad's near edge.
@@ -299,6 +353,7 @@ export function factoryFloor({
       selectable || chosen
         ? {
             ...station,
+            apart: selectable ? station.apart?.map((p) => (p.travel ? p : target(p))) : station.apart,
             // a click on the machine selects it too; the label is the one stop for the keyboard
             render: (ctx) =>
               h(
@@ -352,10 +407,9 @@ export function factoryFloor({
         tone: STATUS_META[next.status].tone,
         period: 3.2,
       };
-      const alongY = cell(i + 1).row !== row;
-      const at: Vec3 = alongY ? [x + (W - BELT) / 2, y + D, 0] : [row === 0 ? x + W : x - GAP, y + (D - BELT) / 2, 0];
-      parts.push(isoConveyor({ ...belt, at, axis: alongY ? "y" : "x", reverse: !alongY && row === 1 }));
-      lane(belt.key, [at[0], at[1], BELT_H], alongY ? [BELT, GAP] : [GAP, BELT]);
+      const run = beltFrom(i);
+      parts.push(isoConveyor({ ...belt, ...run }));
+      lane(belt.key, [run.at[0], run.at[1], BELT_H], run.axis === "y" ? [BELT, run.length] : [run.length, BELT]);
     }
     // on a dock, clear of the lamp in its far corner
     if (s.variant === "dock") lane(s.id, [x, y + 0.3, PAD_H], [W, D - 0.3]);

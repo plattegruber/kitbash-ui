@@ -61,14 +61,17 @@ describe("without the new props, the drawings are exactly as before", () => {
       // re-pinned when crews began to walk at running stations, front-row stations to face the reader, and the aisle
       // was laid out so that nothing in it shares space; and when a line's rework loop moved onto the floor, in front
       // of the crews, from the floor's edge, and when a straight belt's crates became parts of their own (sorted apart
-      // from the belt, so what is set down on a belt's start is drawn over it)
-      "ee0ea9ba013e92d361ac1b497aefcab1b8ef8b6d7d57e10ded6f5b78fc545a0d",
+      // from the belt, so what is set down on a belt's start is drawn over it); and when a straight belt's crates
+      // began to stop and start 0.2 inside its ends (was 0.23), as a belt given by points does, where an arm picks
+      // (and its rollers to turn at the new speed)
+      "1f7756b6aecfb301832c7b3cb85f9962fdc9e32e3d30116e65b55c42481a608e",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
       // texture or glyph (no longer all hatched), labels to come in line order, a front-row dock's label to stand
-      // behind its code, and the summary to count the items at each station
-      "0244080e19925a206ada15d821c7477a3c54ac2ed0ef471a9823b32511d4db48",
+      // behind its code, and the summary to count the items at each station; and when a straight belt's crates
+      // began to ride 0.2 inside its ends, which sets how fast its rollers turn (here, where it carries none)
+      "f1125df00036a25166ff46e0c03394c85777805294e6c93e67c2884bb3c3af13",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

@@ -286,6 +286,8 @@ export function isoZone({ at = [0, 0, 0], size, fill = "dots", tone = "neutral",
 /* ── Crate and stack ─────────────────────────────────────────────────────── */
 
 const CRATE = 0.36;
+/** How far inside each end of a belt its crates' middles stop and start: a crate stands just on it. */
+const END = CRATE / 2 + 0.02;
 
 export interface IsoCrateProps {
   at?: Vec3;
@@ -474,10 +476,9 @@ function conveyorPath({
   if (!(seconds > 0)) throw new Error("isoConveyor: `period` must be more than 0");
   // the crates, each riding the centre line round the corners, from just inside the belt's start to just inside its
   // end: on the belt all the way, as on a straight one
-  const inset = CRATE / 2 + 0.02;
   const centre = points.map((p): Vec3 => [p[0], p[1], p[2] + height]);
-  const route = trimEnds(centre, inset);
-  const travel = route ? total - 2 * inset : 0;
+  const route = trimEnds(centre, END);
+  const travel = route ? total - 2 * END : 0;
   const n = route
     ? Math.max(
         0,
@@ -629,9 +630,10 @@ function straightConveyor(
   if (!(length > 0) || !(period > 0 && Number.isFinite(period)))
     throw new Error(`isoConveyor: \`${length > 0 ? "period" : "length"}\` must be more than 0`);
   const alongX = axis === "x";
-  // the run a crate rides; a belt too short to carry one carries none. Crates ride far enough apart never to
-  // overlap on screen, so the order they are drawn in cannot matter, whichever way the belt runs.
-  const travel = Math.max(0, length - CRATE - 0.1);
+  // the run a crate rides, from 0.2 inside its start to 0.2 inside its end, as on a belt given by `points` (where an
+  // arm picks and places); a belt too short to carry one carries none. Crates ride far enough apart never to overlap
+  // on screen, so the order they are drawn in cannot matter, whichever way the belt runs.
+  const travel = Math.max(0, length - 2 * END);
   const crates =
     pace === undefined && travel > 0
       ? Math.max(0, Math.min(Math.round(items), Math.max(1, Math.floor(travel / 0.7)))) || 0
@@ -640,9 +642,7 @@ function straightConveyor(
   const size: Vec3 = alongX ? [length, width, height] : [width, length, height];
   // the line its crates' middles ride along, from just inside its start to just inside its end
   const [x0, y0, z0] = at;
-  const first: Vec3 = alongX
-    ? [x0 + 0.05 + CRATE / 2, y0 + width / 2, z0 + height]
-    : [x0 + width / 2, y0 + 0.05 + CRATE / 2, z0 + height];
+  const first: Vec3 = alongX ? [x0 + END, y0 + width / 2, z0 + height] : [x0 + width / 2, y0 + END, z0 + height];
   const last: Vec3 = alongX ? [first[0] + travel, first[1], first[2]] : [first[0], first[1] + travel, first[2]];
   // its crates sort as parts of their own, as on a belt that turns corners: whatever stands on the belt (an arm's
   // crate set down on its start) is drawn over it, and over the crates that have ridden past

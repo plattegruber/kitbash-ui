@@ -2,9 +2,9 @@
  * Stations: the places where work is done. Each variant is a different kind of step, and each shows its state three
  * ways at once (colour wash, beacon and motion); only a running station moves.
  */
-import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
+import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
-import { armDrawing } from "./arm";
+import { isoArm } from "./arm";
 import { drawBeacon, drawBox } from "./parts";
 import { add, planeMatrix, project, ratio, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
@@ -43,8 +43,6 @@ export interface IsoStationProps {
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
   reverse?: boolean;
-  /** Tone of the crate an arm station moves while running. Default signal. */
-  carrying?: Tone;
   depth?: number;
   key?: string;
 }
@@ -72,41 +70,83 @@ function padCode(code: string | undefined, unit: number, depth: number, room: [n
 }
 
 /**
+ * FactoryFloor's, for an arm station between its belts: where the crates of the belt into it stop (`pick`) and those
+ * of the belt out of it start (`place`), each left out where no belt is; and `empty`, for a floor whose work is
+ * tracked items, which the arm does not carry.
+ */
+interface ArmHand {
+  pick?: Vec3;
+  place?: Vec3;
+  empty?: boolean;
+}
+
+/** An arm stands this far from what it picks and places when it can, or midway when they are further apart. */
+const ARM_REACH = 0.85;
+
+/**
+ * Where an arm station's arm stands: the middle of its base, as far as `ARM_REACH` from both `pick` and `place` (or
+ * midway between them), on the side toward the middle of the pad, or behind them when they run through it.
+ */
+function armCentre(pick: Vec3, place: Vec3, middle: [number, number]): [number, number] {
+  const dx = place[0] - pick[0],
+    dy = place[1] - pick[1];
+  const half = Math.hypot(dx, dy) / 2;
+  const mx = (pick[0] + place[0]) / 2,
+    my = (pick[1] + place[1]) / 2;
+  if (half >= ARM_REACH || half === 0) return [mx, my];
+  // the two normals to pick–place; toward the middle of the pad, or else toward the back (−x −y)
+  let [nx, ny] = [-dy / (2 * half), dx / (2 * half)];
+  const toward = (middle[0] - mx) * nx + (middle[1] - my) * ny;
+  if (toward < -1e-9 || (Math.abs(toward) <= 1e-9 && nx + ny > 0)) [nx, ny] = [-nx, -ny];
+  const off = Math.sqrt(ARM_REACH * ARM_REACH - half * half);
+  return [mx + nx * off, my + ny * off];
+}
+
+/**
  * A place where work is done. State is encoded three ways at once (colour wash, beacon and motion),
  * and only a running station moves.
  */
-export function isoStation({
-  at = [0, 0, 0],
-  size = [2, 2, 1.3],
-  variant = "machine",
-  status = "idle",
-  load,
-  code,
-  reverse,
-  carrying = "signal",
-  depth,
-  key,
-}: IsoStationProps = {}): IsoPart {
+export function isoStation(
+  {
+    at = [0, 0, 0],
+    size = [2, 2, 1.3],
+    variant = "machine",
+    status = "idle",
+    load,
+    code,
+    reverse,
+    depth,
+    key,
+  }: IsoStationProps = {},
+  // FactoryFloor's: where its belts meet an arm station (see `ArmHand`)
+  hand: ArmHand = {},
+): IsoPart {
   const min = MIN_SIZE[variant];
   if (!(size[0] >= min[0] && size[1] >= min[1] && size[2] >= min[2]))
     throw new Error(`isoStation: \`size\` must be at least [${min.join(", ")}] for variant "${variant}"`);
   const [x, y, z] = at;
   const [w, d] = size;
-  // the arm variant: an arm on the pad, moving work across the station, from just inside the edge the work comes in
-  // at to just inside the one it leaves by. It keeps the beat of belts that carry a crate every 3.2 s (FactoryFloor's
-  // into and out of it): the crate that reaches the end of the one waits on its pad, the one it puts down starts on
-  // the other.
-  const arm =
-    variant === "arm"
-      ? armDrawing({
-          at: [x + w / 2 - 0.35, y + d / 2 - 0.35, z + 0.22],
-          pick: [reverse ? x + w - 0.26 : x + 0.26, y + d / 2, z + 0.22],
-          place: [reverse ? x + 0.26 : x + w - 0.26, y + d / 2, z + 0.22],
-          status,
-          carrying: status === "running" ? carrying : undefined,
-          period: 3.2,
-        })
-      : null;
+  // The arm variant: an arm on the pad, moving work across the station, from just inside the edge the work comes in
+  // at to just inside the one it leaves by, or from the end of the belt into it to the start of the belt out of it
+  // (`hand`), on the beat of belts that carry a crate every 3.2 s (FactoryFloor's). It is an arm of its own, sorted
+  // apart from the pad as a standalone one is: the crate it carries, and the next one waiting, are drawn in front of
+  // its pedestal or behind it as they stand.
+  let arm: IsoPart[] = [];
+  if (variant === "arm") {
+    const pick = hand.pick ?? [reverse ? x + w - 0.26 : x + 0.26, y + d / 2, z + PAD];
+    const place = hand.place ?? [reverse ? x + 0.26 : x + w - 0.26, y + d / 2, z + PAD];
+    const [cx, cy] = hand.pick || hand.place ? armCentre(pick, place, [x + w / 2, y + d / 2]) : [x + w / 2, y + d / 2];
+    arm = isoArm({
+      at: [cx - 0.35, cy - 0.35, z + PAD],
+      pick,
+      place,
+      status,
+      carrying: status === "running" && !hand.empty ? "signal" : undefined,
+      period: 3.2,
+      depth,
+      key: key && `${key}-arm`,
+    });
+  }
   return part(
     at,
     [size[0], size[1]],
@@ -159,24 +199,18 @@ export function isoStation({
       if (variant === "scanner") return drawScanner(ctx, { at, size, status, code });
       if (variant === "gate") return drawGate(ctx, { at, size, status, code });
 
-      if (arm)
-        return h(
-          "g",
-          null,
-          drawBox(ctx, {
-            at,
-            size: [w, d, 0.22],
-            tone,
-            top: "dots",
-            left: wash,
-            right: "hatch",
-            // the code along the near edge, in front of the arm and its pick
-            decals: { top: padCode(code, unit, d, [w - 0.2, d / 2 - 0.4]) },
-          }),
-          arm.drawPedestal(ctx),
-          arm.drawLoad(ctx),
-          arm.drawSwing(ctx),
-        );
+      // the arm stands on it, apart
+      if (variant === "arm")
+        return drawBox(ctx, {
+          at,
+          size: [w, d, PAD],
+          tone,
+          top: "dots",
+          left: wash,
+          right: "hatch",
+          // the code along the near edge, in front of the arm and its pick
+          decals: { top: padCode(code, unit, d, [w - 0.2, d / 2 - 0.4]) },
+        });
 
       if (variant === "press") {
         const baseH = hgt * 0.3,
@@ -289,10 +323,9 @@ export function isoStation({
     },
     {
       // with the beacon on top
-      height: arm
-        ? arm.swing.at[2] - z + (arm.swing.height ?? 0)
-        : variant === "dock"
-          ? 0.22 // the pad, which work stands on (a lane of crates); its lamp sorts apart
+      height:
+        variant === "dock" || variant === "arm"
+          ? PAD // the pad, which work stands on (a lane of crates); its lamp, or its arm, sorts apart
           : variant === "press" || variant === "scanner"
             ? size[2] + 0.16 + 0.6
             : variant === "gate"
@@ -315,12 +348,14 @@ export function isoStation({
                 render: (ctx) => drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + 0.22], status }),
               },
             ]
-          : undefined,
+          : arm.length
+            ? arm
+            : undefined,
     },
   );
 }
 
-/** The pad's height, and the width of the belt strip across it (the scanner's and the gate's). */
+/** The pad's height (every pad's), and the width of the belt strip across it (the scanner's and the gate's). */
 const PAD = 0.22,
   BELT = 0.7;
 

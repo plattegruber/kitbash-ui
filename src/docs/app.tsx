@@ -810,14 +810,16 @@ export function App() {
                 unit={30}
                 label="A robot arm between two belts"
                 parts={[
-                  isoConveyor({ at: [0, 1.4, 0], length: 1.5, items: 1, period: 3.6, running: live }),
-                  isoConveyor({ at: [2.7, 1.4, 0], length: 1.5, items: 1, period: 3.6, running: live }),
+                  isoConveyor({ at: [0, 1.4, 0], length: 1.5, items: 1, period: 4, running: live }),
+                  isoConveyor({ at: [2.7, 1.4, 0], length: 1.5, items: 1, period: 4, running: live }),
+                  // 0.2 in from the end of the belt in and the start of the belt out, where their crates stop and start
                   isoArm({
                     at: [1.75, 1, 0],
-                    pick: [1.27, 1.75, 0.4],
-                    place: [2.93, 1.75, 0.4],
+                    pick: [1.3, 1.75, 0.4],
+                    place: [2.9, 1.75, 0.4],
                     status: run,
                     carrying: "signal",
+                    period: 4,
                   }),
                 ]}
               />

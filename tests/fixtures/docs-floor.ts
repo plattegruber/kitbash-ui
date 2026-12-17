@@ -48,9 +48,9 @@ export const docsFloor = () => [
       [8, 10, 0],
     ],
     running: true,
-    // the arm's beat: one crate every 3.6 s
+    // the arm's beat (its default period): one crate every 4 s
     items: 2,
-    period: 7.2,
+    period: 8,
   }),
   isoRover({
     variant: "drone",

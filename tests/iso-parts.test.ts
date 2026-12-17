@@ -62,7 +62,7 @@ describe("isoArm", () => {
       // a straight belt in, a belt given by its points out: both carry a crate every 3.6 s, the arm's period, at least
       // 1 apart (a belt `items` + 0.5 long)
       const length = items + 0.6;
-      const end = 0.5 + length - 0.23;
+      const end = 0.5 + length - 0.2;
       const pick: Vec3 = [end, 2.35, 0.4],
         place: Vec3 = [end + 1.63, 2.35, 0.4];
       const into = isoConveyor({ at: [0.5, 2, 0], axis: "x", length, items, period: beat * items });
@@ -74,7 +74,7 @@ describe("isoArm", () => {
         items,
         period: beat * items,
       });
-      const load = isoArm({ key: "a", at: [end + 0.48, 1.55, 0], pick, place, carrying: "info" }).find(
+      const load = isoArm({ key: "a", at: [end + 0.48, 1.55, 0], pick, place, carrying: "info", period: beat }).find(
         (p) => p.key === "a-load",
       )!;
       const crates = [...(into.apart ?? []), ...out.filter((p) => p.travel)];
@@ -122,6 +122,50 @@ describe("isoArm", () => {
       expect(belt(key).apart![0].travel!.clock!.seconds).toBe(3.2);
     }
     expect(belt("c-belt").apart!.length).toBe(2);
+  });
+
+  it("FactoryFloor's arm stations take the crate where the belt in leaves it and put it down where the belt out starts", () => {
+    /** The box a mover fills at time t, on the page's clock. */
+    const at = (p: IsoPart, t: number): Vec3 => {
+      const c = p.travel!.clock!;
+      const f = (t + c.delay) / c.seconds;
+      return p.travel!.pose(f - Math.floor(f)).at;
+    };
+    const near = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.02;
+    // every place an arm can stand: in a line, and in a U where the line turns (along y) and comes home reversed;
+    // one arm at a time, and every station an arm (a belt between two arms)
+    for (const n of [3, 6])
+      for (const only of [...Array.from({ length: n }, (_, i) => i), -1]) {
+        const ids = Array.from({ length: n }, (_, i) => `s${i}`);
+        const { parts } = factoryFloor({
+          layout: n > 4 ? "u" : "line",
+          stations: ids.map((id, i) => ({
+            id,
+            label: id,
+            status: "running" as const,
+            variant: only < 0 || i === only ? ("arm" as const) : undefined,
+          })),
+        });
+        const all = (parts.flat(4) as (IsoPart | false)[]).flatMap((p) => (p ? [p, ...(p.apart ?? [])] : []));
+        const crates = (belt: string) => all.filter((p) => p.key?.startsWith(`${belt}-belt-crate`));
+        for (const arm of only < 0 ? ids.keys() : [only]) {
+          const what = `arm at ${arm} of ${n}${only < 0 ? ", all arms" : ""}`;
+          const load = all.find((p) => p.key === `s${arm}-arm-load`)!;
+          const into = arm > 0 ? crates(ids[arm - 1]) : [];
+          const out = arm < n - 1 ? crates(ids[arm]) : [];
+          expect(into.length + out.length, what).toBe((arm > 0 ? 1 : 0) + (arm < n - 1 ? 1 : 0));
+          // on every beat the crate that reached the end of the belt in waits for it just there, and the one it held
+          // over the start of the belt out rides away from just there: nothing jumps
+          for (const t of [1.6, 4.8]) {
+            const [before, after] = [at(load, t - 0.001), at(load, t + 0.001)];
+            if (into.length) expect(near(at(into[0], t - 0.001), after), `pick, ${what}`).toBe(true);
+            if (out.length) expect(near(before, at(out[0], t + 0.001)), `place, ${what}`).toBe(true);
+            // and it reaches both: the crate waiting on the pick is the one it grips (0.58 of a beat on)
+            const grip = t + 0.58 * 3.2;
+            expect(near(at(load, grip - 0.001), at(load, grip + 0.001)), `grip, ${what}`).toBe(true);
+          }
+        }
+      }
   });
 
   it("swings round the back, never across the reader", () => {
@@ -373,6 +417,19 @@ describe("isoStation variants", () => {
         if (variant === "scanner") expect(out.includes("iso-press")).toBe(status === "running");
         if (variant === "arm") expect(out.includes("iso-arm")).toBe(status === "running");
       }
+  });
+  it("an arm station's crate is drawn behind its pedestal where it stands behind it, in front where it stands in front", () => {
+    for (const reverse of [false, true]) {
+      const keys = drawOrder([isoStation({ variant: "arm", status: "running", key: "s", reverse })]).map((p) => p.key);
+      const base = keys.indexOf("s-arm-base");
+      // the first stretch of its cycle: the crate waiting on the pick, on the far side of the pedestal (along x), or on
+      // the near side when the station is turned
+      const waiting = keys.indexOf("s-arm-load-0");
+      expect(base).toBeGreaterThan(0);
+      expect(waiting > base, `reverse ${reverse}`).toBe(reverse);
+      // and the crate it holds over the place, on the other side
+      expect(keys.some((k, i) => k?.startsWith("s-arm-load") && i > base !== reverse)).toBe(true);
+    }
   });
   it("a gate's boom is raised while work passes and once it has, lowered otherwise, and only swings", () => {
     for (const status of STATUSES) {

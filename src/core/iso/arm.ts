@@ -22,11 +22,12 @@ export interface IsoArmProps {
    */
   at?: Vec3;
   /**
-   * Where it picks work up: the world point the crate rests on, 0.2 in from the end of a belt on its centre line, or a
-   * pad. Default: to its left. It reaches 1.15 from the middle of its base; a point further away, it stretches toward.
-   * Between belts it hands work along when it keeps their beat: its `period` is the time between two crates on them
-   * (a belt's `period` ÷ its `items`), its `delay` 0, and their crates ride at least 1 apart. The crate that reaches
-   * the end of the belt it picks from waits there for it, and the one it puts down rides away on the belt it places on.
+   * Where it picks work up: the world point the crate rests on, 0.2 in from the end of a belt on its centre line (where
+   * a belt's crates stop), or a pad. Default: to its left. It reaches 1.15 from the middle of its base; a point further
+   * away, it stretches toward. Between belts it hands work along when it keeps their beat: its `period` is the time
+   * between two crates on them (a belt's `period` ÷ its `items`), its `delay` 0, and their crates ride at least 1
+   * apart. The crate that reaches the end of the belt it picks from waits there for it, and the one it puts down rides
+   * away on the belt it places on. Off the beat, the crate waiting for it and the belt's own meet at the belt's end.
    */
   pick?: Vec3;
   /** Where it puts work down: 0.2 in from the start of a belt on its centre line, or a pad. Default: to its right. */
@@ -35,7 +36,10 @@ export interface IsoArmProps {
   status?: Status;
   /** Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. */
   carrying?: Tone;
-  /** Seconds for one pick and place, there and back: between belts, a belt's `period` ÷ its `items`. Default 3.6. */
+  /**
+   * Seconds for one pick and place, there and back: between belts, a belt's `period` ÷ its `items`. Default 4, the
+   * beat of a default belt short enough to carry one crate (up to 1.8 long).
+   */
   period?: number;
   /**
    * Seconds into the cycle to start at, so arms side by side do not move as one. Leave it 0 for an arm between belts:
@@ -123,18 +127,10 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
 }
 
 /**
- * The arm's two pieces as boxes (for sorting) and as drawings: the pedestal, and everything that turns above it.
- * `isoArm` makes them two parts; `isoStation({ variant: "arm" })` draws both on its pad.
+ * The arm's pieces as boxes (for sorting) and as drawings: the pedestal, everything that turns above it, and the crate
+ * it carries. `isoArm` makes each a part.
  */
-export function armDrawing({
-  at = [0, 0, 0],
-  pick,
-  place,
-  status = "running",
-  carrying,
-  period = 3.6,
-  delay = 0,
-}: IsoArmProps) {
+function armDrawing({ at = [0, 0, 0], pick, place, status = "running", carrying, period = 4, delay = 0 }: IsoArmProps) {
   if (!(period > 0 && Number.isFinite(period)))
     throw new Error("isoArm: `period` must be a finite number of seconds, more than 0");
   for (const [name, p] of [
@@ -410,7 +406,6 @@ export function armDrawing({
 
   return {
     load,
-    drawLoad,
     pedestal: {
       at: [x + 0.12, y + 0.12, z] as Vec3,
       footprint: [BASE - 0.24, BASE - 0.24] as [number, number],

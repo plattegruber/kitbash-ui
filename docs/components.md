@@ -70,9 +70,9 @@ const parts = [
       [8, 10, 0],
     ],
     running: true,
-    // the arm's beat: one crate every 3.6 s
+    // the arm's beat (its default period): one crate every 4 s
     items: 2,
-    period: 7.2,
+    period: 8,
   }), // a belt that turns corners
   // it picks from the staging area and places onto the start of the belt, never into the middle of a running one
   isoArm({ at: [3.65, 6.6, 0], pick: [4.8, 6.6, 0], place: [3.2, 7.8, 0.4], status: "running", carrying: "info" }),
@@ -115,7 +115,9 @@ spin while it runs.
   belts' centre lines. Keep it on the belts' beat and it hands work along: its `period` is the time between two crates
   on a belt (the belt's `period` ÷ `items`), its `delay` 0, and the belts' crates ride at least 1 apart (a straight
   belt at least `items` + 0.5 long). The crate that reaches the end waits there for it, and the one it puts down rides
-  away on the next belt. `FactoryFloor` does this for its `arm` stations.
+  away on the next belt. At their defaults an arm keeps the beat of a belt short enough to carry one crate (under
+  1.8). `FactoryFloor` does this for its `arm` stations: their pads stand 0.2 in from each side, and the belts reach
+  in to meet them.
 - A mast's rings sort in a slab just in front of its dish (0.1 deep, 1.44 wide and tall, centred on the dish): keep
   other tall parts out of it, as out of a hall's chimney.
 - A rack with `stacker` has an aisle 0.45 deep along its near face (+y of an x rack, +x of a y rack), running 0.5

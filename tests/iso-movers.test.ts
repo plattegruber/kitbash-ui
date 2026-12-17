@@ -311,7 +311,8 @@ describe("movers against movers", () => {
     for (const items of [1, 2]) {
       const parts = [
         isoConveyor({ at: [0.5, 2, 0], axis: "x", length: 2, items, period: 3.6 * items }),
-        isoArm({ at: [2.75, 1.55, 0], pick: [2.27, 2.35, 0.4], place: [3.93, 2.35, 0.4], carrying: "info" }),
+        // 0.2 in from the end of the one and the start of the other, where their crates stop and start
+        isoArm({ at: [2.75, 1.55, 0], pick: [2.3, 2.35, 0.4], place: [3.9, 2.35, 0.4], carrying: "info", period: 3.6 }),
         isoConveyor({
           points: [
             [3.7, 2.35, 0],
@@ -717,7 +718,7 @@ describe("movers against movers", () => {
         items: 2,
         period: 7.2,
       }),
-      isoArm({ at: [3.6, 4.75, 0], pick: [3.3, 5.75, 0.4], place: [4.7, 5.75, 0.4], carrying: "info" }),
+      isoArm({ at: [3.6, 4.75, 0], pick: [3.3, 5.75, 0.4], place: [4.7, 5.75, 0.4], carrying: "info", period: 3.6 }),
       isoConveyor({
         points: [
           [4.5, 5.75, 0],
@@ -742,6 +743,22 @@ describe("movers against movers", () => {
         }));
         expect(wrongOrders(factoryFloor({ stations, rovers }).parts, 60)).toEqual([]);
       }
+  });
+
+  it("FactoryFloor's arm stations and the crates on their belts never draw out of order", () => {
+    for (const n of [3, 6]) {
+      const stations = Array.from({ length: n }, (_, i) => ({
+        id: `s${i}`,
+        label: `S${i}`,
+        status: "running" as const,
+        variant: i % 2 === 1 || i === n - 2 ? ("arm" as const) : undefined,
+      }));
+      // a belt's crates and an arm's crate stand apart from the belt and the pad: follow them as parts of their own
+      const parts = (factoryFloor({ stations }).parts.flat(4) as (IsoPart | false)[]).flatMap((p) =>
+        p ? [{ ...p, apart: undefined }, ...(p.apart ?? [])] : [],
+      );
+      expect(wrongOrders(parts, 12.8, 0.02), `${n} stations`).toEqual([]);
+    }
   });
 
   it("the docs' scenes never draw two movers out of order", () => {
