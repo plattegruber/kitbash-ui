@@ -3,8 +3,8 @@ import { STATUS_META, type Status } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h } from "../vnode";
 import { isoLane, type IsoLaneCrate } from "./lane";
-import { isoAgent, isoConveyor, isoFloor, isoLabel, isoPipe, isoStack } from "./parts";
-import { add, silhouette, type Vec3 } from "./projection";
+import { isoAgent, isoConveyor, isoFloor, isoLabel, isoPipe, isoStack, type IsoLabelProps } from "./parts";
+import { add, project, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
 import { isoStation, type IsoStationProps } from "./station";
 import type { IsoChild, IsoPart, IsoSceneProps } from "./scene";
@@ -60,12 +60,12 @@ export interface FactoryFloorProps {
   title?: string;
   /**
    * Pixels per world unit. Default 32. With `fit`, how large labels are against the machines: on a narrow container,
-   * layout "line" with a smaller unit (16–20) keeps the labels apart and readable, where a U's would overlap.
+   * a smaller unit (16–20) keeps them readable. Labels never overlap: where they would meet, their poles grow.
    */
   unit?: number;
   /**
    * Fill the container's width at any size, growing as well as shrinking; labels scale with the drawing. On a narrow
-   * container pair it with layout "line" and a smaller `unit`.
+   * container pair it with a smaller `unit`.
    */
   fit?: boolean;
   /**
@@ -142,6 +142,42 @@ export function placeItems(
       })),
     ];
   });
+}
+
+/** How far apart labels keep on screen, in px, beyond the reach of their focus rings and shadows. */
+const LABEL_GAP = 2;
+
+/**
+ * Raise the poles of labels that would meet, so that no two of them overlap on screen and none covers another's pole
+ * or point. A label hangs to the right of its pole, so where one reaches over the pole of a label to its right, it
+ * must stand above that label: they are placed from right to left, each on the shortest pole (at least its own
+ * `rise`) that clears the labels already placed and every point. Returns the rise of each label, in order.
+ */
+function raiseLabels(labels: IsoLabelProps[], unit: number): number[] {
+  const ctx = { unit, pid: "", offset: [0, 0, 0] as Vec3 };
+  type Box = [x0: number, y0: number, x1: number, y1: number];
+  // each label's box as drawn on its point (rise 0), with the 3px its focus ring and shadow take as a button: isoLabel
+  // gives its sides and top as its box on screen
+  const flags = labels.map((props) => {
+    const [x0, top, x1] = isoLabel({ ...props, rise: 0, select: "" }).screen!(ctx);
+    const [ax, ay] = project(props.at, unit);
+    return { ax, ay, x0, x1, top, bottom: ay + 3 };
+  });
+  const rise = labels.map((p) => p.rise ?? 26);
+  const taken: Box[] = flags.map(({ ax, ay }) => [ax - 2, ay - 2, ax + 2, ay + 2]);
+  const meets = (a: Box, b: Box) =>
+    a[0] < b[2] + LABEL_GAP && b[0] < a[2] + LABEL_GAP && a[1] < b[3] + LABEL_GAP && b[1] < a[3] + LABEL_GAP;
+  const order = flags.map((_, i) => i).sort((i, j) => flags[j].ax - flags[i].ax || flags[j].ay - flags[i].ay || i - j);
+  for (const i of order) {
+    const { ax, ay, x0, x1, top, bottom } = flags[i];
+    const box = (): Box => [x0, top - rise[i], x1, bottom - rise[i]];
+    // up past whatever it meets, until it meets nothing: each step clears one more thing, and never comes back down
+    for (let hit = taken.find((t) => meets(box(), t)); hit; hit = taken.find((t) => meets(box(), t)))
+      // to a whole pixel past it, and never back onto its edge by rounding
+      rise[i] = Math.ceil(bottom - hit[1] + LABEL_GAP + 1e-6);
+    taken.push(box(), [ax - 0.5, ay - rise[i], ax + 0.5, ay]);
+  }
+  return rise;
 }
 
 /**
@@ -303,6 +339,7 @@ export function factoryFloor({
   };
 
   let labelDepth = -Infinity;
+  const labels: { slot: number; depth: number; props: IsoLabelProps }[] = [];
   stations.forEach((s, i) => {
     const [x, y] = pos(i);
     const { row } = cell(i);
@@ -375,26 +412,28 @@ export function factoryFloor({
               ),
           }
         : station,
-      {
-        ...isoLabel({
-          key: `${s.id}-label`,
-          at: labelAt,
-          title: s.label,
-          status: s.status,
-          detail:
-            s.detail ??
-            (s.variant === "gate" && s.status === "blocked"
-              ? "Needs you"
-              : s.load !== undefined && Number.isFinite(s.load)
-                ? `${formatPercent(s.load)} load`
-                : STATUS_META[s.status].label),
-          rise: row === 1 ? 18 : s.variant === "dock" ? 42 : 30,
-          select: selectable ? s.id : undefined,
-          selected: chosen || undefined,
-        }),
-        depth: labelDepth,
-      },
     );
+    // its label, placed once every label's place is known (below)
+    labels.push({
+      slot: parts.push(null) - 1,
+      depth: labelDepth,
+      props: {
+        key: `${s.id}-label`,
+        at: labelAt,
+        title: s.label,
+        status: s.status,
+        detail:
+          s.detail ??
+          (s.variant === "gate" && s.status === "blocked"
+            ? "Needs you"
+            : s.load !== undefined && Number.isFinite(s.load)
+              ? `${formatPercent(s.load)} load`
+              : STATUS_META[s.status].label),
+        rise: row === 1 ? 18 : s.variant === "dock" ? 42 : 30,
+        select: selectable ? s.id : undefined,
+        selected: chosen || undefined,
+      },
+    });
     if (next) {
       const belt = {
         key: `${s.id}-belt`,
@@ -445,6 +484,13 @@ export function factoryFloor({
       );
     }
   });
+
+  // where labels would meet, the poles of those on the left grow
+  const rises = raiseLabels(
+    labels.map((l) => l.props),
+    unit,
+  );
+  labels.forEach(({ slot, depth, props }, k) => (parts[slot] = { ...isoLabel({ ...props, rise: rises[k] }), depth }));
 
   const working = stations.some((s) => STATUS_META[s.status].active);
   // The aisle, in front of the piles and the crews (which reach 1.04 in front of the stations). Each rover shuttles a
