@@ -9,6 +9,13 @@ before you pull.
 
 ### Upgrade notes
 
+- **`isoStation` `scanner`, `gate` and `dock` are a pad and a strip.** The part's own box is now the pad only (height
+  0.22); the strip across it, the scanner's posts, bar and arch, the gate's rest, boom and post, and the dock's lamp are
+  in its `apart` and sort separately. If you read a pad station's `height`, or look for its boom or arch inside the main
+  part, read `apart` instead. The strip, and a dock's bed, are at belt height (top at z 0.4): `FactoryFloor`'s tracked
+  crates on a dock stand on that bed, so raise anything you stood on a dock's pad to z 0.4. A gate's post stands a
+  little further back from its strip, and a scanner's bar sweeps above the crates under it, so drawings of these
+  stations (and pinned snapshots of floors with them) change.
 - **Critters are tinted by default.** Each name is now dealt one of six body tints, where every critter was drawn on
   the plain surface. For the old look, pin `traits={{ tint: "plain" }}`, or pass a kit without tints
   (`kit={{ ...CRITTER_KIT, tints: [] }}`). In dark mode critters are now drawn as lit bodies in a dark line rather
@@ -100,6 +107,12 @@ before you pull.
 
 ### Fixed
 
+- **Work rides through scanners, gates and docks.** In `FactoryFloor` the belt into a `scanner`, `gate` or `dock` and
+  the strip across its pad are one run, so crates pass under the scanner's arch, under the gate's raised boom and across
+  the dock instead of appearing or vanishing at the pad's edge. While a gate's boom is down its crates wait in front of
+  it. First in the line, such a station sends its work out from a crate standing at its start; where the next station
+  stands still, or the line ends, what crosses it lands on a crate standing at its end and stays. Stopped stations hold
+  their crates still. With `items`, nothing new is drawn.
 - **Nothing vanishes at an arm.** In `FactoryFloor`, a running arm whose next station is not running used to set its
   crate down on a stopped belt, where it disappeared; it now lands and stays. An arm hands on only what reaches it (a
   running arm with nothing coming in swings empty), and no belt grows crates beside an arm that is not working. For a

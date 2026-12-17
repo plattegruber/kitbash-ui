@@ -2164,7 +2164,7 @@ export interface IsoCraneProps {
 
 - `FLOOR_SLOTS` — How many crates a station shows side by side. The last place becomes a pile when more are waiting.
 - `placeItems` — Decide where each tracked item sits at its station. Up to `FLOOR_SLOTS` stand in a row in arrival order (or as many as `slots` gives that station, by its index). Beyond that the last place is a pile: its top crate carries the count of those under it (`more`) and the rest are `hidden`. The highlighted item and the selected one always get a place in the row, so neither the one being followed nor the reader's choice is ever buried; the row stays in arrival order. Items at an unknown station are dropped.
-- `factoryFloor` — A whole production line from data: one station per stage, belts between them, queues in front, workers alongside. A belt runs when the station it feeds is running; an `arm` station hands on only what reaches it, and on a stopped belt the crate it puts down stays where it lands. Everything else derives from each station's `status`. Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
+- `factoryFloor` — A whole production line from data: one station per stage, belts between them, queues in front, workers alongside. A belt runs when the station it feeds is running; an `arm` station, and the strip across a `scanner`, `gate` or `dock`, hands on only what reaches it, and what cannot go on stays where it lands. Everything else derives from each station's `status`. Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
 
 ```ts
 export interface FloorStation {

@@ -96,7 +96,7 @@ Stations come in six variants, by what the stage does: `machine`, `press` (build
 inspect: a gantry sweeps what passes under it), `arm` (pick and place across the station), `dock` (ship) and `gate`
 (an approval, a review, a policy check: a boom across the belt, raised while work passes and lowered while it waits). Give
 `reverse` to one whose work flows the other way. A `scanner`, a `gate` and a `dock` are a pad with a strip across it at
-belt height (0.4), rollers or chevrons that run while the station is active, and their tall pieces (the arch, the boom
+belt height (0.4) (rollers that turn while the station is active, or on a dock chevrons in its status tone), and their tall pieces (the arch, the boom
 and post, the lamp) in the part's `apart`, so work rides across the pad between them. `isoShed({ roof: "flat" })` swaps the sawtooth roof for fans that
 spin while it runs.
 
@@ -126,7 +126,7 @@ spin while it runs.
   down stays on a crate at its start. First in the line, it lifts its work off a crate standing on its pad; last,
   it sets it down on one. Its `scanner`, `gate` and `dock` stations work the same way, in plain sight: the belt into
   one and the strip across it are one run, so a crate rides on through the scanner's arch, under the gate's raised
-  boom (and waits before it while it is down) and across the dock. First in the line, a pad sends its work out from
+  boom (and, while the boom is down, waits before it; a done gate's boom is up and its stopped crates stand under it) and across the dock. First in the line, a pad sends its work out from
   a crate standing at its start; where the next station stands still, or the line ends, what crosses it lands on a
   crate standing at its end and stays.
 - A mast's rings sort in a slab just in front of its dish (0.1 deep, 1.44 wide and tall, centred on the dish): keep
