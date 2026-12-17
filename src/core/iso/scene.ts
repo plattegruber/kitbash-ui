@@ -175,12 +175,13 @@ const centreDepth = (b: IsoBox) =>
 
 const EPS = 1e-6;
 
+const apart = (lo1: number, hi1: number, lo2: number, hi2: number) => hi1 <= lo2 + EPS || hi2 <= lo1 + EPS;
+
 /**
  * Whether two boxes can cover each other on screen. A box projects to a hexagon whose edges run along the three
  * axes, so two of them are apart exactly when they are apart along x − y, z − y or z − x.
  */
 function overlapOnScreen(a: IsoBox, b: IsoBox): boolean {
-  const apart = (lo1: number, hi1: number, lo2: number, hi2: number) => hi1 <= lo2 + EPS || hi2 <= lo1 + EPS;
   if (apart(a.min[0] - a.max[1], a.max[0] - a.min[1], b.min[0] - b.max[1], b.max[0] - b.min[1])) return false;
   if (apart(a.min[2] - a.max[1], a.max[2] - a.min[1], b.min[2] - b.max[1], b.max[2] - b.min[1])) return false;
   if (apart(a.min[2] - a.max[0], a.max[2] - a.min[0], b.min[2] - b.max[0], b.max[2] - b.min[0])) return false;
@@ -219,9 +220,15 @@ interface Node {
   swept?: IsoBox;
   /** For a copy: when it is shown, in its part's cycle (null: always). */
   show?: IsoSpan[] | null;
-  /** For a copy: its order against each partner of its part, by the partner's index in `flat`. */
-  beside?: Map<number, -1 | 0 | 1>;
+  /**
+   * For a copy: its order against each partner of its part, by the partner's index in `flat` (-1, 0 or 1), and
+   * `STRANGER` for a part that is not a partner.
+   */
+  beside?: Int8Array;
 }
+
+/** In a copy's `beside`: not a partner of its part. */
+const STRANGER = 2;
 
 const byDepth = (a: Node, b: Node) => a.depth - b.depth || a.i - b.i;
 
@@ -244,6 +251,10 @@ interface Partner {
   jumps: boolean;
   /** How many of its own cycles it runs in the cycle both are followed over: it jumps back once per lap. */
   laps?: number;
+  /** The space it sweeps over its cycle, when known: wherever this part cannot overlap it, the two are free. */
+  sweep?: IsoBox | null;
+  /** The space it passes through in each stretch of its cycle, as `chunksOf` gives it, when known. */
+  chunks?: (IsoBox | null)[];
 }
 
 /** How many samples of a cycle to take when following a travelling part; boundaries are then found by bisection. */
@@ -274,6 +285,48 @@ function lapsOf(t: IsoTravel, k: number): IsoTravel {
 }
 /** The moments whose poses are kept: every sample, and every sweep sample. */
 const GRID = SAMPLES * 2;
+/** How many samples of a cycle a stretch of `chunksOf` spans. */
+const CHUNK = 8;
+
+/**
+ * The space a travelling part passes through in each stretch of `CHUNK` samples of its cycle (`samples` in all), widened
+ * by `step`, the furthest it moves between two samples, so that it holds every moment between them too; null where it
+ * is not there at any sample. Where a stretch cannot overlap something on screen, no moment of it can.
+ */
+function chunksOf(travel: IsoTravel, samples: number, step: number): (IsoBox | null)[] {
+  const out: (IsoBox | null)[] = [];
+  for (let c = 0; c < samples / CHUNK; c++) {
+    let box: IsoBox | null = null;
+    for (let n = c * CHUNK; n <= (c + 1) * CHUNK; n++) {
+      const pose = travel.pose(n / samples);
+      if (pose.hidden) continue;
+      if (!box) box = poseInto(pose, scratch());
+      else
+        for (let k = 0; k < 3; k++) {
+          box.min[k] = Math.min(box.min[k], pose.at[k]);
+          box.max[k] = Math.max(box.max[k], pose.at[k] + pose.size[k]);
+        }
+    }
+    out.push(box && widen(box, step));
+  }
+  return out;
+}
+
+/**
+ * Whether a box can overlap on screen where a travelling part is between fractions `from` and `to` of its cycle (taken
+ * round the cycle), by the space it passes through in each stretch (`chunksOf`). A stretch in which it is not there at
+ * any sample counts as reaching everything: it may be there between two.
+ */
+function reachesIn(space: IsoBox, chunks: (IsoBox | null)[], from: number, to: number): boolean {
+  const n = chunks.length;
+  const first = Math.floor(from * n),
+    last = Math.floor(to * n);
+  for (let i = first; i <= Math.min(last, first + n - 1); i++) {
+    const box = chunks[((i % n) + n) % n];
+    if (!box || overlapOnScreen(space, box)) return true;
+  }
+  return false;
+}
 
 const union = (a: IsoBox, b: IsoBox): IsoBox => ({
   min: [Math.min(a.min[0], b.min[0]), Math.min(a.min[1], b.min[1]), Math.min(a.min[2], b.min[2])],
@@ -284,24 +337,42 @@ const poseBox = (travel: IsoTravel, f: number): IsoBox => {
   const pose = travel.pose(Math.min(1, Math.max(0, f)));
   return boxOf(pose.at, [pose.size[0], pose.size[1]], pose.size[2]);
 };
+const poseDepth = (travel: IsoTravel, f: number) => centreDepth(poseBox(travel, f));
+/** The box a pose fills, as `boxOf` gives it, written into `into` (a box only looked at, not kept). */
+const poseInto = (pose: IsoPose, into: IsoBox): IsoBox => {
+  for (let k = 0; k < 3; k++) {
+    into.min[k] = pose.at[k];
+    into.max[k] = pose.at[k] + pose.size[k];
+  }
+  return into;
+};
+const scratch = (): IsoBox => ({ min: [0, 0, 0], max: [0, 0, 0] });
 
 /** The boxes a travelling part fills at the samples of its cycle, joined, and the furthest it moves between two. */
 function sweepOf(travel: IsoTravel): { box: IsoBox | null; step: number } {
   let box: IsoBox | null = null,
-    prev: IsoBox | null = null,
+    prev = scratch(),
+    b = scratch(),
+    had = false,
     step = 0;
   for (let n = 0; n <= GRID; n++) {
-    const f = n / GRID;
-    if (travel.pose(f).hidden) {
-      prev = null;
+    const pose = travel.pose(n / GRID);
+    if (pose.hidden) {
+      had = false;
       continue;
     }
-    const b = poseBox(travel, f);
-    if (prev)
+    poseInto(pose, b);
+    if (had)
       for (let k = 0; k < 3; k++)
         step = Math.max(step, Math.abs(b.min[k] - prev.min[k]), Math.abs(b.max[k] - prev.max[k]));
-    box = box ? union(box, b) : b;
-    prev = b;
+    if (!box) box = { min: [...b.min], max: [...b.max] };
+    else
+      for (let k = 0; k < 3; k++) {
+        box.min[k] = Math.min(box.min[k], b.min[k]);
+        box.max[k] = Math.max(box.max[k], b.max[k]);
+      }
+    [prev, b] = [b, prev];
+    had = true;
   }
   return { box, step };
 }
@@ -326,30 +397,37 @@ const widen = (b: IsoBox, d: number): IsoBox => ({
 /** The furthest a travelling part moves between two samples of its cycle (not counting a jump back to its start). */
 function stepOf(travel: IsoTravel): number {
   let step = 0,
-    prev: IsoBox | null = null;
+    prev = scratch(),
+    b = scratch();
   for (let n = 0; n <= SAMPLES; n++) {
-    const b = poseBox(travel, n / SAMPLES);
-    if (prev)
+    poseInto(travel.pose(n / SAMPLES), b);
+    if (n)
       for (let k = 0; k < 3; k++)
         step = Math.max(step, Math.abs(b.min[k] - prev.min[k]), Math.abs(b.max[k] - prev.max[k]));
-    prev = b;
+    [prev, b] = [b, prev];
   }
   return step;
 }
 
 /**
- * Where a box stands against the space another mover sweeps: "0" when they cannot overlap on screen, the axis and
- * side along which it lies wholly apart from it, or "n" when they share space. Boxes with the same answer join into a
- * box with that answer too, so a copy made of them can be ordered against every copy of the other mover.
+ * Where a box stands against the space another mover sweeps: 0 when they cannot overlap on screen, 1 + 2k when it lies
+ * wholly before that space along axis k and 2 + 2k when wholly beyond it, or 7 when they share space. Boxes with the
+ * same answer join into a box with that answer too, so a copy made of them can be ordered against every copy of the
+ * other mover.
  */
-function sideOf(box: IsoBox, space: IsoBox): string {
-  if (!overlapOnScreen(box, space)) return "0";
+function sideCode(box: IsoBox, space: IsoBox): number {
+  if (!overlapOnScreen(box, space)) return 0;
   for (let k = 0; k < 3; k++) {
-    if (box.max[k] <= space.min[k] + EPS) return `${k}-`;
-    if (box.min[k] >= space.max[k] - EPS) return `${k}+`;
+    if (box.max[k] <= space.min[k] + EPS) return 1 + 2 * k;
+    if (box.min[k] >= space.max[k] - EPS) return 2 + 2 * k;
   }
-  return "n";
+  return 7;
 }
+
+const sameCodes = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+  for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false;
+  return true;
+};
 
 type Beside = -1 | 0 | 1;
 
@@ -374,6 +452,8 @@ function followTravel(
   near: number[] = objects.map((_, k) => k),
   /** How many of its own cycles it is followed over, and whether it jumps back at the end of each. */
   own: { laps: number; jumps: boolean } = { laps: 1, jumps: false },
+  /** The space it passes through in each stretch of its cycle (`chunksOf`), to leave out what it cannot meet there. */
+  chunks: (IsoBox | null)[] | null = null,
 ): {
   show: IsoSpan[];
   look: string | undefined;
@@ -386,54 +466,111 @@ function followTravel(
   /** Not there then: no copy is drawn. */
   hidden: boolean;
 }[] {
+  const none = partners.map((): Beside => 0);
+  // the partners that jump back to their start, and where each is in its laps at moment 0
+  const jumpers = partners.flatMap(({ shift, jumps, laps: k = 1 }) => {
+    const s = shift - Math.floor(shift);
+    return jumps ? [{ k, s, start: Math.floor(s * k) }] : [];
+  });
+  const partnerBox = scratch(),
+    ownBox = scratch();
+  // a partner keeps time with this part: where it is at the same moment
+  const besideOf = (box: IsoBox, depth: number, f: number, j: number): Beside => {
+    const { travel: other, shift, sweep } = partners[j];
+    // where this part cannot overlap anything the partner sweeps, it is in no order with it wherever that is
+    if (sweep && !overlapOnScreen(box, sweep)) return 0;
+    const g = (((f + shift) % 1) + 1) % 1;
+    const theirs = other.pose(g);
+    // a partner that is not there then (an arm's crate before it is picked up) is in no order with it
+    if (theirs.hidden) return 0;
+    const them = poseInto(theirs, partnerBox);
+    const r = relate(box, them);
+    return r === null ? (centreDepth(them) <= depth ? 1 : -1) : r;
+  };
+  const relOf = (box: IsoBox, depth: number, n: number): Beside => {
+    const o = objects[near[n]];
+    if (o.fixed) return o.depth <= depth ? 1 : -1;
+    const r = relate(box, o.box);
+    return r === null ? (centreDepth(o.box) <= depth ? 1 : -1) : r;
+  };
+  // a partner that jumps back to its start comes in behind the rest: each stretch lies between two such jumps
+  // (a partner followed over several laps of its own jumps back once per lap)
+  const lapOf = (f: number, n: number) => {
+    const { k, s, start } = jumpers[n];
+    return Math.floor((f + s) * k) - start;
+  };
+  // and so does this one: each lap is a stretch of its own
+  const ownLap = (f: number) =>
+    own.jumps && own.laps > 1 ? Math.min(own.laps - 1, Math.floor(f * own.laps + 1e-9)) : 0;
+  // Over each stretch of its cycle (`chunks`), what it can meet: the near objects, other movers' spaces and partners
+  // that stretch can overlap on screen. Against the rest it is free (0) at every moment of it, so they are not asked.
+  const samples = SAMPLES * own.laps;
+  interface Active {
+    near: number[];
+    farNear: number[];
+    others: number[];
+    farOthers: number[];
+    partners: number[];
+    farPartners: number[];
+  }
+  const all = (n: number) => Array.from({ length: n }, (_, k) => k);
+  const everyone: Active = {
+    near: all(near.length),
+    farNear: [],
+    others: all(others.length).filter((n) => others[n]),
+    farOthers: all(others.length).filter((n) => !others[n]),
+    partners: all(partners.length),
+    farPartners: [],
+  };
+  const per = chunks ? samples / chunks.length : 0;
+  // a partner, `shift` ahead, can be met in stretch c when what it passes through meanwhile overlaps it
+  const reaches = (space: IsoBox, c: number, { shift, sweep, chunks: theirs }: Partner) =>
+    theirs
+      ? reachesIn(space, theirs, (c * per) / samples + shift, ((c + 1) * per) / samples + shift)
+      : !sweep || overlapOnScreen(space, sweep);
+  const actives: Active[] = [];
+  const activeAt = (f: number): Active => {
+    if (!chunks) return everyone;
+    const c = Math.min(chunks.length - 1, Math.max(0, Math.floor((f * samples) / per)));
+    if (actives[c]) return actives[c];
+    const space = chunks[c];
+    if (!space) return (actives[c] = everyone);
+    const a: Active = { near: [], farNear: [], others: [], farOthers: [], partners: [], farPartners: [] };
+    near.forEach((k, n) => (objects[k].fixed || overlapOnScreen(space, objects[k].box) ? a.near : a.farNear).push(n));
+    others.forEach((o, n) => (o && overlapOnScreen(space, o) ? a.others : a.farOthers).push(n));
+    partners.forEach((p, j) => (reaches(space, c, p) ? a.partners : a.farPartners).push(j));
+    return (actives[c] = a);
+  };
+  /**
+   * The part at one moment. Its place in the order is its order against each near object (`rel`: 1 after, -1 before,
+   * 0 free), its side of each other mover's space, the laps its line has run, and its look: two moments in the same
+   * place agree on all of them (`same`).
+   */
   const at = (f: number) => {
     const pose = travel.pose(Math.min(1, Math.max(0, f)));
     const box = boxOf(pose.at, [pose.size[0], pose.size[1]], pose.size[2]);
-    const after: number[] = [],
-      before: number[] = [];
     const depth = centreDepth(box);
     if (pose.hidden)
-      return { look: pose.look, after, before, depth, box, beside: partners.map((): Beside => 0), sig: "hidden" };
-    // a partner keeps time with this part: where it is at the same moment
-    const beside = partners.map(({ travel: other, shift }): Beside => {
-      const g = (((f + shift) % 1) + 1) % 1;
-      // a partner that is not there then (an arm's crate before it is picked up) is in no order with it
-      if (other.pose(g).hidden) return 0;
-      const theirs = poseBox(other, g);
-      const r = relate(box, theirs);
-      return r === null ? (centreDepth(theirs) <= depth ? 1 : -1) : r;
-    });
-    near.forEach((k) => {
-      const o = objects[k];
-      let r: -1 | 0 | 1 | null;
-      if (o.fixed) r = o.depth <= depth ? 1 : -1;
-      else {
-        r = relate(box, o.box);
-        if (r === null) r = centreDepth(o.box) <= depth ? 1 : -1;
-      }
-      if (r === 1) after.push(k);
-      else if (r === -1) before.push(k);
-    });
-    const sides = others.map((o) => (o ? sideOf(box, o) : "0"));
-    // a partner that jumps back to its start comes in behind the rest: each stretch lies between two such jumps
-    // (a partner followed over several laps of its own jumps back once per lap)
-    const laps = partners.map(({ shift, jumps, laps: k = 1 }) => {
-      const s = shift - Math.floor(shift);
-      return jumps ? Math.floor((f + s) * k) - Math.floor(s * k) : 0;
-    });
-    // and so does this one: each lap is a stretch of its own
-    const lap = own.jumps && own.laps > 1 ? Math.min(own.laps - 1, Math.floor(f * own.laps + 1e-9)) : 0;
-    return {
-      look: pose.look,
-      after,
-      before,
-      depth,
-      box,
-      beside,
-      sig: `${pose.look ?? ""}|${after.join(",")}|${before.join(",")}|${sides.join(",")}|${laps.join(",")}|${lap}`,
-    };
+      return { look: pose.look, hidden: true, depth, box, beside: none, rel: null, sides: null, laps: null, lap: 0 };
+    const a = activeAt(f);
+    const beside = partners.map((): Beside => 0),
+      rel = near.map((): Beside => 0),
+      sides = others.map(() => 0);
+    for (const j of a.partners) beside[j] = besideOf(box, depth, f, j);
+    for (const n of a.near) rel[n] = relOf(box, depth, n);
+    for (const n of a.others) sides[n] = sideCode(box, others[n]!);
+    const laps = jumpers.map((_, n) => lapOf(f, n));
+    return { look: pose.look, hidden: false, depth, box, beside, rel, sides, laps, lap: ownLap(f) };
   };
   type Sample = ReturnType<typeof at>;
+  const same = (a: Sample, b: Sample) =>
+    a.hidden === b.hidden &&
+    (a.hidden ||
+      ((a.look ?? "") === (b.look ?? "") &&
+        a.lap === b.lap &&
+        sameCodes(a.rel!, b.rel!) &&
+        sameCodes(a.sides!, b.sides!) &&
+        sameCodes(a.laps!, b.laps!)));
   // A stretch: its place, the orders against partners it has met so far, and the space it sweeps. A partner it
   // cannot overlap leaves it free, so meeting one does not split it: a convoy stays a few copies per cart.
   interface Stretch {
@@ -444,70 +581,119 @@ function followTravel(
     swept: IsoBox;
   }
   const stretches: Stretch[] = [];
-  const begin = (from: number, s: Sample): Stretch => ({ from, to: 1, s, beside: s.beside, swept: s.box });
+  // (its own copies of the sample's orders and box, which `take` widens in place)
+  const begin = (from: number, s: Sample): Stretch => ({
+    from,
+    to: 1,
+    s,
+    beside: [...s.beside],
+    swept: { min: [...s.box.min], max: [...s.box.max] },
+  });
   let cur = begin(0, at(0));
   const fit = exact ? (a: Beside[], b: Beside[]) => a.every((v, k) => v === b[k]) : fits;
-  const holds = (x: Sample) => x.sig === cur.s.sig && fit(cur.beside, x.beside);
+  const fitOne = (mine: Beside, v: Beside) => (exact ? mine === v : !mine || !v || mine === v);
+  const holds = (x: Sample) => same(x, cur.s) && fit(cur.beside, x.beside);
+  // a stretch takes in a moment: the orders against partners it meets then, and the space it fills
+  const takeBox = (b: IsoBox) => {
+    const { min, max } = cur.swept;
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], b.min[k]);
+      max[k] = Math.max(max[k], b.max[k]);
+    }
+  };
   const take = (x: Sample) => {
-    cur.beside = merge(cur.beside, x.beside);
-    cur.swept = union(cur.swept, x.box);
+    for (let j = 0; j < x.beside.length; j++) cur.beside[j] ||= x.beside[j];
+    takeBox(x.box);
+  };
+  const met = partners.map((): Beside => 0);
+  /**
+   * Whether the part at moment `f` holds the current stretch's place, as `holds(at(f))` says, stopping at the first
+   * change. With `keep`, a moment that holds is taken into the stretch, as `take(at(f))` would.
+   */
+  const holdsAt = (f: number, keep = false) => {
+    const s = cur.s;
+    const pose = travel.pose(Math.min(1, Math.max(0, f)));
+    if (!!pose.hidden !== s.hidden) return false;
+    const box = poseInto(pose, ownBox);
+    if (s.hidden) {
+      // not there: in no order with any partner
+      if (!cur.beside.every((mine) => fitOne(mine, 0))) return false;
+      if (keep) takeBox(box);
+      return true;
+    }
+    if ((pose.look ?? "") !== (s.look ?? "") || ownLap(f) !== s.lap) return false;
+    for (let n = 0; n < jumpers.length; n++) if (lapOf(f, n) !== s.laps![n]) return false;
+    const depth = centreDepth(box);
+    const a = activeAt(f);
+    for (const n of a.farNear) if (s.rel![n] !== 0) return false;
+    for (const n of a.farOthers) if (s.sides![n] !== 0) return false;
+    if (exact) for (const j of a.farPartners) if (cur.beside[j] !== 0) return false;
+    for (const n of a.near) if (relOf(box, depth, n) !== s.rel![n]) return false;
+    for (const n of a.others) if (sideCode(box, others[n]!) !== s.sides![n]) return false;
+    for (const j of a.partners) {
+      met[j] = besideOf(box, depth, f, j);
+      if (!fitOne(cur.beside[j], met[j])) return false;
+    }
+    if (keep) {
+      for (const j of a.partners) cur.beside[j] ||= met[j];
+      takeBox(box);
+    }
+    return true;
   };
   // walk the cycle; where the place changes between two samples, bisect to the moment it changes
-  const samples = SAMPLES * own.laps;
   // to well within the precision a cut is written at (a thousandth of a percent of the cycle)
   const halvings = Math.ceil(Math.log2(1 / (samples * CUT)));
   for (let n = 1; n <= samples; n++) {
     const f = n / samples;
+    // most moments hold the place: they are only taken in
+    if (holdsAt(f, true)) continue;
     const here = at(f);
     let lo0 = (n - 1) / samples;
     for (let guard = 0; !holds(here) && guard < 8; guard++) {
       let lo = lo0,
-        hi = f,
-        loS: Sample | null = null,
-        hiS = here;
+        hi = f;
       for (let k = 0; k < halvings; k++) {
-        const mid = (lo + hi) / 2,
-          s = at(mid);
-        if (holds(s)) [lo, loS] = [mid, s];
-        else [hi, hiS] = [mid, s];
+        const mid = (lo + hi) / 2;
+        if (holdsAt(mid)) lo = mid;
+        else hi = mid;
       }
       // each side of the cut, as far as it goes
-      take(loS ?? at(lo));
+      take(at(lo));
       cur.to = hi;
       stretches.push(cur);
-      cur = begin(hi, hiS);
+      cur = begin(hi, hi === f ? here : at(hi));
       lo0 = hi;
     }
     take(here);
   }
   stretches.push(cur);
   // stretches in one place join into one copy, including across the end of the cycle
-  const groups: (ReturnType<typeof followTravel>[number] & { sig: string })[] = [];
+  const groups: (ReturnType<typeof followTravel>[number] & { s: Sample })[] = [];
   // (a hidden stretch's box is where it would be: only its spans matter)
   for (const st of stretches) {
     if (st.to - st.from < 1e-9) continue;
-    const g = groups.find((x) => x.sig === st.s.sig && fit(x.beside, st.beside));
+    const g = groups.find((x) => same(x.s, st.s) && fit(x.beside, st.beside));
     if (g) {
       g.show.push([st.from, st.to]);
       g.beside = merge(g.beside, st.beside);
       g.swept = union(g.swept, st.swept);
     } else {
-      const mid = at((st.from + st.to) / 2);
+      const { rel } = st.s;
       groups.push({
-        sig: st.s.sig,
+        s: st.s,
         show: [[st.from, st.to]],
         look: st.s.look,
-        after: st.s.after,
-        before: st.s.before,
-        depth: mid.depth,
+        after: rel ? near.filter((_, n) => rel[n] === 1) : [],
+        before: rel ? near.filter((_, n) => rel[n] === -1) : [],
+        depth: poseDepth(travel, (st.from + st.to) / 2),
         swept: st.swept,
         beside: st.beside,
-        hidden: st.s.sig === "hidden",
+        hidden: st.s.hidden,
       });
     }
   }
   for (const g of groups) g.show = joinSpans(g.show);
-  return groups.map(({ sig: _sig, ...g }) => g);
+  return groups.map(({ s: _s, ...g }) => g);
 }
 
 /**
@@ -515,20 +701,18 @@ function followTravel(
  * `shift` of a cycle ahead of the first's. Null spans: always shown.
  */
 function together(a: IsoSpan[] | null, b: IsoSpan[] | null, shift: number): boolean {
-  const all: IsoSpan[] = [[0, 1]];
-  // b's spans, in a's time: a moment f of a is moment f + shift of b
-  const moved = (b ?? all).flatMap(([s, e]): IsoSpan[] => {
+  const overlap = (s: number, e: number, p: number, q: number) => Math.min(e, q) - Math.max(s, p) > 1e-9;
+  for (const [s, e] of b ?? ALWAYS) {
+    // b's span, in a's time (a moment f of a is moment f + shift of b), split where it runs past the end of the cycle
     const lo = s - shift - Math.floor(s - shift),
       len = e - s;
-    return lo + len <= 1
-      ? [[lo, lo + len]]
-      : [
-          [lo, 1],
-          [0, lo + len - 1],
-        ];
-  });
-  return (a ?? all).some(([s, e]) => moved.some(([p, q]) => Math.min(e, q) - Math.max(s, p) > 1e-9));
+    for (const [p, q] of a ?? ALWAYS)
+      if (lo + len <= 1 ? overlap(p, q, lo, lo + len) : overlap(p, q, lo, 1) || overlap(p, q, 0, lo + len - 1))
+        return true;
+  }
+  return false;
 }
+const ALWAYS: IsoSpan[] = [[0, 1]];
 
 /** Merge touching spans, in order. */
 function joinSpans(spans: IsoSpan[]): IsoSpan[] {
@@ -579,9 +763,19 @@ function orderObjects(nodes: Node[]): Node[] {
   }
   const out: Node[] = [];
   const left = new Set(nodes.map((_, k) => k));
+  // the nodes that wait on no other, furthest first: kept in a heap where the furthest is one order (finite depths,
+  // each place in the list once), else found by looking at them all
+  const ranked =
+    nodes.every((x) => Number.isFinite(x.depth)) && new Set(nodes.map((x) => x.i)).size === n ? readyHeap(nodes) : null;
+  if (ranked) for (let k = 0; k < n; k++) if (waits[k] === 0) ranked.push(k);
   while (left.size) {
     let pick = -1;
-    for (const k of left) if (waits[k] === 0 && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
+    if (ranked)
+      while (pick < 0 && ranked.size()) {
+        const k = ranked.pop();
+        if (left.has(k)) pick = k;
+      }
+    else for (const k of left) if (waits[k] === 0 && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
     // a loop: first let the orders read from a loose part's box give way, at the furthest node that waits on no other
     if (pick < 0)
       for (const k of left) {
@@ -592,9 +786,41 @@ function orderObjects(nodes: Node[]): Node[] {
     if (pick < 0) for (const k of left) if (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0) pick = k;
     left.delete(pick);
     out.push(nodes[pick]);
-    for (const k of next[pick]) waits[k]--;
+    for (const k of next[pick]) if (--waits[k] === 0 && ranked && left.has(k)) ranked.push(k);
   }
   return out;
+}
+
+/** A heap of node indices, the furthest (by `byDepth`) on top. */
+function readyHeap(nodes: Node[]) {
+  const heap: number[] = [];
+  const before = (a: number, b: number) => byDepth(nodes[heap[a]], nodes[heap[b]]) < 0;
+  const swap = (a: number, b: number) => ([heap[a], heap[b]] = [heap[b], heap[a]]);
+  return {
+    size: () => heap.length,
+    push(k: number) {
+      heap.push(k);
+      for (let c = heap.length - 1; c > 0 && before(c, (c - 1) >> 1); c = (c - 1) >> 1) swap(c, (c - 1) >> 1);
+    },
+    pop(): number {
+      const top = heap[0],
+        last = heap.pop()!;
+      if (heap.length) {
+        heap[0] = last;
+        for (let c = 0; ;) {
+          const l = 2 * c + 1,
+            r = l + 1;
+          let m = c;
+          if (l < heap.length && before(l, m)) m = l;
+          if (r < heap.length && before(r, m)) m = r;
+          if (m === c) break;
+          swap(c, m);
+          c = m;
+        }
+      }
+      return top;
+    },
+  };
 }
 
 /** Whether the orders between these copies (of different movers) close a loop. */
@@ -765,16 +991,46 @@ function sortParts(parts: IsoChild[]): Node[] {
   // Which partners ever meet on screen. Where movers meet one after another in a line (carts on a one-way route), the
   // one in front changes whenever any of them jumps back to its start, so each is cut at the jumps of all of the
   // line; crates along one belt never meet, and are cut at none.
+  const reachBox = scratch(),
+    otherBox = scratch();
+  // the space each mover passes through in each stretch of its cycle, followed over its laps
+  const chunkCache = new Map<number, (IsoBox | null)[]>();
+  const chunkOf = (m: Node) => {
+    let c = chunkCache.get(m.i);
+    if (!c) chunkCache.set(m.i, (c = chunksOf(travels.get(m.i)!, SAMPLES * laps.get(m.i)!, steps.get(m.i)!)));
+    return c;
+  };
   const meet = (a: Node, b: Node) => {
     const [ta, tb] = [travels.get(a.i)!, travels.get(b.i)!];
     const reach = steps.get(a.i)! + steps.get(b.i)!,
       shift = shiftOf(a, b),
       samples = SAMPLES * laps.get(a.i)!;
+    // what one can reach and the space the other sweeps: where they cannot overlap, neither can the two at any moment
+    const [mine, theirs] = [sweeps.get(a.i), sweeps.get(b.i)];
+    if (mine && theirs && !overlapOnScreen(widen(mine, reach), theirs)) return false;
+    // and so, stretch by stretch of the one's cycle, with what the other passes through meanwhile
+    const [own, other] = [chunkOf(a), chunkOf(b)];
+    const live: boolean[] = [];
+    // (one not there at any sample of a stretch meets nothing in it: it is looked at only at those samples)
+    const meets = (c: number) =>
+      !!own[c] &&
+      reachesIn(widen(own[c]!, reach), other, (c * CHUNK) / samples + shift, ((c + 1) * CHUNK) / samples + shift);
     for (let n = 0; n <= samples; n++) {
+      const c = Math.min(own.length - 1, Math.floor(n / CHUNK));
+      if (!(live[c] ??= meets(c))) continue;
       const f = n / samples,
         g = (((f + shift) % 1) + 1) % 1;
-      if (ta.pose(f).hidden || tb.pose(g).hidden) continue;
-      if (overlapOnScreen(widen(poseBox(ta, f), reach), poseBox(tb, g))) return true;
+      const pa = ta.pose(f);
+      if (pa.hidden) continue;
+      const near = poseInto(pa, reachBox);
+      for (let k = 0; k < 3; k++) {
+        near.min[k] -= reach;
+        near.max[k] += reach;
+      }
+      if (theirs && !overlapOnScreen(near, theirs)) continue;
+      const pb = tb.pose(g);
+      if (pb.hidden) continue;
+      if (overlapOnScreen(near, poseInto(pb, otherBox))) return true;
     }
     return false;
   };
@@ -801,6 +1057,8 @@ function sortParts(parts: IsoChild[]): Node[] {
     };
     const met = partners.filter(meets);
     const out: Node[] = [];
+    // where each partner it met is in the walk's list
+    const place = new Map(met.map((o, k) => [o.i, k]));
     followTravel(
       travels.get(mover.i)!,
       objects,
@@ -809,11 +1067,14 @@ function sortParts(parts: IsoChild[]): Node[] {
         shift: shiftOf(mover, o),
         jumps: jumps.get(o.i)! && lineOf(o.i) === lineOf(mover.i),
         laps: laps.get(o.i),
+        sweep: sweeps.get(o.i),
+        chunks: chunkOf(o),
       })),
       movers.filter((o) => o !== mover && !partners.includes(o) && meets(o)).map((o) => sweeps.get(o.i)!),
       exact,
       nearOf(mover),
       { laps: laps.get(mover.i)!, jumps: jumps.get(mover.i)! },
+      chunkOf(mover),
     ).forEach((g, n, all) => {
       if (g.hidden) return;
       const show = all.length === 1 ? null : g.show;
@@ -832,7 +1093,10 @@ function sortParts(parts: IsoChild[]): Node[] {
         mover: mover.i,
         swept: g.swept,
         show,
-        beside: new Map(partners.map((o) => [o.i, met.includes(o) ? g.beside[met.indexOf(o)] : 0])),
+        beside: partners.reduce(
+          (b, o) => ((b[o.i] = place.has(o.i) ? g.beside[place.get(o.i)!] : 0), b),
+          new Int8Array(flat.length).fill(STRANGER),
+        ),
       });
     });
     return out;
@@ -844,11 +1108,12 @@ function sortParts(parts: IsoChild[]): Node[] {
   // one side of another mover's route to another, so that it does.
   const byMover = new Map(movers.map((m) => [m.i, m]));
   const order = (A: Node, B: Node): -1 | 0 | 1 | null => {
-    if (!A.beside!.has(B.mover!)) return relate(A.swept!, B.swept!);
-    const shift = shiftOf(byMover.get(A.mover!)!, byMover.get(B.mover!)!);
-    const mine = A.beside!.get(B.mover!)!,
-      theirs = B.beside!.get(A.mover!) ?? 0;
-    return mine && mine === -theirs && together(A.show!, B.show!, shift) ? mine : 0;
+    const mine = A.beside![B.mover!];
+    if (mine === STRANGER) return relate(A.swept!, B.swept!);
+    if (!mine) return 0;
+    const theirs = B.beside![A.mover!];
+    if (mine !== -(theirs === STRANGER ? 0 : theirs)) return 0;
+    return together(A.show!, B.show!, shiftOf(byMover.get(A.mover!)!, byMover.get(B.mover!)!)) ? (mine as Beside) : 0;
   };
   // Partners' copies run on through moments they do not meet, so a cart keeps a few copies however long its convoy.
   // But a convoy is a loop: each cart in front of the one behind it, at one moment or another. Where its copies'
