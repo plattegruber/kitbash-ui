@@ -348,14 +348,14 @@ export function armDrawing({
           render: drawLoad,
           travel: {
             pose: loadPose,
-            copy: (show, _look, k) => ({
+            copy: (show, _look, k, laps = 1) => ({
               at: loadPose(0).at,
               footprint: [CRATE, CRATE],
               height: CRATE,
               layer: 0,
               key: k,
               render: (ctx) => {
-                const vis = shownDuring(show, 0, true, period, lag);
+                const vis = shownDuring(show, 0, true, period * laps, lag);
                 return h(
                   "g",
                   { key: k, style: { visibility: vis.visibility, ...(vis.animation && { animation: vis.animation }) } },
@@ -365,6 +365,7 @@ export function armDrawing({
               },
             }),
             clock: { seconds: period, delay: Number.isFinite(delay) ? delay : 0 },
+            lapped: true,
           },
         }
       : null;

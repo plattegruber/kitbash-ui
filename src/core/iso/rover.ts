@@ -58,7 +58,12 @@ export function isoRover(props: IsoRoverProps): IsoPart {
   };
 
   const here = motion.point(motion.still);
-  const copy = (show: [number, number][] | null, look: string | undefined, copyKey: string | undefined): IsoPart => {
+  const copy = (
+    show: [number, number][] | null,
+    look: string | undefined,
+    copyKey: string | undefined,
+    laps = 1,
+  ): IsoPart => {
     const rest = pose(here.p, here.heading);
     return {
       at: rest.at,
@@ -67,7 +72,7 @@ export function isoRover(props: IsoRoverProps): IsoPart {
       layer: 0,
       depth,
       key: copyKey,
-      render: (ctx) => motion.carrier(ctx, show, body(ctx, look ?? here.heading)),
+      render: (ctx) => motion.carrier(ctx, show, body(ctx, look ?? here.heading), undefined, laps),
     };
   };
   const whole = copy(null, pose(here.p, here.heading).look, key);
@@ -80,8 +85,9 @@ export function isoRover(props: IsoRoverProps): IsoPart {
         const { p, heading } = motion.point(f);
         return pose(p, heading);
       },
-      copy: (show, look, copyKey) => copy(show, look, copyKey),
+      copy: (show, look, copyKey, laps) => copy(show, look, copyKey, laps),
       clock: motion.clock,
+      lapped: true,
     },
   };
 }

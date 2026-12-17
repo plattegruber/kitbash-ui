@@ -2090,8 +2090,8 @@ export interface IsoRouteProps {
   status?: Status;
   /**
    * Seconds for one trip along the route (a shuttle takes this long each way, so its cycle is twice this). Movers
-   * whose cycles are equally long are ordered against each other as they move: give movers whose routes cross one
-   * cycle length, and spread them with `delay`.
+   * whose cycles fit a common one (4 s and 6 s: every 12 s) are ordered against each other as they move: give movers
+   * whose routes cross periods with small whole ratios, and spread them with `delay`.
    */
   period?: number;
   /** Seconds into the trip to start at, so several movers on one route are spread out. */
@@ -2111,9 +2111,10 @@ export interface IsoRouteMotion {
   clock: { seconds: number; delay: number; held?: object } | undefined;
   /**
    * The element that carries one drawing of the mover along the route. Draw the mover around the origin
-   * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always.
+   * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always;
+   * they are fractions of `laps` cycles (see `IsoTravel.copy`).
    */
-  carrier: (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string) => VNode;
+  carrier: (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string, laps?: number) => VNode;
 }
 ```
 
@@ -2217,13 +2218,22 @@ export interface IsoTravel {
   pose: (f: number) => IsoPose;
   /**
    * The copy to draw for one stretch: visible only during `show` (null: always, the one copy), looking like `look`.
-   * `key` is the copy's key when the part has one; the scene names unkeyed copies itself.
+   * `key` is the copy's key when the part has one; the scene names unkeyed copies itself. `laps` (only for a travel
+   * that is `lapped`; default 1): `show` spans that many of its cycles, so a copy can be shown in one lap and not the
+   * next.
    */
-  copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined) => IsoPart;
+  copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined, laps?: number) => IsoPart;
+  /**
+   * `copy` takes `laps`. A lapped mover that meets one on a cycle of another length is then followed over a longer
+   * cycle both keep (a cart on 4 s and a drone on 6 s: every 12 s) and ordered against it at every moment, as movers
+   * on one clock are. Without it, the two are ordered only where one stays wholly behind or over the other.
+   */
+  lapped?: boolean;
   /**
    * The clock it moves by, while it moves: `seconds` for one cycle, and `delay`, how far into the cycle it is at the
    * page's time 0 (so at time t it is at fraction (t + delay) / seconds of it). Movers whose cycles are equally long
-   * are ordered against each other at every moment: two carts on one circuit, a belt's crates. `held`: it stands
+   * are ordered against each other at every moment (two carts on one circuit, a belt's crates), and so are lapped
+   * movers whose cycles fit a common one. `held`: it stands
    * paused somewhere in its cycle (a stopped belt's crates), where is not known; it keeps time only with the movers
    * that give the same object, which paused with it.
    */

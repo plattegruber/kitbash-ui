@@ -157,9 +157,11 @@ stand in for a member of the form.
 - Moving parts stay pure CSS. A part that travels (`isoRover`, an `isoAgent` with a `route`, the crate an `isoArm`
   carries) implements `travel`: the scene follows it round its cycle, finds each stretch in which it stands in a
   different place in the order (and each way it faces), and draws one copy per stretch, shown only then. It goes behind
-  and in front of things, under beams and over roofs, without a script. Two movers on cycles equally long (a convoy on
-  one circuit, a belt's crates) are ordered as they stand at each moment; any other two only where one moves wholly
-  behind, in front of or over the other, so give routes that cross one cycle length (a shuttle's is twice its `period`).
+  and in front of things, under beams and over roofs, without a script. Movers whose cycles fit a common one (a convoy
+  on one circuit, a belt's crates, a 4 s cart crossing a 6 s drone: every 12 s) are ordered as they stand at each
+  moment; two whose cycles do not (3.6 s and 4 s) only where one moves wholly behind, in front of or over the other, so
+  give crossing routes cycle lengths with small whole ratios (a shuttle's cycle is twice its `period`). A mover you
+  write joins in when its `travel` is `lapped`.
   A stopped mover is a still part (a stopped belt's crates pause where they are). An arm picks from the end of a belt
   and places on its start, never mid-belt. Shells keep a scene's motion right across updates (`attachMotion`): loops on
   the page's clock, so a part's phase depends only on the time and its `delay`, however often the scene updates, and the

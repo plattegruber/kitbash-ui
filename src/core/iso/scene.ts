@@ -82,13 +82,22 @@ export interface IsoTravel {
   pose: (f: number) => IsoPose;
   /**
    * The copy to draw for one stretch: visible only during `show` (null: always, the one copy), looking like `look`.
-   * `key` is the copy's key when the part has one; the scene names unkeyed copies itself.
+   * `key` is the copy's key when the part has one; the scene names unkeyed copies itself. `laps` (only for a travel
+   * that is `lapped`; default 1): `show` spans that many of its cycles, so a copy can be shown in one lap and not the
+   * next.
    */
-  copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined) => IsoPart;
+  copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined, laps?: number) => IsoPart;
+  /**
+   * `copy` takes `laps`. A lapped mover that meets one on a cycle of another length is then followed over a longer
+   * cycle both keep (a cart on 4 s and a drone on 6 s: every 12 s) and ordered against it at every moment, as movers
+   * on one clock are. Without it, the two are ordered only where one stays wholly behind or over the other.
+   */
+  lapped?: boolean;
   /**
    * The clock it moves by, while it moves: `seconds` for one cycle, and `delay`, how far into the cycle it is at the
    * page's time 0 (so at time t it is at fraction (t + delay) / seconds of it). Movers whose cycles are equally long
-   * are ordered against each other at every moment: two carts on one circuit, a belt's crates. `held`: it stands
+   * are ordered against each other at every moment (two carts on one circuit, a belt's crates), and so are lapped
+   * movers whose cycles fit a common one. `held`: it stands
    * paused somewhere in its cycle (a stopped belt's crates), where is not known; it keeps time only with the movers
    * that give the same object, which paused with it.
    */
@@ -214,10 +223,34 @@ interface Partner {
   travel: IsoTravel;
   shift: number;
   jumps: boolean;
+  /** How many of its own cycles it runs in the cycle both are followed over: it jumps back once per lap. */
+  laps?: number;
 }
 
 /** How many samples of a cycle to take when following a travelling part; boundaries are then found by bisection. */
 const SAMPLES = 360;
+/** The most laps of its own a mover is followed over to keep time with one on another clock, and the most in all. */
+const MAX_LAPS = 8;
+const LAP_BUDGET = 24;
+/** The most clocks among movers that meet that the scene tries to fit into one cycle (the busiest). */
+const MAX_CLOCKS = 8;
+
+/** A travel followed over `k` of its cycles, as one cycle `k` times as long. */
+function lapsOf(t: IsoTravel, k: number): IsoTravel {
+  const inner = (f: number) => {
+    if (f >= 1) return 1;
+    const x = f * k,
+      n = Math.round(x);
+    // a lap's end is the next lap's start
+    return Math.abs(x - n) < 1e-9 ? 0 : x - Math.floor(x);
+  };
+  return {
+    ...t,
+    pose: (f) => t.pose(inner(f)),
+    copy: (show, look, key) => t.copy(show, look, key, k),
+    clock: { ...t.clock!, seconds: t.clock!.seconds * k },
+  };
+}
 /** The moments whose poses are kept: every sample, and every sweep sample. */
 const GRID = SAMPLES * 2;
 
@@ -309,6 +342,8 @@ function followTravel(
   exact = false,
   /** Which of `objects` it can ever overlap on screen (by index): the rest it is never ordered against. */
   near: number[] = objects.map((_, k) => k),
+  /** How many of its own cycles it is followed over, and whether it jumps back at the end of each. */
+  own: { laps: number; jumps: boolean } = { laps: 1, jumps: false },
 ): {
   show: IsoSpan[];
   look: string | undefined;
@@ -351,7 +386,13 @@ function followTravel(
     });
     const sides = others.map((o) => (o ? sideOf(box, o) : "0"));
     // a partner that jumps back to its start comes in behind the rest: each stretch lies between two such jumps
-    const laps = partners.map(({ shift, jumps }) => (jumps && f + shift - Math.floor(shift) >= 1 ? 1 : 0));
+    // (a partner followed over several laps of its own jumps back once per lap)
+    const laps = partners.map(({ shift, jumps, laps: k = 1 }) => {
+      const s = shift - Math.floor(shift);
+      return jumps ? Math.floor((f + s) * k) - Math.floor(s * k) : 0;
+    });
+    // and so does this one: each lap is a stretch of its own
+    const lap = own.jumps && own.laps > 1 ? Math.min(own.laps - 1, Math.floor(f * own.laps + 1e-9)) : 0;
     return {
       look: pose.look,
       after,
@@ -359,7 +400,7 @@ function followTravel(
       depth,
       box,
       beside,
-      sig: `${pose.look ?? ""}|${after.join(",")}|${before.join(",")}|${sides.join(",")}|${laps.join("")}`,
+      sig: `${pose.look ?? ""}|${after.join(",")}|${before.join(",")}|${sides.join(",")}|${laps.join(",")}|${lap}`,
     };
   };
   type Sample = ReturnType<typeof at>;
@@ -382,10 +423,11 @@ function followTravel(
     cur.swept = union(cur.swept, x.box);
   };
   // walk the cycle; where the place changes between two samples, bisect to the moment it changes
-  for (let n = 1; n <= SAMPLES; n++) {
-    const f = n / SAMPLES;
+  const samples = SAMPLES * own.laps;
+  for (let n = 1; n <= samples; n++) {
+    const f = n / samples;
     const here = at(f);
-    let lo0 = (n - 1) / SAMPLES;
+    let lo0 = (n - 1) / samples;
     for (let guard = 0; !holds(here) && guard < 8; guard++) {
       let lo = lo0,
         hi = f;
@@ -572,6 +614,87 @@ function sortParts(parts: IsoChild[]): Node[] {
       return [m.i, { ...t, pose }];
     }),
   );
+  // the space each mover sweeps, how far it goes between samples, and whether it ends its cycle somewhere else than it
+  // starts (taken over one cycle of its own)
+  const sweeps = new Map(movers.map((m) => [m.i, routeSweep(travels.get(m.i)!)]));
+  const steps = new Map(movers.map((m) => [m.i, stepOf(travels.get(m.i)!)]));
+  const jumps = new Map(
+    movers.map((m) => {
+      const [a, b] = [travels.get(m.i)!.pose(0), travels.get(m.i)!.pose(1)];
+      return [m.i, a.at.some((v, k) => Math.abs(v - b.at[k]) > 1e-6)];
+    }),
+  );
+  // Movers on cycles of different lengths that meet keep no time with each other, unless their cycles fit in a longer
+  // one (4 s and 6 s: every 12 s). Then each that meets them is followed over that cycle, several laps of its own, and
+  // they are ordered as movers on one clock are, at every moment.
+  const laps = new Map(movers.map((m) => [m.i, 1]));
+  {
+    const live = movers.filter((m) => {
+      const c = travels.get(m.i)!.clock;
+      return !!c && c.seconds > 0 && c.held === undefined && !!sweeps.get(m.i);
+    });
+    const root = new Map(live.map((m) => [m.i, m.i]));
+    const find = (i: number): number => (root.get(i) === i ? i : find(root.get(i)!));
+    live.forEach((a, k) =>
+      live.slice(k + 1).forEach((b) => {
+        if (overlapOnScreen(sweeps.get(a.i)!, sweeps.get(b.i)!)) root.set(find(a.i), find(b.i));
+      }),
+    );
+    const sets = new Map<number, Node[]>();
+    for (const m of live) sets.set(find(m.i), [...(sets.get(find(m.i)) ?? []), m]);
+    // the cycle these movers all keep, a whole number of laps each and not too many in all, if there is one
+    const common = (ms: Node[]): number | null => {
+      const periods = ms.map((m) => travels.get(m.i)!.clock!.seconds);
+      const longest = Math.max(...periods);
+      for (let n = 1; n <= MAX_LAPS; n++) {
+        const ks = periods.map((p) => (longest * n) / p);
+        if (!ks.every((k) => Math.abs(k - Math.round(k)) < 1e-6 && Math.round(k) <= MAX_LAPS)) continue;
+        return ks.reduce((sum, k) => sum + Math.round(k), 0) <= LAP_BUDGET ? longest * n : null;
+      }
+      return null;
+    };
+    for (const set of sets.values()) {
+      // Movers on one clock stay together. Of the clocks that fit a common cycle, the scene takes those that cover the
+      // most pairs of movers that meet across clocks (they are the ones that can cross), and the fewest laps for that.
+      const clocks: Node[][] = [];
+      for (const m of set.filter((m) => travels.get(m.i)!.lapped)) {
+        const s = travels.get(m.i)!.clock!.seconds;
+        const same = clocks.find((c) => Math.abs(travels.get(c[0].i)!.clock!.seconds - s) < 1e-9);
+        if (same) same.push(m);
+        else clocks.push([m]);
+      }
+      if (clocks.length > MAX_CLOCKS) clocks.sort((a, b) => b.length - a.length).splice(MAX_CLOCKS);
+      const meet = clocks.map((a) =>
+        clocks.map((b) =>
+          a === b
+            ? 0
+            : a.reduce((n, x) => n + b.filter((y) => overlapOnScreen(sweeps.get(x.i)!, sweeps.get(y.i)!)).length, 0),
+        ),
+      );
+      let joined: Node[][] = [],
+        best = 0,
+        cost = Infinity;
+      for (let pick = 1; pick < 1 << clocks.length; pick++) {
+        const ids = clocks.map((_, k) => k).filter((k) => pick & (1 << k));
+        if (ids.length < 2) continue;
+        const covered = ids.reduce((n, a) => n + ids.reduce((m, b) => m + (a < b ? meet[a][b] : 0), 0), 0);
+        if (covered < best) continue;
+        const ms = ids.flatMap((k) => clocks[k]);
+        const cycle = common(ms);
+        if (cycle === null) continue;
+        const total = ms.reduce((n, m) => n + cycle / travels.get(m.i)!.clock!.seconds, 0);
+        if (covered > best || total < cost) [joined, best, cost] = [ids.map((k) => clocks[k]), covered, total];
+      }
+      if (joined.length < 2) continue;
+      const cycle = common(joined.flat())!;
+      for (const m of joined.flat()) {
+        const k = Math.round(cycle / travels.get(m.i)!.clock!.seconds);
+        if (k === 1) continue;
+        laps.set(m.i, k);
+        travels.set(m.i, lapsOf(travels.get(m.i)!, k));
+      }
+    }
+  }
   // movers on cycles equally long keep time with each other, so each is followed against the others too
   const clocks = new Map(movers.map((m) => [m.i, travels.get(m.i)!.clock]));
   const partnersOf = (m: Node) => {
@@ -583,25 +706,16 @@ function sortParts(parts: IsoChild[]): Node[] {
     });
   };
   const shiftOf = (a: Node, b: Node) => (clocks.get(b.i)!.delay - clocks.get(a.i)!.delay) / clocks.get(a.i)!.seconds;
-  // the movers that end their cycle somewhere else than they start
-  const jumps = new Map(
-    movers.map((m) => {
-      const [a, b] = [travels.get(m.i)!.pose(0), travels.get(m.i)!.pose(1)];
-      return [m.i, a.at.some((v, k) => Math.abs(v - b.at[k]) > 1e-6)];
-    }),
-  );
-  // the space each mover sweeps, for the movers that keep other time
-  const sweeps = new Map(movers.map((m) => [m.i, routeSweep(travels.get(m.i)!)]));
   // Which partners ever meet on screen. Where movers meet one after another in a line (carts on a one-way route), the
   // one in front changes whenever any of them jumps back to its start, so each is cut at the jumps of all of the
   // line; crates along one belt never meet, and are cut at none.
-  const steps = new Map(movers.map((m) => [m.i, stepOf(travels.get(m.i)!)]));
   const meet = (a: Node, b: Node) => {
     const [ta, tb] = [travels.get(a.i)!, travels.get(b.i)!];
     const reach = steps.get(a.i)! + steps.get(b.i)!,
-      shift = shiftOf(a, b);
-    for (let n = 0; n <= SAMPLES; n++) {
-      const f = n / SAMPLES,
+      shift = shiftOf(a, b),
+      samples = SAMPLES * laps.get(a.i)!;
+    for (let n = 0; n <= samples; n++) {
+      const f = n / samples,
         g = (((f + shift) % 1) + 1) % 1;
       if (ta.pose(f).hidden || tb.pose(g).hidden) continue;
       if (overlapOnScreen(widen(poseBox(ta, f), reach), poseBox(tb, g))) return true;
@@ -621,7 +735,7 @@ function sortParts(parts: IsoChild[]): Node[] {
     return objects.flatMap((o, k) => (o.fixed || !space || overlapOnScreen(space, o.box) ? [k] : []));
   };
   const copiesOf = (mover: Node, exact: boolean): Node[] => {
-    const travel = mover.p.travel!;
+    const travel = travels.get(mover.i)!;
     const partners = partnersOf(mover);
     // a mover whose route never meets this one's on screen is never ordered against it: it is left out of the walk
     const space = sweeps.get(mover.i);
@@ -638,10 +752,12 @@ function sortParts(parts: IsoChild[]): Node[] {
         travel: travels.get(o.i)!,
         shift: shiftOf(mover, o),
         jumps: jumps.get(o.i)! && lineOf(o.i) === lineOf(mover.i),
+        laps: laps.get(o.i),
       })),
       movers.filter((o) => o !== mover && !partners.includes(o) && meets(o)).map((o) => sweeps.get(o.i)!),
       exact,
       nearOf(mover),
+      { laps: laps.get(mover.i)!, jumps: jumps.get(mover.i)! },
     ).forEach((g, n, all) => {
       if (g.hidden) return;
       const show = all.length === 1 ? null : g.show;

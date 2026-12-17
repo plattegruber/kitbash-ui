@@ -101,9 +101,10 @@ spin while it runs.
   drives under a crane beam, a crate rides under a raised belt and a drone flies over a roof; two boxes that share
   space fall back to comparing centres, which is where wrong overlaps come from.
 - A part's `at` is its far corner, on the floor. Movers (`isoRover`, a routed `isoAgent`, conveyor crates) take
-  `route` waypoints instead, at the height they travel. Movers whose cycles are equally long (a shuttle's cycle is
-  twice its `period`) are ordered against each other as they move; others only where one passes wholly behind, in
-  front of or over the other. So give routes on different clocks room, and give routes that cross one cycle length.
+  `route` waypoints instead, at the height they travel. Movers whose cycles fit a common one (equally long, or 4 s
+  and 6 s: every 12 s; a shuttle's cycle is twice its `period`) are ordered against each other as they move; others
+  (3.6 s and 4 s) only where one passes wholly behind, in front of or over the other. So give crossing routes periods
+  with small whole ratios.
 - An arm reaches 1.15 from the middle of its base and its links swing 0.8 over the higher of `pick` and `place`:
   what it reaches over must be lower, so keep racks and machines out of its reach. It picks from the end of a belt
   and places onto the start of one, never mid-belt.

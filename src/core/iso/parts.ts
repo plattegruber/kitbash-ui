@@ -538,15 +538,19 @@ function conveyorPath({
       // the crates of one belt stop together, at a moment the scene cannot know: they keep time with each other alone
       { held: running ? undefined : route! },
     );
-    const crate = (show: IsoSpan[] | null, copyKey: string | undefined): IsoPart => {
+    const crate = (show: IsoSpan[] | null, copyKey: string | undefined, laps = 1): IsoPart => {
       const p = motion.point(motion.still).p;
       return part(
         [p[0] - CRATE / 2, p[1] - CRATE / 2, p[2]],
         [CRATE, CRATE],
         (ctx) =>
-          motion.carrier(ctx, show, [
-            drawCrate({ ...ctx, offset: [0, 0, 0] }, { at: [-CRATE / 2, -CRATE / 2, 0], tone, fill: crateFill }),
-          ]),
+          motion.carrier(
+            ctx,
+            show,
+            [drawCrate({ ...ctx, offset: [0, 0, 0] }, { at: [-CRATE / 2, -CRATE / 2, 0], tone, fill: crateFill })],
+            undefined,
+            laps,
+          ),
         { height: CRATE, key: copyKey },
       );
     };
@@ -562,8 +566,9 @@ function conveyorPath({
           const p = motion.point(f).p;
           return { at: [p[0] - CRATE / 2, p[1] - CRATE / 2, p[2]], size: [CRATE, CRATE, CRATE] };
         },
-        copy: (show, _look, copyKey) => crate(show, copyKey),
+        copy: (show, _look, copyKey, laps) => crate(show, copyKey, laps),
         clock: motion.clock,
+        lapped: true,
       },
     });
   }
@@ -948,11 +953,11 @@ export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...wa
   const motion = routeMotion({ ...walk, route: walk.route, status }, "isoAgent");
   const centred: Vec3 = [-s / 2, -s / 2, 0];
   const here = motion.point(motion.still).p;
-  const copy = (show: IsoSpan[] | null, copyKey: string | undefined): IsoPart =>
+  const copy = (show: IsoSpan[] | null, copyKey: string | undefined, laps = 1): IsoPart =>
     part(
       [here[0] - s / 2, here[1] - s / 2, here[2]],
       [s, s],
-      (ctx) => motion.carrier(ctx, show, [drawAgent({ ...ctx, offset: [0, 0, 0] }, centred, status)]),
+      (ctx) => motion.carrier(ctx, show, [drawAgent({ ...ctx, offset: [0, 0, 0] }, centred, status)], undefined, laps),
       { height, depth, key: copyKey },
     );
   if (depth !== undefined || !motion.active) return copy(null, key);
@@ -963,8 +968,9 @@ export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...wa
         const p = motion.point(f).p;
         return { at: [p[0] - s / 2, p[1] - s / 2, p[2]], size: [s, s, height] };
       },
-      copy: (show, _look, copyKey) => copy(show, copyKey),
+      copy: (show, _look, copyKey, laps) => copy(show, copyKey, laps),
       clock: motion.clock,
+      lapped: true,
     },
   };
 }

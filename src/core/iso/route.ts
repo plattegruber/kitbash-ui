@@ -20,8 +20,8 @@ export interface IsoRouteProps {
   status?: Status;
   /**
    * Seconds for one trip along the route (a shuttle takes this long each way, so its cycle is twice this). Movers
-   * whose cycles are equally long are ordered against each other as they move: give movers whose routes cross one
-   * cycle length, and spread them with `delay`.
+   * whose cycles fit a common one (4 s and 6 s: every 12 s) are ordered against each other as they move: give movers
+   * whose routes cross periods with small whole ratios, and spread them with `delay`.
    */
   period?: number;
   /** Seconds into the trip to start at, so several movers on one route are spread out. */
@@ -41,9 +41,10 @@ export interface IsoRouteMotion {
   clock: { seconds: number; delay: number; held?: object } | undefined;
   /**
    * The element that carries one drawing of the mover along the route. Draw the mover around the origin
-   * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always.
+   * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always;
+   * they are fractions of `laps` cycles (see `IsoTravel.copy`).
    */
-  carrier: (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string) => VNode;
+  carrier: (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string, laps?: number) => VNode;
 }
 
 const EPS = 1e-6;
@@ -106,7 +107,7 @@ export function routeMotion(
       heading: headings[i],
     };
   };
-  const carrier = (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string) => {
+  const carrier = (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string, laps = 1) => {
     const pts = cycle.map((p) =>
       project(add(ctx.offset, p), ctx.unit)
         .map((n) => n.toFixed(2))
@@ -114,7 +115,7 @@ export function routeMotion(
     );
     const path = `path("M${pts.join("L")}")`;
     const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
-    const vis = shownDuring(show, still, active, total, lag, paused);
+    const vis = shownDuring(show, still, active, total * laps, lag, paused);
     const style: StyleMap = {
       "offset-path": path,
       "offset-rotate": "0deg",

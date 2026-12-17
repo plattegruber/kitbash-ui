@@ -65,6 +65,10 @@ before you pull.
 
 ### Fixed
 
+- Two movers on cycles of different lengths whose routes cross (a 4 s cart and a 6 s drone, a belt's crates and a
+  walking agent) could be drawn in the wrong order where they met. The scene now follows them over a cycle both keep
+  (here 12 s) and orders them at every moment, as it does movers on one clock. Cycles with no small common multiple
+  (3.6 s and 4 s) are ordered as before, so give crossing routes periods with small whole ratios.
 - After an update, a mover's copies could run on different clocks: two carts at once, or none, until the scene was
   remounted. The shells now keep a scene's loops on the page's clock (`attachMotion`), and every iso animation keeps
   its delay and play state inside the `animation` shorthand, which React would otherwise reset (the rule checker now
@@ -138,6 +142,8 @@ before you pull.
 
 ### Added
 
+- **`IsoTravel.lapped`**: a mover you write whose `copy` takes a fourth argument, `laps` (its `show` then spans that
+  many of its cycles), is ordered against movers on other clocks at every moment, as the built-in ones are.
 - **`isoStation({ variant: "gate" })`**: a boom across the belt where work waits for a decision (an approval, a
   review, a policy check, a freeze). The boom is raised while work passes (`running`) and once it has (`done`), and
   lowered otherwise, filled with dots while work waits (`queued`, `blocked`) and crossed when it is rejected

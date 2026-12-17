@@ -424,14 +424,28 @@ async function twice(t) {
   const second = tab.locator(OPEN).filter({ hasText: "second migration" });
   await second.waitFor();
   await primaryStep(t, "two permissions wait");
+  // at once, where the next question's button now is: an answer nobody meant. The page presses it in the frame the
+  // first question is drawn answered (from outside, a slow machine could take longer than the guard's moment)
+  const pressed = tab.evaluate(
+    ({ live, open }) =>
+      new Promise((resolve) => {
+        const look = () => {
+          const done = [...document.querySelectorAll(`${live} [data-question][data-outcome="answered"]`)].some((el) =>
+            el.textContent.includes("first migration"),
+          );
+          const next = [...document.querySelectorAll(open)]
+            .find((el) => el.textContent.includes("second migration"))
+            ?.querySelector('[data-answer-option="allow-once"]');
+          if (!done || !next) return requestAnimationFrame(look);
+          next.click();
+          resolve(true);
+        };
+        look();
+      }),
+    { live: LIVE, open: OPEN },
+  );
   await doubleClick(tab, first.locator('[data-answer-option="allow-once"]'));
-  await tab
-    .locator(`${LIVE} [data-question][data-outcome="answered"]`)
-    .filter({ hasText: "first migration" })
-    .waitFor();
-  // at once, where the next question's button now is: an answer nobody meant
-  const next = await second.locator('[data-answer-option="allow-once"]').boundingBox();
-  await tab.mouse.click(next.x + next.width / 2, next.y + next.height / 2);
+  assert.ok(await pressed, "the next question was pressed at once");
   await tab.waitForTimeout(250);
   assert.deepEqual(await permitted(tab), { 9101: ALLOWED }, "only the first question was answered");
   assert.equal(await second.count(), 1, "the second question still waits");

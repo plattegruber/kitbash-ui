@@ -104,12 +104,21 @@ function wrongOrders(input: IsoChild[], seconds = 40, step = 0.05): string[] {
     .filter((c) => !!c);
   const wrong = new Set<string>();
   // where a copy is at time t, and whether it is shown: one copy alone moves by its part's clock
+  // (its show spans may run over several laps of its own: a mover followed over a longer cycle it shares with another)
   const shown = (c: (typeof copies)[number], t: number) => {
-    const clock = c.time ?? c.mover.travel!.clock;
-    if (!clock) return { on: true, box: boxOf(c.mover) };
-    const f = ((((t + clock.delay) / clock.seconds) % 1) + 1) % 1;
+    // as drawn: the copy's own delay (rounded as the page has it), on its mover's cycle
+    const clock = c.mover.travel!.clock;
+    const own = clock && c.time ? { seconds: clock.seconds, delay: c.time.delay } : (clock ?? c.time);
+    if (!own) return { on: true, box: boxOf(c.mover) };
+    const frac = (clock: { seconds: number; delay: number }) => ((((t + clock.delay) / clock.seconds) % 1) + 1) % 1;
+    const f = frac(own);
     const show = c.time?.show ?? null;
-    const on = !show || show.some(([a, b]) => f >= a && f < b);
+    const g = c.time ? frac(c.time) : f;
+    const on = !show || show.some(([a, b]) => g >= a && g < b);
+    // the keyframes round a cut to 0.001%: a moment that close to one is not judged (a crate jumping back to its
+    // belt's start mid-way through a cycle it shares with another mover)
+    if (show && show.some(([a, b]) => Math.abs(g - a) < 3e-5 || Math.abs(g - b) < 3e-5))
+      return { on: false, box: boxAt(c.mover, f) };
     // a mover not there at that moment (an arm's crate before it is picked up) has no copy shown
     if (on && c.mover.travel!.pose(f).hidden) wrong.add(`${c.key} shown while hidden`);
     return { on: on && !c.mover.travel!.pose(f).hidden, box: boxAt(c.mover, f) };
@@ -141,6 +150,111 @@ function wrongOrders(input: IsoChild[], seconds = 40, step = 0.05): string[] {
 }
 
 describe("movers against movers", () => {
+  it("a cart circling a part is drawn in order beside it while a mover on another clock passes nearby", () => {
+    const g = () => isoBox({ key: "g", at: [2, 2, 0], size: [1.2, 1.6, 1.65] });
+    const c = () =>
+      isoRover({
+        key: "c",
+        route: [
+          [4, 3.9, 0],
+          [0.5, 3.9, 0],
+          [0.5, 1.4, 0],
+          [4, 1.4, 0],
+        ],
+        period: 4,
+      });
+    expect(
+      wrongOrders(
+        [
+          g(),
+          c(),
+          isoRover({
+            key: "a",
+            route: [
+              [-0.4, 5, 0],
+              [1.4, 5, 0],
+            ],
+            loop: "shuttle",
+            period: 3,
+          }),
+        ],
+        30,
+        0.02,
+      ),
+    ).toEqual([]);
+    expect(
+      wrongOrders(
+        [
+          g(),
+          c(),
+          isoAgent({
+            key: "a",
+            route: [
+              [-0.4, 5.1, 0],
+              [1.4, 5.1, 0],
+              [1.4, 4.7, 0],
+              [-0.4, 4.7, 0],
+            ],
+          }),
+        ],
+        30,
+        0.02,
+      ),
+    ).toEqual([]);
+    expect(
+      wrongOrders(
+        [
+          isoStation({ key: "g", at: [2, 2, 0], size: [1.2, 1.6, 1.3], variant: "gate", status: "blocked" }),
+          c(),
+          isoRover({
+            key: "a",
+            route: [
+              [-0.4, 5, 0],
+              [1.4, 5, 0],
+            ],
+            loop: "shuttle",
+            period: 3,
+          }),
+        ],
+        30,
+        0.02,
+      ),
+    ).toEqual([]);
+  });
+  it("carts on cycles of different lengths are drawn in order where their routes cross", () => {
+    const parts = [
+      isoRover({
+        route: [
+          [0.5, 2, 0],
+          [6, 2, 0],
+        ],
+        loop: "shuttle",
+        period: 2,
+        carrying: "info",
+      }),
+      isoRover({
+        route: [
+          [3, 0.2, 0],
+          [3, 4.5, 0],
+        ],
+        loop: "shuttle",
+        period: 3,
+        delay: 0.7,
+      }),
+      isoRover({
+        variant: "drone",
+        route: [
+          [1, 0.5, 0.3],
+          [5, 4, 0.3],
+        ],
+        loop: "shuttle",
+        period: 1.5,
+        delay: 0.3,
+      }),
+    ];
+    expect(wrongOrders(parts, 24, 0.02)).toEqual([]);
+  });
+
   it("rovers in lanes of their own are drawn in order as they pass", () => {
     const rover = (y: number, period: number) =>
       isoRover({
