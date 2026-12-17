@@ -64,9 +64,19 @@ const MIN_SIZE: Record<NonNullable<IsoStationProps["variant"]>, Vec3> = {
  * no face large enough for it (the scanner, the arm). `room` is the free corner, [along x, along y] in world units;
  * a code that does not fit at this `unit` is left out rather than spilling onto the machine.
  */
-function padCode(code: string | undefined, unit: number, depth: number, room: [number, number]): VNode | null {
+function padCode(
+  code: string | undefined,
+  unit: number,
+  depth: number,
+  room: [number, number],
+  /** Set it in a right-hand corner instead, ending this many px along the edge: the near one, or the far one. */
+  right?: { end: number; far?: boolean },
+): VNode | null {
   if (!code || code.length * 6.7 + 8 > room[0] * unit || room[1] * unit < 12) return null;
-  return h("text", { x: 4, y: depth * unit - 5, class: "num fill-ink text-[11px] font-medium" }, code);
+  const cls = "num fill-ink text-[11px] font-medium";
+  return right
+    ? h("text", { x: right.end - 4, y: right.far ? 14 : depth * unit - 5, "text-anchor": "end", class: cls }, code)
+    : h("text", { x: 4, y: depth * unit - 5, class: cls }, code);
 }
 
 /**
@@ -132,9 +142,13 @@ export function isoStation(
   // apart from the pad as a standalone one is: the crate it carries, and the next one waiting, are drawn in front of
   // its pedestal or behind it as they stand.
   let arm: IsoPart[] = [];
+  // the pad's code stands in its far right corner, clear of the arm and of the crew along its near edge, unless a belt
+  // arrives or leaves on the far side (where a U turns into the front row): then in the near right corner
+  let codeFar = true;
   if (variant === "arm") {
     const pick = hand.pick ?? [reverse ? x + w - 0.26 : x + 0.26, y + d / 2, z + PAD];
     const place = hand.place ?? [reverse ? x + 0.26 : x + w - 0.26, y + d / 2, z + PAD];
+    codeFar = pick[1] > y + 0.3 && place[1] > y + 0.3;
     const [cx, cy] = hand.pick || hand.place ? armCentre(pick, place, [x + w / 2, y + d / 2]) : [x + w / 2, y + d / 2];
     arm = isoArm({
       at: [cx - 0.35, cy - 0.35, z + PAD],
@@ -208,8 +222,9 @@ export function isoStation(
           top: "dots",
           left: wash,
           right: "hatch",
-          // the code along the near edge, in front of the arm and its pick
-          decals: { top: padCode(code, unit, d, [w - 0.2, d / 2 - 0.4]) },
+          // the code in a right-hand corner (see codeFar): the arm leans toward a belt at its near left where the line
+          // turns, and a front-row label stands at its near left
+          decals: { top: padCode(code, unit, d, [w - 0.2, d / 2 - 0.4], { end: w * unit, far: codeFar }) },
         });
 
       if (variant === "press") {

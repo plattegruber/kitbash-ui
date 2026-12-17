@@ -99,16 +99,15 @@ describe("a scene's frame", () => {
       const pipe = isoPipe({ points });
       const f = frame({ extent: [2, 2, 1], label: "t", padding: 0, parts: [pipe] });
       for (const at of points) expect(holds(f, at, 32), `${at}`).toBe(true);
-      // the arrowhead, 7 px back from the end and 3.5 px either side of the line, inside the frame too
+      // the arrowhead, 7 px back from the end and 3.5 px either side of the line, inside the frame with its padding
       const node = isoScene({ extent: [2, 2, 1], label: "t", padding: 0, parts: [pipe] }, "f");
+      const g = frame({ extent: [2, 2, 1], label: "t", parts: [pipe] });
       const head = JSON.stringify(node).match(/translate\((-?[\d.]+) (-?[\d.]+)\) rotate\((-?[\d.]+)\)/)!;
       const [ex, ey, deg] = head.slice(1).map(Number);
       const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
       for (const n of [-3.5, 3.5]) {
         const [x, y] = [ex - 7 * c - n * s, ey - 7 * s + n * c];
-        expect(x >= f.x0 - 0.1 && x <= f.x1 + 0.1 && y >= f.y0 - 0.1 && y <= f.y1 + 0.1, `head corner ${x} ${y}`).toBe(
-          true,
-        );
+        expect(x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1, `head corner ${x} ${y}`).toBe(true);
       }
     }
     const inside = isoPipe({
@@ -121,6 +120,24 @@ describe("a scene's frame", () => {
     expect(viewBox({ extent: [4, 3, 2], label: "t", parts: [inside] })).toBe(
       viewBox({ extent: [4, 3, 2], label: "t", parts: [] }),
     );
+    // along the extent's edges and into its corners: the frame does not grow by the stroke
+    for (const points of [
+      [
+        [0, 0, 0],
+        [4, 0, 0],
+      ],
+      [
+        [0, 3, 0],
+        [0, 0, 0],
+      ],
+      [
+        [4, 0, 0],
+        [4, 3, 0],
+      ],
+    ] as [Vec3, Vec3][])
+      expect(viewBox({ extent: [4, 3, 1], label: "t", parts: [isoPipe({ points })] })).toBe(
+        viewBox({ extent: [4, 3, 1], label: "t", parts: [] }),
+      );
   });
 
   it("leaves the extent as it is for parts inside it, and frames a part without a height by its footprint", () => {

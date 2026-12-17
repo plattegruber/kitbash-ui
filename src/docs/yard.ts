@@ -42,7 +42,7 @@ export function yardScene({
       // the endpoint: what the dock ships is served from here; an incident rate-limits it
       isoMast({ key: "mast", at: [11.1, 0.7, 0], status: blocked ? "blocked" : run, traffic: load, facing: "y" }),
       // the cache feeds the hall overhead, clear of the rovers' circuit and behind the crane: up from the tank, across,
-      // back between the hall and the tower, and down into the hall's side
+      // down between the hall and the tower, and into the hall's side
       isoPipe({
         key: "feed",
         tone: "info",

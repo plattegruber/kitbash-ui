@@ -14,18 +14,26 @@ before you pull.
   `extent` keeps exactly the frame it had. If you sized a container around an old, clipped frame, check it.
 - **`isoPipe` with points above the floor** used to draw a floating line under everything; it now draws an overhead pipe
   on legs, sorted among the machines. Give every point z 0 to keep a line on the ground.
-- **`isoArm` keeps its belts' beat.** At `delay` 0 it now runs 0.072 s (2% of a 3.6 s cycle) off where it did, so it
-  lets go on a belt's beat, and its crate is 0.36 wide like a belt's (was 0.3). An arm between belts should keep
-  `delay` 0.
+- **`isoArm` keeps its belts' beat.** Its default `period` is 4 (was 3.6), a default belt's, and at `delay` 0 it lets
+  go on a belt's beat, so it runs slightly off where it did. With `carrying` it also draws the next crate waiting on
+  `pick` from when it lets go until it grips. Between belts give it `period` = the belt's `period` ÷ `items` and
+  `delay` 0; off that beat, its waiting crate and the belt's own meet at the belt's end. Its crate is 0.36 wide like a
+  belt's (was 0.3). An arm that relied on 3.6 s should set `period: 3.6`.
 - **A straight `isoConveyor`'s crates are parts of their own**, in the belt's `apart` (as on a belt given by `points`),
-  and the belt's `height` no longer includes them. A lifted belt's stilts and a drone's floor mark are in `apart` too
-  (keys `<key>-stilt…`, `<key>-mark`). Code that read crates from the belt's markup, or walks `apart` by key, should
-  look again.
+  and ride from 0.2 inside each end (was 0.23), so `pick` and `place` 0.2 in hold for both kinds of belt; the belt's
+  `height` no longer includes them. A lifted belt's stilts and a drone's floor mark are in `apart` too (keys
+  `<key>-stilt…`, on a `points` belt `<key>-leg<i>-stilt…`, and `<key>-mark`). Code that read crates from the belt's
+  markup, or walks `apart` by key, should look again.
+- **`isoStation({ variant: "arm" })` returns its arm in `apart`** (keys `<key>-arm-base`, `<key>-arm`,
+  `<key>-arm-load`): the station's own part is its pad, 0.22 high, and its code stands in a right-hand corner of it.
+  Code that read the arm from the station's markup should look in `apart`. The `armDrawing` export is removed; use
+  `isoArm`.
 - **`FactoryFloor` markup changed**: tracked crates' faces and lid glyphs, the rework loop's route, the order of station
   labels in the document, the summary when `items` are given (item counts, not `queue`), the rover start in a titled
-  line, a front-row dock's label, and belts beside an `arm` station (1 crate, not 2, without `items`). Snapshots need
-  renewing.
-- **`isoMast` rings** animate with a new keyframe, `iso-wave`; copy it if you ship your own copy of the keyframes.
+  line, a front-row dock's label, and `arm` stations (their pads stand 0.2 in from each side of their bay, the belts
+  along x reach 0.2 further to meet them and carry 1 crate, not 2, without `items`). Snapshots need renewing.
+- **New keyframes**: `isoMast` rings animate with `iso-wave` (every ring now has the largest ring's `r` and an inline
+  `scale` for its rest size), and `isoArm` uses `iso-wait`. Copy both if you ship your own copy of the keyframes.
 - **`FactoryFloor` with `items` is wider** when its first station is not a dock: 1.7 more on the left, where the work
   waiting there stands. A page that sized a box around the floor by hand should let it take the scene's width.
 - **A stopped belt's crates stand where they were when it stopped**, or where the page's clock had them when it was
@@ -85,18 +93,22 @@ before you pull.
 - **An arm no longer mimes.** Following the rule (pick at a belt's end, place on the next one's start), the crate that
   reaches the in-belt's end is the one the arm lifts, and the one it sets down rides away; nothing doubles or blinks
   out. The arm's crate is drawn like a belt's crate of its tone, and a crate set down on a straight belt is drawn on
-  top of it, not under it.
+  top of it, not under it. `FactoryFloor`'s arm stations reach their belts' ends, at a U's turn and in the reversed
+  front row too, so the crate never jumps between belt and pad; with `items` their gripper is empty. An arm station's
+  waiting crate is no longer painted over the pedestal it stands behind.
 - `FactoryFloor` crates show their status by more than colour: hatched sides only while running, dots while queued, a
   cross when failed, and the status glyph on the lid when blocked, done or idle. Before, every crate was hatched and
   only a pale tint told them apart.
 - A tracked crate sent somewhere new while it is still gliding carries on at the speed it had, instead of stopping for
-  a quarter of a second mid-belt; quick successive updates no longer push its start back.
+  a quarter of a second mid-belt, also when the update lands in a glide's last frame; quick successive updates no
+  longer push its start back.
 - `FactoryFloor`: the rework loop runs on the floor in a line (it ran along the floor's edge) and leaves a turn station
   by its side in a U (it ran under the turn belt); the keyboard meets stations in line order; with `items` the summary
-  counts items, not `queue`; rovers no longer park on the floor title; and an arm station moves an info crate, keeping
-  signal orange for the followed item.
+  counts items, not `queue`; and rovers no longer park on the floor title.
 - `isoCrane` throws on a `period` that is not a finite number above 0, as `isoRover` does.
-- `isoMast` traffic rings stay clearly visible as they swell, with a 2px line at any size.
+- `isoMast` traffic rings read as evenly spaced waves (two of three used to bunch into one thick ring) and stay
+  clearly visible as they swell, with a 2px line at any size.
+- A scene frames the whole of an `isoPipe` on the floor that runs past `extent`; it framed only its first point.
 - Docs: `isoGroup(props, parts)` shows its call shape with an example; buildings state their drawn footprint and height,
   so a label can stand on them; a belt is raised with `at`'s z or its `points`' z (`height` is its thickness); items at
   a first station that is not a dock wait on the floor; on a narrow container use layout `"line"` with a smaller
@@ -191,7 +203,7 @@ before you pull.
 - **An `isoArm` between two belts hands work along** when it keeps their beat: give it `period` = the belt's `period` ÷
   `items` and `delay` 0, `pick` 0.2 in from the in-belt's end and `place` 0.2 in from the out-belt's start, with crates
   at least 1 apart. `FactoryFloor` does this for its `arm` stations.
-- `isoStation` `carrying`: the tone of the crate an arm station moves while running (default signal).
+- Both docs pages show a lifted `isoConveyor` on stilts, with a cart driving under it between them.
 - **`IsoTravel.lapped`**: a mover you write whose `copy` takes a fourth argument, `laps` (its `show` then spans that
   many of its cycles), is ordered against movers on other clocks at every moment, as the built-in ones are.
 - **`isoStation({ variant: "gate" })`**: a boom across the belt where work waits for a decision (an approval, a

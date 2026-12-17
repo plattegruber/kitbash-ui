@@ -1987,7 +1987,6 @@ export interface CritterProps {
 ## src/core/iso/arm.ts
 
 - `isoArm` — A pick-and-place arm: work being handled by an agent. While running it swings from `pick` to `place`, lowers its quill at each end and carries a crate across, while the next waits on `pick`; blocked, failed or idle, it rests over `pick`. Place it between two belts on their beat (see `pick`), or between a pad and a belt (a staging area, a bin): its links swing over what stands in reach, so keep taller things (a rack, a machine) out of it.
-- `armDrawing` — The arm's two pieces as boxes (for sorting) and as drawings: the pedestal, and everything that turns above it. `isoArm` makes them two parts; `isoStation({ variant: "arm" })` draws both on its pad.
 
 ```ts
 export interface IsoArmProps {
@@ -1998,11 +1997,12 @@ export interface IsoArmProps {
    */
   at?: Vec3;
   /**
-   * Where it picks work up: the world point the crate rests on, 0.2 in from the end of a belt on its centre line, or a
-   * pad. Default: to its left. It reaches 1.15 from the middle of its base; a point further away, it stretches toward.
-   * Between belts it hands work along when it keeps their beat: its `period` is the time between two crates on them
-   * (a belt's `period` ÷ its `items`), its `delay` 0, and their crates ride at least 1 apart. The crate that reaches
-   * the end of the belt it picks from waits there for it, and the one it puts down rides away on the belt it places on.
+   * Where it picks work up: the world point the crate rests on, 0.2 in from the end of a belt on its centre line (where
+   * a belt's crates stop), or a pad. Default: to its left. It reaches 1.15 from the middle of its base; a point further
+   * away, it stretches toward. Between belts it hands work along when it keeps their beat: its `period` is the time
+   * between two crates on them (a belt's `period` ÷ its `items`), its `delay` 0, and their crates ride at least 1
+   * apart. The crate that reaches the end of the belt it picks from waits there for it, and the one it puts down rides
+   * away on the belt it places on. Off the beat, the crate waiting for it and the belt's own meet at the belt's end.
    */
   pick?: Vec3;
   /** Where it puts work down: 0.2 in from the start of a belt on its centre line, or a pad. Default: to its right. */
@@ -2011,7 +2011,10 @@ export interface IsoArmProps {
   status?: Status;
   /** Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. */
   carrying?: Tone;
-  /** Seconds for one pick and place, there and back: between belts, a belt's `period` ÷ its `items`. Default 3.6. */
+  /**
+   * Seconds for one pick and place, there and back: between belts, a belt's `period` ÷ its `items`. Default 4, the
+   * beat of a default belt short enough to carry one crate (up to 1.8 long).
+   */
   period?: number;
   /**
    * Seconds into the cycle to start at, so arms side by side do not move as one. Leave it 0 for an arm between belts:
@@ -2656,8 +2659,8 @@ export interface IsoPart {
   travel?: IsoTravel;
   /**
    * The box this part draws on screen, `[minX, minY, maxX, maxY]` in pixels, when its box in the world does not say:
-   * something drawn at a fixed size whatever the `unit`, such as a label. The scene frames this instead of that box.
-   * Parts drawn in world units leave this out.
+   * something drawn at a fixed size whatever the `unit`, such as a label, or a line through points its box leaves out,
+   * such as a pipe on the floor. The scene frames this instead of that box. Parts drawn in world units leave this out.
    */
   screen?: (ctx: IsoCtx) => ScreenBox;
   /**
@@ -2791,8 +2794,6 @@ export interface IsoStationProps {
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
   reverse?: boolean;
-  /** Tone of the crate an arm station moves while running. Default signal. */
-  carrying?: Tone;
   depth?: number;
   key?: string;
 }

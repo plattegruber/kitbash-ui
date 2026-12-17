@@ -965,15 +965,13 @@ export function isoPipe(props: IsoPipeProps): IsoPart {
     {
       layer: -1,
       key,
-      // the whole line, not the point it starts at: every point, the arrowhead's corners and half the stroke
+      // the whole line, not the point it starts at: every point (the scene's padding holds the stroke and the
+      // arrowhead's wings, so a pipe inside the extent leaves the frame as it was)
       screen: (ctx) => {
-        const { pts, ex, ey, turn } = line(ctx);
-        const [c, s] = [Math.cos(turn), Math.sin(turn)];
-        const head = [-3.5, 3.5].map((n): [number, number] => [ex - 7 * c - n * s, ey - 7 * s + n * c]);
-        const all = [...pts, ...head];
-        const xs = all.map(([x]) => x),
-          ys = all.map(([, y]) => y);
-        return [Math.min(...xs) - 0.75, Math.min(...ys) - 0.75, Math.max(...xs) + 0.75, Math.max(...ys) + 0.75];
+        const { pts } = line(ctx);
+        const xs = pts.map(([x]) => x),
+          ys = pts.map(([, y]) => y);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
       },
     },
   );
