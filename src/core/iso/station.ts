@@ -2,7 +2,7 @@
  * Stations: the places where work is done. Each variant is a different kind of step, and each shows its state three
  * ways at once (colour wash, beacon and motion); only a running station moves.
  */
-import { STATUS_META, TONE_VAR, type Status } from "../status";
+import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { armDrawing } from "./arm";
 import { drawBeacon, drawBox } from "./parts";
@@ -43,6 +43,8 @@ export interface IsoStationProps {
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
   reverse?: boolean;
+  /** Tone of the crate an arm station moves while running. Default signal. */
+  carrying?: Tone;
   depth?: number;
   key?: string;
 }
@@ -81,6 +83,7 @@ export function isoStation({
   load,
   code,
   reverse,
+  carrying = "signal",
   depth,
   key,
 }: IsoStationProps = {}): IsoPart {
@@ -97,7 +100,7 @@ export function isoStation({
           pick: [reverse ? x + w - 0.38 : x + 0.38, y + d / 2, z + 0.22],
           place: [reverse ? x + 0.38 : x + w - 0.38, y + d / 2, z + 0.22],
           status,
-          carrying: status === "running" ? "signal" : undefined,
+          carrying: status === "running" ? carrying : undefined,
           period: 3.2,
         })
       : null;

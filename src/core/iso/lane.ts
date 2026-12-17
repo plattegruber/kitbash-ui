@@ -1,12 +1,28 @@
-import { STATUS_META, type Status } from "../status";
+import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { SELECT_RING_CLASS, selectButton, selectTarget } from "../ui/selectable";
+import { statusGlyph } from "../ui/status-lamp";
 import { h } from "../vnode";
-import { drawBox } from "./parts";
+import { drawBox, type IsoFill } from "./parts";
 import { add, project, silhouette, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
 
 const SIZE = 0.36;
 const STEP = 230; // ms: the short first leg of a move; the main leg takes twice as long (690 ms in all)
+
+/**
+ * What tells a crate's status apart besides its colour. The textures keep their meaning: hatch on work in progress,
+ * dots on work waiting, cross on work rejected, on both sides. The rest carry their status glyph on the lid, the shape
+ * the labels and lamps use, on a plain crate (blank while idle). The followed item is solid in signal, its sides
+ * still textured.
+ */
+const CRATE_LOOK: Record<Status, { side: IsoFill; lid: IsoFill; glyph?: boolean }> = {
+  running: { side: "hatch", lid: "tint" },
+  queued: { side: "dots", lid: "tint" },
+  failed: { side: "cross", lid: "tint" },
+  blocked: { side: "tint", lid: "tint", glyph: true },
+  done: { side: "tint", lid: "tint", glyph: true },
+  idle: { side: "paper", lid: "paper", glyph: true },
+};
 
 export interface IsoLaneCrate {
   /** Identity. A crate with the same id glides to its new position when `at` changes. */
@@ -15,6 +31,7 @@ export interface IsoLaneCrate {
   at: Vec3;
   /** The axis it travels last, i.e. the direction of the belt it arrives on. Default "x". */
   arrive?: "x" | "y";
+  /** Shown by texture (hatch running, dots queued, cross failed) or a glyph on the lid, as well as colour. */
   status?: Status;
   /** Draw it solid, with a pennant. Use for the one item the reader is following. */
   highlight?: boolean;
@@ -72,6 +89,9 @@ export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key
         .replace(/[.-]/g, "p")}`;
       const local = { ...ctx, offset: [0, 0, 0] as Vec3 };
       const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
+      // the status glyph (drawn on 12px) at about two thirds of the lid's height: 8px at the default unit, never
+      // under 6px or over the 12px it has in a label
+      const glyph = Math.min(1, Math.max(0.5, (SIZE * unit * 0.7) / 12));
       const move = (delay: number, ms: number) => `transform ${ms}ms cubic-bezier(0.45, 0, 0.55, 1) ${delay}ms`;
       const shift = ([sx, sy]: number[]) => `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
       // a crate belongs to the lane its middle rests over: there it is a button, elsewhere only drawing
@@ -91,8 +111,11 @@ export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key
           .map((c) => {
             const [cx, cy, cz] = add(offset, c.at);
             const alongX = (c.arrive ?? "x") === "x";
-            const meta = STATUS_META[c.status ?? "queued"];
-            const tone = meta.tone;
+            const status = c.status ?? "queued";
+            const meta = STATUS_META[status];
+            const look = CRATE_LOOK[status];
+            // both sides: in a row along x the next crate hides the right one, along y the left one
+            const side: IsoFill = c.highlight && look.glyph ? "solid" : look.side;
             const button = selectable && !c.hidden && home([cx, cy, cz]);
             const name = c.label ?? `${c.id}, ${meta.label.toLowerCase()}${c.more ? `, and ${c.more} more` : ""}`;
             // Three nested moves, one per world axis, so a crate turns corners instead of cutting across.
@@ -124,13 +147,25 @@ export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key
                   !c.hidden && {
                     ...drawBox(local, {
                       size: [SIZE, SIZE, SIZE],
-                      tone: c.highlight ? "signal" : tone,
-                      top: c.highlight ? "solid" : "tint",
-                      left: c.highlight ? "solid" : "tint",
-                      right: "hatch",
+                      tone: c.highlight ? "signal" : meta.tone,
+                      top: c.highlight ? "solid" : look.lid,
+                      left: side,
+                      right: side,
                     }),
                     key: "box",
                   },
+                  // the glyph lies flat on the lid, facing the reader: in ink on the followed item's solid lid
+                  !c.hidden &&
+                    look.glyph &&
+                    h(
+                      "g",
+                      {
+                        key: "glyph",
+                        transform: `translate(${(tx - 6 * glyph).toFixed(1)} ${(ty - 6 * glyph).toFixed(1)}) scale(${glyph.toFixed(2)})`,
+                        style: { color: c.highlight ? "var(--color-ink)" : TONE_VAR[meta.tone] },
+                      },
+                      statusGlyph(status),
+                    ),
                   !c.hidden &&
                     !!c.more &&
                     h(

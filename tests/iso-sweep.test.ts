@@ -11,7 +11,7 @@ import { isoRover } from "../src/core/iso/rover";
 import { drawOrder, isoGroup, isoScene, relate, type IsoBox, type IsoChild, type IsoPart } from "../src/core/iso/scene";
 import { drawBox, isoCrate, isoStack } from "../src/core/iso/parts";
 import { isoStation } from "../src/core/iso/station";
-import type { Vec3 } from "../src/core/iso/projection";
+import { project, type Vec3 } from "../src/core/iso/projection";
 import { toHtml, type VNode } from "../src/core/vnode";
 
 const html = (parts: IsoChild[], unit = 32) => toHtml(isoScene({ extent: [10, 10, 4], unit, label: "x", parts }, "s"));
@@ -438,5 +438,219 @@ describe("round six", () => {
     expect(text(html([isoShed({ at: [0, 0, 0], code: "HALL-2" })], 40))).toEqual(["HALL-2"]);
     // a wall too low for the text
     expect(text(html([isoShed({ at: [0, 0, 0], size: [1.5, 1.5, 0.6], code: "H2" })], 24))).toEqual([]);
+  });
+});
+
+describe("round eight: FactoryFloor", () => {
+  const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  const line = (n: number, extra: Partial<FloorStation> = {}): FloorStation[] =>
+    ids.slice(0, n).map((id) => ({ id, label: `Station ${id}`, status: "running", ...extra }));
+  const flat = (props: Parameters<typeof factoryFloor>[0]) =>
+    (factoryFloor(props).parts.flat(9) as (IsoPart | false)[]).flatMap((p) => (p ? [p, ...(p.apart ?? [])] : []));
+  /** The rework loop's points on the floor, read back from its drawing. */
+  const loopPoints = (parts: IsoPart[]): [number, number][] => {
+    const pipe = parts.find((p) => p.key === "rework")!;
+    const d = /d="([^"]+)"/.exec(toHtml(pipe.render({ unit: 100, pid: "s", offset: [0, 0, 0] })))![1];
+    const [c, s] = project([1, 0, 0], 100);
+    return [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => {
+      const [sx, sy] = [Number(m[1]) / c, Number(m[2]) / s];
+      return [(sx + sy) / 2, (sy - sx) / 2];
+    });
+  };
+  /** Whether the run from a to b (along x or along y) passes through the inside of a part's footprint. */
+  const through = (a: [number, number], b: [number, number], p: IsoPart) => {
+    const [x0, y0] = [p.at[0] + 0.02, p.at[1] + 0.02];
+    const [x1, y1] = [p.at[0] + p.footprint[0] - 0.02, p.at[1] + p.footprint[1] - 0.02];
+    const [lx, hx] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+    const [ly, hy] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    return lx < x1 && hx > x0 && ly < y1 && hy > y0;
+  };
+
+  it("in a line, the rework loop runs on the floor, in front of the piles and crews, clear of the edge", () => {
+    for (const rovers of [0, 1, 2, 3])
+      for (const crowd of [{}, { agents: 3, queue: 7 }]) {
+        const props = { stations: line(4, crowd), layout: "line" as const, rovers, rework: { from: "c", to: "a" } };
+        const parts = flat(props);
+        const pts = loopPoints(parts);
+        const depth = factoryFloor(props).extent[1];
+        // what stands in front of the stations: the piles and the crews
+        const front = Math.max(
+          ...parts.filter((p) => /-(queue|agent\d)$/.test(p.key ?? "")).map((p) => p.at[1] + p.footprint[1]),
+          3.2,
+        );
+        for (const [, y] of pts) expect(y, `${rovers} rovers`).toBeLessThanOrEqual(depth - 0.5);
+        for (const [, y] of pts.slice(1, -1)) expect(y, `${rovers} rovers`).toBeGreaterThan(front);
+      }
+  });
+
+  it("the rework loop leaves its station visibly and never runs under a belt or a machine, for every pair", () => {
+    for (const layout of ["line", "u"] as const)
+      for (const n of [3, 5, 6, 7, 8])
+        for (let from = 1; from < n; from++)
+          for (let to = 0; to < from; to++) {
+            const name = `${layout}, ${n} stations, ${ids[from]} to ${ids[to]}`;
+            const parts = flat({ stations: line(n), layout, rework: { from: ids[from], to: ids[to] } });
+            const pts = loopPoints(parts);
+            const solid = parts.filter((p) => ids.includes(p.key ?? "") || /-belt$/.test(p.key ?? ""));
+            for (let k = 1; k < pts.length; k++)
+              for (const p of solid) expect(through(pts[k - 1], pts[k], p), `${name}: ${p.key}`).toBe(false);
+            // it starts on the edge of the station it leaves
+            const own = parts.find((p) => p.key === ids[from])!;
+            const [x, y] = pts[0];
+            const onEdge =
+              x >= own.at[0] - 1e-3 &&
+              x <= own.at[0] + 2 + 1e-3 &&
+              y >= own.at[1] - 1e-3 &&
+              y <= own.at[1] + 2 + 1e-3 &&
+              [x - own.at[0], own.at[0] + 2 - x, y - own.at[1], own.at[1] + 2 - y].some((e) => Math.abs(e) < 1e-2);
+            expect(onEdge, name).toBe(true);
+          }
+  });
+
+  it("with tracked items, the summary counts the items at each station rather than the queues", () => {
+    const stations = line(3).map((s, i) => ({ ...s, queue: i === 1 ? 3 : undefined }));
+    expect(factoryFloor({ stations }).label).toContain("Station b running, 3 queued");
+    const items = [
+      { id: "1", at: "b" },
+      { id: "2", at: "c" },
+      { id: "3", at: "c" },
+    ];
+    const label = factoryFloor({ stations, items }).label;
+    expect(label).toBe("Factory floor. Station a running; Station b running, 1 item; Station c running, 2 items.");
+  });
+
+  it("stations' labels come in line order, and a nearer label still draws over a farther one it overlaps", () => {
+    for (const layout of ["line", "u"] as const)
+      for (const n of [4, 6, 8])
+        for (const unit of [24, 32, 48]) {
+          const name = `${layout}, ${n} stations at ${unit}`;
+          const props = factoryFloor({ stations: line(n), layout, unit, selectable: true });
+          const out = toHtml(isoScene(props, "f"));
+          const met = [
+            ...out.matchAll(/data-select="([a-h])"[^>]*role="button"|role="button"[^>]*data-select="([a-h])"/g),
+          ];
+          expect(
+            met.map((m) => m[1] ?? m[2]),
+            name,
+          ).toEqual(ids.slice(0, n));
+          const labels = drawOrder(props.parts).filter((p) => p.layer === 1);
+          const ctx = { unit, pid: "f", offset: [0, 0, 0] as Vec3 };
+          const boxes = labels.map((p) => p.screen!(ctx));
+          for (let i = 0; i < labels.length; i++)
+            for (let j = i + 1; j < labels.length; j++) {
+              const [a, b] = [boxes[i], boxes[j]];
+              if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) {
+                const near = (p: IsoPart) => p.at[0] + p.at[1];
+                expect(near(labels[j]), `${name}: ${labels[i].key} under ${labels[j].key}`).toBeGreaterThanOrEqual(
+                  near(labels[i]),
+                );
+              }
+            }
+        }
+  });
+
+  it("in a line, the rovers keep clear of the floor's title", () => {
+    for (const title of ["CI/CD", "Production line"])
+      for (const unit of [24, 32, 48])
+        for (const rovers of [1, 2, 3])
+          for (const status of ["running", "idle"] as const) {
+            const name = `${title} at ${unit}, ${rovers} rovers, ${status}`;
+            const props = factoryFloor({ stations: line(4, { status }), layout: "line", unit, rovers, title });
+            const depth = props.extent[1];
+            // the title: 11px type painted 10px in from the near-left corner
+            const corners = (pts: Vec3[]) => pts.map((p) => project(p, unit));
+            const bbox = (pts: [number, number][]) => [
+              Math.min(...pts.map((p) => p[0])),
+              Math.min(...pts.map((p) => p[1])),
+              Math.max(...pts.map((p) => p[0])),
+              Math.max(...pts.map((p) => p[1])),
+            ];
+            const [tx0, tx1] = [10 / unit, (10 + title.length * 6.9) / unit];
+            const [ty0, ty1] = [depth - 21 / unit, depth - 10 / unit];
+            const text = bbox(
+              corners([
+                [tx0, ty0, 0],
+                [tx1, ty0, 0],
+                [tx0, ty1, 0],
+                [tx1, ty1, 0],
+              ]),
+            );
+            const carts = (props.parts.flat(9) as IsoPart[]).filter((p) => p && /^rover\d$/.test(p.key ?? ""));
+            expect(carts.length).toBe(rovers);
+            for (const cart of carts)
+              for (let f = 0; f < 1; f += 0.02) {
+                const { at, size } = cart.travel
+                  ? cart.travel.pose(f)
+                  : { at: cart.at, size: [...cart.footprint, 0.5] };
+                const box = bbox(
+                  corners(
+                    [0, 1].flatMap((i) =>
+                      [0, 1].flatMap((j) =>
+                        [0, 1].map((k): Vec3 => [at[0] + i * size[0], at[1] + j * size[1], at[2] + k * size[2]]),
+                      ),
+                    ),
+                  ),
+                );
+                const overlap = box[0] < text[2] && text[0] < box[2] && box[1] < text[3] && text[1] < box[3];
+                expect(overlap, name).toBe(false);
+              }
+          }
+  });
+
+  it("a dock in the front row has its label stand behind the code painted at its near edge", () => {
+    const stations = line(6).map((s, i) => (i === 5 ? { ...s, variant: "dock" as const } : s));
+    for (const unit of [24, 32, 48, 64]) {
+      const parts = flat({ stations, layout: "u", unit });
+      const dock = parts.find((p) => p.key === "f")!;
+      const label = parts.find((p) => p.key === "f-label")!;
+      // the code's type stands 5 to 13px in from the near edge
+      expect(label.at[1]).toBeLessThanOrEqual(dock.at[1] + 2 - 15 / unit);
+      expect(label.at[1]).toBeGreaterThan(dock.at[1] + 1);
+    }
+  });
+
+  it("an arm station carries the crate tone it is given; FactoryFloor keeps signal for the followed item", () => {
+    // the parts' own markup, without the scene's textures (which name every tone)
+    const drawn = (parts: IsoChild[]) =>
+      (parts.flat(9) as IsoPart[])
+        .flatMap((p) => [p, ...(p.apart ?? [])])
+        .map((p) => toHtml(p.render({ unit: 32, pid: "s", offset: [0, 0, 0] })))
+        .join("");
+    const arm = (carrying?: "info") =>
+      drawn([isoStation({ variant: "arm", status: "running", carrying, key: "s", at: [1, 1, 0] })]);
+    expect(arm()).not.toContain("var(--color-info)");
+    expect(arm("info")).toContain("var(--color-info)");
+    const stations: FloorStation[] = [
+      { id: "a", label: "A", status: "running" },
+      { id: "b", label: "B", status: "running", variant: "arm" },
+    ];
+    const armParts = (items?: { id: string; at: string }[]) =>
+      drawn(flat({ stations, items }).filter((p) => p.key === "b" || p.key?.startsWith("b-arm")));
+    expect(armParts([{ id: "1", at: "a" }])).toContain("var(--color-info)");
+    expect(armParts()).not.toContain("var(--color-info)");
+  });
+});
+
+describe("round eight: tracked crates show their status by more than colour", () => {
+  const STATUSES = ["running", "queued", "failed", "blocked", "done", "idle"] as const;
+  const crate = (status: (typeof STATUSES)[number], highlight = false) => {
+    const lane = isoLane({ at: [0, 0, 0], size: [2, 1], crates: [{ id: "c", at: [0.5, 0.3, 0], status, highlight }] });
+    return toHtml(lane.render({ unit: 32, pid: "s", offset: [0, 0, 0] }));
+  };
+  const textures = (out: string) => [...out.matchAll(/url\(#s-(hatch|dense|cross|dots)-\w+\)/g)].map((m) => m[1]);
+  it("textures keep their meaning: hatch only while running, dots while queued, cross when failed", () => {
+    expect(new Set(textures(crate("running")))).toEqual(new Set(["hatch"]));
+    expect(new Set(textures(crate("queued")))).toEqual(new Set(["dots"]));
+    expect(new Set(textures(crate("failed")))).toEqual(new Set(["cross"]));
+    for (const status of ["blocked", "done", "idle"] as const) expect(textures(crate(status)), status).toEqual([]);
+    // the followed item keeps its status texture under its signal
+    expect(textures(crate("failed", true))).toContain("cross");
+  });
+  it("blocked, done and idle crates carry their status glyph, each a different shape", () => {
+    const glyphs = ["blocked", "done", "idle"].map(
+      (s) => /<g transform="translate[^"]*scale[^>]*>(.*?)<\/g>/.exec(crate(s as never))![1],
+    );
+    expect(new Set(glyphs).size).toBe(3);
+    for (const status of ["running", "queued", "failed"] as const) expect(crate(status)).not.toMatch(/scale\(/);
   });
 });
