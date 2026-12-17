@@ -59,13 +59,16 @@ describe("without the new props, the drawings are exactly as before", () => {
   it("factory floor: with and without tracked items", () => {
     const pinned = [
       // re-pinned when crews began to walk at running stations, front-row stations to face the reader, and the aisle
-      // was laid out so that nothing in it shares space, and when a straight belt's crates became parts of their own
-      // (sorted apart from the belt, so what is set down on a belt's start is drawn over it)
-      "815460de9b84ffe81a4acd2d5a685f92d2c2f9a698949c241210fd7913da6d7a",
+      // was laid out so that nothing in it shares space; and when a line's rework loop moved onto the floor, in front
+      // of the crews, from the floor's edge, and when a straight belt's crates became parts of their own (sorted apart
+      // from the belt, so what is set down on a belt's start is drawn over it)
+      "ee0ea9ba013e92d361ac1b497aefcab1b8ef8b6d7d57e10ded6f5b78fc545a0d",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
-      // make room for the work waiting at its first station
-      "bc7ce4c8932061c4a2af3f42fd92e01ebbf375bc4e07430e80c59a1f18f54d40",
+      // make room for the work waiting at its first station; and when tracked crates began to show their status by
+      // texture or glyph (no longer all hatched), labels to come in line order, a front-row dock's label to stand
+      // behind its code, and the summary to count the items at each station
+      "0244080e19925a206ada15d821c7477a3c54ac2ed0ef471a9823b32511d4db48",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

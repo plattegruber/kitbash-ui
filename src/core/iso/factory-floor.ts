@@ -43,8 +43,9 @@ export interface FactoryFloorProps {
   /** Draws a rework loop from one station back to an earlier one (both by id). */
   rework?: { from: string; to: string; active?: boolean };
   /**
-   * Tracked work items. Each is a crate waiting on the belt into its station (or on the pad, for a dock);
-   * change an item's `at` and it travels there. Replaces the anonymous belt crates and queue stacks.
+   * Tracked work items. Each is a crate waiting on the belt into its station (on the pad, for a dock; on the floor
+   * before it, for a first station that is not a dock); change an item's `at` and it travels there. Its status shows
+   * in its texture or glyph as well as its colour. Replaces the anonymous belt crates and queue stacks.
    */
   items?: FloorItem[];
   /**
@@ -57,9 +58,15 @@ export interface FactoryFloorProps {
   rovers?: number;
   /** Name painted on the floor. */
   title?: string;
-  /** Pixels per world unit. Default 32. With `fit`, how large labels are against the machines. */
+  /**
+   * Pixels per world unit. Default 32. With `fit`, how large labels are against the machines: on a narrow container,
+   * layout "line" with a smaller unit (16–20) keeps the labels apart and readable, where a U's would overlap.
+   */
   unit?: number;
-  /** Fill the container's width at any size, growing as well as shrinking; labels scale with the drawing. */
+  /**
+   * Fill the container's width at any size, growing as well as shrinking; labels scale with the drawing. On a narrow
+   * container pair it with layout "line" and a smaller `unit`.
+   */
   fit?: boolean;
   /**
    * Id of the station or item the reader chose (what `onSelect` reported): framed in ink, and a station's label
@@ -164,9 +171,18 @@ export function factoryFloor({
   // Back row runs left→right; the front row comes home right→left.
   const cell = (i: number) => (i < cols ? { col: i, row: 0 } : { col: cols - 1 - (i - cols), row: 1 });
   const pos = (i: number): [number, number] => [left + cell(i).col * (W + GAP), MARGIN + cell(i).row * (D + GAP)];
-  const aisle = MARGIN + D + 2.05;
+  // the station the line turns into: its work arrives along y, on the belt from the station behind it
+  const turnsInto = (i: number) => i > 0 && cell(i - 1).row !== cell(i).row;
+  // The rework loop's run: between the rows of a U; in a line, on the floor between the crews and the rovers' aisle
+  const aisle = MARGIN + D + (u ? 2.05 : 1.18);
+  // what waits at each station: the tracked items there when there are any, else its `queue`
+  const waiting = (s: FloorStation) => {
+    if (!items) return s.queue ? `, ${s.queue} queued` : "";
+    const here = items.filter((item) => item.at === s.id).length;
+    return here ? `, ${here} ${here === 1 ? "item" : "items"}` : "";
+  };
   const summary = stations
-    .map((s) => `${s.label} ${STATUS_META[s.status].label.toLowerCase()}${s.queue ? `, ${s.queue} queued` : ""}`)
+    .map((s) => `${s.label} ${STATUS_META[s.status].label.toLowerCase()}${waiting(s)}`)
     .join("; ");
 
   const parts: IsoChild[] = [isoFloor({ size: [floorW, floorD], title })];
@@ -176,15 +192,37 @@ export function factoryFloor({
   if (fromI >= 0 && toI >= 0) {
     const [fx, fy] = pos(fromI),
       [tx, ty] = pos(toI);
-    // Leave toward the aisle, travel along it, arrive at the target's aisle-side edge.
+    // Leave toward the aisle, travel along it, arrive at the target's aisle-side edge, on the side the loop comes from.
     const edge = (i: number, y: number) => (cell(i).row === 0 ? y + D : y);
-    const route: [Vec3, Vec3, ...Vec3[]] = [
-      [fx + W / 2, edge(fromI, fy), 0],
-      [fx + W / 2, aisle, 0],
-      [tx + W + 0.45, aisle, 0],
-      [tx + W + 0.45, edge(toI, ty) + (cell(toI).row === 0 ? 0.12 : -0.12), 0],
-    ];
-    parts.push(isoPipe({ key: "rework", tone: "warn", flow: rework?.active, dashed: true, points: route }));
+    // where the line turns, a belt runs from the middle of the aisle-side edge across the aisle: a loop from a station
+    // there leaves by its side instead, in front of (or behind) the belt between it and its neighbour
+    const turnSide = (cell(fromI).row === 0 && fromI + 1 < n && cell(fromI + 1).row === 1) || turnsInto(fromI);
+    const leave: Vec3[] = turnSide
+      ? [
+          [fx, edge(fromI, fy) + (cell(fromI).row === 0 ? -0.3 : 0.3), 0],
+          [fx - 0.45, edge(fromI, fy) + (cell(fromI).row === 0 ? -0.3 : 0.3), 0],
+          [fx - 0.45, aisle, 0],
+        ]
+      : [
+          [fx + W / 2, edge(fromI, fy), 0],
+          [fx + W / 2, aisle, 0],
+        ];
+    const arriveX = leave[leave.length - 1][0] < tx + W / 2 ? tx - 0.45 : tx + W + 0.45;
+    // (a loop from where the line turns back to the station before it runs straight across: one leg fewer)
+    const route = [
+      ...leave,
+      [arriveX, aisle, 0],
+      [arriveX, edge(toI, ty) + (cell(toI).row === 0 ? 0.12 : -0.12), 0],
+    ].filter((p, k, all) => k === 0 || p[0] !== all[k - 1][0] || p[1] !== all[k - 1][1]) as Vec3[];
+    parts.push(
+      isoPipe({
+        key: "rework",
+        tone: "warn",
+        flow: rework?.active,
+        dashed: true,
+        points: route as [Vec3, Vec3, ...Vec3[]],
+      }),
+    );
   }
 
   // Tracked items: where each one rests, and the lanes (one per belt and pad) that show them.
@@ -192,8 +230,6 @@ export function factoryFloor({
     PITCH = 0.45,
     BELT_H = 0.4,
     PAD_H = 0.22;
-  // the station the line turns into: its work arrives along y, on the belt from the station behind it
-  const turnsInto = (i: number) => i > 0 && cell(i - 1).row !== cell(i).row;
   const rest = (i: number, k: number): Pick<IsoLaneCrate, "at" | "arrive"> => {
     const [x, y] = pos(i);
     const { row } = cell(i);
@@ -228,6 +264,7 @@ export function factoryFloor({
   const lane = (key: string, at: Vec3, size: [number, number]) =>
     items && parts.push(isoLane({ key: `${key}-lane`, at, size, crates, selectable }));
 
+  let labelDepth = -Infinity;
   stations.forEach((s, i) => {
     const [x, y] = pos(i);
     const { row } = cell(i);
@@ -243,7 +280,21 @@ export function factoryFloor({
       load: s.load,
       code: String(i + 1).padStart(2, "0"),
       reverse: row === 1,
+      // with tracked items, signal is the followed item's: an arm moves a plain crate
+      carrying: items ? "info" : undefined,
     });
+    // A front-row label stands in front of the station: over a gate, it clears the raised boom and the lamp; on a
+    // dock, behind the code painted at the pad's near edge.
+    const labelAt: Vec3 =
+      row === 0
+        ? [x + 0.2, y + 0.2, hgt]
+        : s.variant === "dock"
+          ? [x + 0.2, y + D - Math.min(0.7, Math.max(0.2, 18 / unit)), hgt]
+          : [x + 0.2, y + D - 0.2, s.variant === "gate" ? (station.height ?? hgt) : hgt];
+    // The labels are the stations' stops for the keyboard, which meets them in the order they are drawn: in line
+    // order, then. Each is drawn at its own depth, or just after the label before it where the line comes back toward
+    // the reader (a U's front row), which no label there overlaps.
+    labelDepth = Math.max(labelAt[0] + labelAt[1] + labelAt[2] * 0.01, labelDepth + 1e-3);
     parts.push(
       selectable || chosen
         ? {
@@ -269,26 +320,25 @@ export function factoryFloor({
               ),
           }
         : station,
-      isoLabel({
-        key: `${s.id}-label`,
-        // a front-row label stands in front of the station: over a gate, it clears the raised boom and the lamp
-        at:
-          row === 0
-            ? [x + 0.2, y + 0.2, hgt]
-            : [x + 0.2, y + D - 0.2, s.variant === "gate" ? (station.height ?? hgt) : hgt],
-        title: s.label,
-        status: s.status,
-        detail:
-          s.detail ??
-          (s.variant === "gate" && s.status === "blocked"
-            ? "Needs you"
-            : s.load !== undefined && Number.isFinite(s.load)
-              ? `${formatPercent(s.load)} load`
-              : STATUS_META[s.status].label),
-        rise: row === 1 ? 18 : s.variant === "dock" ? 42 : 30,
-        select: selectable ? s.id : undefined,
-        selected: chosen || undefined,
-      }),
+      {
+        ...isoLabel({
+          key: `${s.id}-label`,
+          at: labelAt,
+          title: s.label,
+          status: s.status,
+          detail:
+            s.detail ??
+            (s.variant === "gate" && s.status === "blocked"
+              ? "Needs you"
+              : s.load !== undefined && Number.isFinite(s.load)
+                ? `${formatPercent(s.load)} load`
+                : STATUS_META[s.status].label),
+          rise: row === 1 ? 18 : s.variant === "dock" ? 42 : 30,
+          select: selectable ? s.id : undefined,
+          selected: chosen || undefined,
+        }),
+        depth: labelDepth,
+      },
     );
     if (next) {
       const belt = {
@@ -349,7 +399,12 @@ export function factoryFloor({
   // short of the belt that turns the line, and start further left when there is only one column.
   const lastX = left + (cols - 1) * (W + GAP);
   const end = u ? lastX + (W - BELT) / 2 - 0.4 : floorW - MARGIN - 0.3;
-  const start = Math.min(MARGIN + 0.3, end - 1);
+  // In a line the aisle runs along the floor's near edge, where its title is painted (11px type, 10px in from the
+  // corner): the carts start past it, far enough along that the nearest lane's cart (0.62 long, 0.46 wide, centred
+  // on its lane) stands clear of it on screen.
+  const titleEnd = title && !u ? (10 + title.length * 6.9) / unit : 0;
+  const pastTitle = titleEnd && titleEnd + LANE0 + (lanes - 1) * LANE + 0.6 - (floorD - MARGIN - D) + 22 / unit;
+  const start = Math.min(Math.max(MARGIN + 0.3, pastTitle), end - 1);
   for (let r = 0; r < lanes; r++) {
     const period = 9 + r * 2.5;
     const ly = MARGIN + D + LANE0 + r * LANE;
