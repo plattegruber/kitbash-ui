@@ -72,8 +72,11 @@ describe("without the new props, the drawings are exactly as before", () => {
       // behind its code, and the summary to count the items at each station; and when a straight belt's crates
       // began to ride 0.2 inside its ends, which sets how fast its rollers turn (here, where it carries none); and
       // when a dock became a pad with a bed across it at belt height (its lamp and bed drawn apart from the pad), on
-      // which its tracked crates now stand, so that work can ride across it
-      "27b6286ccdc62b1f98b9bb69ce240c3f9298878ab2737badbf46c8756a790b98",
+      // which its tracked crates now stand, so that work can ride across it; and when a lane began to draw its piles'
+      // counts outside its clip, on the open side of each pile, labels to rise clear of the counts and to move along
+      // their station's edge so their poles pass none (here, the front row's), and a front-row dock's label (with
+      // tracked items) to stand at its far corner, clear of the count on its own pile
+      "d97dab4d9760f6105565465d1c544b8e15a3ef62e8e4fc47e06c7e9cf33f164a",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])
