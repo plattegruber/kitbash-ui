@@ -85,7 +85,8 @@ import { ChatSection } from "./chat-section";
 import { ChatTailSection } from "./chat-tail-section";
 import { DecideSection } from "./decide-section";
 import { ContentSection, FormsSection, LayoutSection } from "./kit-sections";
-import { Section } from "./parts";
+import { CRITTER_CARDS, critterCardFigure } from "./kit-samples";
+import { Caption, Section } from "./parts";
 import { AttentionQueueDemo, CollapsibleDemo, StatRowDemo, WorkspaceCardDemo } from "./work-demos";
 import { worksScene } from "./works";
 import { yardScene } from "./yard";
@@ -470,6 +471,26 @@ export function App() {
                     ]}
                   />
                 ))}
+              </div>
+              <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
+                <Caption>critter · the worker drawn in place of its plate</Caption>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {CRITTER_CARDS.map((card) => {
+                    const a = sim.agents.find((x) => x.name === card.name)!;
+                    const status = live ? a.status : "idle";
+                    return (
+                      <AgentCard
+                        key={card.name}
+                        name={a.name}
+                        role={a.role}
+                        status={status}
+                        task={a.task}
+                        progress={a.task ? a.progress : undefined}
+                        figure={critterCardFigure(card, status)}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             </Panel>
 

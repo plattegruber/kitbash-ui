@@ -15,6 +15,7 @@ export * from "./chat-thread";
 export * from "./checkbox";
 export * from "./choice";
 export * from "./code-block";
+export * from "./critter";
 export * from "./cycle-strip";
 export * from "./data-table";
 export * from "./dialog";

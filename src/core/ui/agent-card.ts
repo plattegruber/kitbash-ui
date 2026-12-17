@@ -18,11 +18,22 @@ export interface AgentCardProps {
   progress?: number;
   /** Up to ~3 small facts for the footer: tokens, cost, elapsed. */
   meta?: { label: string; value: string }[];
+  /** Drawn in place of the identity plate, in its 32 px box: `critter({ name, status, frame: "plate" })` shows the worker as its critter. */
+  figure?: VNode;
   class?: string;
 }
 
 /** One worker (an agent, a runner, a human) and what it is doing. */
-export function agentCard({ name, role, status, task, progress, meta, class: className }: AgentCardProps): VNode {
+export function agentCard({
+  name,
+  role,
+  status,
+  task,
+  progress,
+  meta,
+  figure,
+  class: className,
+}: AgentCardProps): VNode {
   const s = STATUS_META[status];
   return h(
     "article",
@@ -37,7 +48,7 @@ export function agentCard({ name, role, status, task, progress, meta, class: cla
     h(
       "header",
       { class: "flex items-center gap-2.5" },
-      identityPlate({ name, active: s.active }),
+      figure ?? identityPlate({ name, active: s.active }),
       h(
         "div",
         { class: "min-w-0 flex-1" },

@@ -5,6 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { STATUSES } from "../src/core/status";
 import { h, toHtml, type VNode } from "../src/core/vnode";
 import { agentCard } from "../src/core/ui/agent-card";
+import { critter } from "../src/core/critter/critter";
+import { CRITTER_KIT } from "../src/core/critter/critter-default";
+import { critterTraits } from "../src/core/critter/critter-genome";
+import { lintCritterKit } from "../src/core/critter/critter-lint";
 import { buttonClass } from "../src/core/ui/button";
 import { CALLOUT, callout, calloutRole } from "../src/core/ui/callout";
 import { attachCopy, CODE_INLINE_CLASS, codeBlock, type CopyHandlers } from "../src/core/ui/code-block";
@@ -162,6 +166,87 @@ describe("buttonClass", () => {
   it("a pending plate does not move under the pointer", () => {
     expect(buttonClass({ pending: true })).not.toContain("translate");
     expect(buttonClass({ variant: "ghost", pending: true })).toContain("not-disabled:hover:bg-surface");
+  });
+});
+
+describe("agentCard figure", () => {
+  const props = { name: "impl-01", role: "Implementer", status: "running" as const, task: "Writing tests" };
+  it("without it, the card keeps its identity plate and draws no critter", () => {
+    const html = toHtml(agentCard(props));
+    expect(html).not.toContain("data-critter");
+    expect(html).toBe(toHtml(agentCard({ ...props, figure: undefined })));
+    expect(mount(agentCard(props)).querySelector("header > svg")?.getAttribute("viewBox")).toBe("0 0 16 16");
+  });
+  it("does not pull the critter in: the card's file imports nothing from it", () => {
+    expect(readFileSync("src/core/ui/agent-card.ts", "utf8")).not.toMatch(/from "\.\.\/critter\//);
+  });
+  it("with a critter, it stands in the plate's 32 px box beside the same lamp", () => {
+    const root = mount(
+      agentCard({ ...props, figure: critter({ name: props.name, status: props.status, frame: "plate" }) }),
+    );
+    const figure = root.querySelector("header > [data-critter]");
+    expect(figure).not.toBeNull();
+    expect(figure?.getAttribute("aria-hidden")).toBe("true");
+    expect(classes(figure)).toEqual(expect.arrayContaining(["size-8", "border-ink"]));
+    expect(figure?.getAttribute("data-status")).toBe("running");
+    expect(root.querySelector('header [data-part="name"]')?.textContent).toBe("impl-01");
+    // the status lamp and its word are unchanged
+    const lamp = root.querySelector("header > :last-child");
+    expect(lamp?.textContent).toContain("Running");
+    expect(root.querySelector('header svg[viewBox="0 0 16 16"]')).toBeNull();
+  });
+  it("draws the figure it is given as it is", () => {
+    const figure = critter({
+      name: props.name,
+      status: "running",
+      frame: "plate",
+      pose: "think",
+      kind: "human",
+      still: true,
+    });
+    const root = mount(agentCard({ ...props, figure }));
+    const drawn = root.querySelector("[data-critter]");
+    expect(drawn?.getAttribute("data-pose")).toBe("think");
+    expect(drawn?.getAttribute("data-kind")).toBe("human");
+    expect(root.innerHTML).not.toContain("animation");
+  });
+});
+
+describe("the docs' critter kits", () => {
+  // imported here, so a kit that does not build fails these tests alone
+  const kits = () => import("../src/docs/critter-kits");
+  it("keep every rule a kit must keep", async () => {
+    const { PARTY_KIT, TEAM_KIT } = await kits();
+    const names = ["party-01", "tester-01", "builder-02", "ops-01", "human-kai", "planner-01", ""];
+    expect(lintCritterKit(PARTY_KIT, { names })).toEqual([]);
+    expect(lintCritterKit(TEAM_KIT, { names })).toEqual([]);
+  }, 30_000);
+  it("dress each team alike, and leave the rest to the name", async () => {
+    const { PARTY_KIT, TEAM_KIT } = await kits();
+    const testers = ["tester-01", "tester-02", "tester-03"].map((n) => critterTraits(n, { kit: TEAM_KIT }));
+    for (const t of testers) expect(t).toMatchObject({ plan: "pod", eyes: "lens", tool: "magnifier" });
+    expect(new Set(testers.map((t) => JSON.stringify(t))).size).toBe(3);
+    for (const n of ["builder-01", "builder-02", "builder-03"])
+      expect(critterTraits(n, { kit: TEAM_KIT })).toMatchObject({ plan: "bot", arms: "mitt", tool: "hammer" });
+    expect(critterTraits("human-kai", { kit: TEAM_KIT }).plan).toBe("operator");
+    expect(critterTraits("planner-01", { kit: TEAM_KIT })).toEqual(critterTraits("planner-01", { kit: PARTY_KIT }));
+  });
+  it("offer each pose word once on the workbench, so the select shows the one picked", async () => {
+    const { TEAM_KIT } = await kits();
+    const { critterPoseGroups } = await import("../src/docs/kit-samples");
+    for (const [kit, current] of [
+      [CRITTER_KIT, ""],
+      [TEAM_KIT, ""],
+      [CRITTER_KIT, "fetch"],
+      [CRITTER_KIT, "frobnicate"],
+    ] as const) {
+      const words = critterPoseGroups(kit, current).flatMap((g) => g.words);
+      expect(new Set(words).size, `${current}`).toBe(words.length);
+      if (current) expect(words).toContain(current);
+      for (const w of Object.keys(kit.poses)) expect(words).toContain(w);
+    }
+    const tools = critterPoseGroups(CRITTER_KIT).find((g) => g.label === "Chat tool kinds")!.words;
+    expect(tools).toEqual(expect.arrayContaining(["read", "edit", "search", "execute", "fetch"]));
   });
 });
 

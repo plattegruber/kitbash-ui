@@ -107,3 +107,15 @@ export * from "./ui/selectable";
 export * from "./ui/item-group";
 export * from "./ui/usage-list";
 export * from "./ui/copy-button";
+
+// Critters: a worker drawn from its name, posed by what it is doing
+export * from "./critter/critter-kit";
+export * from "./critter/critter-genome";
+export * from "./critter/critter-poses";
+export * from "./critter/critter-plans";
+export * from "./critter/critter-parts";
+export * from "./critter/critter-things";
+export * from "./critter/critter-default";
+export * from "./critter/critter";
+export * from "./critter/critter-lint";
+export * from "./chat/chat-activity";

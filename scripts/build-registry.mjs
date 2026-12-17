@@ -28,10 +28,11 @@ function parse(path) {
   const exports = [...src.matchAll(/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?export (?:function|const) (\w+)/g)]
     .map((m) => ({ name: m[2], doc: m[1] ? clean(m[1].trim()) : "" }))
     .filter((e, i, all) => all.findIndex((o) => o.name === e.name) === i);
-  // a heading may run over several lines (`extends Omit<…>`, a union broken after `=`), never past a blank one
+  // a heading may run over several lines (`extends Omit<…>`, a union broken after `=`), never past a blank one; an
+  // empty body (`interface A extends B {}`) counts too
   const types = [
     ...src.matchAll(
-      /export (?:interface|type) (\w+)(?:[^\n]*(?:\{\n[\s\S]*?\n\}|;)|[^\n{;]*(?:\n[^\n{;]+)*?(?:\{\n[\s\S]*?\n\}|;))/g,
+      /export (?:interface|type) (\w+)(?:[^\n]*(?:\{\n[\s\S]*?\n\}|;|\{\}(?=\r?\n|$))|[^\n{;]*(?:\n[^\n{;]+)*?(?:\{\n[\s\S]*?\n\}|;))/g,
     ),
   ].map((m) => m[0]);
   return { path, exports, types };

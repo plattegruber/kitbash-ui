@@ -94,6 +94,7 @@ import { QUEUE_DEFAULT, QUEUE_MAX, QUEUE_VIEWS } from "./decide-samples";
 import { Caption, Section } from "./parts";
 import { PanesDemo, SuggestDemo } from "./work-demos";
 import { CollapsiblePanesDemo } from "./fold-demos";
+import { CritterCrewDemo, CritterPosesDemo } from "./critter-demos";
 
 /* ── 03 Forms ──────────────────────────────────────────────────────────── */
 
@@ -452,6 +453,12 @@ export function ContentSection() {
               </p>
             </div>
           </div>
+        </Panel>
+        <Panel code="CN-09" title="Critter · crew, sizes, kit" className="md:col-span-2">
+          <CritterCrewDemo />
+        </Panel>
+        <Panel code="CN-10" title="Critter · poses" className="md:col-span-2">
+          <CritterPosesDemo />
         </Panel>
       </div>
     </Section>

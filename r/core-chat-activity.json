@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "core-chat-activity",
+  "type": "registry:item",
+  "title": "core-chat-activity",
+  "description": "Framework-free drawing and logic for chat-activity.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core",
+    "@kitbash/core-chat-model",
+    "@kitbash/core-chat-summary",
+    "@kitbash/core-marks"
+  ],
+  "files": [
+    {
+      "path": "src/core/chat/chat-activity.ts",
+      "type": "registry:file",
+      "target": "kitbash/core/chat/chat-activity.ts",
+      "content": "// What an agent is doing right now, read from a chat's state: the status a lamp shows and a word for a critter's\n// pose. Pure and memoised per state, like chatSummary, so a view drawn from it is the same for the same state.\nimport type { Status } from \"../status\";\nimport { showMarks } from \"../ui/marks\";\nimport type { ChatItem, ChatState, ChatTool } from \"./chat-model\";\nimport { chatSummary } from \"./chat-summary\";\n\nexport interface ChatActivity {\n  /** As chatSummary gives it. */\n  status: Status;\n  /** A pose word: \"ask\", the newest running tool's kind, \"think\", \"speak\" or \"work\"; undefined lets the status pick. */\n  pose?: string;\n  /** The question's or tool's title, or the plan step, with marks written out (showMarks). */\n  detail?: string;\n}\n\nconst activities = new WeakMap<ChatState, ChatActivity>();\n\n/** One line of someone else's words, marks written out; undefined when nothing is left. */\nconst line = (value: unknown): string | undefined => {\n  const text = typeof value === \"string\" ? showMarks(value).replace(/\\s+/g, \" \").trim() : \"\";\n  return text === \"\" ? undefined : text;\n};\n\nconst isItem = (item: unknown): item is ChatItem => typeof item === \"object\" && item !== null;\nconst isRunningTool = (item: ChatItem): item is ChatTool =>\n  item.kind === \"tool\" && item.status === \"running\" && !item.dropped;\n\n/** Pure, memoised per state like chatSummary: what the agent is doing right now, ready for a critter's `pose`. */\nexport function chatActivity(state: ChatState): ChatActivity {\n  const known = activities.get(state);\n  if (known) return known;\n  const summary = chatSummary(state);\n  const items = (Array.isArray(state.items) ? state.items : []).filter(isItem);\n  let activity: ChatActivity;\n\n  if (summary.questions > 0) {\n    activity = { status: \"blocked\", pose: \"ask\", detail: summary.oldestQuestionTitle ?? undefined };\n  } else if (summary.status !== \"running\") {\n    // a tool, thought or message can still read running after its turn ended (a late update after a cancel):\n    // the status is the summary's, so the lamp and the critter never disagree\n    activity = { status: summary.status };\n  } else {\n    // the innermost running tool: the newest one no other running tool runs inside\n    const running = items.filter(isRunningTool);\n    const parents = new Set(running.map((t) => t.parentId).filter((id) => id !== undefined));\n    const tool = running.reverse().find((t) => !parents.has(t.id));\n    if (tool) {\n      activity = { status: \"running\", pose: line(tool.toolKind) ?? \"work\", detail: line(tool.title) };\n    } else if (items.some((i) => i.kind === \"thought\" && i.live && !i.dropped)) {\n      activity = { status: \"running\", pose: \"think\" };\n    } else if (items.some((i) => i.kind === \"message\" && i.from === \"agent\" && i.live && !i.dropped)) {\n      activity = { status: \"running\", pose: \"speak\" };\n    } else {\n      activity = { status: \"running\", pose: \"work\", detail: summary.plan?.current };\n    }\n  }\n\n  // no undefined members: the result compares and serialises cleanly\n  const out: ChatActivity = { status: activity.status };\n  if (activity.pose !== undefined) out.pose = activity.pose;\n  if (activity.detail !== undefined) out.detail = activity.detail;\n  activities.set(state, out);\n  return out;\n}\n"
+    }
+  ]
+}

@@ -173,6 +173,16 @@ before you pull.
   object, so a renderer passes over it. `IsoScene` and `FactoryFloor` use it in both shells: a page that draws again
   every second (a dashboard's simulation tick) now re-renders only the parts of each scene that changed. On the docs
   page this halves the work of each tick.
+- **`critter({ name, status, pose })`** / **`Critter`**: draw each worker as a small character seeded from its name:
+  bots, pods, beasts, carts, and `kind: "human"` for people, at 24–96 px. Status sets its chest lamp and whether it
+  moves; `pose` is any word for what it is doing (`think`, `read`, a chat tool kind, or your own), drawn as posture,
+  held props and a corner mark that reads even when still. Pin looks with `traits` or `seed`, add parts, poses and
+  your own generator with `extendCritterKit`, and check a kit in a test with `lintCritterKit`.
+- **`agentCard({ figure })`**: draw something in place of the identity plate, in its 32 px box. Pass
+  `critter({ name, status, frame: "plate" })` to show the worker as its critter; a card without `figure` does not
+  install or load the critter.
+- **`chatActivity(state)`**: what an agent is doing right now (asking, a tool kind, thinking, speaking), ready for a
+  critter's `pose`.
 - **`isoRover({ variant: "drone" })`**: a quadcopter that flies its route at the height of its waypoints, rotors
   spinning while it runs, with an optional slung crate (`carrying`).
 - **`isoAgent({ route })`**: a worker that walks a route (station to station, to a rack and back) while it runs, with

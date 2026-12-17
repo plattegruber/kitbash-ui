@@ -38,6 +38,8 @@
     RUN_FACTS,
     RUN_FACTS_INLINE,
   } from "../docs/kit-samples";
+  import CritterCrew from "./CritterCrew.svelte";
+  import CritterPoses from "./CritterPoses.svelte";
   import Section from "./Section.svelte";
 
   let { code }: { code: string } = $props();
@@ -231,6 +233,14 @@
           </p>
         </div>
       </div>
+    </Panel>
+
+    <Panel code="CN-09" title="Critter · crew, sizes, kit" class="md:col-span-2">
+      <CritterCrew />
+    </Panel>
+
+    <Panel code="CN-10" title="Critter · poses" class="md:col-span-2">
+      <CritterPoses />
     </Panel>
   </div>
 </Section>

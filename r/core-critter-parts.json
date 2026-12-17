@@ -1,0 +1,23 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "core-critter-parts",
+  "type": "registry:item",
+  "title": "core-critter-parts",
+  "description": "Framework-free drawing and logic for critter-parts.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-critter-kit",
+    "@kitbash/core-critter-parts-body",
+    "@kitbash/core-critter-parts-extra",
+    "@kitbash/core-critter-parts-face",
+    "@kitbash/core-critter-parts-limbs"
+  ],
+  "files": [
+    {
+      "path": "src/core/critter/critter-parts.ts",
+      "type": "registry:file",
+      "target": "kitbash/core/critter/critter-parts.ts",
+      "content": "// Every built-in part, by slot, gathered from the four part files. Read a slot's ids here; draw your own with the\n// same shape (see CritterPart) and add them with extendCritterKit.\nimport type { CritterPart, CritterSlot } from \"./critter-kit\";\nimport { BODY_PARTS, HEAD_PARTS } from \"./critter-parts-body\";\nimport { EYES_PARTS, MOUTH_PARTS, TOPPER_PARTS } from \"./critter-parts-face\";\nimport { ARMS_PARTS, LEGS_PARTS } from \"./critter-parts-limbs\";\nimport { GEAR_PARTS, LIVERY_PARTS, QUIRK_PARTS } from \"./critter-parts-extra\";\n\n/** Every built-in part, by slot. Read a slot's ids here; draw your own with the same shape. */\nexport const CRITTER_PARTS: Record<CritterSlot, readonly CritterPart[]> = {\n  body: BODY_PARTS,\n  head: HEAD_PARTS,\n  eyes: EYES_PARTS,\n  mouth: MOUTH_PARTS,\n  topper: TOPPER_PARTS,\n  arms: ARMS_PARTS,\n  legs: LEGS_PARTS,\n  gear: GEAR_PARTS,\n  livery: LIVERY_PARTS,\n  quirk: QUIRK_PARTS,\n};\n"
+    }
+  ]
+}

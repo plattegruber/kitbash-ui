@@ -629,6 +629,100 @@
   animation: iso-ring 1.8s ease-out infinite;
 }
 
+/* ── 5b. Critter motion (SVG) ──────────────────────────────────────────────── */
+/* Each loop starts and ends at no change, so the still pose is what reduced motion shows. --cr-a is the reach. */
+[data-critter] g {
+  transform-origin: 0 0;
+}
+@keyframes critter-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(calc(-1 * var(--cr-a, 1px)));
+  }
+}
+@keyframes critter-nod {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(var(--cr-a, 5deg));
+  }
+}
+@keyframes critter-tap {
+  0%,
+  50%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(var(--cr-a, 14deg));
+  }
+}
+@keyframes critter-swing {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(var(--cr-a, 10deg));
+  }
+  75% {
+    transform: rotate(calc(-1 * var(--cr-a, 10deg)));
+  }
+}
+@keyframes critter-scan {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(var(--cr-a, 1px));
+  }
+  75% {
+    transform: translateX(calc(-1 * var(--cr-a, 1px)));
+  }
+}
+@keyframes critter-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes critter-talk {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(var(--cr-a, 0.4));
+  }
+}
+@keyframes critter-type {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(var(--cr-a, 1px));
+  }
+}
+@keyframes critter-beat {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
 /* ── 6. Motion is information, so it can be turned off without losing any ── */
 @media (prefers-reduced-motion: reduce) {
   *,
