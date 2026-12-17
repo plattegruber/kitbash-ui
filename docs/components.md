@@ -142,6 +142,10 @@ spin while it runs.
 `<FactoryFloor rovers={1} />` adds a cart shuttling along the aisle. A rover's `route` needs at least one waypoint
 (one means parked) and a pipe at least two points; fewer is an error that names the part.
 
+`FactoryFloor`'s station labels never overlap, at any `unit` and in either layout: where two would meet, the one on
+the left stands on a taller pole. With `fit` in a narrow container, a smaller `unit` (16–20) keeps them readable
+against the machines.
+
 ## Tracked work items
 
 Pass `items` and each one becomes a crate waiting on the belt into its station (on the pad, for a dock). The first
