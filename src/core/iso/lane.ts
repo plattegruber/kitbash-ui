@@ -10,6 +10,11 @@ const SIZE = 0.36;
 /** "+N" is set in 9px mono figures: 5.4px a character, and a 3px halo round them. */
 const MORE_CHAR = 5.4;
 const STEP = 230; // ms: the short first leg of a move; the main leg takes twice as long (690 ms in all)
+/**
+ * ms: a quick lift off the floor or set-down onto it, at the start or the end of a glide that runs on along a row of
+ * raised surfaces: done before the glide carries the crate 0.55 along the longest row, so it never lies below a pad.
+ */
+const LIFT = 30;
 
 /**
  * What tells a crate's status apart besides its colour. The textures keep their meaning: hatch on work in progress,
@@ -56,7 +61,10 @@ export function moreBox(more: number, side: IsoLaneCrate["moreSide"], unit: numb
 export interface IsoLaneCrate {
   /** Identity. A crate with the same id glides to its new position when `at` changes. */
   id: string;
-  /** Where it rests: the far-bottom corner of the crate, in the same space as the lane's `at`. */
+  /**
+   * Where it rests: the far-bottom corner of the crate, in the same space as the lane's `at`. A crate that changes
+   * height on the way rises off the floor as its move starts, or comes down onto it as its move ends.
+   */
   at: Vec3;
   /** The axis it travels last, i.e. the direction of the belt it arrives on. Default "x". */
   arrive?: "x" | "y";
@@ -94,8 +102,8 @@ export interface IsoLaneProps {
   /**
    * Show only these crates (by id), for a lane through whose window a crate passing elsewhere would be drawn wrongly
    * (one in front of a part that crates pass behind on their way to it). A crate that comes to rest here shows once
-   * the first leg of its move is done, as it turns onto the belt that brings it; one that leaves shows until its move
-   * ends. Default: all of them.
+   * the first leg of its move is done, as it turns onto the belt that brings it; one that leaves shows until the leg
+   * of its move that takes it out of the lane's footprint ends. Default: all of them.
    */
   only?: string[];
   /**
@@ -137,6 +145,12 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
       // under 6px or over the 12px it has in a label
       const glyph = Math.min(1, Math.max(0.5, (SIZE * unit * 0.7) / 12));
       const move = (delay: number, ms: number) => `transform ${ms}ms cubic-bezier(0.45, 0, 0.55, 1) ${delay}ms`;
+      // A crate changes height where it stands clear of what it rides on: one that comes to rest raised rises off the
+      // floor at the start of its move, over the first leg when that leg takes it across (it arrives along x), and in
+      // `LIFT` when it sets off along x, the way a row of pads runs; one that comes to rest on the floor lands in the
+      // last `LIFT` of its move, past the pads it rode over.
+      const lift = (cz: number, alongX: boolean) =>
+        cz > 0 ? move(0, alongX ? STEP : LIFT) : move(STEP * 3 - LIFT, LIFT);
       const shift = ([sx, sy]: number[]) => `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
       // a crate belongs to the lane its middle rests over: there it is a button, elsewhere only drawing
       const home = ([cx, cy]: Vec3) =>
@@ -164,8 +178,13 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
             const side: IsoFill = c.highlight && look.glyph ? "solid" : look.side;
             const button = selectable && !c.hidden && home([cx, cy, cz]);
             const name = c.label ?? `${c.id}, ${meta.label.toLowerCase()}${c.more ? `, and ${c.more} more` : ""}`;
-            // shown here or not (see `only`): it turns visible after the first leg of a move, hidden after the last
+            // shown here or not (see `only`): it turns visible after the first leg of a move, and hidden at the end of
+            // the leg that takes it out of the lane. The first leg runs along the other axis to the one it arrives by,
+            // to where it comes to rest on that axis: if the lane's footprint does not reach there, the crate has left
+            // it by then; otherwise it leaves on the last leg.
             const shown = !only || only.includes(c.id);
+            const [a, lo, span] = alongX ? [cy, y, d] : [cx, x, w];
+            const hide = a + SIZE <= lo || a >= lo + span ? STEP : STEP * 3;
             const slideX = alongX ? move(STEP, STEP * 2) : move(0, STEP);
             // Three nested moves, one per world axis, so a crate turns corners instead of cutting across.
             return h(
@@ -179,7 +198,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
                   : {}),
                 style: {
                   transform: shift(project([cx, 0, 0], unit)),
-                  transition: only ? `${slideX}, visibility 1ms linear ${shown ? STEP : STEP * 3}ms` : slideX,
+                  transition: only ? `${slideX}, visibility 1ms linear ${shown ? STEP : hide}ms` : slideX,
                   visibility: only && (shown ? "visible" : "hidden"),
                 },
               },
@@ -193,7 +212,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
                 },
                 h(
                   "g",
-                  { style: { transform: shift(project([0, 0, cz], unit)), transition: move(STEP, STEP * 2) } },
+                  { style: { transform: shift(project([0, 0, cz], unit)), transition: lift(cz, alongX) } },
                   !c.hidden && {
                     ...drawBox(local, {
                       size: [SIZE, SIZE, SIZE],
