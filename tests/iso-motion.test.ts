@@ -151,6 +151,171 @@ describe("attachMotion", () => {
     root.remove();
   });
 
+  /**
+   * A crate as a lane draws it: one glider per axis, nested, each with its own leg of the move. `animate` records each
+   * glide as a stand-in animation whose clock the test sets, and the page's clock is the test's too.
+   */
+  const crate = (legs: { delay: number; duration: number }[]) => {
+    const played: { el: Element; frames: Keyframe[]; timing: KeyframeAnimationOptions; anim: Fake }[] = [];
+    type Fake = {
+      playState: string;
+      currentTime: number;
+      startTime: number | null;
+      effect: { getTiming: () => { delay: number } };
+      cancel: () => void;
+    };
+    const els = legs.map(({ delay, duration }) => {
+      const el = document.createElement("span");
+      el.style.transform = "translate(0px, 0px)";
+      el.style.transition = `transform ${duration}ms cubic-bezier(0.45, 0, 0.55, 1) ${delay}ms`;
+      Object.assign(el, {
+        animate: (frames: Keyframe[], timing: KeyframeAnimationOptions) => {
+          const anim: Fake = {
+            playState: "running",
+            currentTime: 0,
+            startTime: null,
+            effect: { getTiming: () => ({ delay: Number(timing.delay) }) },
+            cancel() {
+              this.playState = "idle";
+            },
+          };
+          played.push({ el, frames, timing, anim });
+          return anim;
+        },
+      });
+      return el;
+    });
+    els.reduce((outer, inner) => (outer.append(inner), inner));
+    return { els, played };
+  };
+  /** The page's clock, set by the test. */
+  const clock = (at: number) =>
+    Object.defineProperty(document, "timeline", { value: { currentTime: at }, configurable: true });
+
+  it("a glide sent on while it moves carries on at once, at its speed, instead of waiting out its delay again", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const {
+      els: [el],
+      played,
+    } = crate([{ delay: 230, duration: 460 }]);
+    root.append(el);
+    clock(1000);
+    const off = attachMotion(root);
+    el.style.transform = "translate(100px, 0px)";
+    await settle();
+    expect(played[0].timing.delay).toBe(230);
+    // 300 ms on it is moving at 100 px in 460 ms; the browser's own transition runs under it
+    const real = window.getComputedStyle;
+    window.getComputedStyle = ((target: Element) =>
+      target === el
+        ? { getPropertyValue: () => `matrix(1, 0, 0, 1, ${((played[0].anim.currentTime - 230) / 460) * 100}, 0)` }
+        : real(target)) as typeof real;
+    const css = { transitionProperty: "transform", playState: "running", cancel: () => (css.playState = "idle") };
+    Object.assign(el, { getAnimations: () => [css] });
+    clock(1300);
+    played[0].anim.currentTime = 300;
+    el.style.transform = "translate(200px, 0px)";
+    await settle();
+    expect(played[0].anim.playState).toBe("idle");
+    expect(played[1].frames).toEqual([
+      { transform: "matrix(1, 0, 0, 1, 15.217391304347828, 0)" },
+      { transform: "translate(200px)" },
+    ]);
+    // no wait, and it sets off at the speed it had: 100/460 px a ms over the 184.8 px left, in 460 ms
+    expect(played[1].timing).toMatchObject({ delay: 0, duration: 460 });
+    expect(played[1].timing.easing).toBe("cubic-bezier(0.333, 0.180, 0.55, 1)");
+    expect(played[1].anim.startTime).toBe(1300);
+    // and the browser's own transition, which would outlast it and show once it ends, is gone
+    expect(css.playState).toBe("idle");
+    // sent back the way it came, it has to stop and turn: from rest, still without a wait
+    clock(1400);
+    played[1].anim.currentTime = 100;
+    played[1].anim.effect = { getTiming: () => ({ delay: 0 }) };
+    window.getComputedStyle = ((target: Element) =>
+      target === el ? { getPropertyValue: () => "matrix(1, 0, 0, 1, 60, 0)" } : real(target)) as typeof real;
+    el.style.transform = "translate(0px, 0px)";
+    await settle();
+    window.getComputedStyle = real;
+    expect(played[2].timing).toMatchObject({ delay: 0, easing: "cubic-bezier(0.45, 0, 0.55, 1)" });
+    off();
+    root.remove();
+    Reflect.deleteProperty(document, "timeline");
+  });
+
+  it("keeps a crate's legs in order when it is sent on, and counts the wait it has served", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    // across, then along, then (with the along leg) up: as a lane moves a crate that arrives along x
+    const { els, played } = crate([
+      { delay: 0, duration: 230 },
+      { delay: 230, duration: 460 },
+      { delay: 230, duration: 460 },
+    ]);
+    const [across, along, up] = els;
+    root.append(across);
+    clock(1000);
+    const off = attachMotion(root);
+    const real = window.getComputedStyle;
+    window.getComputedStyle = ((target: Element) =>
+      els.includes(target as HTMLElement)
+        ? { getPropertyValue: () => "matrix(1, 0, 0, 1, 3, 0)" }
+        : real(target)) as typeof real;
+    const timing = (el: Element) => played.filter((p) => p.el === el).at(-1)!.timing;
+    const at = (ms: number) => {
+      clock(1000 + ms);
+      for (const { anim, timing } of played) {
+        anim.currentTime = 1000 + ms - (anim.startTime ?? 1000);
+        if (anim.playState === "running" && anim.currentTime >= Number(timing.delay) + Number(timing.duration))
+          anim.playState = "finished";
+      }
+    };
+    // only along: its leg waits for the one across, even though that one has nowhere to go
+    along.style.transform = "translate(100px, 0px)";
+    await settle();
+    expect(timing(along).delay).toBe(230);
+    // sent on twice more within 300 ms, it still sets off 230 ms after the first
+    at(100);
+    along.style.transform = "translate(200px, 0px)";
+    await settle();
+    expect(timing(along).delay).toBe(130);
+    at(200);
+    along.style.transform = "translate(300px, 0px)";
+    await settle();
+    expect(timing(along).delay).toBe(30);
+    // moving along, it turns a corner and rises: along carries on, up goes with it, across moves now
+    at(500);
+    across.style.transform = "translate(0px, 50px)";
+    along.style.transform = "translate(400px, 0px)";
+    up.style.transform = "translate(0px, -20px)";
+    await settle();
+    expect([timing(across).delay, timing(along).delay, timing(up).delay]).toEqual([0, 0, 0]);
+    // all at rest, it moves across and along; while it moves across, it is sent across further: across begins its
+    // leg again from where it is, and along waits for it
+    at(5000);
+    across.style.transform = "translate(0px, 0px)";
+    along.style.transform = "translate(0px, 0px)";
+    await settle();
+    expect([timing(across).delay, timing(along).delay]).toEqual([0, 230]);
+    at(5100);
+    across.style.transform = "translate(0px, 80px)";
+    along.style.transform = "translate(50px, 0px)";
+    await settle();
+    expect([timing(across).delay, timing(along).delay]).toEqual([0, 230]);
+    // the same once more: nothing changes, nothing plays
+    const count = played.length;
+    at(5200);
+    across.style.transform = "translate(0px, 80px)";
+    await settle();
+    expect(played).toHaveLength(count);
+    window.getComputedStyle = real;
+    off();
+    root.remove();
+    Reflect.deleteProperty(document, "timeline");
+  });
+
   it("leaves an unchanged element, a new one and a reader who asks for less motion alone", async () => {
     const root = document.createElement("div");
     document.body.append(root);

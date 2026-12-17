@@ -29,6 +29,40 @@ function readTransition(value: string, resolve: (v: string) => string = (v) => v
   return out;
 }
 
+/** Where a translation puts an element, in px: a computed `matrix(1, 0, 0, 1, x, y)` or a `translate(x, y)`. */
+function offset(v: string): [number, number] | null {
+  if (v === "none") return [0, 0];
+  const m = /^matrix\(([^)]*)\)$/.exec(v)?.[1].split(",").map(Number);
+  if (m) return m.length === 6 && m[0] === 1 && !m[1] && !m[2] && m[3] === 1 ? [m[4], m[5]] : null;
+  const t = /^translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)$/.exec(v);
+  return t ? [+t[1], +(t[2] ?? 0)] : null;
+}
+
+/**
+ * The easing for a glide that takes over from one still moving, so the element goes on at the speed it has rather
+ * than stopping and setting off again: it starts at that speed and comes to rest the way `g` does. One that has to
+ * turn back, or that is not a translation, starts from rest with `g`'s own easing.
+ */
+function carry(el: Element, prop: string, running: Animation, from: string, to: string, g: Glide): string {
+  const a = offset(from),
+    b = offset(to),
+    at = running.currentTime;
+  if (!a || !b || typeof at !== "number") return g.easing;
+  // where the glide playing now would be a moment later
+  const STEP = 16;
+  running.currentTime = at + STEP;
+  const next = offset(getComputedStyle(el).getPropertyValue(prop));
+  const d = [b[0] - a[0], b[1] - a[1]],
+    far = d[0] * d[0] + d[1] * d[1];
+  if (!next || far < 0.25) return g.easing;
+  // its speed toward the new place, as a slope of the new glide's progress over its time
+  const slope = (((next[0] - a[0]) * d[0] + (next[1] - a[1]) * d[1]) / far / STEP) * g.duration;
+  if (!(slope > 0.05)) return g.easing;
+  const end = /^cubic-bezier\([^,]+,[^,]+,([^,]+),([^)]+)\)$/.exec(g.easing);
+  const x = 1 / 3;
+  return `cubic-bezier(${x.toFixed(3)}, ${Math.min(1, x * slope).toFixed(3)}, ${end ? `${+end[1]}, ${+end[2]}` : "0.58, 1"})`;
+}
+
 /**
  * Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and its
  * glides smooth however the renderer updates them. Shells call it from an effect; without a shell, call it once on the
@@ -41,41 +75,91 @@ export function attachMotion(root: Element): () => void {
   // CSS transition is lost when its element is moved (a renderer keeping crates in depth order moves them), and a
   // second change that comes while the first glide runs must start from where the crate is, not where it was headed.
   // A Web Animation lives through a move, and it covers the browser's own transition where that one runs too.
+  const now = () => {
+    const t = root.ownerDocument.timeline?.currentTime;
+    return typeof t === "number" ? t : performance.now();
+  };
   const seen = new WeakMap<Element, Map<string, string>>();
   const playing = new WeakMap<Element, Map<string, Animation>>();
+  // when the move of each mover (an element and the gliders it holds) began, as if it had begun fresh: see retarget
+  const began = new WeakMap<Element, number>();
   const gliders = () => root.querySelectorAll<Glider>('[style*="transition"]');
   const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const resolve = (v: string) => {
     const name = /^var\((--[\w-]+)/.exec(v)?.[1];
     return name ? getComputedStyle(root).getPropertyValue(name).trim() || "ease" : v;
   };
-  const glide = (el: Glider) => {
-    const before = seen.get(el);
-    const props = readTransition(el.style.getPropertyValue("transition"), resolve);
-    seen.set(el, new Map([...props.keys()].map((p) => [p, el.style.getPropertyValue(p)])));
-    if (!before || typeof el.animate !== "function" || still()) return;
-    for (const [prop, g] of props) {
-      const was = before.get(prop),
-        to = el.style.getPropertyValue(prop);
-      if (was === undefined || was === to || !g.duration) continue;
+  // Gliders nested in one another move one thing: a lane's crate is three, one per axis, and its delays send it
+  // along one axis after the other.
+  const moverOf = (el: Element) => {
+    let mover = el;
+    for (let up = el.parentElement; up && up !== root; up = up.parentElement)
+      if (up.matches('[style*="transition"]')) mover = up;
+    return mover;
+  };
+  const moving = (a: Animation | undefined): a is Animation =>
+    !!a && a.playState === "running" && (Number(a.currentTime) || 0) >= Number(a.effect?.getTiming().delay ?? 0);
+  // A second change that comes while a mover glides continues its move rather than starting one: an axis already
+  // moving carries on at once, at the speed it has, and the others keep their order and the wait they have served.
+  const retarget = (mover: Element, els: Glider[]) => {
+    const t = now();
+    const changes: { el: Glider; prop: string; g: Glide; was: string; to: string }[] = [];
+    for (const el of els) {
+      const before = seen.get(el);
+      const props = readTransition(el.style.getPropertyValue("transition"), resolve);
+      seen.set(el, new Map([...props.keys()].map((p) => [p, el.style.getPropertyValue(p)])));
+      if (!before || typeof el.animate !== "function" || still()) continue;
+      for (const [prop, g] of props) {
+        const was = before.get(prop),
+          to = el.style.getPropertyValue(prop);
+        if (was !== undefined && was !== to && g.duration) changes.push({ el, prop, g, was, to });
+      }
+    }
+    if (!changes.length) return;
+    const live = els.flatMap((el) =>
+      [...(playing.get(el) ?? [])].filter(([, a]) => a.playState === "running").map(([prop, a]) => ({ el, prop, a })),
+    );
+    // how far into its move the mover is: the time since it began, or, where an axis that is moving turns, the start
+    // of that axis's leg, which it begins again from where it is
+    const elapsed = live.length ? t - (began.get(mover) ?? t) : 0;
+    const legs = live
+      .filter(({ a }) => moving(a))
+      .map(({ el, prop }) => changes.find((c) => c.el === el && c.prop === prop)?.g.delay ?? elapsed);
+    const into = legs.length ? Math.min(...legs) : elapsed;
+    began.set(mover, t - into);
+    for (const { el, prop, g, was, to } of changes) {
       const mine = playing.get(el) ?? new Map<string, Animation>();
       playing.set(el, mine);
       const running = mine.get(prop);
       // from where it is now: part way along a glide still playing, else where it rested
       const from =
         running && running.playState === "running" ? getComputedStyle(el).getPropertyValue(prop) || was : was;
+      const timing = moving(running)
+        ? { ...g, delay: 0, easing: carry(el, prop, running, from, to, g) }
+        : { ...g, delay: Math.max(0, g.delay - into) };
       running?.cancel();
-      mine.set(prop, el.animate([{ [prop]: from }, { [prop]: to }], { ...g, fill: "backwards" }));
+      // the browser's own transition of it may outlast this glide: it would show, and jump, once this one ends
+      el.getAnimations?.()
+        .filter((a) => (a as CSSTransition).transitionProperty === prop)
+        .forEach((a) => a.cancel());
+      const anim = el.animate([{ [prop]: from }, { [prop]: to }], { ...timing, fill: "backwards" });
+      // it starts at the moment `from` was read, not a frame later, so a carried-on glide does not hold for a frame
+      if (root.ownerDocument.timeline) anim.startTime = t;
+      mine.set(prop, anim);
     }
+  };
+  const glide = () => {
+    const movers = new Map<Element, Glider[]>();
+    gliders().forEach((el) => {
+      const mover = moverOf(el);
+      movers.set(mover, [...(movers.get(mover) ?? []), el]);
+    });
+    movers.forEach((els, mover) => retarget(mover, els));
   };
   // A paused loop (a stopped belt's crates) holds the page's time at which it paused, kept for each element and
   // animation: a copy the renderer moves or makes while it is paused starts its animation again, and is put back to
   // the same moment, so it stands where its siblings do rather than at the start of its cycle.
   const held = new WeakMap<Element, Map<string, number>>();
-  const now = () => {
-    const t = root.ownerDocument.timeline?.currentTime;
-    return typeof t === "number" ? t : performance.now();
-  };
   const sync = () => {
     // one moment for all that paused since the last look: they paused together
     const moment = now();
@@ -96,7 +180,7 @@ export function attachMotion(root: Element): () => void {
     }
   };
   const update = () => {
-    gliders().forEach(glide);
+    glide();
     sync();
   };
   update();
