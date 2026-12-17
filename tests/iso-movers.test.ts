@@ -282,7 +282,7 @@ describe("movers against movers", () => {
   });
 
   it("an arm picking from the end of one belt and placing on the start of the next is drawn in order", () => {
-    // the setup the arm is made for, with every period left at its default: the arm keeps its own time
+    // every period left at its default: off the belts' beat, the arm keeps its own time
     const parts = [
       isoConveyor({
         points: [
@@ -303,6 +303,26 @@ describe("movers against movers", () => {
       }),
     ];
     expect(wrongOrders(parts, 120, 0.01)).toEqual([]);
+  });
+
+  it("an arm on its belts' beat between two belts is drawn in order at every moment", () => {
+    // one crate every 3.6 s on each belt, as on the arm: it takes the crate that reaches the end of the one and puts
+    // it down as the next starts on the other
+    for (const items of [1, 2]) {
+      const parts = [
+        isoConveyor({ at: [0.5, 2, 0], axis: "x", length: 2, items, period: 3.6 * items }),
+        isoArm({ at: [2.75, 1.55, 0], pick: [2.27, 2.35, 0.4], place: [3.93, 2.35, 0.4], carrying: "info" }),
+        isoConveyor({
+          points: [
+            [3.7, 2.35, 0],
+            [6.2, 2.35, 0],
+          ],
+          items,
+          period: 3.6 * items,
+        }),
+      ];
+      expect(wrongOrders(parts, 7.2 * items, 0.01)).toEqual([]);
+    }
   });
 
   it("a drone that takes off and lands is drawn over a cart crossing under its flight, on another clock", () => {
@@ -688,22 +708,23 @@ describe("movers against movers", () => {
         period: 8,
         delay: 4.5,
       }),
+      // on the belts' beat, as an arm between belts is meant to run (off it, it sets crates down on the belt's own)
       isoConveyor({
         points: [
           [1.5, 5.75, 0],
           [3.5, 5.75, 0],
         ],
         items: 2,
-        period: 3,
+        period: 7.2,
       }),
-      isoArm({ at: [3.6, 4.75, 0], pick: [3.35, 5.75, 0.4], place: [4.65, 5.75, 0.4], carrying: "info", delay: 2.5 }),
+      isoArm({ at: [3.6, 4.75, 0], pick: [3.3, 5.75, 0.4], place: [4.7, 5.75, 0.4], carrying: "info" }),
       isoConveyor({
         points: [
           [4.5, 5.75, 0],
           [6.5, 5.75, 0],
         ],
         items: 2,
-        period: 3,
+        period: 7.2,
       }),
     ];
     expect(wrongOrders(parts, 40, 0.02)).toEqual([]);

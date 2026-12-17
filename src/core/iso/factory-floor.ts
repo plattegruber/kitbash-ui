@@ -295,7 +295,9 @@ export function factoryFloor({
         key: `${s.id}-belt`,
         length: GAP,
         running: STATUS_META[next.status].active,
-        items: items || next.status === "idle" ? 0 : 2,
+        // into and out of an arm station, one crate a beat of its arm (3.2 s), which takes the one that reaches the
+        // end and puts it down as the next starts
+        items: items || next.status === "idle" ? 0 : s.variant === "arm" || next.variant === "arm" ? 1 : 2,
         // signal only on a belt that moves
         tone: STATUS_META[next.status].tone,
         period: 3.2,

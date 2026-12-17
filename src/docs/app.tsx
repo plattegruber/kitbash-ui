@@ -801,18 +801,21 @@ export function App() {
                 ]}
               />
             </Part>
-            <Part name="isoArm" note="Picks work up and puts it down. It swings only while running.">
+            <Part
+              name="isoArm"
+              note="Picks work up and puts it down. It swings only while running. On its belts' beat (period = a belt's period ÷ items), it takes the crate that reaches the end of one and puts it down as the next starts on the other."
+            >
               <IsoScene
-                extent={[3.6, 2.4, 1.9]}
+                extent={[4.3, 2.4, 1.9]}
                 unit={30}
                 label="A robot arm between two belts"
                 parts={[
-                  isoConveyor({ at: [0, 1.4, 0], length: 1.1, items: 0, running: live }),
-                  isoConveyor({ at: [2.5, 1.4, 0], length: 1.1, items: 0, running: live }),
+                  isoConveyor({ at: [0, 1.4, 0], length: 1.5, items: 1, period: 3.6, running: live }),
+                  isoConveyor({ at: [2.7, 1.4, 0], length: 1.5, items: 1, period: 3.6, running: live }),
                   isoArm({
-                    at: [1.45, 1.35, 0],
-                    pick: [0.8, 1.75, 0.4],
-                    place: [2.8, 1.75, 0.4],
+                    at: [1.75, 1, 0],
+                    pick: [1.27, 1.75, 0.4],
+                    place: [2.93, 1.75, 0.4],
                     status: run,
                     carrying: "signal",
                   }),

@@ -529,11 +529,37 @@ function conveyorPath({
       ),
     );
   });
+  parts.push(...beltCrates({ route: route!, n, seconds, running, tone, crateFill, key }));
+  return parts;
+}
+
+/**
+ * A belt's crates, each a part that travels its route once a cycle and starts again: crate c of n has ridden
+ * (c + 0.5) / n of it at the page's time 0, so on every belt a crate reaches the end, and the next starts, half a
+ * beat (`seconds` ÷ n) after it. A stopped belt holds its crates where they are.
+ */
+function beltCrates({
+  route,
+  n,
+  seconds,
+  running,
+  tone,
+  crateFill,
+  key,
+}: {
+  route: [Vec3, ...Vec3[]];
+  n: number;
+  seconds: number;
+  running: boolean;
+  tone: Tone;
+  crateFill: IsoFill;
+  key?: string;
+}): IsoPart[] {
+  const parts: IsoPart[] = [];
   for (let c = 0; c < n; c++) {
-    // a stopped belt holds its crates where they are, as a straight one does
     const motion = routeMotion(
       {
-        route: route!,
+        route,
         loop: "once",
         status: "running",
         period: seconds,
@@ -542,7 +568,7 @@ function conveyorPath({
       },
       "isoConveyor",
       // the crates of one belt stop together, at a moment the scene cannot know: they keep time with each other alone
-      { held: running ? undefined : route! },
+      { held: running ? undefined : route },
     );
     const crate = (show: IsoSpan[] | null, copyKey: string | undefined, laps = 1): IsoPart => {
       const p = motion.point(motion.still).p;
@@ -606,25 +632,39 @@ function straightConveyor(
   // the run a crate rides; a belt too short to carry one carries none. Crates ride far enough apart never to
   // overlap on screen, so the order they are drawn in cannot matter, whichever way the belt runs.
   const travel = Math.max(0, length - CRATE - 0.1);
-  const crates = travel > 0 ? Math.max(0, Math.min(Math.round(items), Math.max(1, Math.floor(travel / 0.7)))) : 0;
+  const crates =
+    pace === undefined && travel > 0
+      ? Math.max(0, Math.min(Math.round(items), Math.max(1, Math.floor(travel / 0.7)))) || 0
+      : 0;
   const speed = pace ?? (travel || length) / period;
   const size: Vec3 = alongX ? [length, width, height] : [width, length, height];
-  return part(
+  // the line its crates' middles ride along, from just inside its start to just inside its end
+  const [x0, y0, z0] = at;
+  const first: Vec3 = alongX
+    ? [x0 + 0.05 + CRATE / 2, y0 + width / 2, z0 + height]
+    : [x0 + width / 2, y0 + 0.05 + CRATE / 2, z0 + height];
+  const last: Vec3 = alongX ? [first[0] + travel, first[1], first[2]] : [first[0], first[1] + travel, first[2]];
+  // its crates sort as parts of their own, as on a belt that turns corners: whatever stands on the belt (an arm's
+  // crate set down on its start) is drawn over it, and over the crates that have ridden past
+  const riding = crates
+    ? beltCrates({
+        route: reverse ? [last, first] : [first, last],
+        n: crates,
+        seconds: period,
+        running,
+        tone,
+        crateFill,
+        key,
+      })
+    : [];
+  const belt = part(
     at,
     [size[0], size[1]],
     (ctx) => {
       const { unit, offset } = ctx;
-      const [x, y, z] = at;
       const step = unit * 0.3;
       const W = size[0] * unit,
         D = size[1] * unit;
-      const start: Vec3 = alongX
-        ? [x + 0.05, y + (width - CRATE) / 2, z + height]
-        : [x + (width - CRATE) / 2, y + 0.05, z + height];
-      const end: Vec3 = alongX ? [start[0] + travel, start[1], start[2]] : [start[0], start[1] + travel, start[2]];
-      const from = reverse ? end : start;
-      const a = project(add(offset, from), unit);
-      const b = project(add(offset, reverse ? start : end), unit);
       const dir = reverse ? -1 : 1;
       const play = running ? "running" : "paused";
       const clip = `${ctx.pid}-belt-${add(offset, at).join("_")}-${axis}`.replace(/\./g, "p");
@@ -664,31 +704,12 @@ function straightConveyor(
             ],
           },
         }),
-        Array.from({ length: crates }, (_, i) =>
-          h(
-            "g",
-            {
-              key: `crate${i}`,
-              style: {
-                // where it stands when nothing moves (reduced motion): its place in the cycle
-                transform: `translate(${(((b[0] - a[0]) * (i + 0.5)) / crates).toFixed(1)}px, ${(((b[1] - a[1]) * (i + 0.5)) / crates).toFixed(1)}px)`,
-                "--iso-dx": `${(b[0] - a[0]).toFixed(1)}px`,
-                "--iso-dy": `${(b[1] - a[1]).toFixed(1)}px`,
-                animation: `iso-travel ${period}s linear ${((-(i + 0.5) / crates) * period).toFixed(3)}s infinite ${play}`,
-              },
-            },
-            drawCrate(ctx, { at: from, tone, fill: crateFill }),
-          ),
-        ),
       );
     },
-    {
-      height: height + (crates > 0 ? CRATE : 0),
-      depth,
-      key,
-      apart: at[2] > 0 ? beltStilts(at, size, alongX, key) : undefined,
-    },
+    { height, depth, key },
   );
+  const apart = [...riding, ...(at[2] > 0 ? beltStilts(at, size, alongX, key) : [])];
+  return apart.length ? { ...belt, apart } : belt;
 }
 
 /** A stilt's side, and the most a lifted belt (or an overhead pipe) spans between two of its supports. */

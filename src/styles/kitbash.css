@@ -587,6 +587,18 @@
     opacity: 0;
   }
 }
+/* The crate an arm picks next, waiting on its pick: there while the gripper is empty, the other half of iso-grip. */
+@keyframes iso-wait {
+  0% {
+    opacity: 1;
+  }
+  6% {
+    opacity: 0;
+  }
+  48% {
+    opacity: 1;
+  }
+}
 /* A rack's stacker crane: rest at the in-feed, run out to the slot, wait there, run back. --iso-dx / --iso-dy are the
    run on screen. Its carriage climbs to the shelf on the same beat (iso-lift, --iso-lift up), and its crate is held
    from the in-feed to the rack's face on the iso-grip beat. */
