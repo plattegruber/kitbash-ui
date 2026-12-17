@@ -58,7 +58,8 @@ Every chart handles empty, single-point and non-finite data.
 Each worker drawn as a small character seeded from its name: bots, pods, beasts, people and carts, from 24 to 96 px,
 with no model involved. `status` sets its lamp and whether it moves. `pose` is any word for what it is doing
 (`think`, a chat tool kind, your own), drawn as posture, props and a corner mark that reads even when still. Swap
-parts, add poses or write your own generator with `extendCritterKit`.
+parts, add poses or write your own generator with `extendCritterKit`. Colour has theme tokens of its own
+(`--color-critter-*`): each name is dealt a soft identity tint, and `paint` repaints any role per critter.
 
 ![Critters seeded from 64 names: bots, pods, beasts, sprouts, crawlers, people and carts, each in the pose of its status](./docs/assets/critters.png)
 

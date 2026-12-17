@@ -8,7 +8,9 @@ import { h, type VChild, type VInput, type VNode } from "../vnode";
 import { CRITTER_KIT } from "./critter-default";
 import { critterTraits } from "./critter-genome";
 import {
-  CRITTER_PAINT,
+  critterPaint,
+  critterPaintCheck,
+  type CritterPaint,
   CRITTER_PX,
   critterCtx,
   critterFix,
@@ -51,6 +53,11 @@ export interface CritterProps {
   kit?: CritterKit;
   /** The pose without its loops: a crowd, a thumbnail, print. */
   still?: boolean;
+  /**
+   * Colours over the theme's, the kit's and the tint's, role by role: `{ face: "var(--color-series-3)" }`. Tokens
+   * only (`var(--color-…)` or `currentColor`). Props and the corner mark keep the untinted face.
+   */
+  paint?: Partial<CritterPaint>;
   /** `plate` stands it in an identity plate's frame (paper, 1px ink border, 2px corner). Default `none`. */
   frame?: "none" | "plate";
   /** Standalone: an image with these words ("planner-01, Running, thinking"). Omit beside a visible name: it is then decoration. */
@@ -195,7 +202,12 @@ export function critter(props: CritterProps): VNode {
   // one screen pixel, to a thousandth: a contour is 1 px within 0.01 at every size
   const u = Math.round((view.w / inner) * 1000) / 1000;
   const lod = LOD[size];
-  const base = { seed, traits, kind, status, pose, size, lod, line: u, anchors };
+  // the body: the theme, the kit, its tint, then this critter's own; held things and the tag keep the kit's face
+  const tint = traits.tint ? kit.tints?.find((t) => t.id === traits.tint) : undefined;
+  const own = critterPaintCheck(props.paint, "paint");
+  const paint = critterPaint(kit.paint, tint?.paint, own);
+  const thingPaint: CritterPaint = { ...paint, face: own.face ?? critterPaint(kit.paint).face };
+  const base = { seed, traits, kind, status, pose, size, lod, line: u, anchors, paint };
 
   const partOf = (slot: CritterSlot): CritterPart | undefined => {
     const part = kit.parts[slot].find((p) => p.id === traits[slot]);
@@ -260,7 +272,13 @@ export function critter(props: CritterProps): VNode {
     const id = id0 === "tool" ? traits.tool : id0;
     const prop = Object.hasOwn(kit.props, id) ? kit.props[id] : undefined;
     if (!prop) return false;
-    const ctx = critterCtx({ ...base, box: { x: -3, y: -3, w: 6, h: 6 }, side: hand, stream: `prop:${id}` });
+    const ctx = critterCtx({
+      ...base,
+      paint: thingPaint,
+      box: { x: -3, y: -3, w: 6, h: 6 },
+      side: hand,
+      stream: `prop:${id}`,
+    });
     const art = drawn(prop.draw, ctx, `prop ${id}`);
     const arm = pose.joints[hand === "L" ? "armL" : "armR"].turn;
     const bend = pose.joints[hand === "L" ? "handL" : "handR"].turn;
@@ -331,8 +349,8 @@ export function critter(props: CritterProps): VNode {
       width: cw,
       height: ch,
       rx: radius,
-      fill: CRITTER_PAINT.shade,
-      stroke: CRITTER_PAINT.line,
+      fill: paint.shade,
+      stroke: paint.line,
       "stroke-width": u,
       "stroke-linejoin": "round",
     }),
@@ -412,6 +430,7 @@ export function critter(props: CritterProps): VNode {
         kit.marks[markId],
         critterCtx({
           ...base,
+          paint: thingPaint,
           line: u / scale,
           box: { x: 0, y: 0, w: 10, h: 10 },
           stream: `mark:${markId}`,
@@ -447,8 +466,8 @@ export function critter(props: CritterProps): VNode {
             width: tag,
             height: tag,
             rx: radius,
-            fill: CRITTER_PAINT.face,
-            stroke: CRITTER_PAINT.line,
+            fill: thingPaint.face,
+            stroke: thingPaint.line,
             "stroke-width": u,
             "stroke-linejoin": "round",
           }),
@@ -478,7 +497,7 @@ export function critter(props: CritterProps): VNode {
       key: "ground",
       "data-part": "ground",
       d: `M${critterFix(24 - groundHalf)} ${critterFix(44 - u / 2)}H${critterFix(24 + groundHalf)}`,
-      stroke: CRITTER_PAINT.detail,
+      stroke: paint.detail,
       "stroke-width": u,
     });
 

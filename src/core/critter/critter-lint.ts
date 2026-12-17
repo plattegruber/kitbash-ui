@@ -7,6 +7,7 @@ import { critter } from "./critter";
 import { critterTraits } from "./critter-genome";
 import {
   CRITTER_SLOTS,
+  critterPaintCheck,
   isCritterLoopStyle,
   type CritterKind,
   type CritterKit,
@@ -219,6 +220,23 @@ export function lintCritterKit(kit: CritterKit, options: { names?: readonly stri
   for (const [id, p] of Object.entries(kit.props))
     if (!intWeight(p.weight)) say(`prop ${id}: weight must be an integer 0–10`);
 
+  const tintIds = new Set<string>();
+  for (const t of kit.tints ?? []) {
+    if (tintIds.has(t.id)) say(`tint "${t.id}": the id is used twice`);
+    tintIds.add(t.id);
+    if (!intWeight(t.weight)) say(`tint "${t.id}": weight must be an integer 0–10`);
+    try {
+      critterPaintCheck(t.paint, `tint "${t.id}" paint`);
+    } catch (e) {
+      say((e as Error).message.replace(/^critter: /, ""));
+    }
+  }
+  try {
+    critterPaintCheck(kit.paint, "kit paint");
+  } catch (e) {
+    say((e as Error).message.replace(/^critter: /, ""));
+  }
+
   for (const status of STATUSES) {
     const p = kit.statusPoses[status];
     if (!p || !Object.hasOwn(kit.poses, p)) say(`status ${status}: its pose "${p}" is not in the kit`);
@@ -268,6 +286,8 @@ export function lintCritterKit(kit: CritterKit, options: { names?: readonly stri
   // Every combination that can matter is drawn once, not once per name: each name at every kind and size (the
   // status turning with them), every kind × pose × status at sm and lg, every part in every plan that takes it at
   // every size (the pose turning with them). That keeps the sweep a second or two, however many poses a kit has.
+  // every tint drawn once, so a tint's paint meets the same token checks as the parts
+  for (const t of kit.tints ?? []) draw({ name: "tint", traits: { tint: t.id }, size: "lg", crop: "full" });
   const poses = Object.keys(kit.poses);
   names.forEach((name, i) =>
     KINDS.forEach((kind, k) =>

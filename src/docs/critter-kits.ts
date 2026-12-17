@@ -72,11 +72,11 @@ export const PARTY_KIT = extendCritterKit(CRITTER_KIT, {
 
 /* ── 2. A generator of your own ──────────────────────────────────────────────────────────────────── */
 
-/** What each team wears. Anything a team does not set still comes from the name. */
+/** What each team wears, colour included (a tint of the theme). Anything a team does not set still comes from the name. */
 const UNIFORMS: Record<string, Partial<CritterTraits>> = {
-  tester: { plan: "pod", eyes: "lens", tool: "magnifier" },
-  builder: { plan: "bot", arms: "mitt", tool: "hammer" },
-  ops: { plan: "beast", gear: "scarf" },
+  tester: { plan: "pod", eyes: "lens", tool: "magnifier", tint: "critter-3" },
+  builder: { plan: "bot", arms: "mitt", tool: "hammer", tint: "critter-2" },
+  ops: { plan: "beast", gear: "scarf", tint: "critter-4" },
 };
 
 /**

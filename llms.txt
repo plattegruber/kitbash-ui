@@ -1558,13 +1558,14 @@ export interface ChatAnnouncer {
 
 ## src/core/critter/critter-default.ts
 
+- `CRITTER_TINTS` — The identity colours a name is dealt from: the theme's six critter tints on the body, one each. `plain` (the theme's own face) is dealt only when pinned: `traits={{ tint: "plain" }}`.
 - `CRITTER_KIT` — The kit you get by default.
 
 ## src/core/critter/critter-genome.ts
 
 - `pickStable` — Weighted rendezvous pick: the option that wins for (seed, slot). Adding an option moves only the seeds that now prefer it.
 - `critterPlanParts` — The parts a plan accepts in a slot, in kit order: its list, or every part when it has none.
-- `defaultCritterGenome` — The built-in deal: a plan of the kind, then each slot from the parts the plan accepts, a build, a side and a tool.
+- `defaultCritterGenome` — The built-in deal: a plan of the kind, then each slot from the parts the plan accepts, a build, a side, a tool and a tint.
 - `critterTraits` — The traits a name draws: pure, instant, memoised per kit. Throws naming the slot when a pinned id is not in the kit.
 
 ```ts
@@ -1584,7 +1585,11 @@ export interface CritterTraitOptions {
 - `CRITTER_SLOTS` — Every slot, in the order a kit lists them.
 - `CRITTER_JOINTS` — Every joint of the rig.
 - `CRITTER_PX` — Pixels for each size: `sm` beside a line of text, `md` where an identity plate stands, `lg` on a card, `xl` on its own.
-- `CRITTER_PAINT` — The paint every critter draws with: four tokens, so a critter follows the theme.
+- `CRITTER_PAINT` — The paint every critter draws with: the theme's critter tokens, so a critter follows the theme.
+- `CRITTER_PAINT_ROLES` — The roles of a paint, in order.
+- `CRITTER_COLOUR` — A colour a critter may paint with: a colour token, `currentColor` (the text colour where it stands) or `none`.
+- `critterPaintCheck` — Checks a paint override: every role a known one, every value a colour token. Throws naming `where` otherwise.
+- `critterPaint` — A paint from a base and its overrides in order, later ones winning; an undefined role leaves the one before.
 - `critterFix` — Rounds to 0.01; throws `critter: <where> is not a finite number` otherwise.
 - `critterHash` — FNV-1a of a string: the hash identityPlate seeds from. "" hashes like any other string.
 - `critterRng` — A seeded stream of numbers in [0, 1) (mulberry32). The same seed always gives the same stream.
@@ -1646,6 +1651,8 @@ export interface CritterTraits {
   quirk: string;
   /** Its signature tool: a prop id, held when a pose holds "tool". */
   tool: string;
+  /** Its identity colour: a tint id in the kit, or "" for none. */
+  tint: string;
   build: CritterBuild;
   /** The side its one-sided details sit on (a patch, a backpack, a brim). Poses always work with the right hand. */
   side: "L" | "R";
@@ -1677,14 +1684,25 @@ export interface CritterAnchors {
 }
 
 export interface CritterPaint {
-  /** Outlines, features, pupils: var(--color-ink). */
+  /** Outlines, features, pupils: var(--color-critter-line), the ink. */
   line: string;
-  /** Bodies, props, the mark tag: var(--color-surface). */
+  /** Bodies and heads, the fill a tint changes: var(--color-critter-face), the surface. */
   face: string;
-  /** Screens, visors, undersides, hair, trousers: var(--color-sunk). */
+  /** Screens, visors, undersides, hair, trousers: var(--color-critter-shade), the sunk ground. */
   shade: string;
-  /** Seams, rivets, livery, the ground: var(--color-ink-3). */
+  /** Seams, rivets, livery, the ground: var(--color-critter-detail), the third ink. */
   detail: string;
+  /** Eye sockets, glints, the inside of a mouth: var(--color-critter-eye), the surface. Never tinted. */
+  eye: string;
+}
+
+export interface CritterTint {
+  /** Unique in the kit; the `tint` trait names it. */
+  id: string;
+  /** Integer 0–10: relative odds. 0 means only when pinned. Default 1. */
+  weight?: number;
+  /** The roles it repaints, usually `face`: { face: "var(--color-critter-3)" }. */
+  paint: Partial<CritterPaint>;
 }
 
 export interface CritterEyeSocket {
@@ -1861,6 +1879,10 @@ export interface CritterKit {
   statusFace: (status: Status, kind: CritterKind) => { eyes?: CritterEyes; mouth?: CritterMouth };
   /** Your own generator. Default: the built-in deal. */
   genome?: CritterGenome;
+  /** Identity colours a name is dealt from. Empty: every critter in the theme's own paint. */
+  tints?: readonly CritterTint[];
+  /** The kit's own paint, over the theme's critter tokens and under a tint. */
+  paint?: Partial<CritterPaint>;
 }
 
 export interface CritterKitPatch {
@@ -1873,7 +1895,12 @@ export interface CritterKitPatch {
   statusPoses?: Partial<Record<Status, string>>;
   statusFace?: CritterKit["statusFace"];
   genome?: CritterGenome;
-  remove?: Partial<Record<CritterSlot | "plans" | "props" | "marks" | "poses" | "aliases", readonly string[]>>;
+  tints?: readonly CritterTint[];
+  /** Merged over the base kit's paint, role by role. */
+  paint?: Partial<CritterPaint>;
+  remove?: Partial<
+    Record<CritterSlot | "plans" | "props" | "marks" | "poses" | "aliases" | "tints", readonly string[]>
+  >;
 }
 
 export interface CritterCtxInit {
@@ -1892,6 +1919,8 @@ export interface CritterCtxInit {
   side?: "L" | "R";
   /** Names the part's seeded stream and its loops' phase: "part:<slot>:<id>", "prop:<id>", "mark:<id>". */
   stream: string;
+  /** Default CRITTER_PAINT. */
+  paint?: CritterPaint;
 }
 ```
 
@@ -1970,6 +1999,11 @@ export interface CritterProps {
   kit?: CritterKit;
   /** The pose without its loops: a crowd, a thumbnail, print. */
   still?: boolean;
+  /**
+   * Colours over the theme's, the kit's and the tint's, role by role: `{ face: "var(--color-series-3)" }`. Tokens
+   * only (`var(--color-…)` or `currentColor`). Props and the corner mark keep the untinted face.
+   */
+  paint?: Partial<CritterPaint>;
   /** `plate` stands it in an identity plate's frame (paper, 1px ink border, 2px corner). Default `none`. */
   frame?: "none" | "plate";
   /** Standalone: an image with these words ("planner-01, Running, thinking"). Omit beside a visible name: it is then decoration. */

@@ -14,6 +14,7 @@ import {
   type CalloutProps,
   type CritterKind,
   type CritterKit,
+  type CritterPaint,
   type IconName,
   type KeyValueItem,
   type VNode,
@@ -439,7 +440,19 @@ export const CRITTER_TEXT = {
   crew: "Seeded from the name: the same name always draws the same critter. Status sets its lamp and whether it moves; pose is any word for what it is doing.",
   kit: "Your own kit: a hat, a ticket, a mark and two poses, then a generator that dresses each team alike. Check it with lintCritterKit in a test.",
   note: "Turn on reduced motion: every pose still reads.",
+  colour:
+    "Each name is dealt one of the theme's six critter tints (--color-critter-1…6), soft enough never to read as a status. Pin one with traits, or repaint any role with paint: tokens only, and the lamp stays the status's.",
 };
+
+/** CN-09's colour strip: every tint of the default kit on one name, then paint written over it. */
+export const CRITTER_TINT_NAME = "builder-07";
+export const CRITTER_PAINTED: { caption: string; name: string; paint?: Partial<CritterPaint>; inText?: boolean }[] = [
+  { caption: "face series-1", name: "planner-01", paint: { face: "var(--color-series-1)" } },
+  { caption: "face series-3", name: "planner-01", paint: { face: "var(--color-series-3)" } },
+  { caption: "shade series-4", name: "reviewer-02", paint: { shade: "var(--color-series-4)" } },
+  { caption: "line info", name: "tester-03", paint: { line: "var(--color-info)" } },
+  { caption: "face currentColor", name: "scribe", paint: { face: "currentColor" }, inText: true },
+];
 
 /** The critters that show the two custom kits: names, and the pose each takes. */
 export const CRITTER_PARTY: { name: string; pose?: string; status: Status }[] = [

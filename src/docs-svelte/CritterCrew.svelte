@@ -1,15 +1,17 @@
 <script lang="ts">
-  // CN-09: the crew beside their names, one critter at every size, a contact sheet, and two kits of one's own. Same
+  // CN-09: the crew beside their names, one critter at every size, a contact sheet, colour, and two kits of one's own. Same
   // samples and copy as CritterCrewDemo in src/docs/critter-demos.tsx.
-  import { CRITTER_PX, type CritterSize } from "@/core";
+  import { CRITTER_KIT, CRITTER_PX, cn, type CritterSize } from "@/core";
   import { CodeBlock, Critter, StatusLamp } from "@/svelte";
   import KITS_SOURCE from "../docs/critter-kits.ts?raw";
   import {
     CRITTER_CREW,
     CRITTER_NAMES,
+    CRITTER_PAINTED,
     CRITTER_PARTY,
     CRITTER_TEAM,
     CRITTER_TEXT,
+    CRITTER_TINT_NAME,
     PARTY_KIT,
     TEAM_KIT,
   } from "../docs/kit-samples";
@@ -60,6 +62,25 @@
         </li>
       {/each}
     </ul>
+  </div>
+
+  <div class="flex flex-col gap-2 border-t border-line pt-4">
+    {@render caption("Colour · every tint, then paint over it")}
+    <ul class="flex flex-wrap items-end gap-x-3 gap-y-3">
+      {#each CRITTER_KIT.tints ?? [] as t (t.id)}
+        <li class="flex w-18 flex-col items-center gap-1">
+          <Critter name={CRITTER_TINT_NAME} traits={{ tint: t.id }} size="lg" />
+          <span class="num w-full truncate text-center text-[11px] text-ink-2">{t.id}</span>
+        </li>
+      {/each}
+      {#each CRITTER_PAINTED as c (c.caption)}
+        <li class={cn("flex w-18 flex-col items-center gap-1", c.inText && "text-series-3")}>
+          <Critter name={c.name} paint={c.paint} size="lg" />
+          <span class="num w-full truncate text-center text-[11px] text-ink-2">{c.caption}</span>
+        </li>
+      {/each}
+    </ul>
+    <p class="max-w-3xl text-sm leading-6 text-ink-2">{CRITTER_TEXT.colour}</p>
   </div>
 
   <div class="grid gap-x-6 gap-y-4 border-t border-line pt-4 lg:grid-cols-2">

@@ -251,6 +251,12 @@ before you pull.
   moves; `pose` is any word for what it is doing (`think`, `read`, a chat tool kind, or your own), drawn as posture,
   held props and a corner mark that reads even when still. Pin looks with `traits` or `seed`, add parts, poses and
   your own generator with `extendCritterKit`, and check a kit in a test with `lintCritterKit`.
+- **Critter colour.** The theme has critter tokens of its own: `--color-critter-line`, `-face`, `-shade`, `-detail`
+  and `-eye` (they follow the ink and surfaces until you set them) and six identity tints, `--color-critter-1` to
+  `-6`, in both themes. Each name is dealt a tint (the `tint` trait; pin `tint: "plain"` for none), and
+  `critter({ paint })` repaints any role for one critter (`paint={{ face: "var(--color-series-3)" }}`, or
+  `currentColor` to take the text colour around it). A kit can carry its own `tints` and `paint`, and a generator
+  can deal colour per team. Paint takes tokens only, and the lamp stays the status's.
 - **`agentCard({ figure })`**: draw something in place of the identity plate, in its 32 px box. Pass
   `critter({ name, status, frame: "plate" })` to show the worker as its critter; a card without `figure` does not
   install or load the critter.

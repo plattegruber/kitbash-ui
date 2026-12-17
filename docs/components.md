@@ -270,9 +270,9 @@ and `xl` 96 px; `crop` is `bust` at sm and md, `full` above.
 
 Two props say what it is doing, and they never cross:
 
-- **`status`** is one of the six statuses. It alone colours the critter (only its chest lamp, which carries the
-  status glyph too), sets a face (failed crosses the eyes, blocked widens them) and decides whether anything moves:
-  only `running` loops, and `still` stops even that.
+- **`status`** is one of the six statuses. It alone colours the chest lamp (which carries the status glyph too),
+  sets a face (failed crosses the eyes, blocked widens them) and decides whether anything moves: only `running`
+  loops, and `still` stops even that.
 - **`pose`** is any word for what it is doing, yours or an agent's: `think`, `read`, a chat tool kind, `triage`. It is
   shape only (how the arms and head sit, the eyes and mouth, what the hands hold, a corner mark that reads at 24 px).
   An unknown word takes the status's own pose, as an unknown tool kind gets no icon.
@@ -281,10 +281,34 @@ Beside a visible name a critter is decoration (`aria-hidden`); standalone, give 
 in place of its identity plate when you pass it as `figure` (`figure={critter({ name, status, frame: "plate" })}`),
 and `chatActivity(state)` turns a chat into `{ status, pose, detail }` for one.
 
+### Colour
+
+A critter paints with five roles, each a theme token of its own: `line` (`--color-critter-line`, the ink), `face`
+(`--color-critter-face`, bodies and heads), `shade` (screens, hair, undersides), `detail` (seams, livery, the ground)
+and `eye` (sockets and glints, never tinted). They follow the ink and surfaces until a theme sets them, so a theme can
+dress its critters apart from its panels.
+
+On top of that, each name is dealt an identity **tint**: one of six soft fills, `--color-critter-1` to `-6`, chosen
+in both themes never to read as a status. The `tint` trait names it, so it can be pinned like any part. Then a
+critter's own `paint` wins, role by role:
+
+```tsx
+<Critter name="builder-07" />                                          // dealt a tint
+<Critter name="builder-07" traits={{ tint: "plain" }} />               // the theme's own face
+<Critter name="builder-07" paint={{ face: "var(--color-series-3)" }} /> // one critter, any token
+<span className="text-series-1"><Critter name="x" paint={{ face: "currentColor" }} /></span>
+```
+
+The order is the theme, the kit's `paint`, the tint, then the `paint` prop. Props in the hands and the corner tag
+keep the untinted face, so they read against any body; a `face` given in `paint` paints them too. Values are tokens
+only (`var(--color-…)` or `currentColor`): anything else throws, naming the role. To brand a crew, give a kit its own
+`tints` (and `remove: { tints: [...] }` the built-in ones), or have a generator pin `tint` per team. Colour is
+identity, never state: severity still goes in `status`, and the lamp stays the status's.
+
 ### Five levels of your own
 
-1. **Props**: `name`, `status`, `pose`, `size`, `crop`, `kind`, `still`, `frame="plate"`.
-2. **Pinned traits.** `traits={{ plan: "pod", topper: "antenna" }}` pins those and seeds the rest. `seed={worker.id}`
+1. **Props**: `name`, `status`, `pose`, `size`, `crop`, `kind`, `still`, `frame="plate"`, `paint`.
+2. **Pinned traits.** `traits={{ plan: "pod", topper: "antenna", tint: "critter-3" }}` pins those and seeds the rest. `seed={worker.id}`
    keeps a renamed worker's look. To keep a look forever, store `critterTraits(name)` (plain JSON) and pass it back
    whole as `traits`.
 3. **Poses as data**, inline or as words for the whole app:

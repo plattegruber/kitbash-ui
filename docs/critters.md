@@ -3,7 +3,7 @@
 How to use them is in [Components and patterns › Critters](./components.md#critters) and in `llms.txt`. This page
 records why they are built the way they are, what is known to be weak, and what comes next.
 
-![64 critters at 48 px, each seeded from its name: bots, pods, beasts, sprouts, crawlers, people and carts, each in the pose of its status, with the status lamp on its chest as the only colour](./assets/critters.png)
+![64 critters at 48 px, each seeded from its name and dealt a soft identity tint: bots, pods, beasts, sprouts, crawlers, people and carts, each in the pose of its status, with the status lamp on its chest](./assets/critters.png)
 
 ![Every built-in pose at 48 px while running, on a bot, a beast, a sprout, a person and a cart, each with its corner mark](./assets/critter-poses.png)
 
@@ -34,8 +34,26 @@ The brief asked for animated critters whose states are not predefined. Two `AGEN
   motion off, through its mark, posture and props. The prototype's idle bob, blink and LED pulse were dropped for
   this reason.
 
-Colour comes from tokens only. The status lamp is the one coloured thing, so signal orange shows only on a running
-critter.
+Colour comes from tokens only. The status lamp is the only thing a status colours, so signal orange shows only on a
+running critter. Identity colour came later (see below) and is kept apart from it: soft tints that never read as a
+status, and overrides that must be tokens.
+
+## Colour
+
+The first round drew every critter in ink on the surface, with the lamp as its only colour. Feedback asked for more
+colour control, in the theme and per critter. What answers it:
+
+- **Theme tokens.** `--color-critter-line`, `-face`, `-shade`, `-detail` and `-eye` default to the ink and surfaces, so
+  a theme can restyle critters apart from its panels. `--color-critter-1` to `-6` are six identity tints per theme.
+  `tests/tokens.test.ts` checks that each carries the ink line (4.5:1) and detail (3:1), and stays quieter against
+  the surface than every status tone.
+- **A seeded `tint` trait.** Dealt by name from `kit.tints` with the same stable pick as parts, so adding it moved no
+  existing trait. `plain` has weight 0, so it is dealt only when pinned.
+- **`paint` at generation.** The `paint` prop, and a kit's own `paint`, override any role. Values must be colour tokens
+  or `currentColor` (rule 1). `lintCritterKit` checks a kit's tints and paint.
+- **What stays untinted.** Eyes have their own role and never tint. Held props and the corner tag keep the untinted
+  face so they read against any body.
+- **The pose sheet above predates tints**; the crowd shows them. The docs page (CN-09) has a colour strip.
 
 ## Decisions made along the way
 

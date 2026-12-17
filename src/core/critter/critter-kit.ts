@@ -90,6 +90,8 @@ export interface CritterTraits {
   quirk: string;
   /** Its signature tool: a prop id, held when a pose holds "tool". */
   tool: string;
+  /** Its identity colour: a tint id in the kit, or "" for none. */
+  tint: string;
   build: CritterBuild;
   /** The side its one-sided details sit on (a patch, a backpack, a brim). Poses always work with the right hand. */
   side: "L" | "R";
@@ -121,25 +123,68 @@ export interface CritterAnchors {
   mouth?: CritterPoint;
 }
 
-/** The only colours a part may use: tokens. */
+/** The only colours a part may use: tokens. Each role has a theme token of its own, `--color-critter-<role>`. */
 export interface CritterPaint {
-  /** Outlines, features, pupils: var(--color-ink). */
+  /** Outlines, features, pupils: var(--color-critter-line), the ink. */
   line: string;
-  /** Bodies, props, the mark tag: var(--color-surface). */
+  /** Bodies and heads, the fill a tint changes: var(--color-critter-face), the surface. */
   face: string;
-  /** Screens, visors, undersides, hair, trousers: var(--color-sunk). */
+  /** Screens, visors, undersides, hair, trousers: var(--color-critter-shade), the sunk ground. */
   shade: string;
-  /** Seams, rivets, livery, the ground: var(--color-ink-3). */
+  /** Seams, rivets, livery, the ground: var(--color-critter-detail), the third ink. */
   detail: string;
+  /** Eye sockets, glints, the inside of a mouth: var(--color-critter-eye), the surface. Never tinted. */
+  eye: string;
 }
 
-/** The paint every critter draws with: four tokens, so a critter follows the theme. */
+/** The paint every critter draws with: the theme's critter tokens, so a critter follows the theme. */
 export const CRITTER_PAINT: CritterPaint = {
-  line: "var(--color-ink)",
-  face: "var(--color-surface)",
-  shade: "var(--color-sunk)",
-  detail: "var(--color-ink-3)",
+  line: "var(--color-critter-line)",
+  face: "var(--color-critter-face)",
+  shade: "var(--color-critter-shade)",
+  detail: "var(--color-critter-detail)",
+  eye: "var(--color-critter-eye)",
 };
+
+/** The roles of a paint, in order. */
+export const CRITTER_PAINT_ROLES = ["line", "face", "shade", "detail", "eye"] as const;
+
+/** A colour a critter may paint with: a colour token, `currentColor` (the text colour where it stands) or `none`. */
+export const CRITTER_COLOUR = /^(?:var\(--color-[a-z0-9-]+\)|currentColor|none)$/;
+
+/** A seeded identity colour: changes to the paint, dealt by name like a part. */
+export interface CritterTint {
+  /** Unique in the kit; the `tint` trait names it. */
+  id: string;
+  /** Integer 0–10: relative odds. 0 means only when pinned. Default 1. */
+  weight?: number;
+  /** The roles it repaints, usually `face`: { face: "var(--color-critter-3)" }. */
+  paint: Partial<CritterPaint>;
+}
+
+/** Checks a paint override: every role a known one, every value a colour token. Throws naming `where` otherwise. */
+export function critterPaintCheck(paint: Partial<CritterPaint> | undefined, where: string): Partial<CritterPaint> {
+  if (paint === undefined || paint === null) return {};
+  if (typeof paint !== "object") throw new Error(`critter: ${where} is not an object of paint roles`);
+  for (const [role, value] of Object.entries(paint)) {
+    if (value === undefined) continue;
+    if (!(CRITTER_PAINT_ROLES as readonly string[]).includes(role))
+      throw new Error(`critter: ${where}.${role} is not a paint role (${CRITTER_PAINT_ROLES.join(", ")})`);
+    if (typeof value !== "string" || !CRITTER_COLOUR.test(value))
+      throw new Error(
+        `critter: ${where}.${role} "${String(value)}" is not a colour token: use var(--color-…) or currentColor`,
+      );
+  }
+  return paint;
+}
+
+/** A paint from a base and its overrides in order, later ones winning; an undefined role leaves the one before. */
+export function critterPaint(...layers: (Partial<CritterPaint> | undefined)[]): CritterPaint {
+  const out = { ...CRITTER_PAINT };
+  for (const layer of layers)
+    if (layer) for (const role of CRITTER_PAINT_ROLES) if (layer[role] !== undefined) out[role] = layer[role]!;
+  return out;
+}
 
 /** An eye socket in the eyes joint's frame. `none` draws no socket: the pupil is the eye. */
 export interface CritterEyeSocket {
@@ -327,6 +372,10 @@ export interface CritterKit {
   statusFace: (status: Status, kind: CritterKind) => { eyes?: CritterEyes; mouth?: CritterMouth };
   /** Your own generator. Default: the built-in deal. */
   genome?: CritterGenome;
+  /** Identity colours a name is dealt from. Empty: every critter in the theme's own paint. */
+  tints?: readonly CritterTint[];
+  /** The kit's own paint, over the theme's critter tokens and under a tint. */
+  paint?: Partial<CritterPaint>;
 }
 
 /** Changes to a kit. Entries with an id already there replace it; `remove` drops ids. */
@@ -340,7 +389,12 @@ export interface CritterKitPatch {
   statusPoses?: Partial<Record<Status, string>>;
   statusFace?: CritterKit["statusFace"];
   genome?: CritterGenome;
-  remove?: Partial<Record<CritterSlot | "plans" | "props" | "marks" | "poses" | "aliases", readonly string[]>>;
+  tints?: readonly CritterTint[];
+  /** Merged over the base kit's paint, role by role. */
+  paint?: Partial<CritterPaint>;
+  remove?: Partial<
+    Record<CritterSlot | "plans" | "props" | "marks" | "poses" | "aliases" | "tints", readonly string[]>
+  >;
 }
 
 /** Rounds to 0.01; throws `critter: <where> is not a finite number` otherwise. */
@@ -450,6 +504,8 @@ export interface CritterCtxInit {
   side?: "L" | "R";
   /** Names the part's seeded stream and its loops' phase: "part:<slot>:<id>", "prop:<id>", "mark:<id>". */
   stream: string;
+  /** Default CRITTER_PAINT. */
+  paint?: CritterPaint;
 }
 
 /** Internal, exported for lint and for tests: the context a part draws with. */
@@ -459,7 +515,7 @@ export function critterCtx(init: CritterCtxInit): CritterPartCtx {
   const line = Math.round(fix(init.line * 1000, "line")) / 1000;
   const feature = fix(init.line * 1.5, "feature");
   const radius = fix(init.line * 2, "radius");
-  const paint = CRITTER_PAINT;
+  const paint = init.paint ?? CRITTER_PAINT;
   const pose = init.pose;
   const lod = init.lod;
   const outline = (fill: string = paint.face) => ({
@@ -526,7 +582,7 @@ export function critterCtx(init: CritterCtxInit): CritterPartCtx {
               cx: fix(x - p * 0.35),
               cy: fix(y - p * 0.35),
               r: fix(p * 0.32),
-              fill: paint.face,
+              fill: paint.eye,
             }),
         ].filter((n): n is VNode => !!n);
     }
@@ -546,7 +602,7 @@ export function critterCtx(init: CritterCtxInit): CritterPartCtx {
       const m = Math.min(s.rx, s.ry);
       // a bare dot made wide grows a socket round it: an eye that has seen something
       if (expr === "wide" && none)
-        out.push(h("circle", { cx: fix(cx), cy: fix(cy), r: fix(m * 1.3, "eye socket"), ...outline(paint.face) }));
+        out.push(h("circle", { cx: fix(cx), cy: fix(cy), r: fix(m * 1.3, "eye socket"), ...outline(paint.eye) }));
       else if (!none)
         out.push(
           s.shape === "square"
@@ -556,14 +612,14 @@ export function critterCtx(init: CritterCtxInit): CritterPartCtx {
                 width: fix(s.rx * 2, "eye width"),
                 height: fix(s.ry * 2, "eye height"),
                 rx: fix(Math.min(radius, m * 0.6)),
-                ...outline(paint.face),
+                ...outline(paint.eye),
               })
             : h("ellipse", {
                 cx: fix(cx),
                 cy: fix(cy),
                 rx: fix(s.rx, "eye rx"),
                 ry: fix(s.ry, "eye ry"),
-                ...outline(paint.face),
+                ...outline(paint.eye),
               }),
         );
       let p = none ? m : m * 0.55;
@@ -642,7 +698,7 @@ export function critterCtx(init: CritterCtxInit): CritterPartCtx {
             cx: 0,
             cy: 0,
             r: fix(Math.max(0.18 * w, line)),
-            ...outline(paint.face),
+            ...outline(paint.eye),
             "stroke-width": feature,
           }),
         ];
@@ -655,7 +711,7 @@ export function critterCtx(init: CritterCtxInit): CritterPartCtx {
             width: w,
             height: gh,
             rx: fix(Math.min(radius / 2, gh / 3)),
-            ...outline(paint.face),
+            ...outline(paint.eye),
           }),
           h("path", {
             d: `M${fix(-hw + line)} 0H${fix(hw - line)}`,
@@ -739,7 +795,13 @@ export function extendCritterKit(base: CritterKit, patch: CritterKitPatch): Crit
     statusPoses: { ...base.statusPoses, ...patch.statusPoses },
     statusFace: patch.statusFace ?? base.statusFace,
     genome: patch.genome ?? base.genome,
+    tints: byId(base.tints ?? [], patch.tints, remove.tints),
+    paint: {
+      ...critterPaintCheck(base.paint, "kit paint"),
+      ...critterPaintCheck(patch.paint, "kit paint"),
+    },
   };
+  for (const t of kit.tints ?? []) critterPaintCheck(t.paint, `tint "${t.id}" paint`);
   for (const plan of kit.plans)
     for (const [slot, ids] of Object.entries(plan.slots) as [CritterSlot, readonly string[]][]) {
       if (!ids) continue;

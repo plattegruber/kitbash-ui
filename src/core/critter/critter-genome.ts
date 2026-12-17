@@ -89,7 +89,7 @@ const withPins = (traits: CritterTraits, pins: Partial<CritterTraits>): CritterT
   build: { ...traits.build, ...pins.build },
 });
 
-/** The built-in deal: a plan of the kind, then each slot from the parts the plan accepts, a build, a side and a tool. */
+/** The built-in deal: a plan of the kind, then each slot from the parts the plan accepts, a build, a side, a tool and a tint. */
 export const defaultCritterGenome: CritterGenome = (t) => {
   const { kit, kind, pins } = t;
   const plans = kit.plans.filter((p) => p.kinds.includes(kind));
@@ -122,6 +122,7 @@ export const defaultCritterGenome: CritterGenome = (t) => {
     livery: slot("livery"),
     quirk: slot("quirk"),
     tool: pins.tool ?? (tools.length ? t.pick("tool", tools).id : ""),
+    tint: pins.tint ?? (kit.tints?.some((x) => (x.weight ?? 1) > 0) ? t.pick("tint", kit.tints).id : ""),
     build,
     side,
   };
@@ -166,6 +167,9 @@ export function critterTraits(name: string, options: CritterTraitOptions = {}): 
     if (!kit.parts[s]?.some((p) => p.id === raw[s])) throw new Error(`critter: no ${s} part "${raw[s]}" in the kit`);
   if (raw.tool && !Object.hasOwn(kit.props, raw.tool))
     throw new Error(`critter: no tool prop "${raw.tool}" in the kit`);
+  // a genome written before tints deals none: the critter keeps the kit's own paint
+  const tint = typeof raw.tint === "string" ? raw.tint : "";
+  if (tint && !kit.tints?.some((x) => x.id === tint)) throw new Error(`critter: no tint "${tint}" in the kit`);
   const traits: CritterTraits = Object.freeze({
     ...raw,
     build: Object.freeze({
@@ -175,6 +179,7 @@ export function critterTraits(name: string, options: CritterTraitOptions = {}): 
       limbs: unit(raw.build?.limbs),
     }),
     side: raw.side === "L" ? "L" : "R",
+    tint,
   });
 
   if (!memo) MEMO.set(kit, (memo = new Map()));

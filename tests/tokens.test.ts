@@ -36,6 +36,16 @@ describe.each([
       expect(contrast(t[token], t.surface), `${token} on surface`).toBeGreaterThanOrEqual(3);
     },
   );
+  it.each(["critter-1", "critter-2", "critter-3", "critter-4", "critter-5", "critter-6"])(
+    "%s carries a critter's ink line (4.5:1) and detail (3:1), and stays soft beside a status",
+    (token) => {
+      expect(contrast(t.ink, t[token]), `ink on ${token}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t["ink-3"], t[token]), `ink-3 on ${token}`).toBeGreaterThanOrEqual(3);
+      // a tint is identity, not a signal: never as loud against the surface as a status tone
+      for (const tone of ["signal", "info", "ok", "warn", "fail"])
+        expect(contrast(t[token], t.surface), `${token} vs ${tone}`).toBeLessThan(contrast(t[tone], t.surface));
+    },
+  );
   it("text on the signal fill and inverted text are readable", () => {
     expect(contrast(t["on-signal"], t.signal)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.paper, t.ink)).toBeGreaterThanOrEqual(4.5);

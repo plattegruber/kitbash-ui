@@ -7,10 +7,11 @@ import { checkLine } from "../scripts/rules-lib.mjs";
 import { STATUSES, type Status } from "../src/core/status";
 import { h, toHtml, type VNode } from "../src/core/vnode";
 import { critter, type CritterProps } from "../src/core/critter/critter";
-import { CRITTER_KIT } from "../src/core/critter/critter-default";
+import { CRITTER_KIT, CRITTER_TINTS } from "../src/core/critter/critter-default";
 import { critterTraits, defaultCritterGenome, pickStable } from "../src/core/critter/critter-genome";
 import {
   CRITTER_MOTION,
+  CRITTER_PAINT,
   CRITTER_PX,
   CRITTER_SLOTS,
   critterFix,
@@ -247,6 +248,7 @@ describe("critter variety", () => {
           "plan": "beast",
           "quirk": "none",
           "side": "R",
+          "tint": "critter-4",
           "tool": "hammer",
           "topper": "feelers",
         },
@@ -268,6 +270,7 @@ describe("critter variety", () => {
           "plan": "cart",
           "quirk": "none",
           "side": "L",
+          "tint": "critter-3",
           "tool": "soldering-iron",
           "topper": "dish",
         },
@@ -289,6 +292,7 @@ describe("critter variety", () => {
           "plan": "bot",
           "quirk": "dent",
           "side": "R",
+          "tint": "critter-5",
           "tool": "wrench",
           "topper": "exhaust",
         },
@@ -310,6 +314,7 @@ describe("critter variety", () => {
           "plan": "operator",
           "quirk": "none",
           "side": "L",
+          "tint": "critter-4",
           "tool": "screwdriver",
           "topper": "crop",
         },
@@ -331,6 +336,7 @@ describe("critter variety", () => {
           "plan": "bot",
           "quirk": "patch",
           "side": "R",
+          "tint": "critter-2",
           "tool": "hammer",
           "topper": "antenna",
         },
@@ -464,6 +470,121 @@ describe("critter: tokens", () => {
       .map((n) => String(n.attrs.class ?? ""))
       .filter((c) => /\btext-/.test(c));
     expect(tones).toEqual(["text-signal"]);
+  });
+});
+
+describe("critter: colour", () => {
+  const fills = (node: VNode) => new Set(all(node).map((n) => String(n.attrs.fill ?? "")));
+  const torsoFills = (node: VNode) =>
+    new Set(byPart(node, "torso").flatMap((g) => all(g).map((n) => String(n.attrs.fill ?? ""))));
+
+  it("paints with the theme's critter tokens by default", () => {
+    expect(Object.values(CRITTER_PAINT).every((v) => /^var\(--color-critter-[a-z]+\)$/.test(v))).toBe(true);
+    const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
+    for (const v of [...Object.values(CRITTER_PAINT), ...CRITTER_TINTS.flatMap((t) => Object.values(t.paint))]) {
+      const name = v.slice(4, -1);
+      expect(css, name).toContain(`${name}: var(--bl-`);
+    }
+  });
+  it("deals every seeded tint by name, and plain only when pinned", () => {
+    const dealt = new Map<string, number>();
+    for (const n of names(600)) {
+      const t = critterTraits(n).tint;
+      dealt.set(t, (dealt.get(t) ?? 0) + 1);
+    }
+    expect([...dealt.keys()].sort()).toEqual(
+      CRITTER_TINTS.filter((t) => t.weight !== 0)
+        .map((t) => t.id)
+        .sort(),
+    );
+    for (const count of dealt.values()) expect(count).toBeGreaterThan(50);
+    expect(critterTraits("x", { traits: { tint: "plain" } }).tint).toBe("plain");
+  });
+  it("fills the body with its tint, and keeps eyes, props and the tag untinted", () => {
+    const node = critter({ name: "a", status: "running", pose: "read", size: "xl", traits: { tint: "critter-3" } });
+    expect(torsoFills(node)).toContain("var(--color-critter-3)");
+    for (const part of ["prop", "tag", "eyes"])
+      for (const g of byPart(node, part)) expect(fills(g)).not.toContain("var(--color-critter-3)");
+    expect(byPart(node, "tag")[0].attrs.fill).toBe("var(--color-critter-face)");
+  });
+  it("draws a pinned plain critter in the theme's own face", () => {
+    const node = critter({ name: "a", size: "lg", traits: { tint: "plain" } });
+    expect([...fills(node)].filter((f) => /critter-\d/.test(f))).toEqual([]);
+  });
+  it("lets a critter's own paint win, role by role", () => {
+    const node = critter({
+      name: "a",
+      status: "running",
+      pose: "read",
+      size: "xl",
+      traits: { tint: "critter-3" },
+      paint: { face: "var(--color-series-1)", line: "currentColor" },
+    });
+    expect(torsoFills(node)).toContain("var(--color-series-1)");
+    expect(torsoFills(node)).not.toContain("var(--color-critter-3)");
+    expect(all(node).some((n) => n.attrs.stroke === "var(--color-critter-line)")).toBe(false);
+    // a face given outright is the face of what it holds too
+    expect(byPart(node, "tag")[0].attrs.fill).toBe("var(--color-series-1)");
+    // a role left undefined keeps the one before
+    const kept = critter({ name: "a", size: "lg", traits: { tint: "critter-2" }, paint: { face: undefined } });
+    expect(torsoFills(kept)).toContain("var(--color-critter-2)");
+  });
+  it("refuses a paint that is not a colour token, naming the role", () => {
+    expect(() => critter({ name: "a", paint: { face: "#ff0000" } })).toThrow(
+      /paint\.face "#ff0000" is not a colour token/,
+    );
+    expect(() => critter({ name: "a", paint: { face: "var(--brand)" } })).toThrow(/paint\.face/);
+    expect(() => critter({ name: "a", paint: { body: "var(--color-ok)" } as never })).toThrow(
+      /paint\.body is not a paint role/,
+    );
+    expect(() => extendCritterKit(CRITTER_KIT, { paint: { line: "red" } })).toThrow(/kit paint\.line/);
+    expect(() => extendCritterKit(CRITTER_KIT, { tints: [{ id: "x", paint: { face: "orange" } }] })).toThrow(
+      /tint "x" paint\.face/,
+    );
+  });
+  it("throws on a pinned tint the kit does not have", () => {
+    expect(() => critterTraits("a", { traits: { tint: "teal" } })).toThrow(/no tint "teal" in the kit/);
+  });
+  it("takes a kit's paint, tints of its own, and no tints at all", () => {
+    const brand = extendCritterKit(CRITTER_KIT, {
+      paint: { shade: "var(--color-series-4)" },
+      tints: [{ id: "brand", weight: 10, paint: { face: "var(--color-series-3)" } }],
+      remove: { tints: CRITTER_TINTS.map((t) => t.id) },
+    });
+    expect(brand.tints?.map((t) => t.id)).toEqual(["brand"]);
+    expect(CRITTER_KIT.tints).toBe(CRITTER_TINTS);
+    const node = critter({ name: "a", kit: brand, size: "lg" });
+    expect(critterTraits("a", { kit: brand }).tint).toBe("brand");
+    expect(torsoFills(node)).toContain("var(--color-series-3)");
+    expect(byPart(node, "chest")[0].children.map((c) => (c as VNode).attrs?.fill)).toContain("var(--color-series-4)");
+    expect(lintCritterKit(brand)).toEqual([]);
+
+    const mono = extendCritterKit(CRITTER_KIT, { remove: { tints: CRITTER_TINTS.map((t) => t.id) } });
+    expect(critterTraits("a", { kit: mono }).tint).toBe("");
+    expect([...fills(critter({ name: "a", kit: mono, size: "lg" }))].filter((f) => /critter-\d/.test(f))).toEqual([]);
+  });
+  it("keeps a genome written before tints working, with no tint", () => {
+    const old: CritterGenome = (t) => {
+      const { tint: _drop, ...rest } = t.roll();
+      return rest as CritterTraits;
+    };
+    const kit = extendCritterKit(CRITTER_KIT, { genome: old });
+    expect(critterTraits("a", { kit }).tint).toBe("");
+  });
+  it("lints a tint or kit paint that breaks the rules", () => {
+    const bad = {
+      ...CRITTER_KIT,
+      paint: { face: "#fff" },
+      tints: [
+        ...CRITTER_TINTS,
+        { id: "critter-1", paint: { face: "var(--color-ok)" } },
+        { id: "neon", paint: { face: "lime" } },
+      ],
+    };
+    const report = lintCritterKit(bad).join("\n");
+    expect(report).toMatch(/tint "critter-1": the id is used twice/);
+    expect(report).toMatch(/tint "neon" paint\.face "lime" is not a colour token/);
+    expect(report).toMatch(/kit paint\.face "#fff" is not a colour token/);
   });
 });
 

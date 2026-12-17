@@ -31,6 +31,18 @@
   --bl-series-2: #f0501a;
   --bl-series-3: #00958a;
   --bl-series-4: #8a4fd6;
+  /* critters: roles follow the ink and surfaces; tints are identity, soft enough never to read as a status */
+  --bl-critter-line: var(--bl-ink);
+  --bl-critter-face: var(--bl-surface);
+  --bl-critter-shade: var(--bl-sunk);
+  --bl-critter-detail: var(--bl-ink-3);
+  --bl-critter-eye: var(--bl-surface);
+  --bl-critter-1: #dbe3fa;
+  --bl-critter-2: #f6dcc9;
+  --bl-critter-3: #cfeae4;
+  --bl-critter-4: #e6daf6;
+  --bl-critter-5: #f1e6bf;
+  --bl-critter-6: #f4d6dd;
 }
 
 [data-theme="dark"] {
@@ -53,6 +65,18 @@
   --bl-series-2: #f26430;
   --bl-series-3: #2bb5a8;
   --bl-series-4: #a57bea;
+  /* the roles again, so a dark subtree (a theme set below the root) reads its own ink and surfaces */
+  --bl-critter-line: var(--bl-ink);
+  --bl-critter-face: var(--bl-surface);
+  --bl-critter-shade: var(--bl-sunk);
+  --bl-critter-detail: var(--bl-ink-3);
+  --bl-critter-eye: var(--bl-surface);
+  --bl-critter-1: #26345a;
+  --bl-critter-2: #45302a;
+  --bl-critter-3: #1d4240;
+  --bl-critter-4: #382c55;
+  --bl-critter-5: #423c22;
+  --bl-critter-6: #46282f;
 }
 
 /* ── 2. Semantic tokens → Tailwind utilities ─────────────────────────────── */
@@ -75,6 +99,17 @@
   --color-series-2: var(--bl-series-2);
   --color-series-3: var(--bl-series-3);
   --color-series-4: var(--bl-series-4);
+  --color-critter-line: var(--bl-critter-line);
+  --color-critter-face: var(--bl-critter-face);
+  --color-critter-shade: var(--bl-critter-shade);
+  --color-critter-detail: var(--bl-critter-detail);
+  --color-critter-eye: var(--bl-critter-eye);
+  --color-critter-1: var(--bl-critter-1);
+  --color-critter-2: var(--bl-critter-2);
+  --color-critter-3: var(--bl-critter-3);
+  --color-critter-4: var(--bl-critter-4);
+  --color-critter-5: var(--bl-critter-5);
+  --color-critter-6: var(--bl-critter-6);
 
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-label: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, sans-serif;

@@ -196,6 +196,8 @@ stand in for a member of the form.
   else, and put your own words for what a worker is doing in `pose`.
 - Parts are pure. They paint only with `ctx.paint` and `ctx.outline()` / `ctx.stroke()`, size lines with
   `ctx.line`, `ctx.feature` and `ctx.radius`, move only through `ctx.loop`, and draw no text, ids or `url()`.
+- Colour on a critter is identity, never state: a `tint` trait (the theme's `--color-critter-1…6`) or `paint`, role
+  by role, in tokens only. Do not tint a critter by its status or pose.
 - A custom loop's keyframes start and end at no change and live in the app's CSS.
 - Define a kit once at module level, and run `lintCritterKit` on any kit you write, in a test.
 - Beside a visible name a critter is decoration. Standalone, give it a `label`.
