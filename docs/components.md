@@ -100,7 +100,8 @@ spin while it runs.
 - Put parts side by side, not inside each other. The scene sorts every part as a box in three dimensions, so a cart
   drives under a crane beam, a crate rides under a raised belt and a drone flies over a roof; two boxes that share
   space fall back to comparing centres, which is where wrong overlaps come from.
-- A part's `at` is its far corner, on the floor. Movers (`isoRover`, a routed `isoAgent`, conveyor crates) take
+- A part's `at` is its far corner, on the floor. A raised belt is lifted by its `at`'s z (or the z of its `points`);
+  its `height` is only its thickness above that, and solid all the way down. Movers (`isoRover`, a routed `isoAgent`, conveyor crates) take
   `route` waypoints instead, at the height they travel. Movers whose cycles fit a common one (equally long, or 4 s
   and 6 s: every 12 s; a shuttle's cycle is twice its `period`) are ordered against each other as they move; others
   (3.6 s and 4 s) only where one passes wholly behind, in front of or over the other. So give crossing routes periods
@@ -113,7 +114,8 @@ spin while it runs.
 - A rack with `stacker` has an aisle 0.45 deep along its near face (+y of an x rack, +x of a y rack), running 0.5
   past its near end to the in-feed pad. Keep the aisle clear and end a belt at the pad.
 - `isoGroup` moves a set of parts together and sorts them as one machine, by the box round its parts unless you
-  give `size` and `height`; labels, zones and pipes in it still draw in their own layers. In a part of your own,
+  give `size` and `height`; labels, zones and pipes in it still draw in their own layers. Props come first, then the
+  parts, placed in the group's own space: `isoGroup({ at: [6, 2, 0] }, [isoBox({ size: [2, 2, 0.3] }), …])`. In a part of your own,
   `drawBox`, `drawPlane`, `drawPolygon` and `drawBeacon` take points in the part's own space and add the group's
   offset themselves.
 - Zones and pipes lie on the floor under everything, so draw areas first in your head and put machines on them.

@@ -23,7 +23,7 @@ export interface IsoCraneProps {
   status?: Status;
   /** Tone of the crate on the hook. Omit for an empty hook, which hangs where the load's top would be. */
   carrying?: Tone;
-  /** Seconds for the trolley to cross the span. */
+  /** Seconds for the trolley to cross the span, a finite number more than 0. Default 5. */
   period?: number;
   /** 0–1 trolley position while it is not travelling. */
   progress?: number;
@@ -49,6 +49,8 @@ export function isoCrane({
 }: IsoCraneProps): IsoPart[] {
   // room for both frames and the trolley between them
   if (!(span >= 1.06)) throw new Error("isoCrane: `span` must be at least 1.06 world units");
+  if (!(period > 0 && Number.isFinite(period)))
+    throw new Error("isoCrane: `period` must be a finite number of seconds, more than 0");
   const [x, y, z] = at;
   const alongX = axis === "x";
   const POST = 0.16;

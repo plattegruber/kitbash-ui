@@ -99,6 +99,16 @@ describe("buildings and machines take odd sizes", () => {
     expect(() => isoCrane({ span: 1.06 })).not.toThrow();
   });
 
+  it("a crane with a period that is not a finite number of seconds over 0 is refused, naming the prop", () => {
+    // as isoRover does: a typo would otherwise look like a crane that is not running (or write NaN into markup)
+    for (const period of [0, -1, NaN, Infinity])
+      for (const status of ["running", "idle"] as const)
+        expect(() => isoCrane({ span: 3, status, period })).toThrow(
+          "isoCrane: `period` must be a finite number of seconds, more than 0",
+        );
+    expect(() => isoCrane({ span: 3, status: "running", period: 0.5 })).not.toThrow();
+  });
+
   it("a station too small for its variant is refused, naming the prop and the variant", () => {
     expect(() => isoStation({ variant: "press", size: [0.5, 0.5, 0.5] })).toThrow(/isoStation: `size`.*"press"/);
     for (const variant of ["machine", "press", "scanner", "arm", "dock"] as const) {

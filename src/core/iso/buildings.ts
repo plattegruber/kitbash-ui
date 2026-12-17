@@ -21,8 +21,12 @@ const codeText = (code: string | undefined, room: number, high: number) =>
     : null;
 
 export interface IsoShedProps {
+  /** Far-bottom corner of the walls. */
   at?: Vec3;
-  /** [width, depth, wall height]. The sawtooth roof adds to the height. Default [3, 2, 0.9]. */
+  /**
+   * [width, depth, wall height]. Default [3, 2, 0.9]. A sawtooth roof adds 0.45 of a bay's width, at most 0.42 (the
+   * default hall's roof tops out at 1.32); a flat one adds 0.26 with its fans. The chimney stands 0.75 over the roof.
+   */
   size?: Vec3;
   /**
    * sawtooth = a production hall: its roof glazing lights in the status tone. flat = a plant room or a server
@@ -271,10 +275,11 @@ export function isoShed({
 }
 
 export interface IsoTankProps {
+  /** Far-bottom corner of the square it stands in, 2 × `radius` on a side. */
   at?: Vec3;
   /** Default 0.8. */
   radius?: number;
-  /** Default 1.6. */
+  /** From its foot to the top of its lid. Default 1.6. */
   height?: number;
   /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
   level?: number;
@@ -375,8 +380,12 @@ export function isoTank({
 }
 
 export interface IsoTowerProps {
+  /** Far-bottom corner of the shaft. */
   at?: Vec3;
-  /** [width, depth, height]. Default [1.1, 1.1, 2.6]. */
+  /**
+   * [width, depth, height to the cab's roof]. Default [1.1, 1.1, 2.6]. The cab overhangs the shaft by 0.12 all round;
+   * the mast and its lamp stand 0.55 over the roof.
+   */
   size?: Vec3;
   /** Rows of windows. Default 4. */
   floors?: number;
