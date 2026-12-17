@@ -229,6 +229,8 @@ interface Partner {
 
 /** How many samples of a cycle to take when following a travelling part; boundaries are then found by bisection. */
 const SAMPLES = 360;
+/** How close to the moment it changes, as a fraction of the cycle, a stretch is cut: a cut is written to 1e-5. */
+const CUT = 2e-7;
 /** The most laps of its own a mover is followed over to keep time with one on another clock, and the most in all. */
 const MAX_LAPS = 8;
 const LAP_BUDGET = 24;
@@ -424,23 +426,28 @@ function followTravel(
   };
   // walk the cycle; where the place changes between two samples, bisect to the moment it changes
   const samples = SAMPLES * own.laps;
+  // to well within the precision a cut is written at (a thousandth of a percent of the cycle)
+  const halvings = Math.ceil(Math.log2(1 / (samples * CUT)));
   for (let n = 1; n <= samples; n++) {
     const f = n / samples;
     const here = at(f);
     let lo0 = (n - 1) / samples;
     for (let guard = 0; !holds(here) && guard < 8; guard++) {
       let lo = lo0,
-        hi = f;
-      for (let k = 0; k < 18; k++) {
-        const mid = (lo + hi) / 2;
-        if (holds(at(mid))) lo = mid;
-        else hi = mid;
+        hi = f,
+        loS: Sample | null = null,
+        hiS = here;
+      for (let k = 0; k < halvings; k++) {
+        const mid = (lo + hi) / 2,
+          s = at(mid);
+        if (holds(s)) [lo, loS] = [mid, s];
+        else [hi, hiS] = [mid, s];
       }
       // each side of the cut, as far as it goes
-      take(at(lo));
+      take(loS ?? at(lo));
       cur.to = hi;
       stretches.push(cur);
-      cur = begin(hi, at(hi));
+      cur = begin(hi, hiS);
       lo0 = hi;
     }
     take(here);
@@ -686,8 +693,29 @@ function sortParts(parts: IsoChild[]): Node[] {
         if (covered > best || total < cost) [joined, best, cost] = [ids.map((k) => clocks[k]), covered, total];
       }
       if (joined.length < 2) continue;
-      const cycle = common(joined.flat())!;
-      for (const m of joined.flat()) {
+      // Only the movers that meet one on another clock are followed over the long cycle, and those on their own clock
+      // that meet them (a line of carts), so that they stay partners; the rest keep a cycle of their own.
+      const classOf = new Map(joined.flatMap((c, k) => c.map((m) => [m.i, k] as const)));
+      const touch = (a: Node, b: Node) => overlapOnScreen(sweeps.get(a.i)!, sweeps.get(b.i)!);
+      const all = joined.flat();
+      const needed = new Set(
+        all.filter((a) => all.some((b) => classOf.get(b.i) !== classOf.get(a.i) && touch(a, b))).map((m) => m.i),
+      );
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const a of all)
+          if (
+            !needed.has(a.i) &&
+            all.some((b) => needed.has(b.i) && classOf.get(b.i) === classOf.get(a.i) && touch(a, b))
+          ) {
+            needed.add(a.i);
+            grew = true;
+          }
+      }
+      const chosen = all.filter((m) => needed.has(m.i));
+      const cycle = chosen.length > 1 ? common(chosen) : null;
+      if (cycle === null) continue;
+      for (const m of chosen) {
         const k = Math.round(cycle / travels.get(m.i)!.clock!.seconds);
         if (k === 1) continue;
         laps.set(m.i, k);
