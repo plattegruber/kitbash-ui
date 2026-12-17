@@ -536,10 +536,17 @@ describe("isoStation variants", () => {
   it("a gate's boom is raised while work passes and once it has, lowered otherwise, and only swings", () => {
     for (const status of STATUSES) {
       const turns: string[] = [];
-      walk(isoStation({ variant: "gate", status }).render(ctx), (n) => {
-        if (n.style?.transform) turns.push(String(n.style.transform));
-        expect(n.style?.animation).toBeUndefined();
-      });
+      // the boom is a part of its own, apart from the pad (as are the post, the rest and the strip): every part of it
+      const gate = isoStation({ variant: "gate", status });
+      for (const part of [gate, ...(gate.apart ?? [])])
+        walk(part.render(ctx), (n) => {
+          if (n.style?.transform) turns.push(String(n.style.transform));
+          // nothing loops but the strip's rollers, which turn only while it runs
+          if (n.style?.animation)
+            expect(String(n.style.animation)).toMatch(
+              status === "running" ? /^iso-travel .* running$/ : /^iso-travel .* paused$/,
+            );
+        });
       expect(turns.length).toBeGreaterThan(1);
       expect(new Set(turns)).toEqual(
         new Set([status === "running" || status === "done" ? "rotate(80deg)" : "rotate(0deg)"]),
@@ -556,9 +563,15 @@ describe("isoStation variants", () => {
     expect(() => isoStation({ variant: "gate", size: [2, 2, 0.6] })).toThrow(/gate/);
   });
   it("a gate's box holds its raised boom", () => {
-    const g = isoStation({ variant: "gate", status: "running" });
-    expect(g.height).toBeGreaterThan(1.3 + 0.4);
-    expect(g.height).toBeLessThan(2.7);
+    // the boom sorts apart from the pad, in a box of its own: raised, it stands over the gate's 1.3 and within a floor's
+    // 2.7; lowered, it lies across the strip, over a crate's middle
+    const boom = (status: Status) =>
+      isoStation({ variant: "gate", status, key: "g" }).apart!.find((p) => p.key === "g-boom")!;
+    const top = (p: IsoPart) => p.at[2] + p.height!;
+    expect(top(boom("running"))).toBeGreaterThan(1.3 + 0.4);
+    expect(top(boom("running"))).toBeLessThan(2.7);
+    expect(boom("blocked").at[2]).toBeLessThan(0.4 + 0.18);
+    expect(top(boom("blocked"))).toBeGreaterThan(0.4 + 0.18);
   });
   it("a blocked gate on a floor says it awaits approval, unless the app says otherwise", () => {
     const labels = (detail?: string) =>

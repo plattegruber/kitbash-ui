@@ -197,6 +197,33 @@ describe("factoryFloor: nothing shares space", () => {
       },
     ],
     [
+      "a line through a scanner, a gate and a dock, with crews, piles and rovers",
+      {
+        stations: (["dock", "scanner", "gate", "machine", "dock"] as const).map((variant, i) =>
+          station(`p${i}`, { variant }),
+        ),
+        layout: "line",
+        rovers: 3,
+      },
+    ],
+    [
+      "a U that turns on a scanner and a gate, a gate down, crews and rovers",
+      {
+        stations: (["dock", "scanner", "gate", "gate", "scanner", "dock"] as const).map((variant, i) =>
+          station(`q${i}`, { variant, status: i === 3 ? "blocked" : "running" }),
+        ),
+        rovers: 3,
+      },
+    ],
+    [
+      "a U that turns on two docks, with tracked items on them",
+      {
+        stations: (["machine", "dock", "dock", "machine"] as const).map((variant, i) => station(`r${i}`, { variant })),
+        layout: "u",
+        items: [1, 1, 1, 1, 2, 2, 2].map((s, k) => ({ id: `w${k}`, at: `r${s}` })),
+      },
+    ],
+    [
       "a U with tracked items",
       {
         stations: ["a", "b", "c", "d", "e"].map((s, i) => station(s, i === 4 ? { variant: "dock" } : {})),
@@ -220,10 +247,16 @@ describe("factoryFloor: nothing shares space", () => {
       for (let i = 0; i < still.length; i++)
         for (let j = i + 1; j < still.length; j++)
           if (relate(boxOf(still[i]), boxOf(still[j])) === null) clash.push(`${still[i].key} × ${still[j].key}`);
+      // a crate standing where a run of crates starts or ends is the one they split off or land on: it shares space
+      // with them only there, by design (an arm's stock, a pad's)
+      const meets = (m: IsoPart, s: IsoPart) =>
+        /-stock$/.test(s.key ?? "") &&
+        [0, 0.99999].some((f) => [0, 1, 2].every((k) => Math.abs(m.travel!.pose(f).at[k] - s.at[k]) < 1e-3));
       for (const m of movers)
         for (let f = 0; f < 1; f += 0.01)
           for (const s of still)
-            if (relate(poseBox(m, f), boxOf(s)) === null) clash.push(`${m.key}@${f.toFixed(2)} × ${s.key}`);
+            if (relate(poseBox(m, f), boxOf(s)) === null && !meets(m, s))
+              clash.push(`${m.key}@${f.toFixed(2)} × ${s.key}`);
       expect([...new Set(clash.map((c) => c.replace(/@[\d.]+/, "")))]).toEqual([]);
     });
 });

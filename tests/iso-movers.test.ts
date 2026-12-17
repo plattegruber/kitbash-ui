@@ -773,6 +773,28 @@ describe("movers against movers", () => {
     }
   });
 
+  it("FactoryFloor's scanners, gates and docks and the crates riding across them never draw out of order", () => {
+    // crates ride under the arch, past the posts and the raised boom, round the turn of a U on a pad, split off the
+    // crate standing at the start of the line and land on the one at its end or before a station that stands still
+    const lines: ["line" | "u", ("scanner" | "gate" | "dock" | "arm" | undefined)[], (i: number) => Status][] = [
+      ["line", ["dock", "scanner", "gate", undefined, "dock"], () => "running"],
+      ["u", ["dock", "scanner", "gate", "dock", "scanner", "gate"], () => "running"],
+      ["u", ["scanner", "gate", "scanner", "arm", "gate", "dock"], (i) => (i === 3 ? "blocked" : "running")],
+      ["u", [undefined, "arm", "gate", "scanner", "dock", "dock"], (i) => (i === 4 ? "done" : "running")],
+      ["line", ["gate", "arm", "scanner", "dock"], (i) => (i === 0 ? "running" : i === 2 ? "failed" : "running")],
+    ];
+    for (const [layout, variants, status] of lines) {
+      const stations = variants.map((variant, i) => ({ id: `s${i}`, label: `S${i}`, status: status(i), variant }));
+      const parts = (factoryFloor({ stations, layout }).parts.flat(4) as (IsoPart | false)[]).flatMap((p) =>
+        p ? [{ ...p, apart: undefined }, ...(p.apart ?? [])] : [],
+      );
+      expect(
+        wrongOrders(parts, 12.8, 0.02),
+        stations.map((s) => `${s.variant ?? "machine"} ${s.status}`).join(", "),
+      ).toEqual([]);
+    }
+  });
+
   it("the docs' scenes never draw two movers out of order", () => {
     expect(wrongOrders(docsFloor())).toEqual([]);
     expect(wrongOrders(worksScene({ run: "running", failing: true, stored: 5 }).parts)).toEqual([]);

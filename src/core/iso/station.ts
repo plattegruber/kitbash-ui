@@ -80,17 +80,25 @@ function padCode(
 }
 
 /**
- * FactoryFloor's, for an arm station between its belts: where the crates of the belt into it stop (`pick`) and those
- * of the belt out of it start (`place`), each left out where no belt is; `empty`, for an arm that has nothing to carry
- * (a floor whose work is tracked items, or no work reaches it); and `stock`, the tone of a crate standing still at
- * either end, where no belt brings the next (the first station's pad) or none takes away the one it puts down (a
- * stopped belt, the last station's pad).
+ * FactoryFloor's, for a station between its belts. For an arm station: where the crates of the belt into it stop
+ * (`pick`) and those of the belt out of it start (`place`), each left out where no belt is; `empty`, for an arm that has
+ * nothing to carry (a floor whose work is tracked items, or no work reaches it); and `stock`, the tone of a crate
+ * standing still at either end, where no belt brings the next (the first station's pad) or none takes away the one it
+ * puts down (a stopped belt, the last station's pad). For a pad that work rides across (scanner, gate, dock): `turn`,
+ * where the line turns on it, and `pace`, the speed of the crates riding it.
  */
-interface ArmHand {
+interface StationHand {
   pick?: Vec3;
   place?: Vec3;
   empty?: boolean;
   stock?: { pick?: Tone; place?: Tone };
+  /**
+   * The strip turns a corner in the middle of the pad: work comes in along x and leaves by the near edge (`out`), or
+   * comes in by the far edge and leaves along x (`in`, with `reverse`). The machine over it stands on the leg along x.
+   */
+  turn?: "in" | "out";
+  /** World units a second: how fast the strip's rollers turn while the station runs. Default that of a belt's crates. */
+  pace?: number;
 }
 
 /** An arm stands this far from what it picks and places when it can, or midway when they are further apart. */
@@ -131,14 +139,18 @@ export function isoStation(
     depth,
     key,
   }: IsoStationProps = {},
-  // FactoryFloor's: where its belts meet an arm station (see `ArmHand`)
-  hand: ArmHand = {},
+  // FactoryFloor's: where its belts meet it (see `StationHand`)
+  hand: StationHand = {},
 ): IsoPart {
   const min = MIN_SIZE[variant];
   if (!(size[0] >= min[0] && size[1] >= min[1] && size[2] >= min[2]))
     throw new Error(`isoStation: \`size\` must be at least [${min.join(", ")}] for variant "${variant}"`);
   const [x, y, z] = at;
   const [w, d] = size;
+  // A pad that work rides across (scanner, gate, dock): the pad, and apart from it the strip crates ride and each piece
+  // of the machine over it, so a crate is drawn under the arch, past the posts and under the raised boom as it stands
+  if (variant === "dock" || variant === "scanner" || variant === "gate")
+    return padStation({ at, size, variant, status, code, reverse: !!reverse, depth, key }, hand);
   // The arm variant: an arm on the pad, moving work across the station, from just inside the edge the work comes in
   // at to just inside the one it leaves by, or from the end of the belt into it to the start of the belt out of it
   // (`hand`), on the beat of belts that carry a crate every 3.2 s (FactoryFloor's). It is an arm of its own, sorted
@@ -183,48 +195,12 @@ export function isoStation(
       const meta = STATUS_META[status];
       const tone = meta.tone;
       const wash = status === "idle" ? "paper" : "tint";
-      const color = TONE_VAR[tone];
       // the code on the left face of the base, `faceH` tall, ending before `room` px along it: raised to fit a low face,
       // and left out where it cannot fit
       const codeDecal = (faceH: number, room: number) =>
         code && faceH * unit >= 12 && code.length * 6.7 + 8 <= room
           ? h("text", { x: 8, y: Math.min(16, faceH * unit - 3), class: "num fill-ink text-[11px] font-medium" }, code)
           : null;
-
-      if (variant === "dock") {
-        const cx = (w * unit) / 2,
-          cy = (d * unit) / 2;
-        return h(
-          "g",
-          null,
-          drawBox(ctx, {
-            at,
-            size: [w, d, 0.22],
-            tone,
-            top: status === "idle" ? "dots" : "tint",
-            right: "solid",
-            left: "hatch",
-            decals: {
-              top: [
-                h(
-                  "g",
-                  { fill: "none", stroke: status === "idle" ? "var(--color-ink-3)" : color, "stroke-width": 2 },
-                  [-10, 0, 10].map((o) =>
-                    h("path", {
-                      d: reverse ? `M${cx + o + 5} ${cy - 9}l-8 9 8 9` : `M${cx + o - 5} ${cy - 9}l8 9-8 9`,
-                    }),
-                  ),
-                ),
-                // in the near corner: under the arrows where the pad is deep enough, else beside them
-                padCode(code, unit, d, [cy - 9 >= 16 ? w : Math.max(0, (cx - 19) / unit), d / 2]),
-              ],
-            },
-          }),
-        );
-      }
-
-      if (variant === "scanner") return drawScanner(ctx, { at, size, status, code });
-      if (variant === "gate") return drawGate(ctx, { at, size, status, code });
 
       // the arm stands on it, apart
       if (variant === "arm")
@@ -350,210 +326,461 @@ export function isoStation(
       );
     },
     {
-      // with the beacon on top
+      // with the beacon on top; an arm station's pad is what work stands on, and its arm sorts apart
       height:
-        variant === "dock" || variant === "arm"
-          ? PAD // the pad, which work stands on (a lane of crates); its lamp, or its arm, sorts apart
-          : variant === "press" || variant === "scanner"
-            ? size[2] + 0.16 + 0.6
-            : variant === "gate"
-              ? gateHeight(size)
-              : Math.max(size[2], size[2] * 0.62 + 0.6),
+        variant === "arm" ? PAD : variant === "press" ? size[2] + 0.16 + 0.6 : Math.max(size[2], size[2] * 0.62 + 0.6),
       depth,
       key,
-      // a dock's lamp stands in its far corner, sorted on its own: crates on the pad pass in front of it, and
-      // whatever stands behind the dock is drawn behind it
-      apart:
-        variant === "dock"
-          ? [
-              {
-                at: [x + w - 0.3, y, z + 0.22],
-                footprint: [0.3, 0.3],
-                height: 0.6,
-                layer: 0,
-                depth,
-                key: key && `${key}-lamp`,
-                render: (ctx) => drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + 0.22], status }),
-              },
-            ]
-          : arm.length
-            ? arm
-            : undefined,
+      apart: arm.length ? arm : undefined,
     },
   );
 }
 
-/** The pad's height (every pad's), and the width of the belt strip across it (the scanner's and the gate's). */
-const PAD = 0.22,
-  BELT = 0.7;
-
 /**
- * The pad and the belt strip that runs across it along x, which the scanner and the gate stand over. `room` is the
- * free corner for the code, [along x, along y], as for `padCode`.
+ * The pad's height (every pad's); the width of the strip across a pad that work rides (the scanner's, the gate's, the
+ * dock's bed) and its thickness: its top is level with a belt's (isoConveyor's default height), so crates ride on
+ * from one to the other.
  */
-function drawPadBelt(
-  ctx: IsoCtx,
-  { at, size, status, code, room }: { at: Vec3; size: Vec3; status: Status; code?: string; room: [number, number] },
-): VNode[] {
-  const { unit } = ctx;
-  const [x, y, z] = at;
-  const [w, d] = size;
-  const tone = STATUS_META[status].tone;
-  return [
-    drawBox(ctx, {
-      at,
-      size: [w, d, PAD],
-      tone,
-      top: status === "idle" ? "dots" : "tint",
-      left: "hatch",
-      right: "solid",
-      decals: { top: padCode(code, unit, d, room) },
-    }),
-    drawBox(ctx, {
-      at: [x, y + (d - BELT) / 2, z + PAD],
-      size: [w, BELT, 0.06],
-      top: "paper",
-      left: "dots",
-      right: "hatch",
-      decals: {
-        top: h(
-          "g",
-          { stroke: "var(--color-ink-3)", "stroke-width": 1 },
-          Array.from({ length: Math.floor(w / 0.25) }, (_, i) =>
-            h("line", { x1: (i + 0.5) * 0.25 * unit, x2: (i + 0.5) * 0.25 * unit, y1: 3, y2: BELT * unit - 3 }),
-          ),
-        ),
-      },
-    }),
-  ];
+const PAD = 0.22,
+  BELT = 0.7,
+  STRIP = 0.18;
+/** A crate's side (isoCrate's). */
+const CRATE = 0.36;
+/** How fast a belt's crates ride (FactoryFloor's: 2.2 in 3.2 s), in world units a second: a strip's rollers' default. */
+const PACE = 2.2 / 3.2;
+
+/** One straight stretch of a pad's strip, and which way work rides it. */
+interface Leg {
+  at: Vec3;
+  size: Vec3;
+  axis: "x" | "y";
+  dir: 1 | -1;
 }
 
-/** The inspection arch: a belt strip across the pad, an arch over it, and a light bar that sweeps while it runs. */
-function drawScanner(
+/**
+ * Where a pad's strip runs: one leg straight across along x, or, where the line turns on it (`turn`), a leg along x and
+ * one along y that meet at a turntable in the middle of the pad. `mid` is the middle, along x, of the stretch the
+ * machine stands over: the whole pad, or the leg along x.
+ */
+function padStrip(
+  [x, y, z]: Vec3,
+  [w, d]: Vec3,
+  width: number,
+  reverse: boolean,
+  turn?: "in" | "out",
+): { legs: Leg[]; table?: { at: Vec3; size: Vec3 }; mid: number } {
+  const top = z + PAD,
+    sy = y + (d - width) / 2;
+  if (!turn)
+    return { legs: [{ at: [x, sy, top], size: [w, width, STRIP], axis: "x", dir: reverse ? -1 : 1 }], mid: x + w / 2 };
+  const tx = x + (w - width) / 2;
+  const along: Leg = { at: [x, sy, top], size: [tx - x, width, STRIP], axis: "x", dir: turn === "in" ? -1 : 1 };
+  const across: Leg =
+    turn === "out"
+      ? { at: [tx, sy + width, top], size: [width, y + d - sy - width, STRIP], axis: "y", dir: 1 }
+      : { at: [tx, y, top], size: [width, sy - y, STRIP], axis: "y", dir: 1 };
+  return {
+    legs: turn === "out" ? [along, across] : [across, along],
+    table: { at: [tx, sy, top], size: [width, width, STRIP] },
+    mid: x + (tx - x) / 2,
+  };
+}
+
+/**
+ * A leg of a strip: rollers that turn the way work rides while the station runs, at `pace`, or (a dock's bed) the
+ * arrows that say which way it goes.
+ */
+function drawLeg(
   ctx: IsoCtx,
-  { at, size, status, code }: { at: Vec3; size: Vec3; status: Status; code?: string },
+  { at, size, axis, dir }: Leg,
+  running: boolean,
+  pace: number,
+  arrows?: Tone | null,
 ): VNode {
-  const { unit } = ctx;
+  const { unit, offset } = ctx;
+  const alongX = axis === "x";
+  const W = size[0] * unit,
+    D = size[1] * unit;
+  const length = alongX ? size[0] : size[1];
+  let top: VNode | null;
+  if (arrows !== undefined) {
+    // the arrows (drawn on 30 × 18 px), as large as the leg holds; left out where it holds them too small to read
+    const k = Math.min(1, ((alongX ? D : W) - 4) / 18, (length * unit - 4) / 30);
+    const back = alongX && dir < 0;
+    top =
+      k >= 0.45
+        ? h(
+            "g",
+            {
+              transform: `translate(${(W / 2).toFixed(1)} ${(D / 2).toFixed(1)})${alongX ? "" : " rotate(90)"} scale(${k.toFixed(3)})`,
+              fill: "none",
+              stroke: arrows ? TONE_VAR[arrows] : "var(--color-ink-3)",
+              "stroke-width": 2,
+              "vector-effect": "non-scaling-stroke",
+            },
+            [-10, 0, 10].map((o) => h("path", { d: back ? `M${o + 5} -9l-8 9 8 9` : `M${o - 5} -9l8 9-8 9` })),
+          )
+        : null;
+  } else {
+    const step = unit * 0.3;
+    const clip = `${ctx.pid}-strip-${add(offset, at).join("_")}-${axis}`.replace(/\./g, "p");
+    const rollers: VNode[] = [];
+    for (let p = -step; p < length * unit + step; p += step)
+      rollers.push(
+        alongX ? h("line", { x1: p, x2: p, y1: 3, y2: D - 3 }) : h("line", { y1: p, y2: p, x1: 3, x2: W - 3 }),
+      );
+    top = h(
+      "g",
+      null,
+      h("clipPath", { id: clip }, h("rect", { width: W, height: D })),
+      h(
+        "g",
+        { "clip-path": `url(#${clip})`, stroke: "var(--color-ink-3)", "stroke-width": 1 },
+        h(
+          "g",
+          {
+            style: {
+              "--iso-dx": alongX ? `${step * dir}px` : "0px",
+              "--iso-dy": alongX ? "0px" : `${step * dir}px`,
+              animation: `iso-travel ${(0.3 / pace).toFixed(3)}s linear infinite ${running ? "running" : "paused"}`,
+            },
+          },
+          rollers,
+        ),
+      ),
+    );
+  }
+  return drawBox(ctx, {
+    at,
+    size,
+    top: "paper",
+    left: alongX ? "dots" : "paper",
+    right: alongX ? "hatch" : "dots",
+    decals: { top },
+  });
+}
+
+/**
+ * The scanner, the gate and the dock: a pad with a strip across it at a belt's height, which work rides from the belt
+ * into the station to the belt out of it, and the machine over it, each piece a part of its own (see `isoStation`).
+ */
+function padStation(
+  {
+    at,
+    size,
+    variant,
+    status,
+    code,
+    reverse,
+    depth,
+    key,
+  }: {
+    at: Vec3;
+    size: Vec3;
+    variant: "dock" | "scanner" | "gate";
+    status: Status;
+    code?: string;
+    reverse: boolean;
+    depth?: number;
+    key?: string;
+  },
+  { turn, pace = PACE }: StationHand,
+): IsoPart {
   const [x, y, z] = at;
   const [w, d, hgt] = size;
   const meta = STATUS_META[status];
   const tone = meta.tone;
-  const color = TONE_VAR[tone];
-  const POST = 0.22,
-    TOP = 0.26;
-  const ax = x + w / 2 - 0.28; // the arch stands across the middle of the pad
-  const inner = hgt - TOP; // height under the arch
-  const span = d - 0.3; // the arch spans the pad, leaving a margin
-  const y0 = y + 0.15;
-  // the bar sweeps from just under the arch to just above the belt
-  const barTop = z + inner - 0.1,
-    barBottom = z + PAD + 0.12;
-  const sweep = (barTop - barBottom) * unit;
-  const pitch = Math.max(9, 0.32 * unit);
-  const bar = (at: number) =>
-    drawBox(ctx, {
-      at: [ax + 0.12, y0 + POST, at],
-      size: [0.32, span - POST * 2, 0.05],
-      tone,
-      top: status === "idle" ? "paper" : "solid",
-      left: status === "idle" ? "paper" : "solid",
-      right: "dense",
-    });
-  const resting = status === "done" ? barTop : status === "failed" || status === "blocked" ? barBottom : barTop;
-  const post = (py: number) =>
-    drawBox(ctx, { at: [ax, py, z + PAD], size: [0.56, POST, inner - PAD], tone, left: "paper", right: "dense" });
-  return h(
-    "g",
-    null,
-    // the code in the corner in front of the belt, left of the arch
-    drawPadBelt(ctx, { at, size, status, code, room: [w / 2 - 0.28, d / 2 - 0.4] }),
-    post(y0),
-    meta.active
-      ? h(
-          "g",
-          {
-            key: "sweep",
-            style: { "--iso-stroke": `${sweep.toFixed(1)}px`, animation: "iso-press 1.8s ease-in-out infinite" },
-          },
-          bar(barTop),
-        )
-      : h("g", { key: "bar" }, bar(resting)),
-    drawBox(ctx, {
-      at: [ax, y0, z + inner],
-      size: [0.56, span, TOP],
-      tone,
-      top: "paper",
-      left: status === "idle" ? "paper" : "tint",
-      right: "dense",
-      decals: {
-        // the verdict lamps along the arch's long face, lit in the status tone, as many as it holds
-        right: Array.from({ length: Math.max(0, Math.floor((span * unit - 8) / pitch)) }, (_, i) =>
-          h("rect", {
-            x: 6 + i * pitch,
-            y: (TOP * unit) / 2 - 2.5,
-            width: 5,
-            height: 5,
-            fill: status === "idle" ? "var(--color-surface)" : color,
-            stroke: INK,
-            "stroke-width": 1,
-          }),
-        ),
-      },
-    }),
-    post(y0 + span - POST),
-    drawBeacon(ctx, { at: [ax + 0.28, y0 + span - POST / 2, z + hgt], status }),
+  const name = (piece: string) => key && `${key}-${piece}`;
+  const piece = (pAt: Vec3, pSize: Vec3, render: IsoPart["render"], pKey: string): IsoPart => ({
+    at: pAt,
+    footprint: [pSize[0], pSize[1]],
+    height: pSize[2],
+    layer: 0,
+    depth,
+    key: name(pKey),
+    render,
+  });
+  // the scanner's arch keeps its posts clear of the strip; a small one has a narrow strip
+  const POST = 0.22;
+  const width =
+    variant === "scanner" ? Math.min(BELT, Math.max(0.1, d - 0.3 - 2 * POST - 0.04)) : Math.min(BELT, d - 0.1);
+  const strip = padStrip(at, size, width, reverse, turn);
+  const { mid } = strip;
+  const apart: IsoPart[] = strip.legs.map((leg, i) =>
+    piece(
+      leg.at,
+      leg.size,
+      (ctx) => drawLeg(ctx, leg, meta.active, pace, variant === "dock" ? (status === "idle" ? null : tone) : undefined),
+      `strip${i}`,
+    ),
   );
+  if (strip.table) {
+    const t = strip.table;
+    apart.push(
+      piece(
+        t.at,
+        t.size,
+        (ctx) =>
+          drawBox(ctx, {
+            at: t.at,
+            size: t.size,
+            top: "paper",
+            left: "dots",
+            right: "hatch",
+            decals: {
+              top: h("circle", {
+                cx: (t.size[0] * ctx.unit) / 2,
+                cy: (t.size[1] * ctx.unit) / 2,
+                r: (t.size[0] * ctx.unit) / 2 - 4,
+                fill: "none",
+                stroke: "var(--color-ink-3)",
+                "stroke-width": 1,
+              }),
+            },
+          }),
+        "table",
+      ),
+    );
+  }
+  // the free corner of the pad for its code (see padCode): in front of the strip, or, where the line turns, in the
+  // band the turn leaves clear (behind the strip when it turns toward the near edge), right of the machine
+  const band = (d - width) / 2;
+  let codeAt: { room: [number, number]; right?: { end: (unit: number) => number; far?: boolean } };
+
+  if (variant === "dock") {
+    // the lamp in the far corner, sorted on its own: crates on the bed pass in front of it
+    apart.push(
+      piece(
+        [x + w - 0.3, y, z + PAD],
+        [0.3, 0.3, 0.6],
+        (ctx) => drawBeacon(ctx, { at: [x + w - 0.15, y + 0.15, z + PAD], status }),
+        "lamp",
+      ),
+    );
+    codeAt =
+      turn === "out"
+        ? { room: [w - 0.35, band], right: { end: (unit) => (w - 0.3) * unit, far: true } }
+        : { room: [w, band] };
+  } else if (variant === "scanner") {
+    const TOP = 0.26;
+    const ax = mid - 0.28; // the arch stands across the middle of the stretch
+    const inner = hgt - TOP; // height under the arch
+    const span = d - 0.3; // the arch spans the pad, leaving a margin
+    const y0 = y + 0.15;
+    // the bar sweeps from just under the arch down to just over the crates riding under it, where the arch is tall
+    // enough (FactoryFloor's is), and never into the strip
+    const barTop = z + inner - 0.1,
+      barBottom = z + Math.max(PAD + STRIP + 0.05, Math.min(PAD + STRIP + CRATE + 0.04, inner - 0.24));
+    const sweep = barTop - barBottom;
+    const resting = status === "failed" || status === "blocked" ? barBottom : barTop;
+    const post = (py: number, k: string) =>
+      piece(
+        [ax, py, z + PAD],
+        [0.56, POST, inner - PAD],
+        (ctx) =>
+          drawBox(ctx, { at: [ax, py, z + PAD], size: [0.56, POST, inner - PAD], tone, left: "paper", right: "dense" }),
+        k,
+      );
+    const bar = (ctx: IsoCtx, barZ: number) =>
+      drawBox(ctx, {
+        at: [ax + 0.12, y0 + POST, barZ],
+        size: [0.32, span - POST * 2, 0.05],
+        tone,
+        top: status === "idle" ? "paper" : "solid",
+        left: status === "idle" ? "paper" : "solid",
+        right: "dense",
+      });
+    apart.push(
+      post(y0, "post-far"),
+      post(y0 + span - POST, "post-near"),
+      piece(
+        [ax + 0.12, y0 + POST, barBottom],
+        [0.32, span - POST * 2, sweep + 0.05],
+        (ctx) =>
+          meta.active
+            ? h(
+                "g",
+                {
+                  key: "sweep",
+                  style: {
+                    "--iso-stroke": `${(sweep * ctx.unit).toFixed(1)}px`,
+                    animation: "iso-press 1.8s ease-in-out infinite",
+                  },
+                },
+                bar(ctx, barTop),
+              )
+            : h("g", { key: "bar" }, bar(ctx, resting)),
+        "bar",
+      ),
+      piece(
+        [ax, y0, z + inner],
+        [0.56, span, TOP + 0.6],
+        (ctx) => {
+          const { unit } = ctx;
+          const pitch = Math.max(9, 0.32 * unit);
+          return h(
+            "g",
+            null,
+            drawBox(ctx, {
+              at: [ax, y0, z + inner],
+              size: [0.56, span, TOP],
+              tone,
+              top: "paper",
+              left: status === "idle" ? "paper" : "tint",
+              right: "dense",
+              decals: {
+                // the verdict lamps along the arch's long face, lit in the status tone, as many as it holds
+                right: Array.from({ length: Math.max(0, Math.floor((span * unit - 8) / pitch)) }, (_, i) =>
+                  h("rect", {
+                    x: 6 + i * pitch,
+                    y: (TOP * unit) / 2 - 2.5,
+                    width: 5,
+                    height: 5,
+                    fill: status === "idle" ? "var(--color-surface)" : TONE_VAR[tone],
+                    stroke: INK,
+                    "stroke-width": 1,
+                  }),
+                ),
+              },
+            }),
+            drawBeacon(ctx, { at: [ax + 0.28, y0 + span - POST / 2, z + hgt], status }),
+          );
+        },
+        "arch",
+      ),
+    );
+    const clear = x + w - (ax + 0.56) - 0.05;
+    codeAt =
+      turn === "out"
+        ? { room: [clear, band], right: { end: (unit) => w * unit, far: true } }
+        : turn === "in"
+          ? { room: [clear, band], right: { end: (unit) => w * unit } }
+          : // in the corner in front of the strip, left of the arch
+            { room: [ax - x, d / 2 - 0.4] };
+  } else {
+    const g = gateGeometry(at, size, mid);
+    const open = status === "running" || status === "done";
+    const [hx, , hz] = g.hinge;
+    const restH = hz - g.BOOM / 2 - (z + PAD);
+    const boom = boomBox(g, open);
+    apart.push(
+      piece(
+        [hx - g.THICK / 2 - 0.06, g.restY - 0.12, z + PAD],
+        [0.12, 0.12, restH],
+        (ctx) =>
+          drawBox(ctx, {
+            at: [hx - g.THICK / 2 - 0.06, g.restY - 0.12, z + PAD],
+            size: [0.12, 0.12, restH],
+            left: "paper",
+            right: "dense",
+          }),
+        "rest",
+      ),
+      // behind the post along x: the boom turns on its far face
+      piece(boom.at, boom.size, (ctx) => drawBoom(ctx, g, status, open), "boom"),
+      piece(
+        [g.px, g.py, z + PAD],
+        [g.POST, g.POST, g.postH + 0.6],
+        (ctx) =>
+          h(
+            "g",
+            null,
+            drawBox(ctx, {
+              at: [g.px, g.py, z + PAD],
+              size: [g.POST, g.POST, g.postH],
+              tone,
+              left: "paper",
+              right: "dense",
+            }),
+            drawBeacon(ctx, { at: [g.px + g.POST / 2, g.py + g.POST / 2, z + PAD + g.postH], status }),
+          ),
+        "post",
+      ),
+    );
+    const clear = x + w - (g.px + g.POST) - 0.05;
+    codeAt =
+      turn === "out"
+        ? { room: [clear, band], right: { end: (unit) => w * unit, far: true } }
+        : turn === "in"
+          ? { room: [clear, band], right: { end: (unit) => w * unit } }
+          : // in the near left corner, left of the rest
+            { room: [hx - g.THICK / 2 - 0.06 - x - 0.04, d / 2 - 0.4] };
+  }
+  const topDecal = (unit: number) =>
+    padCode(code, unit, d, codeAt.room, codeAt.right && { end: codeAt.right.end(unit), far: codeAt.right.far });
+  return {
+    at,
+    footprint: [w, d],
+    // the pad, which the strip and the machine stand on
+    height: PAD,
+    layer: 0,
+    depth,
+    key,
+    render: (ctx) =>
+      drawBox(ctx, {
+        at,
+        size: [w, d, PAD],
+        tone,
+        top: status === "idle" ? "dots" : "tint",
+        left: "hatch",
+        right: "solid",
+        decals: { top: topDecal(ctx.unit) },
+      }),
+    apart,
+  };
 }
 
 /** The gate's boom, raised: how far it turns from lying across the belt. */
 const GATE_OPEN = 80;
 
 /**
- * Where the gate's pieces stand, from its far corner: the post behind the belt, the hinge on the post's far-x face
- * (so the raised boom stands behind the lamp, not over it), the boom from the hinge across the belt to the rest in
- * front of it.
+ * Where the gate's pieces stand, from its far corner: the post behind the strip, the hinge on the post's far-x face
+ * (so the raised boom stands behind the lamp, not over it), the boom from the hinge across the strip to the rest in
+ * front of it, all about `mid` along x.
  */
-function gateGeometry([x, y, z]: Vec3, [w, d, hgt]: Vec3) {
+function gateGeometry([, y, z]: Vec3, [, d, hgt]: Vec3, mid: number) {
   const POST = 0.22,
     BOOM = 0.2, // the boom's height: room for its fill to read
     THICK = 0.1, // and its thickness along x
     STUB = 0.14; // the counterweight behind the hinge
   const beltY = y + (d - BELT) / 2;
-  const px = x + w / 2 - POST / 2,
-    py = Math.max(y + 0.04, beltY - POST - 0.08);
+  // the post stands far enough behind the strip that the strip, a step up from the pad, hides none of its foot: the boom
+  // lies over the strip and behind the post, and the post is then free of the strip in the order
+  const px = mid - POST / 2,
+    py = Math.max(y + 0.04, beltY - POST - STRIP - 0.02);
   const postH = hgt * 0.62; // above the pad
-  // the boom lies across a crate's middle: the crate would meet it
+  // the boom lies across a crate's middle: a crate on the strip would meet it
   const hinge: Vec3 = [px, py + POST / 2, z + PAD + 0.4];
   const restY = Math.min(y + d - 0.1, beltY + BELT + 0.24);
   const length = restY - hinge[1];
   return { POST, BOOM, THICK, STUB, px, py, postH, hinge, length, restY };
 }
 
-/** The height of a gate's box: the lamp on its post, or the boom's raised tip if that stands higher. */
-function gateHeight(size: Vec3): number {
-  const g = gateGeometry([0, 0, 0], size);
-  const a = (GATE_OPEN * Math.PI) / 180;
-  const tip = g.hinge[2] + g.length * Math.sin(a) + (g.BOOM / 2) * Math.cos(a);
-  return Math.max(PAD + g.postH + 0.6, tip);
+/** The box the boom fills, lowered across the strip or raised behind it: from its counterweight to its tip. */
+function boomBox(g: ReturnType<typeof gateGeometry>, open: boolean): { at: Vec3; size: Vec3 } {
+  const a = ((open ? GATE_OPEN : 0) * Math.PI) / 180;
+  const [hx, hy, hz] = g.hinge;
+  // its corners in the y–z plane, along it from behind the hinge to the tip and across it either side
+  const corners = [-g.STUB, g.length].flatMap((u) =>
+    [-g.BOOM / 2, g.BOOM / 2].map((v) => [
+      hy + u * Math.cos(a) - v * Math.sin(a),
+      hz + u * Math.sin(a) + v * Math.cos(a),
+    ]),
+  );
+  const ys = corners.map((c) => c[0]),
+    zs = corners.map((c) => c[1]);
+  const lo: Vec3 = [hx - g.THICK, Math.min(...ys), Math.min(...zs)];
+  return { at: lo, size: [g.THICK, Math.max(...ys) - lo[1], Math.max(...zs) - lo[2]] };
 }
 
 /**
- * The gate: a post behind the belt and a boom across it that rests on a short post in front. The boom is raised while
- * work passes (running) and once it has (done), and lowered across the belt otherwise; its face is filled with what
- * holds it (dots while work waits, cross when rejected). It turns in the y–z plane, so it swings in place when the
- * status crosses between open and closed, and nowhere else.
+ * The gate's boom: raised while work passes (running) and once it has (done), lowered across the strip otherwise; its
+ * face is filled with what holds it (dots while work waits, cross when rejected). It turns in the y–z plane, so it
+ * swings in place when the status crosses between open and closed, and nowhere else.
  */
-function drawGate(
-  ctx: IsoCtx,
-  { at, size, status, code }: { at: Vec3; size: Vec3; status: Status; code?: string },
-): VNode {
+function drawBoom(ctx: IsoCtx, g: ReturnType<typeof gateGeometry>, status: Status, open: boolean): VNode {
   const { unit } = ctx;
-  const [, , z] = at;
-  const [w] = size;
-  const g = gateGeometry(at, size);
-  const meta = STATUS_META[status];
-  const tone = meta.tone;
-  const open = status === "running" || status === "done";
+  const tone = STATUS_META[status].tone;
   const fill =
     status === "idle"
       ? "paper"
@@ -571,59 +798,40 @@ function drawGate(
     "transform-origin": "0 0",
     transition: "transform 600ms var(--ease-snap)",
   };
-  // the boom: its face in the y–z plane, drawn from the hinge toward +y (the plane's −x), given thickness by copies
-  // one pixel apart along x, the near one filled and lit
+  // its face in the y–z plane, drawn from the hinge toward +y (the plane's −x), given thickness by copies one pixel
+  // apart along x, the near one filled and lit
   const n = Math.max(1, Math.round(g.THICK * unit));
   const box = { x: -len, y: -bh / 2, width: len + stub, height: bh };
-  const boom = Array.from({ length: n + 1 }, (_, i) => {
-    const near = i === n;
-    return h(
-      "g",
-      {
-        key: `boom${i}`,
-        transform: planeMatrix("right", project(add(ctx.offset, [hx - g.THICK + (g.THICK * i) / n, hy, hz]), unit)),
-      },
-      h(
-        "g",
-        { style: turn },
-        h("rect", {
-          ...box,
-          fill: "var(--color-surface)",
-          stroke: near || i === 0 ? INK : undefined,
-          "stroke-width": near || i === 0 ? 1.25 : undefined,
-        }),
-        near && fill === "tint" && h("rect", { key: "tint", ...box, fill: TONE_VAR[tone], opacity: 0.18 }),
-        near &&
-          fill !== "paper" &&
-          fill !== "tint" &&
-          h("rect", { key: "tx", ...box, fill: `url(#${ctx.pid}-${fill}-${tone})` }),
-        near && h("rect", { key: "line", ...box, fill: "none", stroke: INK, "stroke-width": 1.25 }),
-        // the counterweight behind the hinge
-        near && h("rect", { key: "weight", x: 0, y: -bh / 2, width: stub, height: bh, fill: INK }),
-      ),
-    );
-  });
-  const restH = hz - g.BOOM / 2 - (z + PAD);
   return h(
     "g",
     null,
-    // the code in the near left corner, left of the rest
-    drawPadBelt(ctx, { at, size, status, code, room: [w / 2 - 0.15, size[1] / 2 - 0.4] }),
-    drawBox(ctx, {
-      at: [hx - g.THICK / 2 - 0.06, g.restY - 0.12, z + PAD],
-      size: [0.12, 0.12, restH],
-      left: "paper",
-      right: "dense",
+    Array.from({ length: n + 1 }, (_, i) => {
+      const near = i === n;
+      return h(
+        "g",
+        {
+          key: `boom${i}`,
+          transform: planeMatrix("right", project(add(ctx.offset, [hx - g.THICK + (g.THICK * i) / n, hy, hz]), unit)),
+        },
+        h(
+          "g",
+          { style: turn },
+          h("rect", {
+            ...box,
+            fill: "var(--color-surface)",
+            stroke: near || i === 0 ? INK : undefined,
+            "stroke-width": near || i === 0 ? 1.25 : undefined,
+          }),
+          near && fill === "tint" && h("rect", { key: "tint", ...box, fill: TONE_VAR[tone], opacity: 0.18 }),
+          near &&
+            fill !== "paper" &&
+            fill !== "tint" &&
+            h("rect", { key: "tx", ...box, fill: `url(#${ctx.pid}-${fill}-${tone})` }),
+          near && h("rect", { key: "line", ...box, fill: "none", stroke: INK, "stroke-width": 1.25 }),
+          // the counterweight behind the hinge
+          near && h("rect", { key: "weight", x: 0, y: -bh / 2, width: stub, height: bh, fill: INK }),
+        ),
+      );
     }),
-    // behind the post: the boom turns on its far face
-    boom,
-    drawBox(ctx, {
-      at: [g.px, g.py, z + PAD],
-      size: [g.POST, g.POST, g.postH],
-      tone,
-      left: "paper",
-      right: "dense",
-    }),
-    drawBeacon(ctx, { at: [g.px + g.POST / 2, g.py + g.POST / 2, z + PAD + g.postH], status }),
   );
 }

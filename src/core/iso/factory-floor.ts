@@ -1,9 +1,9 @@
 import { formatPercent } from "../format";
-import { STATUS_META, type Status } from "../status";
+import { STATUS_META, type Status, type Tone } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h } from "../vnode";
 import { isoLane, type IsoLaneCrate } from "./lane";
-import { isoAgent, isoConveyor, isoFloor, isoLabel, isoPipe, isoStack, type IsoLabelProps } from "./parts";
+import { isoAgent, isoConveyor, isoCrate, isoFloor, isoLabel, isoPipe, isoStack, type IsoLabelProps } from "./parts";
 import { add, project, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
 import { isoStation, type IsoStationProps } from "./station";
@@ -99,6 +99,44 @@ const W = 2,
 const ARM_IN = 0.2;
 /** A belt's crates stop and start this far inside its ends, on its top (isoConveyor's). */
 const BELT_END = 0.2;
+/** How fast a belt's crates ride, in world units a second: 2.2 along a belt between two machines in 3.2 s. */
+const PACE = (GAP - 2 * BELT_END) / 3.2;
+
+/** The length of a line through `points`. */
+function lengthOf(points: Vec3[]): number {
+  return points
+    .slice(1)
+    .reduce((sum, p, i) => sum + Math.hypot(...([0, 1, 2].map((k) => p[k] - points[i][k]) as Vec3)), 0);
+}
+
+/** The point `d` along a line (held at its ends), and the axis of the leg it is on. */
+function pointAt(points: Vec3[], d: number): { p: Vec3; axis: "x" | "y" } {
+  let left = Math.max(0, d);
+  for (let i = 0; i < points.length - 1; i++) {
+    const [a, b] = [points[i], points[i + 1]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const axis = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? "x" : "y";
+    if (left <= len || i === points.length - 2) {
+      const t = len ? Math.min(1, left / len) : 0;
+      return { p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], axis };
+    }
+    left -= len;
+  }
+  return { p: points[0], axis: "x" };
+}
+
+/** The stretch of a line from `from` to `to` along it. */
+function cutLine(points: Vec3[], from: number, to: number): Vec3[] {
+  const end = Math.min(to, lengthOf(points));
+  const out: Vec3[] = [pointAt(points, from).p];
+  let run = 0;
+  for (let i = 1; i < points.length; i++) {
+    run += Math.hypot(...([0, 1, 2].map((k) => points[i][k] - points[i - 1][k]) as Vec3));
+    if (run > from + 1e-9 && run < end - 1e-9) out.push(points[i]);
+  }
+  out.push(pointAt(points, end).p);
+  return out;
+}
 
 /** How many crates a station shows side by side. The last place becomes a pile when more are waiting. */
 export const FLOOR_SLOTS = 4;
@@ -182,8 +220,9 @@ function raiseLabels(labels: IsoLabelProps[], unit: number): number[] {
 
 /**
  * A whole production line from data: one station per stage, belts between them, queues in front, workers
- * alongside. A belt runs when the station it feeds is running; an `arm` station hands on only what reaches it, and on
- * a stopped belt the crate it puts down stays where it lands. Everything else derives from each station's `status`.
+ * alongside. A belt runs when the station it feeds is running; an `arm` station, and the strip across a `scanner`,
+ * `gate` or `dock`, hands on only what reaches it, and what cannot go on stays where it lands. Everything else derives
+ * from each station's `status`.
  * Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
  */
 export function factoryFloor({
@@ -272,8 +311,45 @@ export function factoryFloor({
   // Tracked items: where each one rests, and the lanes (one per belt and pad) that show them.
   const C = 0.36,
     PITCH = 0.45,
-    BELT_H = 0.4,
-    PAD_H = 0.22;
+    BELT_H = 0.4;
+  const active = (i: number) => STATUS_META[stations[i].status].active;
+  // what a station does with the work that reaches it: a machine takes it in out of sight, an arm lifts it off a belt,
+  // and a pad (scanner, gate, dock) has it ride across, on a strip at a belt's height
+  const kind = (i: number) => {
+    const v = stations[i].variant;
+    return v === "arm" ? "arm" : v === "scanner" || v === "gate" || v === "dock" ? "pad" : "machine";
+  };
+  // the station the line turns out of: its work leaves along y, on the belt across the aisle
+  const turnsOut = (i: number) => i + 1 < n && cell(i + 1).row !== cell(i).row;
+  /**
+   * The line a pad's crates ride across it, their middles on its strip: straight along its row, or, where the line
+   * turns, along x to the middle and along y to (or from) the aisle.
+   */
+  const stripLine = (i: number): Vec3[] => {
+    const [x, y] = pos(i);
+    const m = y + D / 2;
+    if (turnsOut(i))
+      return [
+        [x, m, BELT_H],
+        [x + W / 2, m, BELT_H],
+        [x + W / 2, y + D, BELT_H],
+      ];
+    if (turnsInto(i))
+      return [
+        [x + W / 2, y, BELT_H],
+        [x + W / 2, m, BELT_H],
+        [x, m, BELT_H],
+      ];
+    return cell(i).row === 0
+      ? [
+          [x, m, BELT_H],
+          [x + W, m, BELT_H],
+        ]
+      : [
+          [x + W, m, BELT_H],
+          [x, m, BELT_H],
+        ];
+  };
   const rest = (i: number, k: number): Pick<IsoLaneCrate, "at" | "arrive"> => {
     const [x, y] = pos(i);
     const { row } = cell(i);
@@ -281,8 +357,14 @@ export function factoryFloor({
     const n = k * PITCH,
       BACK = 0.55,
       mid = y + (D - C) / 2;
-    // on a dock, from its far end in either row: the front row's label stands at the near end
-    if (stations[i].variant === "dock") return { at: [x + W - 0.5 - n, mid, PAD_H] };
+    if (stations[i].variant === "dock") {
+      // on a dock's bed, from its far end in either row (the front row's label stands at the near end); where the line
+      // turns on it, back from where work leaves it, round the turn, close enough to stand three on the leg along x
+      if (!turnsOut(i) && !turnsInto(i)) return { at: [x + W - 0.5 - n, mid, BELT_H] };
+      const line = stripLine(i);
+      const { p, axis } = pointAt(line, lengthOf(line) - 0.2 - 0.4 * k);
+      return { at: [p[0] - C / 2, p[1] - C / 2, BELT_H], arrive: axis };
+    }
     if (turnsInto(i)) return { at: [x + (W - C) / 2, y - BACK - C - n, BELT_H], arrive: "y" };
     return { at: [row === 0 ? x - BACK - C - n : x + W + 0.2 + n, mid, i === 0 ? 0 : BELT_H] };
   };
@@ -331,42 +413,80 @@ export function factoryFloor({
             reverse: true,
           };
   };
-  /** Where a belt's crates start and where they stop: their middles, on its top. */
-  const beltEnds = ({ at, axis, length, reverse }: ReturnType<typeof beltFrom>): [Vec3, Vec3] => {
+  /** Where a belt's crates start and where they stop, `inset` inside its ends: their middles, on its top. */
+  const beltEnds = ({ at, axis, length, reverse }: ReturnType<typeof beltFrom>, inset = BELT_END): [Vec3, Vec3] => {
     const along = (t: number): Vec3 =>
       axis === "x" ? [at[0] + t, at[1] + BELT / 2, BELT_H] : [at[0] + BELT / 2, at[1] + t, BELT_H];
-    const ends: [Vec3, Vec3] = [along(BELT_END), along(length - BELT_END)];
+    const ends: [Vec3, Vec3] = [along(inset), along(length - inset)];
     return reverse ? [ends[1], ends[0]] : ends;
   };
 
-  // What an arm hands along. A belt runs when the station it feeds runs, and a machine (or a pad) gives a running
-  // belt out of it work whatever its own status, out of sight inside it; an arm hands on only what it carries, in
-  // plain sight. A running arm carries a crate when work reaches it: on the belt into it, from a machine or from an
-  // arm that is carrying itself, or, first in the line, off a crate standing on its pad. Otherwise it swings empty,
-  // and the belt out of it, running or not, carries nothing. The crate it puts down rides away on a running belt; on
-  // a stopped one (or its own pad, last in the line) it lands on a crate standing there, and stays.
-  const carries: boolean[] = [];
-  stations.forEach((s, i) => {
-    carries[i] =
-      !items &&
-      s.variant === "arm" &&
-      STATUS_META[s.status].active &&
-      (i === 0 || stations[i - 1].variant !== "arm" || carries[i - 1]);
+  // Where work goes. A belt runs when the station it feeds runs, and so does the strip across a pad: the belt into a
+  // pad and the strip across it are one run, which carries its crates from where the belt starts to where the strip
+  // ends, and they ride straight on to the next run while it runs too. A machine gives a running belt out of it work
+  // whatever its own status, out of sight inside it; an arm, or a pad, hands on only what reaches it, while it runs,
+  // in plain sight. Work reaches it on the run into it, from a machine, or from an arm or a pad that is handing work
+  // on itself, or, first in the line, off a crate standing on its pad. Otherwise an arm swings empty, and the run out
+  // of it carries nothing. What reaches the end of a run that cannot go on (the next stands still, or the line ends
+  // there) lands on a crate standing there, and stays: the crate an arm puts down, or the one riding a pad's strip.
+  const feeds: boolean[] = [],
+    gives: boolean[] = [],
+    carries: boolean[] = [];
+  stations.forEach((_, i) => {
+    feeds[i] = !items && (i === 0 ? kind(0) !== "machine" : gives[i - 1]);
+    gives[i] = kind(i) === "machine" ? !items : active(i) && feeds[i];
+    carries[i] = kind(i) === "arm" && gives[i];
   });
+  /** The run of crates into station `j`, their middles in order of travel: none into a first station but a pad. */
+  const runLine = (j: number): Vec3[] | null => {
+    let line: Vec3[];
+    if (j > 0) {
+      const b = beltFrom(j - 1);
+      const [s0, t0] = beltEnds(b, 0),
+        [s, t] = beltEnds(b);
+      // from a pad the run starts on the seam where its strip meets the belt; into one it rides on across the strip
+      line = [kind(j - 1) === "pad" ? s0 : s, kind(j) === "pad" ? t0 : t];
+      if (kind(j) === "pad") line.push(...stripLine(j).slice(1));
+    } else if (kind(0) === "pad") line = cutLine(stripLine(0), BELT_END, Infinity);
+    else return null;
+    // a pad last in the line keeps its crate wholly on its strip
+    return kind(j) === "pad" && j === n - 1 ? cutLine(line, 0, lengthOf(line) - BELT_END) : line;
+  };
+  // Runs joined at a pad keep one beat, so a crate reaches the seam as the next starts from it: one crate a beat of an
+  // arm's swing (3.2 s) along a stretch an arm picks from or places on, else one every 1.6 s. Each carries as many as
+  // ride about as fast as a belt's crates do.
+  const touchesArm = (j: number) => kind(j) === "arm" || (j > 0 && kind(j - 1) === "arm");
+  const beat: number[] = [];
+  for (let j = 0, k = 0; j < n; j = k + 1) {
+    for (k = j; k + 1 < n && kind(k) === "pad"; k++);
+    const b = Array.from({ length: k - j + 1 }, (_, m) => touchesArm(j + m)).some(Boolean) ? 3.2 : 1.6;
+    for (let m = j; m <= k; m++) beat[m] = b;
+  }
+  const runs = stations.map((_, j) => {
+    const line = runLine(j);
+    if (!line) return null;
+    const length = lengthOf(line);
+    const count = Math.max(1, Math.min(Math.round(length / (beat[j] * PACE)), Math.floor(length / 0.75)));
+    return { line, length, count, period: count * beat[j], pace: length / (count * beat[j]) };
+  });
+  /** How many crates the run into station `j` carries: none with tracked items, or where none can come from. */
+  const rideCount = (j: number) => {
+    const run = runs[j];
+    if (items || !run) return 0;
+    if (active(j)) return feeds[j] ? run.count : 0;
+    // a stopped run holds what rode it, but for one whose work lands on a crate standing at its start
+    return stations[j].status === "idle" || (j > 0 && kind(j - 1) !== "machine" && gives[j - 1]) ? 0 : run.count;
+  };
 
   let labelDepth = -Infinity;
   const labels: { slot: number; depth: number; props: IsoLabelProps }[] = [];
-  stations.forEach((s, i) => {
-    const [x, y] = pos(i);
+  const built = stations.map((s, i) => {
     const { row } = cell(i);
-    const hgt = s.variant === "dock" ? 0.22 : 1.3;
-    const active = STATUS_META[s.status].active;
     const next = stations[i + 1];
-    const chosen = s.id === selected;
-    const station = isoStation(
+    return isoStation(
       {
         key: s.id,
-        at: [x + padIn(i), y, 0],
+        at: [pos(i)[0] + padIn(i), pos(i)[1], 0],
         size: [W - 2 * padIn(i), D, 1.3],
         variant: s.variant,
         status: s.status,
@@ -377,8 +497,8 @@ export function factoryFloor({
       // an arm picks where the crates of the belt into it stop and places where those of the belt out of it start, so
       // the crate it lifts is the one that came, and the one it sets down rides away (or stays, on a stopped belt). With
       // tracked items the belts carry none, and it carries none either: a crate of its own would read as an item
-      // nobody counts.
-      s.variant === "arm"
+      // nobody counts. A pad's strip turns where the line does, and its rollers turn as fast as its crates ride.
+      kind(i) === "arm"
         ? {
             pick: i > 0 ? beltEnds(beltFrom(i - 1))[1] : undefined,
             place: next ? beltEnds(beltFrom(i))[0] : undefined,
@@ -396,8 +516,67 @@ export function factoryFloor({
                 }
               : undefined,
           }
-        : undefined,
+        : kind(i) === "pad"
+          ? { turn: turnsOut(i) ? "out" : turnsInto(i) ? "in" : undefined, pace: runs[i]!.pace }
+          : undefined,
     );
+  });
+  /** The crates riding the run into station `j` (see `runs`). */
+  const riding = (j: number, key: string): IsoPart[] => {
+    const run = runs[j];
+    let count = rideCount(j);
+    if (!run || !count) return [];
+    let line = run.line;
+    // at a gate that is down they wait in front of the boom
+    const boom = built[j].apart?.find((p) => p.key === `${stations[j].id}-boom`);
+    if (stations[j].variant === "gate" && !active(j) && boom) {
+      const meets = (d: number) => {
+        const { p } = pointAt(line, d);
+        return [0, 1].every(
+          (a) => p[a] + C / 2 > boom.at[a] - 0.01 && p[a] - C / 2 < boom.at[a] + boom.footprint[a] + 0.01,
+        );
+      };
+      let d = 0;
+      while (d < run.length && !meets(d)) d += 0.01;
+      line = cutLine(line, 0, Math.max(0, d - 0.02));
+      count = Math.min(count, Math.floor(lengthOf(line) / 0.75));
+      if (!count) return [];
+    }
+    // a belt's crates ride from just inside its ends: reach the line out by that much, and keep only its crates
+    const out = (a: Vec3, b: Vec3): Vec3 => {
+      const l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+      return [a[0] + ((a[0] - b[0]) / l) * BELT_END, a[1] + ((a[1] - b[1]) / l) * BELT_END, 0];
+    };
+    const points: [Vec3, Vec3, ...Vec3[]] = [
+      out(line[0], line[1]),
+      ...line.slice(1, -1).map((p): Vec3 => [p[0], p[1], 0]),
+      out(line[line.length - 1], line[line.length - 2]),
+    ] as Vec3[] as [Vec3, Vec3, ...Vec3[]];
+    return isoConveyor({
+      points,
+      items: count,
+      period: run.period,
+      running: active(j),
+      // signal only on a run that moves
+      tone: STATUS_META[stations[j].status].tone,
+      key,
+    }).filter((p) => /-crate\d+$/.test(p.key ?? ""));
+  };
+  /** A crate standing still with its middle at `p`. */
+  const stock = (p: Vec3, tone: Tone, key: string) => isoCrate({ at: [p[0] - C / 2, p[1] - C / 2, p[2]], tone, key });
+  /** The top of a station, whatever its parts. */
+  const top = (p: IsoPart): number => Math.max(...[p, ...(p.apart ?? [])].map((q) => q.at[2] + (q.height ?? 0)));
+
+  stations.forEach((s, i) => {
+    const [x, y] = pos(i);
+    const { row } = cell(i);
+    const hgt = s.variant === "dock" ? 0.22 : 1.3;
+    const next = stations[i + 1];
+    const chosen = s.id === selected;
+    const station = built[i];
+    // over a gate in the front row, clear of its boom raised, whatever its status: the label stays put as it swings
+    const gateTop =
+      s.variant === "gate" ? top(isoStation({ variant: "gate", status: "running", size: [W, D, 1.3] })) : hgt;
     // a click on the machine selects it too, on an arm (which stands apart from its pad) as well
     const target = (p: IsoPart): IsoPart => ({
       ...p,
@@ -410,7 +589,7 @@ export function factoryFloor({
         ? [x + 0.2, y + 0.2, hgt]
         : s.variant === "dock"
           ? [x + 0.2, y + D - Math.min(0.7, Math.max(0.2, 18 / unit)), hgt]
-          : [x + 0.2, y + D - 0.2, s.variant === "gate" ? (station.height ?? hgt) : hgt];
+          : [x + 0.2, y + D - 0.2, s.variant === "gate" ? gateTop : hgt];
     // The labels are the stations' stops for the keyboard, which meets them in the order they are drawn: in line
     // order, then. Each is drawn at its own depth, or just after the label before it where the line comes back toward
     // the reader (a U's front row), which no label there overlaps.
@@ -464,31 +643,56 @@ export function factoryFloor({
       },
     });
     if (next) {
-      const running = STATUS_META[next.status].active;
-      const belt = {
-        key: `${s.id}-belt`,
-        length: GAP,
-        running,
-        // into and out of an arm station, one crate a beat of its arm (3.2 s), which takes the one that reaches the
-        // end and puts it down as the next starts. Out of an arm, only what it puts down: nothing while it carries
-        // nothing, and while the belt stands, the one crate it sets down at its start (see `carries`).
-        items:
-          items || next.status === "idle" || (s.variant === "arm" && (running ? !carries[i] : carries[i]))
-            ? 0
-            : s.variant === "arm" || next.variant === "arm"
-              ? 1
-              : 2,
-        // signal only on a belt that moves
-        tone: STATUS_META[next.status].tone,
-        period: 3.2,
-      };
+      // its rollers turn as fast as the crates of the run it belongs to ride (see `runs`), and it carries them
       const run = beltFrom(i);
-      parts.push(isoConveyor({ ...belt, ...run }));
-      lane(belt.key, [run.at[0], run.at[1], BELT_H], run.axis === "y" ? [BELT, run.length] : [run.length, BELT]);
+      const pace = runs[i + 1]!.pace;
+      const belt = isoConveyor({
+        key: `${s.id}-belt`,
+        ...run,
+        running: active(i + 1),
+        items: 0,
+        period: Math.max(run.length - 2 * BELT_END, 0.01) / pace,
+      });
+      const crates = riding(i + 1, `${s.id}-belt`);
+      parts.push(crates.length ? { ...belt, apart: [...(belt.apart ?? []), ...crates] } : belt);
+      lane(`${s.id}-belt`, [run.at[0], run.at[1], BELT_H], run.axis === "y" ? [BELT, run.length] : [run.length, BELT]);
     }
-    // on a dock, clear of the lamp in its far corner
-    if (s.variant === "dock") lane(s.id, [x, y + 0.3, PAD_H], [W, D - 0.3]);
-    else if (i === 0) lane(s.id, [x - GAP, y + (D - BELT) / 2, 0], [GAP, BELT]);
+    if (kind(i) === "pad") {
+      // first in the line, what rides its strip, and the crate standing where it starts; at the end of a run that
+      // cannot go on, the crate standing where it stops (never signal: see the arm's stock)
+      if (i === 0) parts.push(...riding(0, `${s.id}-pad`));
+      const run = runs[i]!;
+      if (!items && active(i) && feeds[i]) {
+        if (i === 0) parts.push(stock(run.line[0], STATUS_META.queued.tone, `${s.id}-in-stock`));
+        if (!next || !active(i + 1))
+          parts.push(
+            stock(
+              run.line[run.line.length - 1],
+              next ? STATUS_META[next.status].tone : STATUS_META.done.tone,
+              `${s.id}-out-stock`,
+            ),
+          );
+      }
+      // tracked items ride its strip in plain sight; at a gate, on either side of the boom, which may lie across it
+      const boom = station.apart?.find((p) => p.key === `${s.id}-boom`);
+      station.apart
+        ?.filter((p) => /-(strip\d+|table)$/.test(p.key ?? ""))
+        .forEach((p, k) => {
+          const [px, py] = p.at,
+            [pw, pd] = p.footprint;
+          const cuts: [number, number][] =
+            boom && boom.at[0] < px + pw && boom.at[0] + boom.footprint[0] > px
+              ? [
+                  [px, boom.at[0]],
+                  [boom.at[0] + boom.footprint[0], px + pw],
+                ]
+              : [[px, px + pw]];
+          cuts.forEach(
+            ([x0, x1], c) => x1 - x0 > 0.01 && lane(`${s.id}-strip${k}-${c}`, [x0, py, BELT_H], [x1 - x0, pd]),
+          );
+        });
+    }
+    if (i === 0 && s.variant !== "dock") lane(s.id, [x - GAP, y + (D - BELT) / 2, 0], [GAP, BELT]);
     // In front of each station, nothing shares space (shared space has no right drawing order): the queue's pile
     // on the left, the crew in lanes of their own to its right, and the rovers' aisle beyond both.
     if (s.queue && !items)
@@ -506,8 +710,8 @@ export function factoryFloor({
         isoAgent({
           key: `${s.id}-agent${a}`,
           at: [cx - AGENT_HALF, cy - AGENT_HALF, 0],
-          status: active ? "running" : "idle",
-          ...(active && {
+          status: active(i) ? "running" : "idle",
+          ...(active(i) && {
             route: [
               [cx, cy, 0],
               [cx + 0.2, cy, 0],

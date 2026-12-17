@@ -70,8 +70,10 @@ describe("without the new props, the drawings are exactly as before", () => {
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
       // texture or glyph (no longer all hatched), labels to come in line order, a front-row dock's label to stand
       // behind its code, and the summary to count the items at each station; and when a straight belt's crates
-      // began to ride 0.2 inside its ends, which sets how fast its rollers turn (here, where it carries none)
-      "f1125df00036a25166ff46e0c03394c85777805294e6c93e67c2884bb3c3af13",
+      // began to ride 0.2 inside its ends, which sets how fast its rollers turn (here, where it carries none); and
+      // when a dock became a pad with a bed across it at belt height (its lamp and bed drawn apart from the pad), on
+      // which its tracked crates now stand, so that work can ride across it
+      "27b6286ccdc62b1f98b9bb69ce240c3f9298878ab2737badbf46c8756a790b98",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])
