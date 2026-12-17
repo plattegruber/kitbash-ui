@@ -4,16 +4,18 @@ import { statusGlyph } from "../ui/status-lamp";
 import { h } from "../vnode";
 import { drawBox, type IsoFill } from "./parts";
 import { add, project, silhouette, type Vec3 } from "./projection";
-import type { IsoPart } from "./scene";
+import type { IsoPart, ScreenBox } from "./scene";
 
 const SIZE = 0.36;
+/** "+N" is set in 9px mono figures: 5.4px a character, and a 3px halo round them. */
+const MORE_CHAR = 5.4;
 const STEP = 230; // ms: the short first leg of a move; the main leg takes twice as long (690 ms in all)
 
 /**
  * What tells a crate's status apart besides its colour. The textures keep their meaning: hatch on work in progress,
  * dots on work waiting, cross on work rejected, on both sides. The rest carry their status glyph on the lid, the shape
- * the labels and lamps use, on a plain crate (blank while idle). The followed item is solid in signal, its sides
- * still textured.
+ * the labels and lamps use, on a plain crate (blank while idle). The followed item is in signal: a solid lid, its sides
+ * keeping their texture (solid where the status shows by a glyph).
  */
 const CRATE_LOOK: Record<Status, { side: IsoFill; lid: IsoFill; glyph?: boolean }> = {
   running: { side: "hatch", lid: "tint" },
@@ -24,6 +26,33 @@ const CRATE_LOOK: Record<Status, { side: IsoFill; lid: IsoFill; glyph?: boolean 
   idle: { side: "paper", lid: "paper", glyph: true },
 };
 
+/**
+ * Where a crate's "+N" stands on screen: set from `x` px right of the middle of its lid, its baseline 5px above it.
+ * Centred, it stands over the lid. To a side it starts just past the middle: on the left, short of the pole of a
+ * pennant on the crate to its right; on the right, past the flag of one on the crate to its left, which flies 8.5px
+ * right of that crate's middle. Crates in a row stand 0.4 to 0.45 apart (5–5.5px at the smallest unit, 14).
+ */
+const morePlace = (side: IsoLaneCrate["moreSide"]) =>
+  side === "left"
+    ? { x: 2, anchor: "end" as const }
+    : side === "right"
+      ? { x: 5.5, anchor: "start" as const }
+      : { x: 0, anchor: "middle" as const };
+const MORE_LIFT = 5;
+
+/**
+ * The box on screen a crate's "+N" takes, its halo included, relative to where the crate's `at` projects (its far
+ * bottom corner). For laying out what stands near a pile: a label's pole, say.
+ */
+export function moreBox(more: number, side: IsoLaneCrate["moreSide"], unit: number): ScreenBox {
+  const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
+  const { x, anchor } = morePlace(side);
+  const w = `+${more}`.length * MORE_CHAR;
+  const x0 = tx + x - (anchor === "end" ? w : anchor === "middle" ? w / 2 : 0);
+  // figures stand 0.7em above the baseline; the halo adds 1.5px all round
+  return [x0 - 1.5, ty - MORE_LIFT - 6.3 - 1.5, x0 + w + 1.5, ty - MORE_LIFT + 1.5];
+}
+
 export interface IsoLaneCrate {
   /** Identity. A crate with the same id glides to its new position when `at` changes. */
   id: string;
@@ -33,10 +62,18 @@ export interface IsoLaneCrate {
   arrive?: "x" | "y";
   /** Shown by texture (hatch running, dots queued, cross failed) or a glyph on the lid, as well as colour. */
   status?: Status;
-  /** Draw it solid, with a pennant. Use for the one item the reader is following. */
+  /**
+   * Draw it in signal with a pennant: a solid lid, its sides keeping its status texture (solid when its status shows by
+   * a glyph). Use for the one item the reader is following.
+   */
   highlight?: boolean;
   /** Draws "+N" above it: how many more crates are piled in the same spot. */
   more?: number;
+  /**
+   * Which side of the crate its "+N" stands on: the open side of a pile, away from the crate next to it in its row,
+   * whose pennant would fly over a count above the middle. Default: centred above it.
+   */
+  moreSide?: "left" | "right";
   /** Buried in a pile. It keeps its place, so it can glide out when its turn comes, but draws nothing. */
   hidden?: boolean;
   /** Framed in ink: the item the reader chose. */
@@ -106,16 +143,18 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
         cx + SIZE / 2 >= x && cx + SIZE / 2 < x + w && cy + SIZE / 2 >= y && cy + SIZE / 2 < y + d;
       const frame = (grow: number) =>
         silhouette([-grow, -grow, 0], [SIZE + grow * 2, SIZE + grow * 2, SIZE + grow], unit);
+      const sorted = [...crates].sort((a, b) => a.at[0] + a.at[1] + a.at[2] - (b.at[0] + b.at[1] + b.at[2]));
       return h(
         "g",
-        { "clip-path": `url(#${clip})` },
+        null,
         h("clipPath", { id: clip }, h("polygon", { points: outline })),
-        // nearest last, so a crate further back in a queue never covers the one in front of it. In a flowing line
-        // the order hardly changes (the front crate of one queue becomes the back crate of the next), which keeps
-        // the elements in place, and so their glides.
-        [...crates]
-          .sort((a, b) => a.at[0] + a.at[1] + a.at[2] - (b.at[0] + b.at[1] + b.at[2]))
-          .map((c) => {
+        h(
+          "g",
+          { key: "crates", "clip-path": `url(#${clip})` },
+          // nearest last, so a crate further back in a queue never covers the one in front of it. In a flowing line
+          // the order hardly changes (the front crate of one queue becomes the back crate of the next), which keeps
+          // the elements in place, and so their glides.
+          sorted.map((c) => {
             const [cx, cy, cz] = add(offset, c.at);
             const alongX = (c.arrive ?? "x") === "x";
             const status = c.status ?? "queued";
@@ -177,22 +216,6 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
                       },
                       statusGlyph(status),
                     ),
-                  !c.hidden &&
-                    !!c.more &&
-                    h(
-                      "text",
-                      {
-                        key: "more",
-                        x: tx,
-                        y: ty - 5,
-                        "text-anchor": "middle",
-                        stroke: "var(--color-surface)",
-                        "stroke-width": 3,
-                        "paint-order": "stroke",
-                        class: "num fill-ink text-[9px] font-medium",
-                      },
-                      `+${c.more}`,
-                    ),
                   c.highlight &&
                     h(
                       "g",
@@ -232,6 +255,31 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
                     }),
                 ),
               ),
+            );
+          }),
+        ),
+        // A pile's count, drawn by the lane it rests in, past the edge of its volume if need be: on the open side of a
+        // pile at the end of a belt or a pad there is little of it. It stands still, as piles do: a crate that comes to
+        // the top of a pile in another lane finds its count waiting for it. Its button's name says it already.
+        sorted
+          .filter((c) => !c.hidden && c.more && home(add(offset, c.at)))
+          .map((c) => {
+            const [px, py] = project(add(offset, c.at), unit);
+            const more = morePlace(c.moreSide);
+            return h(
+              "text",
+              {
+                key: `more-${c.id}`,
+                x: +(px + tx + more.x).toFixed(1),
+                y: +(py + ty - MORE_LIFT).toFixed(1),
+                "text-anchor": more.anchor,
+                stroke: "var(--color-surface)",
+                "stroke-width": 3,
+                "paint-order": "stroke",
+                "aria-hidden": "true",
+                class: "num fill-ink text-[9px] font-medium",
+              },
+              `+${c.more}`,
             );
           }),
       );

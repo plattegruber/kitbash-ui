@@ -159,9 +159,10 @@ Pass `items` and each one becomes a crate waiting on the belt into its station (
 station has no belt in: unless it is a dock, its items wait on the floor before it, so start a line with a dock to
 give them a pad. Change an item's `at` and the crate travels along the belt, into the machine and out the other side.
 A crate's status shows in more than its colour: hatched sides while running, dotted while queued, crossed when
-failed, and the status glyph on its lid when blocked, done or idle. `highlight` picks one out to follow.
-A station shows up to four crates in a row; with more waiting, the last place becomes a pile marked `+N`, and
-the highlighted crate always keeps a place in the row. `placeItems` is that rule as a pure function.
+failed, and the status glyph on its lid when blocked, done or idle. `highlight` picks one out to follow: it is
+drawn in signal with a pennant, a solid lid on sides that keep their texture (solid when its status shows by a glyph).
+A station shows up to four crates in a row; with more waiting, the last place becomes a pile marked `+N` on its open
+side, away from the row, and the highlighted crate always keeps a place in the row. `placeItems` is that rule as a pure function.
 
 ```tsx
 <FactoryFloor
