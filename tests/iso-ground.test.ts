@@ -103,7 +103,8 @@ describe("a drone's mark on the floor", () => {
 describe("a lifted belt", () => {
   it("stands on pairs of stilts under both ends and no more than 2 apart, all under the belt", () => {
     const belt = isoConveyor({ key: "b", at: [0.5, 5, 1.4], axis: "x", length: 7 });
-    const legs = belt.apart!;
+    // its riding crates are apart too
+    const legs = belt.apart!.filter((p) => p.key?.includes("-stilt"));
     expect(legs).toHaveLength(10);
     const xs = [...new Set(legs.map((l) => +l.at[0].toFixed(3)))].sort((a, b) => a - b);
     expect(xs[0]).toBeCloseTo(0.62);
@@ -114,7 +115,9 @@ describe("a lifted belt", () => {
       expect(l.height).toBeCloseTo(1.4);
       expect(relate(boxOf(l), boxOf(belt))).toBe(-1);
     }
-    expect(isoConveyor({ at: [0, 0, 0], length: 4 }).apart).toBeUndefined();
+    expect(
+      isoConveyor({ key: "f", at: [0, 0, 0], length: 4 }).apart?.some((p) => p.key?.includes("-stilt")),
+    ).toBeFalsy();
   });
 
   it("a cart drives under it between the stilts: below the belt, and never sharing space with one", () => {
@@ -125,7 +128,7 @@ describe("a lifted belt", () => {
         [7.5, 2.5, 1.4],
       ],
     });
-    const legs = belt.flatMap((p) => p.apart ?? []);
+    const legs = belt.flatMap((p) => p.apart ?? []).filter((p) => p.key?.includes("-stilt"));
     expect(legs.length).toBeGreaterThan(0);
     const cart = isoRover({
       key: "cart",

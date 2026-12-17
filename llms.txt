@@ -1986,32 +1986,37 @@ export interface CritterProps {
 
 ## src/core/iso/arm.ts
 
-- `isoArm` — A pick-and-place arm: work being handled by an agent. While running it swings from `pick` to `place`, lowers its quill at each end and carries a crate across; blocked, failed or idle, it rests over `pick`. Place it between two belts, or between a pad and a belt (a staging area, a bin): its links swing over what stands in reach, so keep taller things (a rack, a machine) out of it.
+- `isoArm` — A pick-and-place arm: work being handled by an agent. While running it swings from `pick` to `place`, lowers its quill at each end and carries a crate across, while the next waits on `pick`; blocked, failed or idle, it rests over `pick`. Place it between two belts on their beat (see `pick`), or between a pad and a belt (a staging area, a bin): its links swing over what stands in reach, so keep taller things (a rack, a machine) out of it.
 - `armDrawing` — The arm's two pieces as boxes (for sorting) and as drawings: the pedestal, and everything that turns above it. `isoArm` makes them two parts; `isoStation({ variant: "arm" })` draws both on its pad.
 
 ```ts
 export interface IsoArmProps {
   /**
-   * Far corner of its base, which is 0.7 × 0.7. The links swing at the top of its pedestal: 0.8 high, or higher where
-   * the crate it carries must swing over a belt's crates (1.1 when it picks from a belt 0.4 high). Keep what stands
-   * within reach lower than the links (belts, pads and the crates on them are).
+   * Far corner of its base, on the floor; the base is 0.7 × 0.7. Its pedestal rises by itself until the crate it
+   * carries swings clear of a belt's crates (1.2 high over a belt 0.4 high, else 0.8). Keep what stands within reach
+   * lower than its links (belts, pads and the crates on them are).
    */
   at?: Vec3;
   /**
-   * Where it picks work up: the world point the crate rests on (the end of a belt, a pad). Default: to its left. It
-   * reaches 1.15 from the middle of its base; a point further away, it stretches toward. Pick from the end of a
-   * belt and place on its start: in the middle of a running belt, the belt's own crates would pass through its dip.
+   * Where it picks work up: the world point the crate rests on, 0.2 in from the end of a belt on its centre line, or a
+   * pad. Default: to its left. It reaches 1.15 from the middle of its base; a point further away, it stretches toward.
+   * Between belts it hands work along when it keeps their beat: its `period` is the time between two crates on them
+   * (a belt's `period` ÷ its `items`), its `delay` 0, and their crates ride at least 1 apart. The crate that reaches
+   * the end of the belt it picks from waits there for it, and the one it puts down rides away on the belt it places on.
    */
   pick?: Vec3;
-  /** Where it puts work down. Default: to its right. */
+  /** Where it puts work down: 0.2 in from the start of a belt on its centre line, or a pad. Default: to its right. */
   place?: Vec3;
   /** It swings only while running; otherwise it rests over `pick`. */
   status?: Status;
-  /** Tone of the crate it carries across. Omit for an empty gripper. */
+  /** Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. */
   carrying?: Tone;
-  /** Seconds for one pick and place, there and back. Default 3.6. */
+  /** Seconds for one pick and place, there and back: between belts, a belt's `period` ÷ its `items`. Default 3.6. */
   period?: number;
-  /** Seconds into the cycle to start at, so arms side by side do not move as one. */
+  /**
+   * Seconds into the cycle to start at, so arms side by side do not move as one. Leave it 0 for an arm between belts:
+   * at 0 it keeps their beat.
+   */
   delay?: number;
   depth?: number;
   key?: string;
@@ -2026,8 +2031,12 @@ export interface IsoArmProps {
 
 ```ts
 export interface IsoShedProps {
+  /** Far-bottom corner of the walls. */
   at?: Vec3;
-  /** [width, depth, wall height]. The sawtooth roof adds to the height. Default [3, 2, 0.9]. */
+  /**
+   * [width, depth, wall height]. Default [3, 2, 0.9]. A sawtooth roof adds 0.45 of a bay's width, at most 0.42 (the
+   * default hall's roof tops out at 1.32); a flat one adds 0.26 with its fans. The chimney stands 0.75 over the roof.
+   */
   size?: Vec3;
   /**
    * sawtooth = a production hall: its roof glazing lights in the status tone. flat = a plant room or a server
@@ -2046,10 +2055,11 @@ export interface IsoShedProps {
 }
 
 export interface IsoTankProps {
+  /** Far-bottom corner of the square it stands in, 2 × `radius` on a side. */
   at?: Vec3;
   /** Default 0.8. */
   radius?: number;
-  /** Default 1.6. */
+  /** From its foot to the top of its lid. Default 1.6. */
   height?: number;
   /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
   level?: number;
@@ -2059,8 +2069,12 @@ export interface IsoTankProps {
 }
 
 export interface IsoTowerProps {
+  /** Far-bottom corner of the shaft. */
   at?: Vec3;
-  /** [width, depth, height]. Default [1.1, 1.1, 2.6]. */
+  /**
+   * [width, depth, height to the cab's roof]. Default [1.1, 1.1, 2.6]. The cab overhangs the shaft by 0.12 all round;
+   * the mast and its lamp stand 0.55 over the roof.
+   */
   size?: Vec3;
   /** Rows of windows. Default 4. */
   floors?: number;
@@ -2096,7 +2110,7 @@ export interface IsoCraneProps {
   status?: Status;
   /** Tone of the crate on the hook. Omit for an empty hook, which hangs where the load's top would be. */
   carrying?: Tone;
-  /** Seconds for the trolley to cross the span. */
+  /** Seconds for the trolley to cross the span, a finite number more than 0. Default 5. */
   period?: number;
   /** 0–1 trolley position while it is not travelling. */
   progress?: number;
@@ -2145,8 +2159,9 @@ export interface FactoryFloorProps {
   /** Draws a rework loop from one station back to an earlier one (both by id). */
   rework?: { from: string; to: string; active?: boolean };
   /**
-   * Tracked work items. Each is a crate waiting on the belt into its station (or on the pad, for a dock);
-   * change an item's `at` and it travels there. Replaces the anonymous belt crates and queue stacks.
+   * Tracked work items. Each is a crate waiting on the belt into its station (on the pad, for a dock; on the floor
+   * before it, for a first station that is not a dock); change an item's `at` and it travels there. Its status shows
+   * in its texture or glyph as well as its colour. Replaces the anonymous belt crates and queue stacks.
    */
   items?: FloorItem[];
   /**
@@ -2159,9 +2174,15 @@ export interface FactoryFloorProps {
   rovers?: number;
   /** Name painted on the floor. */
   title?: string;
-  /** Pixels per world unit. Default 32. With `fit`, how large labels are against the machines. */
+  /**
+   * Pixels per world unit. Default 32. With `fit`, how large labels are against the machines: on a narrow container,
+   * layout "line" with a smaller unit (16–20) keeps the labels apart and readable, where a U's would overlap.
+   */
   unit?: number;
-  /** Fill the container's width at any size, growing as well as shrinking; labels scale with the drawing. */
+  /**
+   * Fill the container's width at any size, growing as well as shrinking; labels scale with the drawing. On a narrow
+   * container pair it with layout "line" and a smaller `unit`.
+   */
   fit?: boolean;
   /**
    * Id of the station or item the reader chose (what `onSelect` reported): framed in ink, and a station's label
@@ -2191,6 +2212,7 @@ export interface IsoLaneCrate {
   at: Vec3;
   /** The axis it travels last, i.e. the direction of the belt it arrives on. Default "x". */
   arrive?: "x" | "y";
+  /** Shown by texture (hatch running, dots queued, cross failed) or a glyph on the lid, as well as colour. */
   status?: Status;
   /** Draw it solid, with a pennant. Use for the one item the reader is following. */
   highlight?: boolean;
@@ -2264,11 +2286,11 @@ export interface IsoMastProps {
 - `isoZone` — A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor.
 - `isoCrate` — One unit of work: a ticket, a PR, a build artifact.
 - `isoStack` — A pile of waiting work on a pallet: queue depth you can see from across the room.
-- `isoConveyor` — A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its turntables and its crates as separate parts, so whatever stands in the bend sorts correctly.
+- `isoConveyor` — A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its turntables and its crates as separate parts, so whatever stands in the bend sorts correctly. Lifted off the floor (`at` or `points` above z 0), it stands on a pair of stilts under each end and evenly between, no more than 2 apart, each sorted on its own: route a cart under it between them.
 - `drawBeacon` — Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`.
 - `isoBeacon` — A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still.
 - `isoLabel` — A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are.
-- `isoPipe` — A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead.
+- `isoPipe` — A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead. Give points above the floor (z > 0) for a pipe overhead between buildings: a tube at that height, on legs down to the floor where it runs more than 2 units or turns in the air, sorted among the machines so a cart drives under it. Start and end it at a building's face, not inside it.
 - `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes behind and in front of things as a rover does.
 
 ```ts
@@ -2304,7 +2326,7 @@ export interface IsoBoxProps {
   at?: Vec3;
   /** [width along x, depth along y, height along z] in world units. */
   size: Vec3;
-  /** Colour role for tinted, solid and textured faces. */
+  /** Colour role for tinted, solid and textured faces: neutral, signal, info, ok, warn or fail. */
   tone?: Tone;
   /** Face fills. Defaults: light comes from the top-left, so the right face is hatched. */
   top?: IsoFill;
@@ -2367,7 +2389,7 @@ export interface IsoStackProps {
 }
 
 export interface IsoConveyorProps {
-  /** World position of the belt's far-bottom corner. */
+  /** World position of the belt's far-bottom corner. Its z lifts the belt off the floor, for one others pass under. */
   at?: Vec3;
   /** Axis of travel. */
   axis?: "x" | "y";
@@ -2375,7 +2397,10 @@ export interface IsoConveyorProps {
   length: number;
   /** Across the belt. Default 0.7. */
   width?: number;
-  /** Of the belt's top, where crates ride (put an arm's `pick` or a lane's `at` there). Default 0.4. */
+  /**
+   * The belt's thickness: its top, where crates ride, is this far over `at`'s z (put an arm's `pick` or a lane's `at`
+   * there). It is solid down to that z, so raise a belt with `at`'s z (or the z of `points`), not with this. Default 0.4.
+   */
   height?: number;
   /** Travel toward the origin instead of away from it (−x or −y). */
   reverse?: boolean;
@@ -2407,8 +2432,9 @@ export interface IsoConveyorPathProps extends Omit<
   /** Seconds for a crate to ride the whole path. Default 1.1 per world unit of it, at least 2. */
   period?: number;
   /**
-   * The belt's centre line on the floor, in order of travel: each leg runs along x or along y, and the belt turns on a
-   * turntable at each corner. Crates ride the whole path and go round the corners.
+   * The belt's centre line, in order of travel: each leg runs along x or along y, and the belt turns on a turntable at
+   * each corner. Crates ride the whole path and go round the corners. All on one level: their z is the belt's
+   * underside, 0 on the floor, higher for a belt others pass under.
    */
   points: [Vec3, Vec3, ...Vec3[]];
 }
@@ -2486,13 +2512,13 @@ export type IsoPlaneName = "top" | "left" | "right";
 
 ```ts
 export interface IsoRackProps {
-  /** Far corner. */
+  /** Far-bottom corner. The rack is 0.62 deep. */
   at?: Vec3;
   /** Which way its long side runs. Default "x". */
   axis?: "x" | "y";
-  /** Slots along its length. Default 3. */
+  /** Slots along its length, 0.5 each: the rack is `bays` × 0.5 + 0.08 long. Default 3. */
   bays?: number;
-  /** Shelves. Default 3. */
+  /** Shelves, 0.5 apart: the rack is `levels` × 0.5 + 0.05 high, its beacon 0.45 over its near end. Default 3. */
   levels?: number;
   /** How many slots hold a crate, filled from the bottom shelf up. More than fit: the top row turns dense ("and more"). */
   count: number;
@@ -2557,6 +2583,11 @@ export interface IsoRouteMotion {
    * they are fractions of `laps` cycles (see `IsoTravel.copy`).
    */
   carrier: (ctx: IsoCtx, show: IsoSpan[] | null, children: VNode[], key?: string, laps?: number) => VNode;
+  /**
+   * The element that carries a drawing along the floor right under the mover, keeping time with it (a drone's mark on
+   * the ground). Draw it around the origin, on the floor.
+   */
+  ground: (ctx: IsoCtx, children: VNode[], key?: string) => VNode;
 }
 ```
 
@@ -2568,7 +2599,7 @@ export interface IsoRouteMotion {
 export interface IsoRoverProps extends IsoRouteProps {
   /**
    * cart = a low cart on wheels that drives the floor (an AMR, a courier). drone = a quadcopter that flies the route
-   * at the height of its waypoints; give them a `z` above what it flies over.
+   * at the height of its waypoints, with a faint mark on the floor under it; give them a `z` above what it flies over.
    */
   variant?: "cart" | "drone";
   /** Tone of the crate it carries. Omit for an empty deck. */
@@ -2583,8 +2614,8 @@ export interface IsoRoverProps extends IsoRouteProps {
 
 - `relate` — Which of two boxes is drawn first: -1 = a, 1 = b, 0 = either (they cannot overlap on screen), null = they share space, so geometry cannot say. One box is behind another when it lies wholly beyond the other's far side along x, along y, or below it along z: the eye looks along −x, −y and −z at once.
 - `drawOrder` — The order a scene will draw these parts in, back to front. Useful for testing a part you wrote.
-- `isoGroup` — Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted areas and pipes in it still draw in their own layers (a label over everything, a zone under it), moved with it.
-- `isoScene` — The canvas for isometric parts. Give it the world bounds to frame and a list of parts; it works out the viewBox, supplies the textures and depth-sorts. `id` must be unique in the document (shells pass one).
+- `isoGroup` — Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted areas and pipes on the floor in it still draw in their own layers (a label over everything, a zone under it), moved with it. Props first, then the list of parts, placed in the group's own space: `isoGroup({ at: [6, 2, 0], key: "reactor" }, [isoBox({ size: [2, 2, 0.3] }), isoBox({ at: [0.5, 0.5, 0.3], size: [1, 1, 1.4], tone: "info" })])`.
+- `isoScene` — The canvas for isometric parts. Give it the world bounds to frame and a list of parts; it works out the viewBox (grown to hold any part past those bounds), supplies the textures and depth-sorts. `id` must be unique in the document (shells pass one).
 
 ```ts
 export interface IsoCtx {
@@ -2624,9 +2655,9 @@ export interface IsoPart {
    */
   travel?: IsoTravel;
   /**
-   * The box this part draws on screen, `[minX, minY, maxX, maxY]` in pixels, when it can reach past the scene's
-   * world extent: something drawn at a fixed size whatever the `unit`, such as a label. The scene widens its frame
-   * to hold it. Parts drawn in world units leave this out.
+   * The box this part draws on screen, `[minX, minY, maxX, maxY]` in pixels, when its box in the world does not say:
+   * something drawn at a fixed size whatever the `unit`, such as a label. The scene frames this instead of that box.
+   * Parts drawn in world units leave this out.
    */
   screen?: (ctx: IsoCtx) => ScreenBox;
   /**
@@ -2706,7 +2737,10 @@ export interface IsoGroupProps {
 }
 
 export interface IsoSceneProps {
-  /** World bounds to frame: [width along x, depth along y, height along z]. */
+  /**
+   * World bounds to frame at least: [width along x, depth along y, height along z]. The frame grows to hold every part
+   * (a tall tower, a drone's route, a label), so nothing is cut off; parts inside it leave it as it is.
+   */
   extent: Vec3;
   /** The parts to draw, in any order: the scene depth-sorts them. Falsy entries are skipped; nested lists are flattened. */
   parts: IsoChild[];
@@ -2757,6 +2791,8 @@ export interface IsoStationProps {
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
   reverse?: boolean;
+  /** Tone of the crate an arm station moves while running. Default signal. */
+  carrying?: Tone;
   depth?: number;
   key?: string;
 }

@@ -1272,7 +1272,8 @@
       "registryDependencies": [
         "@kitbash/core",
         "@kitbash/core-iso",
-        "@kitbash/core-selectable"
+        "@kitbash/core-selectable",
+        "@kitbash/core-status-lamp"
       ],
       "files": [
         {

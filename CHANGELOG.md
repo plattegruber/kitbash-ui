@@ -9,6 +9,23 @@ before you pull.
 
 ### Upgrade notes
 
+- **A scene frames every part.** `IsoScene` grows its frame past `extent` to hold whatever reaches beyond it (a tall
+  mast, a drone above the extent, a mover's whole route, parts in an `isoGroup`); a scene whose parts all sit inside
+  `extent` keeps exactly the frame it had. If you sized a container around an old, clipped frame, check it.
+- **`isoPipe` with points above the floor** used to draw a floating line under everything; it now draws an overhead pipe
+  on legs, sorted among the machines. Give every point z 0 to keep a line on the ground.
+- **`isoArm` keeps its belts' beat.** At `delay` 0 it now runs 0.072 s (2% of a 3.6 s cycle) off where it did, so it
+  lets go on a belt's beat, and its crate is 0.36 wide like a belt's (was 0.3). An arm between belts should keep
+  `delay` 0.
+- **A straight `isoConveyor`'s crates are parts of their own**, in the belt's `apart` (as on a belt given by `points`),
+  and the belt's `height` no longer includes them. A lifted belt's stilts and a drone's floor mark are in `apart` too
+  (keys `<key>-stilt…`, `<key>-mark`). Code that read crates from the belt's markup, or walks `apart` by key, should
+  look again.
+- **`FactoryFloor` markup changed**: tracked crates' faces and lid glyphs, the rework loop's route, the order of station
+  labels in the document, the summary when `items` are given (item counts, not `queue`), the rover start in a titled
+  line, a front-row dock's label, and belts beside an `arm` station (1 crate, not 2, without `items`). Snapshots need
+  renewing.
+- **`isoMast` rings** animate with a new keyframe, `iso-wave`; copy it if you ship your own copy of the keyframes.
 - **`FactoryFloor` with `items` is wider** when its first station is not a dock: 1.7 more on the left, where the work
   waiting there stands. A page that sized a box around the floor by hand should let it take the scene's width.
 - **A stopped belt's crates stand where they were when it stopped**, or where the page's clock had them when it was
@@ -65,6 +82,25 @@ before you pull.
 
 ### Fixed
 
+- **An arm no longer mimes.** Following the rule (pick at a belt's end, place on the next one's start), the crate that
+  reaches the in-belt's end is the one the arm lifts, and the one it sets down rides away; nothing doubles or blinks
+  out. The arm's crate is drawn like a belt's crate of its tone, and a crate set down on a straight belt is drawn on
+  top of it, not under it.
+- `FactoryFloor` crates show their status by more than colour: hatched sides only while running, dots while queued, a
+  cross when failed, and the status glyph on the lid when blocked, done or idle. Before, every crate was hatched and
+  only a pale tint told them apart.
+- A tracked crate sent somewhere new while it is still gliding carries on at the speed it had, instead of stopping for
+  a quarter of a second mid-belt; quick successive updates no longer push its start back.
+- `FactoryFloor`: the rework loop runs on the floor in a line (it ran along the floor's edge) and leaves a turn station
+  by its side in a U (it ran under the turn belt); the keyboard meets stations in line order; with `items` the summary
+  counts items, not `queue`; rovers no longer park on the floor title; and an arm station moves an info crate, keeping
+  signal orange for the followed item.
+- `isoCrane` throws on a `period` that is not a finite number above 0, as `isoRover` does.
+- `isoMast` traffic rings stay clearly visible as they swell, with a 2px line at any size.
+- Docs: `isoGroup(props, parts)` shows its call shape with an example; buildings state their drawn footprint and height,
+  so a label can stand on them; a belt is raised with `at`'s z or its `points`' z (`height` is its thickness); items at
+  a first station that is not a dock wait on the floor; on a narrow container use layout `"line"` with a smaller
+  `unit`.
 - A `period` of `Infinity` on `isoArm`, `isoConveyor`, a routed mover or a stacker rack wrote `Infinity` into the
   scene's CSS and stood the part still; it now throws, naming the part and the prop, as 0 and negative periods do.
 - In `FactoryFloor`, a gate in the front row hid its raised boom under its own label; the label now stands over the
@@ -148,6 +184,14 @@ before you pull.
 
 ### Added
 
+- **Overhead pipes and lifted belts.** `isoPipe` with `points` above the floor runs overhead, a tube on legs that carts
+  pass under; an `isoConveyor` lifted off the floor (`at` or `points` above z 0) stands on pairs of stilts, no more than
+  2 apart, that carts drive between. Start and end an overhead pipe at a building's face.
+- **A drone casts a mark on the floor** under it, so its height reads; what it flies over covers the mark.
+- **An `isoArm` between two belts hands work along** when it keeps their beat: give it `period` = the belt's `period` ÷
+  `items` and `delay` 0, `pick` 0.2 in from the in-belt's end and `place` 0.2 in from the out-belt's start, with crates
+  at least 1 apart. `FactoryFloor` does this for its `arm` stations.
+- `isoStation` `carrying`: the tone of the crate an arm station moves while running (default signal).
 - **`IsoTravel.lapped`**: a mover you write whose `copy` takes a fourth argument, `laps` (its `show` then spans that
   many of its cycles), is ordered against movers on other clocks at every moment, as the built-in ones are.
 - **`isoStation({ variant: "gate" })`**: a boom across the belt where work waits for a decision (an approval, a
