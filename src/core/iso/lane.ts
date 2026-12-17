@@ -55,6 +55,13 @@ export interface IsoLaneProps {
   /** Every tracked crate on the floor, not only the ones resting here. Pass the same list to each lane. */
   crates: IsoLaneCrate[];
   /**
+   * Show only these crates (by id), for a lane through whose window a crate passing elsewhere would be drawn wrongly
+   * (one in front of a part that crates pass behind on their way to it). A crate that comes to rest here shows once
+   * the first leg of its move is done, as it turns onto the belt that brings it; one that leaves shows until its move
+   * ends. Default: all of them.
+   */
+  only?: string[];
+  /**
    * Each crate selects its id when clicked (see `attachSelect`). The lane a crate rests in makes it a button; its
    * copies in the other lanes only answer the pointer, so the keyboard reaches each crate once.
    */
@@ -68,7 +75,7 @@ export interface IsoLaneProps {
  * shows. Put one over each belt and pad and give them all the same list. A crate that moves between two lanes
  * is then visible on both and hidden in between, so it goes into a machine and comes out the other side.
  */
-export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key }: IsoLaneProps): IsoPart {
+export function isoLane({ at, size, height = 1.3, crates, only, selectable, depth, key }: IsoLaneProps): IsoPart {
   return {
     at,
     footprint: size,
@@ -118,6 +125,9 @@ export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key
             const side: IsoFill = c.highlight && look.glyph ? "solid" : look.side;
             const button = selectable && !c.hidden && home([cx, cy, cz]);
             const name = c.label ?? `${c.id}, ${meta.label.toLowerCase()}${c.more ? `, and ${c.more} more` : ""}`;
+            // shown here or not (see `only`): it turns visible after the first leg of a move, hidden after the last
+            const shown = !only || only.includes(c.id);
+            const slideX = alongX ? move(STEP, STEP * 2) : move(0, STEP);
             // Three nested moves, one per world axis, so a crate turns corners instead of cutting across.
             return h(
               "g",
@@ -130,7 +140,8 @@ export function isoLane({ at, size, height = 1.3, crates, selectable, depth, key
                   : {}),
                 style: {
                   transform: shift(project([cx, 0, 0], unit)),
-                  transition: alongX ? move(STEP, STEP * 2) : move(0, STEP),
+                  transition: only ? `${slideX}, visibility 1ms linear ${shown ? STEP : STEP * 3}ms` : slideX,
+                  visibility: only && (shown ? "visible" : "hidden"),
                 },
               },
               h(

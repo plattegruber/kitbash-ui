@@ -311,7 +311,10 @@ export function factoryFloor({
   // Tracked items: where each one rests, and the lanes (one per belt and pad) that show them.
   const C = 0.36,
     PITCH = 0.45,
-    BELT_H = 0.4;
+    BELT_H = 0.4,
+    // a pad's top, and half the band a crate glides along across an arm's pad (a crate is 0.36 wide)
+    PAD_TOP = 0.22,
+    BAND = 0.2;
   const active = (i: number) => STATUS_META[stations[i].status].active;
   // what a station does with the work that reaches it: a machine takes it in out of sight, an arm lifts it off a belt,
   // and a pad (scanner, gate, dock) has it ride across, on a strip at a belt's height
@@ -368,14 +371,15 @@ export function factoryFloor({
     if (turnsInto(i)) return { at: [x + (W - C) / 2, y - BACK - C - n, BELT_H], arrive: "y" };
     return { at: [row === 0 ? x - BACK - C - n : x + W + 0.2 + n, mid, i === 0 ? 0 : BELT_H] };
   };
-  const crates = placeItems(
+  const placed = placeItems(
     items ?? [],
     stations.map((s) => s.id),
     highlight,
     selected,
     // after the turn, one place fewer: a fourth would stand on the code painted on the face of the turn station
     stations.map((_, i) => (turnsInto(i) ? FLOOR_SLOTS - 1 : FLOOR_SLOTS)),
-  ).map(({ item, station, slot, more, hidden }): IsoLaneCrate => ({
+  );
+  const crates = placed.map(({ item, station, slot, more, hidden }): IsoLaneCrate => ({
     id: item.id,
     status: item.status,
     highlight: item.id === highlight,
@@ -387,8 +391,16 @@ export function factoryFloor({
       : undefined,
     ...rest(station, slot),
   }));
-  const lane = (key: string, at: Vec3, size: [number, number]) =>
-    items && parts.push(isoLane({ key: `${key}-lane`, at, size, crates, selectable }));
+  const lane = (key: string, at: Vec3, size: [number, number], only?: string[]) =>
+    items && parts.push(isoLane({ key: `${key}-lane`, at, size, crates, only, selectable }));
+  /**
+   * Where the line turns out of an arm station, its base stands inside the turn: work rides along x behind it, then
+   * away along y in front of it. The lanes in front of it (over that leg and the belt across the aisle) would show a
+   * crate passing behind the base over it, so they show only the crates that come to rest across the aisle, once they
+   * have turned onto it.
+   */
+  const outOfArm = (i: number) =>
+    kind(i) === "arm" && turnsOut(i) ? placed.filter((p) => p.station === i + 1).map((p) => p.item.id) : undefined;
 
   // how far a station's pad stands in from each side of its bay
   const padIn = (i: number) => (stations[i]?.variant === "arm" ? ARM_IN : 0);
@@ -502,6 +514,8 @@ export function factoryFloor({
         ? {
             pick: i > 0 ? beltEnds(beltFrom(i - 1))[1] : undefined,
             place: next ? beltEnds(beltFrom(i))[0] : undefined,
+            // its base stands clear of the line tracked items glide along across its pad: inside the turn, if it has one
+            turn: turnsOut(i) ? "out" : turnsInto(i) ? "in" : undefined,
             empty: !carries[i],
             stock: carries[i]
               ? {
@@ -655,7 +669,12 @@ export function factoryFloor({
       });
       const crates = riding(i + 1, `${s.id}-belt`);
       parts.push(crates.length ? { ...belt, apart: [...(belt.apart ?? []), ...crates] } : belt);
-      lane(`${s.id}-belt`, [run.at[0], run.at[1], BELT_H], run.axis === "y" ? [BELT, run.length] : [run.length, BELT]);
+      lane(
+        `${s.id}-belt`,
+        [run.at[0], run.at[1], BELT_H],
+        run.axis === "y" ? [BELT, run.length] : [run.length, BELT],
+        outOfArm(i),
+      );
     }
     if (kind(i) === "pad") {
       // first in the line, what rides its strip, and the crate standing where it starts; at the end of a run that
@@ -692,7 +711,31 @@ export function factoryFloor({
           );
         });
     }
-    if (i === 0 && s.variant !== "dock") lane(s.id, [x - GAP, y + (D - BELT) / 2, 0], [GAP, BELT]);
+    if (kind(i) === "arm") {
+      // tracked items glide across an arm's pad from the belt into it to the belt out of it, beside its base (which
+      // stands clear of their line, see isoStation): in plain sight all the way, in a lane over each leg of the line,
+      // as narrow as a crate so the base stands wholly beside it
+      const x0 = x + padIn(i),
+        x1 = x + W - padIn(i);
+      const line = stripLine(i);
+      line.slice(1).forEach((q, k) => {
+        const p = line[k];
+        const a = p[0] !== q[0] ? 0 : 1;
+        const sign = q[a] > p[a] ? 1 : -1;
+        // the corner goes with the leg into it
+        const from = p[a] + (k > 0 ? sign * BAND : 0),
+          to = q[a] + (k < line.length - 2 ? sign * BAND : 0);
+        const lo = [Math.min(from, to), p[1 - a] - BAND],
+          hi = [Math.max(from, to), p[1 - a] + BAND];
+        const [bx0, bx1] = a === 0 ? [lo[0], hi[0]] : [lo[1], hi[1]],
+          [by0, by1] = a === 0 ? [lo[1], hi[1]] : [lo[0], hi[0]];
+        const [cx0, cx1, cy0, cy1] = [Math.max(bx0, x0), Math.min(bx1, x1), Math.max(by0, y), Math.min(by1, y + D)];
+        if (cx1 - cx0 > 0.01 && cy1 - cy0 > 0.01)
+          lane(`${s.id}-pad${k}`, [cx0, cy0, PAD_TOP], [cx1 - cx0, cy1 - cy0], k > 0 ? outOfArm(i) : undefined);
+      });
+    }
+    // the floor before the first station, up to its pad (an arm's stands in from the edge of its bay)
+    if (i === 0 && s.variant !== "dock") lane(s.id, [x - GAP, y + (D - BELT) / 2, 0], [GAP + padIn(0), BELT]);
     // In front of each station, nothing shares space (shared space has no right drawing order): the queue's pile
     // on the left, the crew in lanes of their own to its right, and the rovers' aisle beyond both.
     if (s.queue && !items)

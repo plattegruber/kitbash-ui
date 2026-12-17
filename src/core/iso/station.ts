@@ -85,7 +85,8 @@ function padCode(
  * nothing to carry (a floor whose work is tracked items, or no work reaches it); and `stock`, the tone of a crate
  * standing still at either end, where no belt brings the next (the first station's pad) or none takes away the one it
  * puts down (a stopped belt, the last station's pad). For a pad that work rides across (scanner, gate, dock): `turn`,
- * where the line turns on it, and `pace`, the speed of the crates riding it.
+ * where the line turns on it, and `pace`, the speed of the crates riding it. For an arm, `turn` too: its base stands
+ * inside the turn, clear of the line work rides.
  */
 interface StationHand {
   pick?: Vec3;
@@ -94,33 +95,68 @@ interface StationHand {
   stock?: { pick?: Tone; place?: Tone };
   /**
    * The strip turns a corner in the middle of the pad: work comes in along x and leaves by the near edge (`out`), or
-   * comes in by the far edge and leaves along x (`in`, with `reverse`). The machine over it stands on the leg along x.
+   * comes in by the far edge and leaves along x (`in`, with `reverse`). The machine over it stands on the leg along x;
+   * an arm's base, inside the turn.
    */
   turn?: "in" | "out";
   /** World units a second: how fast the strip's rollers turn while the station runs. Default that of a belt's crates. */
   pace?: number;
 }
 
-/** An arm stands this far from what it picks and places when it can, or midway when they are further apart. */
-const ARM_REACH = 0.85;
+/** An arm stands this far from what it picks and places when it can, and never further than it reaches (isoArm's). */
+const ARM_REACH = 0.85,
+  ARM_MAX = 1.15;
+/**
+ * How far the middle of an arm station's base stands from the line its work rides through the pad (FactoryFloor's
+ * tracked items glide along it): half a crate (0.18), half its pedestal (0.23) and a little room, so a crate passes
+ * beside the pedestal, never through it.
+ */
+const ARM_CLEAR = 0.45;
+/** Half an arm's base (isoArm's is 0.7 square), which stands wholly on the pad, and half the pedestal on it. */
+const BASE_HALF = 0.35,
+  PEDESTAL_HALF = 0.23;
 
 /**
- * Where an arm station's arm stands: the middle of its base, as far as `ARM_REACH` from both `pick` and `place` (or
- * midway between them), on the side toward the middle of the pad, or behind them when they run through it.
+ * Where an arm station's arm stands: the middle of its base, on its pad (`pad`, [x0, y0, x1, y1]), off the line work
+ * rides through it. Where the line runs straight from `pick` to `place`, as far as `ARM_REACH` from both (or midway
+ * between them), at least `ARM_CLEAR` to the side toward the middle of the pad, or in front of the line (+x +y) where
+ * it runs through the middle: the far corner, where the pad's code stands, stays clear, and work passes behind the
+ * base. Where it turns a corner (`turn`: along x then out by the near edge, or in by the far edge then along x), inside
+ * the turn, `ARM_CLEAR` from both legs.
  */
-function armCentre(pick: Vec3, place: Vec3, middle: [number, number]): [number, number] {
+function armCentre(
+  pick: Vec3,
+  place: Vec3,
+  pad: [number, number, number, number],
+  turn?: "in" | "out",
+): [number, number] {
+  const onPad = ([cx, cy]: [number, number]): [number, number] => [
+    Math.min(Math.max(cx, pad[0] + BASE_HALF), pad[2] - BASE_HALF),
+    Math.min(Math.max(cy, pad[1] + BASE_HALF), pad[3] - BASE_HALF),
+  ];
+  // the corner the line turns: along x from the pick to below the place, or along y from the pick to beside it
+  const corner = turn === "out" ? [place[0], pick[1]] : turn === "in" ? [pick[0], place[1]] : null;
+  const unit = (p: Vec3, from: number[]) => {
+    const l = Math.hypot(p[0] - from[0], p[1] - from[1]);
+    return l ? [(p[0] - from[0]) / l, (p[1] - from[1]) / l] : null;
+  };
+  const [a, b] = corner ? [unit(pick, corner), unit(place, corner)] : [null, null];
+  if (corner && a && b) return onPad([corner[0] + (a[0] + b[0]) * ARM_CLEAR, corner[1] + (a[1] + b[1]) * ARM_CLEAR]);
   const dx = place[0] - pick[0],
     dy = place[1] - pick[1];
-  const half = Math.hypot(dx, dy) / 2;
+  const span = Math.hypot(dx, dy) / 2;
   const mx = (pick[0] + place[0]) / 2,
     my = (pick[1] + place[1]) / 2;
-  if (half >= ARM_REACH || half === 0) return [mx, my];
-  // the two normals to pick–place; toward the middle of the pad, or else toward the back (−x −y)
-  let [nx, ny] = [-dy / (2 * half), dx / (2 * half)];
-  const toward = (middle[0] - mx) * nx + (middle[1] - my) * ny;
-  if (toward < -1e-9 || (Math.abs(toward) <= 1e-9 && nx + ny > 0)) [nx, ny] = [-nx, -ny];
-  const off = Math.sqrt(ARM_REACH * ARM_REACH - half * half);
-  return [mx + nx * off, my + ny * off];
+  if (span === 0) return onPad([mx, my]);
+  // the two normals to pick–place; toward the middle of the pad, or else toward the front (+x +y)
+  let [nx, ny] = [-dy / (2 * span), dx / (2 * span)];
+  const toward = ((pad[0] + pad[2]) / 2 - mx) * nx + ((pad[1] + pad[3]) / 2 - my) * ny;
+  if (toward < -1e-9 || (Math.abs(toward) <= 1e-9 && nx + ny < 0)) [nx, ny] = [-nx, -ny];
+  const off = Math.min(
+    Math.max(ARM_CLEAR, Math.sqrt(Math.max(0, ARM_REACH * ARM_REACH - span * span))),
+    Math.sqrt(Math.max(0, ARM_MAX * ARM_MAX - span * span)),
+  );
+  return onPad([mx + nx * off, my + ny * off]);
 }
 
 /**
@@ -158,15 +194,19 @@ export function isoStation(
   // its pedestal or behind it as they stand.
   let arm: IsoPart[] = [];
   // the pad's code stands in its far right corner, clear of the arm and of the crew along its near edge, unless a belt
-  // arrives or leaves on the far side (where a U turns into the front row): then in the near right corner
-  let codeFar = true;
+  // arrives or leaves on the far side (where a U turns into the front row): then in the near right corner. A base that
+  // stands back toward the far edge leaves it only the room right of its pedestal, which would hide it
+  let codeFar = true,
+    codeRoom = w - 0.2;
   if (variant === "arm") {
     const pick = hand.pick ?? [reverse ? x + w - 0.26 : x + 0.26, y + d / 2, z + PAD];
     const place = hand.place ?? [reverse ? x + 0.26 : x + w - 0.26, y + d / 2, z + PAD];
     codeFar = pick[1] > y + 0.3 && place[1] > y + 0.3;
-    const [cx, cy] = hand.pick || hand.place ? armCentre(pick, place, [x + w / 2, y + d / 2]) : [x + w / 2, y + d / 2];
+    const [cx, cy] =
+      hand.pick || hand.place ? armCentre(pick, place, [x, y, x + w, y + d], hand.turn) : [x + w / 2, y + d / 2];
+    if (codeFar && cy - PEDESTAL_HALF < y + 0.5) codeRoom = Math.min(codeRoom, x + w - (cx + PEDESTAL_HALF));
     arm = isoArm({
-      at: [cx - 0.35, cy - 0.35, z + PAD],
+      at: [cx - BASE_HALF, cy - BASE_HALF, z + PAD],
       pick,
       place,
       status,
@@ -213,7 +253,7 @@ export function isoStation(
           right: "hatch",
           // the code in a right-hand corner (see codeFar): the arm leans toward a belt at its near left where the line
           // turns, and a front-row label stands at its near left
-          decals: { top: padCode(code, unit, d, [w - 0.2, d / 2 - 0.4], { end: w * unit, far: codeFar }) },
+          decals: { top: padCode(code, unit, d, [codeRoom, d / 2 - 0.4], { end: w * unit, far: codeFar }) },
         });
 
       if (variant === "press") {

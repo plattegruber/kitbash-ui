@@ -208,3 +208,105 @@ describe("FactoryFloor's work at every kind of station", () => {
     }
   });
 });
+
+describe("FactoryFloor's arm stations and tracked items", () => {
+  type Box = { at: Vec3; footprint: [number, number] };
+  const middle = (b: Box): [number, number] => [b.at[0] + b.footprint[0] / 2, b.at[1] + b.footprint[1] / 2];
+  const alongX = (b: Box) => b.footprint[0] > b.footprint[1];
+  /** The two ends of a belt (or a floor lane) on its centre line, the one nearer `to` first. */
+  const ends = (b: Box, to: [number, number]): [[number, number], [number, number]] => {
+    const [mx, my] = middle(b);
+    const e: [number, number][] = alongX(b)
+      ? [
+          [b.at[0], my],
+          [b.at[0] + b.footprint[0], my],
+        ]
+      : [
+          [mx, b.at[1]],
+          [mx, b.at[1] + b.footprint[1]],
+        ];
+    const d = (p: [number, number]) => Math.hypot(p[0] - to[0], p[1] - to[1]);
+    return d(e[0]) <= d(e[1]) ? [e[0], e[1]] : [e[1], e[0]];
+  };
+  /** Moved `by` along the line from `p` toward `q`. */
+  const toward = (p: [number, number], q: [number, number], by: number): [number, number] => {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return [p[0] + ((q[0] - p[0]) / l) * by, p[1] + ((q[1] - p[1]) / l) * by];
+  };
+
+  it("a tracked item glides across an arm's pad beside its base, in plain sight, and the arm still reaches", () => {
+    const configs: [string, "line" | "u", boolean[]][] = [
+      ["every station an arm, in a line", "line", [true, true, true, true]],
+      ["arms between machines, in a line", "line", [false, true, false, true, false]],
+      ["every station an arm, in a U", "u", [true, true, true, true, true, true]],
+      ["arms at the turn of a U", "u", [false, false, true, true, false, false]],
+      ["arms at the turn of a short U", "u", [true, true]],
+    ];
+    let checked = 0;
+    for (const [what, layout, arms] of configs) {
+      const stations: FloorStation[] = arms.map((arm, i) => ({
+        id: `s${i}`,
+        label: `S${i}`,
+        status: "running",
+        variant: arm ? "arm" : undefined,
+      }));
+      const all = flat(factoryFloor({ stations, layout, items: [{ id: "w", at: "s0" }] }).parts);
+      const find = (key: string) => all.find((p) => p.key === key);
+      const lanes = all.filter((p) => /-lane$/.test(p.key ?? ""));
+      stations.forEach((s, i) => {
+        if (s.variant !== "arm" || i === stations.length - 1) return;
+        const pad = find(s.id)!;
+        const base = find(`${s.id}-arm-base`)!;
+        const c = middle(base);
+        // what an item rides into the station on (the floor before the first) and out of it on
+        const into = (i > 0 ? find(`s${i - 1}-belt`) : find(`${s.id}-lane`))!;
+        const out = find(`${s.id}-belt`)!;
+        const padMid = middle(pad);
+        const [inEnd, inFar] = ends(into, padMid),
+          [outStart, outFar] = ends(out, padMid);
+        // straight across, or round the corner where the two centre lines meet
+        const route: [number, number][] =
+          alongX(into) === alongX(out)
+            ? [inEnd, outStart]
+            : [inEnd, alongX(into) ? [outStart[0], inEnd[1]] : [inEnd[0], outStart[1]], outStart];
+        const half = 0.18;
+        for (let k = 0; k < route.length - 1; k++) {
+          const [p, q] = [route[k], route[k + 1]];
+          const lo = [Math.min(p[0], q[0]) - half, Math.min(p[1], q[1]) - half],
+            hi = [Math.max(p[0], q[0]) + half, Math.max(p[1], q[1]) + half];
+          const apart = [0, 1].some((a) => base.at[a] >= hi[a] || base.at[a] + base.footprint[a] <= lo[a]);
+          expect(apart, `${what}: ${s.id}'s base across the leg ${p} → ${q}`).toBe(true);
+          // and all the way along it, every corner of the crate stands over a lane: it is shown whole, never cut
+          for (let f = 0; f <= 1; f += 0.05) {
+            const m = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+            for (const [ox, oy] of [
+              [-half, -half],
+              [half, -half],
+              [-half, half],
+              [half, half],
+            ]) {
+              const c = [m[0] + ox, m[1] + oy];
+              const over = lanes.some((l) =>
+                [0, 1].every((a) => c[a] >= l.at[a] - 1e-9 && c[a] <= l.at[a] + l.footprint[a] + 1e-9),
+              );
+              expect(over, `${what}: ${s.id}, a crate at ${m.map((v) => v.toFixed(2))} outside every lane`).toBe(true);
+            }
+          }
+        }
+        // the base stands on the pad, and reaches the end of the belt into it and the start of the one out of it
+        for (const a of [0, 1]) {
+          expect(base.at[a] - 0.12, `${what}: ${s.id}`).toBeGreaterThanOrEqual(pad.at[a] - 1e-9);
+          expect(base.at[a] + base.footprint[a] + 0.12, `${what}: ${s.id}`).toBeLessThanOrEqual(
+            pad.at[a] + pad.footprint[a] + 1e-9,
+          );
+        }
+        const pick = i > 0 ? toward(inEnd, inFar, 0.2) : null;
+        const place = toward(outStart, outFar, 0.2);
+        for (const p of pick ? [pick, place] : [place])
+          expect(Math.hypot(p[0] - c[0], p[1] - c[1]), `${what}: ${s.id} reaches ${p}`).toBeLessThanOrEqual(1.15);
+        checked++;
+      });
+    }
+    expect(checked).toBe(13);
+  });
+});

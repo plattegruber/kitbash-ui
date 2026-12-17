@@ -39,7 +39,10 @@ export interface IsoArmProps {
   place?: Vec3;
   /** It swings only while running; otherwise it rests over `pick`. */
   status?: Status;
-  /** Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. */
+  /**
+   * Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. Between
+   * belts, give it their tone (a belt's default is signal), or the crate changes colour as it is picked and put down.
+   */
   carrying?: Tone;
   /**
    * Seconds for one pick and place, there and back: between belts, a belt's `period` ÷ its `items`. Default 4, the
