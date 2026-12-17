@@ -44,12 +44,15 @@ const morePlace = (side: IsoLaneCrate["moreSide"]) =>
       ? { x: 5.5, anchor: "start" as const }
       : { x: 0, anchor: "middle" as const };
 const MORE_LIFT = 5;
-/** The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels. */
+/**
+ * The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels'
+ * boxes. FactoryFloor draws its labels' poles under it, so a pole passing behind a count is broken by its halo.
+ */
 export const COUNT_LAYER = 0.5;
 
 /**
  * The box on screen a crate's "+N" takes, its halo included, relative to where the crate's `at` projects (its far
- * bottom corner). For laying out what stands near a pile: a label's pole, say.
+ * bottom corner). For laying out what stands near a pile: a label, say.
  */
 export function moreBox(
   more: number,
@@ -93,8 +96,9 @@ export interface IsoLaneCrate {
    */
   highlight?: boolean;
   /**
-   * Draws "+N" above it: how many more crates are piled in the same spot. The lane it rests in draws the count in a
-   * part of its own (in its `apart`), over every object and under the labels.
+   * Draws "+N" above it: how many more crates are piled in the same spot, on a halo in the surface colour. The lane it
+   * rests in draws the count in a part of its own (in its `apart`, at `COUNT_LAYER`), over every object and under the
+   * labels.
    */
   more?: number;
   /**
@@ -104,7 +108,7 @@ export interface IsoLaneCrate {
   moreSide?: "left" | "right";
   /**
    * Moves its "+N" this many px from where `moreSide` puts it, [right, down]: to stand clear of something drawn near
-   * the pile, such as a label or its pole.
+   * the pile, such as a label.
    */
   moreShift?: [number, number];
   /** Buried in a pile. It keeps its place, so it can glide out when its turn comes, but draws nothing. */
@@ -151,15 +155,17 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
   // of the lane's volume if need be (on the open side of a pile at the end of a belt or a pad there is little of it),
   // and stands still, as piles do: a crate that comes to the top of a pile in another lane finds its count waiting for
   // it. Its button's name says it already.
-  const piles = crates.filter(
-    (c) =>
+  const piles: IsoLaneCrate[] = [];
+  for (const c of crates)
+    if (
+      c.more &&
       !c.hidden &&
-      !!c.more &&
       c.at[0] + SIZE / 2 >= at[0] &&
       c.at[0] + SIZE / 2 < at[0] + size[0] &&
       c.at[1] + SIZE / 2 >= at[1] &&
-      c.at[1] + SIZE / 2 < at[1] + size[1],
-  );
+      c.at[1] + SIZE / 2 < at[1] + size[1]
+    )
+      piles.push(c);
   const counts: IsoPart | false = piles.length > 0 && {
     at,
     footprint: size,

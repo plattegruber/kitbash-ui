@@ -31,8 +31,8 @@ export interface IsoPart {
    */
   height?: number;
   /**
-   * -2 = floor, -1.5 = painted areas, -1 = ground markings, 0 = objects, 0.5 = marks over the objects (a pile's count),
-   * 1 = overlay (labels).
+   * -2 = floor, -1.5 = painted areas, -1 = ground markings, 0 = objects, 0.5 = marks over the objects and the labels'
+   * poles (a pile's count), 1 = overlay (labels).
    */
   layer: number;
   /** Explicit sort key; overrides the one derived from `at` and `footprint`. */
