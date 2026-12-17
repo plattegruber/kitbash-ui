@@ -614,7 +614,8 @@
             class="relative num h-full overflow-x-auto bg-sunk p-3.5 text-[11.5px] leading-[18px] text-ink-2">{CELL_SOURCE}</pre>
         </Panel>
       </div>
-      <div class="flex flex-col gap-4">
+      <!-- the same spacing as on the React page: the section's gap and mt-4 -->
+      <div class="mt-4 flex flex-col gap-9">
         <Panel code="I-21" title="A yard: rovers, a crane and buildings" flush>
           <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
             <IsoScene

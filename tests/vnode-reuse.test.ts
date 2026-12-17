@@ -61,12 +61,14 @@ describe("childKeys", () => {
   });
   it("makes a repeated key unique, in order, and leaves the first as it was", () => {
     const list = [h("g", { key: "A" }), h("g", { key: "B" }), h("g", { key: "A" }), h("g", { key: "A" })];
-    expect(childKeys(list)).toEqual(["k:A", "k:B", "k:A~1", "k:A~2"]);
+    expect(childKeys(list)).toEqual(["k:A", "k:B", "r1:A", "r2:A"]);
   });
-  it("never gives two siblings one key, even where a key of its own reads like a repeat", () => {
-    const keys = childKeys(["A~1", "A", "A", "A~1", "A"].map((key) => h("g", { key })));
-    expect(new Set(keys).size).toBe(5);
-    expect(keys.slice(0, 2)).toEqual(["k:A~1", "k:A"]);
+  it("never gives two siblings one key, and keeps a unique key whatever repeats around it", () => {
+    const keys = (list: string[]) => childKeys(list.map((key) => h("g", { key })));
+    expect(new Set(keys(["A~1", "A", "A", "A~1", "A", "r1:A"])).size).toBe(6);
+    // a key of its own that reads like a repeat is still its own, before the repeats or after them
+    expect(keys(["A", "A", "A~1"])[2]).toBe("k:A~1");
+    expect(keys(["A~1", "A", "A"])[0]).toBe("k:A~1");
   });
 });
 

@@ -82,23 +82,18 @@ export function reuse<T extends VChild>(prev: VChild | undefined, next: T): T {
 /**
  * The key a renderer gives each child of a list, unique among them: `t:<i>` for text, `i:<i>` for a node without a
  * key, `k:<key>` for one with. A key that repeats among siblings (two items with one id) is made unique rather than
- * left to the framework, which would throw (Svelte) or warn (React): the n-th repeat is `k:<key>~<n>`. Every renderer
- * keys children with this, so a list draws the same in each shell, duplicates and all.
+ * left to the framework, which would throw (Svelte) or warn (React): the n-th repeat is `r<n>:<key>`, a form no key of
+ * its own can take, so a unique key is `k:<key>` whatever its siblings are. Every renderer keys children with this, so
+ * a list draws the same in each shell, duplicates and all.
  */
 export function childKeys(children: readonly VChild[]): string[] {
-  const used = new Set<string>();
-  const repeats = new Map<string, number>();
+  const seen = new Map<string, number>();
   return children.map((c, i) => {
     if (typeof c === "string") return `t:${i}`;
     if (c.key === undefined) return `i:${i}`;
-    const base = `k:${c.key}`;
-    let key = base;
-    let n = repeats.get(base) ?? 0;
-    // a sibling whose own key reads like a repeat ("A~1") is passed over too: every key in the list stays unique
-    while (used.has(key)) key = `${base}~${++n}`;
-    repeats.set(base, n);
-    used.add(key);
-    return key;
+    const n = seen.get(c.key) ?? 0;
+    seen.set(c.key, n + 1);
+    return n === 0 ? `k:${c.key}` : `r${n}:${c.key}`;
   });
 }
 
