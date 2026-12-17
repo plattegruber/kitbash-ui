@@ -5,13 +5,6 @@
     createToaster,
     formatDuration,
     formatNumber,
-    isoAgent,
-    isoConveyor,
-    isoFloor,
-    isoLabel,
-    isoPipe,
-    isoStack,
-    isoStation,
     moveCard,
     nextSort,
     quantile,
@@ -66,7 +59,7 @@
   import { createTheme } from "@/core";
   import { themeState } from "@/svelte";
   import { ORDER_ACTIONS, RUN_COLUMNS, RUN_ROWS, STATIONS } from "../docs/basics";
-  import { liftedBeltScene } from "../docs/lifted";
+  import { CELL_SOURCE, cellScene, partGallery } from "../docs/gallery";
   import { worksScene } from "../docs/works";
   import { yardScene } from "../docs/yard";
   import ChatSection from "./ChatSection.svelte";
@@ -74,6 +67,7 @@
   import DecideSection from "./DecideSection.svelte";
   import ContentSection from "./ContentSection.svelte";
   import FormsSection from "./FormsSection.svelte";
+  import GalleryPart from "./GalleryPart.svelte";
   import LayoutSection from "./LayoutSection.svelte";
   import Section from "./Section.svelte";
   import WorkQueue from "./WorkQueue.svelte";
@@ -143,6 +137,15 @@
   });
 
   const run: Status = $derived(live ? "running" : "idle");
+  const gallery = $derived(
+    partGallery({
+      run,
+      live,
+      tankLevel: sim.stations[3].load ?? 0.5,
+      towerLoad: sim.stations[2].load ?? 0.6,
+      traffic: Math.min(1, sim.throughput[23] / 24),
+    }),
+  );
   const yieldRatio = $derived(sim.shipped / sim.entered);
   const p50 = $derived(quantile(sim.cycle, 0.5));
   const wip = $derived(sim.stations.reduce((n, s) => n + (s.queue ?? 0), 0));
@@ -587,70 +590,32 @@
       title="Isometric kit"
       lede="Composable parts on a shared grid. Each part is a plain function; position with `at: [x, y, z]` and the scene depth-sorts for you. Parts read the same `status` as the 2D components."
     >
-      <div class="flex flex-col gap-4">
-        <Panel code="I-01" title="Compose your own cell" flush>
-          <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
+      <div class="grid gap-4 md:grid-cols-4">
+        {#each gallery as part (part.code)}<GalleryPart {...part} />{/each}
+      </div>
+
+      <div class="grid gap-4 lg:grid-cols-5">
+        <Panel code="I-19" title="Compose your own cell" flush class="lg:col-span-3">
+          <div class="relative tx-grid flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
             <IsoScene
-              extent={[11, 7.4, 2.6]}
-              unit={30}
-              label="A two-line build cell that merges into one test station"
+              {...cellScene({
+                run,
+                live,
+                blocked: !!sim.incident,
+                testLoad: sim.stations[3].load,
+                testQueue: sim.stations[3].queue,
+              })}
               class="shrink-0"
-              parts={[
-                isoFloor({ size: [11, 7.4], title: "CELL B — MERGE" }),
-                isoStation({ at: [1, 0.8, 0], variant: "press", status: run, code: "B1" }),
-                isoStation({ at: [1, 4.4, 0], variant: "press", status: sim.incident ? "blocked" : run, code: "B2" }),
-                isoConveyor({ at: [3, 1.45, 0], length: 4.65, running: live, items: 3, period: 5 }),
-                isoConveyor({
-                  at: [3, 5.05, 0],
-                  length: 3.6,
-                  running: live && !sim.incident,
-                  items: 2,
-                  tone: sim.incident ? "warn" : "signal",
-                }),
-                isoConveyor({
-                  at: [6.6, 2.15, 0],
-                  axis: "y",
-                  length: 2.9,
-                  reverse: true,
-                  running: live && !sim.incident,
-                  items: 2,
-                  tone: sim.incident ? "warn" : "signal",
-                }),
-                isoStation({ at: [7.65, 0.8, 0], status: run, load: sim.stations[3].load, code: "T1" }),
-                isoStack({ at: [7.7, 3.3, 0], count: sim.stations[3].queue ?? 4 }),
-                isoAgent({ at: [3.4, 3, 0], status: run }),
-                isoAgent({ at: [4.3, 3.4, 0], status: sim.incident ? "blocked" : "idle" }),
-                isoPipe({
-                  points: [
-                    [9.65, 1.8, 0],
-                    [10.4, 1.8, 0],
-                    [10.4, 6.6, 0],
-                    [2, 6.6, 0],
-                    [2, 6.45, 0],
-                  ],
-                  tone: "warn",
-                  dashed: true,
-                  flow: !!sim.incident,
-                }),
-                isoLabel({ at: [1.2, 1, 1.46], title: "Build A", status: run }),
-                isoLabel({
-                  at: [1.2, 4.6, 1.46],
-                  side: "left",
-                  title: "Build B",
-                  status: sim.incident ? "blocked" : run,
-                }),
-                isoLabel({
-                  at: [7.9, 1, 1.3],
-                  title: "Test",
-                  detail: `${sim.stations[3].queue ?? 0} queued`,
-                  status: run,
-                }),
-              ]}
             />
           </div>
         </Panel>
-
-        <Panel code="I-02" title="A yard: rovers, a crane and buildings" flush>
+        <Panel code="I-20" title="Source" flush class="lg:col-span-2">
+          <pre
+            class="relative num h-full overflow-x-auto bg-sunk p-3.5 text-[11.5px] leading-[18px] text-ink-2">{CELL_SOURCE}</pre>
+        </Panel>
+      </div>
+      <div class="flex flex-col gap-4">
+        <Panel code="I-21" title="A yard: rovers, a crane and buildings" flush>
           <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
             <IsoScene
               {...yardScene({
@@ -663,7 +628,7 @@
             />
           </div>
         </Panel>
-        <Panel code="I-03" title="Kitbashed: a bent belt, an arm, a scanner, racks, zones, a drone" flush>
+        <Panel code="I-22" title="Kitbashed: a bent belt, an arm, a scanner, racks, zones, a drone" flush>
           <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
             <IsoScene
               {...worksScene({
@@ -673,11 +638,6 @@
               })}
               class="shrink-0"
             />
-          </div>
-        </Panel>
-        <Panel code="I-04" title="A lifted belt: a cart drives under it between the stilts" flush>
-          <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
-            <IsoScene {...liftedBeltScene({ live })} class="shrink-0" />
           </div>
         </Panel>
         <!-- Things to click on a floor that fits its width -->

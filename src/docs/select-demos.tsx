@@ -62,7 +62,7 @@ export function SelectableFloorPanel({ sim }: { sim: SimState }) {
   const [selected, setSelected] = useState("build");
   const items = floorItems(sim.orders);
   return (
-    <Panel code="I-12" title="Select a station or an item; fit the width" flush>
+    <Panel code="I-23" title="Select a station or an item; fit the width" flush>
       <div className="grid md:grid-cols-[1fr_14rem]">
         <div className="relative tx-grid p-3 text-ink">
           <FactoryFloor
