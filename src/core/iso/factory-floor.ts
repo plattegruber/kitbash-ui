@@ -409,11 +409,20 @@ export function factoryFloor({
   /**
    * Where the line turns out of an arm station, its base stands inside the turn: work rides along x behind it, then
    * away along y in front of it. The lanes in front of it (over that leg and the belt across the aisle) would show a
-   * crate passing behind the base over it, so they show only the crates that come to rest across the aisle, once they
-   * have turned onto it.
+   * crate passing behind the base over it, so they show only the crates that come to rest on the belt across the
+   * aisle, once they have turned onto it (none, when the next station is a dock: its work rests on its bed).
    */
-  const outOfArm = (i: number) =>
-    kind(i) === "arm" && turnsOut(i) ? placed.filter((p) => p.station === i + 1).map((p) => p.item.id) : undefined;
+  const outOfArm = (i: number) => {
+    if (kind(i) !== "arm" || !turnsOut(i)) return undefined;
+    const { at } = beltFrom(i);
+    return placed
+      .filter(({ station, slot }) => {
+        if (station !== i + 1) return false;
+        const [cx, cy] = rest(station, slot).at.map((v) => v + C / 2);
+        return cx > at[0] && cx < at[0] + BELT && cy > at[1] && cy < at[1] + GAP;
+      })
+      .map((p) => p.item.id);
+  };
 
   // how far a station's pad stands in from each side of its bay
   const padIn = (i: number) => (stations[i]?.variant === "arm" ? ARM_IN : 0);

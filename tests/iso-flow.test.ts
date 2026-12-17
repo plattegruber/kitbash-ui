@@ -5,9 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { STATUS_META, STATUSES, type Status } from "../src/core/status";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
+import { isoLane, type IsoLaneCrate } from "../src/core/iso/lane";
 import { toHtml } from "../src/core/vnode";
-import type { IsoPart } from "../src/core/iso/scene";
-import type { Vec3 } from "../src/core/iso/projection";
+import { drawOrder, relate, type IsoPart } from "../src/core/iso/scene";
+import { ISO_COS, silhouette, type Vec3 } from "../src/core/iso/projection";
+import type { VNode } from "../src/core/vnode";
 
 type Variant = NonNullable<FloorStation["variant"]>;
 const KINDS: Variant[] = ["machine", "press", "scanner", "gate", "dock", "arm"];
@@ -309,4 +311,256 @@ describe("FactoryFloor's arm stations and tracked items", () => {
     }
     expect(checked).toBe(13);
   });
+});
+
+/**
+ * A tracked item's glide from one station to another, frame by frame, as the lanes draw it: the three nested moves
+ * (one per world axis) and each lane's `visibility`, read off the rendered lanes before and after (their transforms,
+ * and their transitions' delays, durations and easing), so it follows the real two-leg timing and the `only` delays.
+ * Returns, for each lane, the frames in which it shows the item drawn wrongly against a part: painted over an arm's
+ * pedestal it stands behind (or inside), or sunk into a belt, pad or strip it rides over.
+ */
+function glide(
+  stations: FloorStation[],
+  layout: "line" | "u",
+  from: string,
+  to: string,
+  ahead = 0,
+  unit = 32,
+): string[] {
+  // `ahead` items wait at each end before it, so it stands that far back in the row at both
+  const queue = (st: string) => Array.from({ length: ahead }, (_, k) => ({ id: `${st}-${k}`, at: st }));
+  const floorAt = (st: string) =>
+    factoryFloor({ stations, layout, unit, items: [...queue(from), ...queue(to), { id: "w", at: st }] });
+  const [before, after] = [floorAt(from), floorAt(to)];
+  const all = flat(after.parts);
+  const order = new Map<string, number>();
+  drawOrder(after.parts).forEach((p, i) => p.key && !order.has(p.key) && order.set(p.key, i));
+  const pedestals = all.filter((p) => /-arm-base$/.test(p.key ?? ""));
+  // what the item rides on: the belts, an arm's pad, the strips and tables across the other pads
+  const pads = new Set(
+    stations.filter((s) => s.variant && s.variant !== "machine" && s.variant !== "press").map((s) => s.id),
+  );
+  const surfaces = all.filter((p) => /-belt$|-(strip\d+|table)$/.test(p.key ?? "") || pads.has(p.key ?? ""));
+  const boxOf = (p: IsoPart) => ({
+    min: p.at,
+    max: [p.at[0] + p.footprint[0], p.at[1] + p.footprint[1], p.at[2] + p.height!] as Vec3,
+  });
+  const lanes = (parts: unknown[]) =>
+    new Map(
+      flat(parts)
+        .filter((p) => /-lane$/.test(p.key ?? ""))
+        .map((p) => [p.key!, p]),
+    );
+  const [lanesBefore, lanesAfter] = [lanes(before.parts), lanes(after.parts)];
+  const ctx = { unit, pid: "s", offset: [0, 0, 0] as Vec3 };
+  const kids = (n: VNode) => n.children.filter((c): c is VNode => typeof c !== "string");
+  /** The item's three nested groups in a lane (x, y, z), and the lane's clip outline. */
+  const read = (lane: IsoPart) => {
+    const root = lane.render(ctx);
+    const clip = kids(kids(root)[0])[0].attrs.points as string;
+    const outer = kids(kids(root).find((c) => c.key === "crates")!).find((c) => c.key === "w")!;
+    const middle = kids(outer)[0],
+      inner = kids(middle)[0];
+    return { clip, groups: [outer, middle, inner] };
+  };
+  const shift = (g: VNode) => (String(g.style!.transform).match(/-?[\d.]+/g) ?? []).map(Number);
+  /** `transition` entries by property: delay, duration and easing. */
+  const timing = (g: VNode) =>
+    new Map(
+      String(g.style!.transition)
+        .split(/,\s*(?=[a-z])/)
+        .map((t) => {
+          const [prop, dur, ...rest] = t.trim().split(/\s+(?![^(]*\))/);
+          const curve = rest.find((r) => /^cubic-bezier|^linear$/.test(r)) ?? "linear";
+          const delay = rest.find((r) => /ms$/.test(r)) ?? "0ms";
+          return [prop, { dur: parseFloat(dur), delay: parseFloat(delay), curve }] as const;
+        }),
+    );
+  const ease = (curve: string, u: number) => {
+    const m = curve.match(/cubic-bezier\(([^)]*)\)/);
+    if (!m) return u;
+    const [x1, y1, x2, y2] = m[1].split(",").map(Number);
+    const bez = (a: number, b: number, s: number) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s * s * b + s ** 3;
+    let [lo, hi] = [0, 1];
+    for (let k = 0; k < 40; k++) {
+      const mid = (lo + hi) / 2;
+      if (bez(x1, x2, mid) < u) lo = mid;
+      else hi = mid;
+    }
+    return bez(y1, y2, (lo + hi) / 2);
+  };
+  const progress = (tm: { dur: number; delay: number; curve: string } | undefined, t: number) =>
+    !tm ? 1 : ease(tm.curve, Math.min(1, Math.max(0, (t - tm.delay) / Math.max(tm.dur, 1e-9))));
+  const points = (s: string) => s.split(" ").map((p) => p.split(",").map(Number) as [number, number]);
+  const area = (poly: [number, number][]) =>
+    Math.abs(
+      poly.reduce((a, [x, y], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * y, 0),
+    ) / 2;
+  /** The part of convex polygon `a` inside convex polygon `b` (Sutherland–Hodgman). */
+  const clipTo = (a: [number, number][], b: [number, number][]) => {
+    const sign = Math.sign(
+      b.reduce((s, [x, y], i) => s + x * b[(i + 1) % b.length][1] - b[(i + 1) % b.length][0] * y, 0),
+    );
+    let out = a;
+    for (let i = 0; i < b.length && out.length; i++) {
+      const [p, q] = [b[i], b[(i + 1) % b.length]];
+      const inside = ([x, y]: [number, number]) =>
+        sign * ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) >= 0;
+      const cut = (s: [number, number], e: [number, number]): [number, number] => {
+        const [dx, dy] = [e[0] - s[0], e[1] - s[1]];
+        const t =
+          ((q[0] - p[0]) * (p[1] - s[1]) - (q[1] - p[1]) * (p[0] - s[0])) / ((q[0] - p[0]) * dy - (q[1] - p[1]) * dx);
+        return [s[0] + dx * t, s[1] + dy * t];
+      };
+      const input = out;
+      out = [];
+      input.forEach((e, k) => {
+        const s = input[(k + input.length - 1) % input.length];
+        if (inside(e)) {
+          if (!inside(s)) out.push(cut(s, e));
+          out.push(e);
+        } else if (inside(s)) out.push(cut(s, e));
+      });
+    }
+    return out;
+  };
+  const out = new Map<string, string[]>();
+  const note = (what: string, seenAt: string) => out.set(what, [...(out.get(what) ?? []), seenAt]);
+  const move = `${from} → ${to}${ahead ? ` behind ${ahead}` : ""}`;
+  const shapes = (parts: IsoPart[]) =>
+    parts.map((p) => ({ p, box: boxOf(p), outline: points(silhouette(p.at, [...p.footprint, p.height!], unit)) }));
+  const [under, beside] = [shapes(surfaces), shapes(pedestals)];
+  const pairs = [...lanesAfter].flatMap(([key, lane]) => {
+    const was = lanesBefore.get(key);
+    return was ? [{ key, a: read(was), b: read(lane) }] : [];
+  });
+  // the item moves alike in every lane: only whether it shows there differs
+  const { a, b } = pairs[0];
+  const tms = b.groups.map(timing);
+  const vis = (g: VNode) => g.style!.visibility !== "hidden";
+  for (let t = 0; t <= 700; t += 5) {
+    // each group's own shift, part way from where it was to where it goes
+    const px = b.groups.map((g, k) => {
+      const [s0, s1] = [shift(a.groups[k]), shift(g)];
+      const f = progress(tms[k].get("transform"), t);
+      return [s0[0] + (s1[0] - s0[0]) * f, s0[1] + (s1[1] - s0[1]) * f];
+    });
+    const at: Vec3 = [px[0][0] / (ISO_COS * unit), -px[1][0] / (ISO_COS * unit), -px[2][1] / unit];
+    const crate = { min: at, max: [at[0] + 0.36, at[1] + 0.36, at[2] + 0.36] as Vec3 };
+    const outline = points(silhouette(at, [0.36, 0.36, 0.36], unit));
+    const frame = `${t}ms [${at.map((v) => v.toFixed(2))}]`;
+    for (const { key, a, b } of pairs) {
+      // a change of visibility over 1ms: visible all through the change, whichever way it goes
+      const [shown0, shown1] = [vis(a.groups[0]), vis(b.groups[0])];
+      const flip = timing(b.groups[0]).get("visibility");
+      const shown = shown0 === shown1 ? shown0 : shown1 ? t > flip!.delay : t < flip!.delay + flip!.dur;
+      if (!shown) continue;
+      const seen = clipTo(outline, points(b.clip));
+      if (area(seen) < 1) continue;
+      // sunk into what it rides on, where that shows
+      for (const { p, box, outline } of under)
+        if (relate(crate, box) === null && at[2] < box.max[2] - 0.01 && area(clipTo(seen, outline)) >= 1)
+          note(`${move}: in ${key}, cut by ${p.key}`, frame);
+      // painted after a pedestal while behind it, or inside it
+      for (const { p, box, outline } of beside) {
+        const rel = relate(crate, box);
+        if ((rel !== -1 && rel !== null) || order.get(key)! < order.get(p.key!)!) continue;
+        const over = area(clipTo(seen, outline));
+        if (over >= 1)
+          note(
+            `${move}: in ${key}, over ${p.key}${rel === null ? " (inside it)" : ""}`,
+            `${frame} ${over.toFixed(0)}px²`,
+          );
+      }
+    }
+  }
+  return [...out].map(([what, frames]) => `${what}, ${frames.length} frames from ${frames[0]}`);
+}
+
+describe("FactoryFloor's tracked items moving past an arm", () => {
+  const configs: [string, "line" | "u", (Variant | undefined)[]][] = [
+    ["every station an arm, in a line", "line", ["arm", "arm", "arm", "arm"]],
+    ["arms between machines, in a line", "line", [undefined, "arm", undefined, "arm", undefined]],
+    ["every station an arm, in a U", "u", ["arm", "arm", "arm", "arm", "arm", "arm"]],
+    ["arms at the turn of a U", "u", [undefined, undefined, "arm", "arm", undefined, undefined]],
+    ["arms at the turn of a short U", "u", ["arm", "arm"]],
+    ["an arm between docks, in a U", "u", ["dock", "arm", "dock"]],
+    ["the example app's line", "u", ["dock", undefined, "arm", "scanner", "gate", "dock"]],
+    ["a scanner first, then an arm, in a line", "line", ["scanner", "arm", undefined, "gate"]],
+    ["a gate first, then arms, in a U", "u", ["gate", "arm", "arm", "scanner", "arm"]],
+  ];
+
+  it("is never drawn over an arm's pedestal it passes behind, nor sunk into what it rides, forward or back", () => {
+    const failures: string[] = [];
+    let moves = 0;
+    for (const [what, layout, kinds] of configs) {
+      const stations: FloorStation[] = kinds.map((variant, i) => ({
+        id: `s${i}`,
+        label: `S${i}`,
+        status: "running",
+        variant,
+      }));
+      for (const a of stations)
+        for (const b of stations)
+          for (const ahead of [0, 1, 2])
+            if (a !== b) {
+              failures.push(...glide(stations, layout, a.id, b.id, ahead).map((f) => `${what}: ${f}`));
+              moves++;
+            }
+    }
+    expect(failures.slice(0, 20)).toEqual([]);
+    expect(moves).toBe(486);
+  }, 60_000);
+
+  it("a lane that shows only some crates hides one that leaves at the end of the leg that takes it out", () => {
+    // a belt across, along y: a crate that leaves along x after a first leg along y is out of it after that leg
+    const lane = (crate: IsoLaneCrate) =>
+      flat([isoLane({ at: [0, 1, 0.4], size: [0.7, 2], crates: [crate], only: [] })])[0].render({
+        unit: 32,
+        pid: "s",
+        offset: [0, 0, 0],
+      });
+    const style = (crate: IsoLaneCrate) => {
+      const node = lane(crate).children[1] as VNode;
+      const g = node.children[0] as VNode;
+      return [String(g.style!.transition), String(((g.children[0] as VNode).children[0] as VNode).style!.transition)];
+    };
+    // arriving along x, its first leg runs along y: to a rest beyond the belt's far end, it is out after that leg;
+    // to one level with the belt, it leaves on the last
+    expect(style({ id: "w", at: [-2, 0.4, 0.4] })[0]).toContain("visibility 1ms linear 230ms");
+    expect(style({ id: "w", at: [-2, 1.5, 0.4] })[0]).toContain("visibility 1ms linear 690ms");
+    // arriving along y, its first leg runs along x: off to the side of the belt, out after it; down the belt's line,
+    // on the last
+    expect(style({ id: "w", at: [-2, 4, 0.4], arrive: "y" })[0]).toContain("visibility 1ms linear 230ms");
+    expect(style({ id: "w", at: [0.2, 4, 0.4], arrive: "y" })[0]).toContain("visibility 1ms linear 690ms");
+    // and its height: rising over the first leg when that leg runs along y, at once when it runs along x, landing
+    // on the floor at the very end
+    expect(style({ id: "w", at: [-2, 0.4, 0.4] })[1]).toMatch(/^transform 230ms \S+ \S+ \S+ \S+ 0ms$/);
+    expect(style({ id: "w", at: [-2, 0.4, 0.4], arrive: "y" })[1]).toMatch(/^transform 30ms .* 0ms$/);
+    expect(style({ id: "w", at: [-2, 0.4, 0] })[1]).toMatch(/^transform 30ms .* 660ms$/);
+  });
+
+  it("rises off the floor before the first station clear of what it rides on, and comes down onto it so, however far", () => {
+    const failures: string[] = [];
+    for (const [layout, n] of [
+      ["line", 8],
+      ["u", 12],
+    ] as const)
+      for (const first of ["scanner", "gate", "arm", undefined] as const) {
+        const stations: FloorStation[] = Array.from({ length: n }, (_, i) => ({
+          id: `s${i}`,
+          label: `S${i}`,
+          status: "running",
+          variant: i === 0 ? first : i % 3 === 1 ? "arm" : i % 3 === 2 ? "scanner" : undefined,
+        }));
+        for (const s of stations.slice(1))
+          for (const [a, b] of [
+            ["s0", s.id],
+            [s.id, "s0"],
+          ])
+            failures.push(...glide(stations, layout, a, b).map((f) => `${layout} of ${n}, ${first} first: ${f}`));
+      }
+    expect(failures.slice(0, 20)).toEqual([]);
+  }, 60_000);
 });
