@@ -9,6 +9,12 @@ before you pull.
 
 ### Upgrade notes
 
+- **Repeated keys draw in both shells.** Two siblings with one `key` (two items with one id, two stations with one id)
+  used to make the Svelte shell throw and leave a stale drawing, while React warned. Both shells now key children with
+  `childKeys` from the core: the first keeps `k:<key>`, the n-th repeat is `r<n>:<key>`. If you rendered a list with
+  `list.map(render)`, write `render(list)`: the renderer no longer takes an index.
+- **`FactoryFloor` arm stations draw their arm in a new place**: in front of the line, or inside the turn where the
+  line turns on one, so tracked work passes beside the base. Pinned snapshots of floors with arm stations change.
 - **`isoStation` `scanner`, `gate` and `dock` are a pad and a strip.** The part's own box is now the pad only (height
   0.22); the strip across it, the scanner's posts, bar and arch, the gate's rest, boom and post, and the dock's lamp are
   in its `apart` and sort separately. If you read a pad station's `height`, or look for its boom or arch inside the main
@@ -107,6 +113,15 @@ before you pull.
 
 ### Fixed
 
+- **Tracked work passes beside an arm, never through it.** In `FactoryFloor`, items glide across an `arm` station's pad
+  beside its base, forwards and back (a failed test sent back to build no longer slides over the arm), and stay whole
+  across the pad. Work waiting on the floor before the first station lifts onto the line as it sets off and sets down
+  as it comes back, so it never cuts through a pad. `isoLane` takes `only` (crate ids), for a lane in front of a part
+  that crates pass behind: it shows only those crates, from when they turn onto its belt.
+- **React scenes start in step.** `IsoScene`, `FactoryFloor` and `TaskGraph` in React attach their motion and selection
+  before the first paint, so a scene mounted from a timer or a store update no longer shows one frame with its loops
+  out of phase.
+- **Labels on a U's turned pads stand clear of the work riding across them.**
 - **Work rides through scanners, gates and docks.** In `FactoryFloor` the belt into a `scanner`, `gate` or `dock` and
   the strip across its pad are one run, so crates pass under the scanner's arch, under the gate's raised boom and across
   the dock instead of appearing or vanishing at the pad's edge. While a gate's boom is down its crates wait in front of
@@ -230,6 +245,11 @@ before you pull.
 
 ### Added
 
+- **`isoArm` `carrying`**: between belts, give it the belts' `tone` (a belt's default is signal), or the crate changes
+  colour as it is picked and put down. The docs example now does.
+- **`FactoryFloor` `highlight`** is described as drawn: a solid signal lid and a pennant, its sides keeping its status
+  texture.
+- **The Svelte docs page shows the whole isometric part gallery**, with the same panel codes as the React page.
 - **Overhead pipes and lifted belts.** `isoPipe` with `points` above the floor runs overhead, a tube on legs that carts
   pass under; an `isoConveyor` lifted off the floor (`at` or `points` above z 0) stands on pairs of stilts, no more than
   2 apart, that carts drive between. Start and end an overhead pipe at a building's face.
