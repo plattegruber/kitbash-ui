@@ -9,6 +9,10 @@ before you pull.
 
 ### Upgrade notes
 
+- **Critters are tinted by default.** Each name is now dealt one of six body tints, where every critter was drawn on
+  the plain surface. For the old look, pin `traits={{ tint: "plain" }}`, or pass a kit without tints
+  (`kit={{ ...CRITTER_KIT, tints: [] }}`). In dark mode critters are now drawn as lit bodies in a dark line rather
+  than a cream line on near-black; set the `--color-critter-*` tokens to change it.
 - **`FactoryFloor` arm stations follow their neighbours' statuses.** A stopped belt out of a running arm shows one still
   crate at its start (where the arm's crate lands and stays) instead of its own crates frozen along it; the belt out of
   an arm that is stopped, or has nothing to carry, runs empty; an arm first or last in the line lifts from or sets down
