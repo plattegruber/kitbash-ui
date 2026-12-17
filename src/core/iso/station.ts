@@ -89,13 +89,16 @@ export function isoStation({
     throw new Error(`isoStation: \`size\` must be at least [${min.join(", ")}] for variant "${variant}"`);
   const [x, y, z] = at;
   const [w, d] = size;
-  // the arm variant: an arm on the pad, moving work across the station
+  // the arm variant: an arm on the pad, moving work across the station, from just inside the edge the work comes in
+  // at to just inside the one it leaves by. It keeps the beat of belts that carry a crate every 3.2 s (FactoryFloor's
+  // into and out of it): the crate that reaches the end of the one waits on its pad, the one it puts down starts on
+  // the other.
   const arm =
     variant === "arm"
       ? armDrawing({
           at: [x + w / 2 - 0.35, y + d / 2 - 0.35, z + 0.22],
-          pick: [reverse ? x + w - 0.38 : x + 0.38, y + d / 2, z + 0.22],
-          place: [reverse ? x + 0.38 : x + w - 0.38, y + d / 2, z + 0.22],
+          pick: [reverse ? x + w - 0.26 : x + 0.26, y + d / 2, z + 0.22],
+          place: [reverse ? x + 0.26 : x + w - 0.26, y + d / 2, z + 0.22],
           status,
           carrying: status === "running" ? "signal" : undefined,
           period: 3.2,

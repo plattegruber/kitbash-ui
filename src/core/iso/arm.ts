@@ -7,7 +7,7 @@
 import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VInput, type VNode } from "../vnode";
 import { drawBeacon, drawBox } from "./parts";
-import { add, planeMatrix, project, type Vec3 } from "./projection";
+import { add, ISO_COS, ISO_SIN, planeMatrix, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
 import { shownDuring } from "./route";
 
@@ -16,26 +16,31 @@ const SURFACE = "var(--color-surface)";
 
 export interface IsoArmProps {
   /**
-   * Far corner of its base, which is 0.7 × 0.7. The links swing at the top of its pedestal: 0.8 high, or higher where
-   * the crate it carries must swing over a belt's crates (1.1 when it picks from a belt 0.4 high). Keep what stands
-   * within reach lower than the links (belts, pads and the crates on them are).
+   * Far corner of its base, on the floor; the base is 0.7 × 0.7. Its pedestal rises by itself until the crate it
+   * carries swings clear of a belt's crates (1.2 high over a belt 0.4 high, else 0.8). Keep what stands within reach
+   * lower than its links (belts, pads and the crates on them are).
    */
   at?: Vec3;
   /**
-   * Where it picks work up: the world point the crate rests on (the end of a belt, a pad). Default: to its left. It
-   * reaches 1.15 from the middle of its base; a point further away, it stretches toward. Pick from the end of a
-   * belt and place on its start: in the middle of a running belt, the belt's own crates would pass through its dip.
+   * Where it picks work up: the world point the crate rests on, 0.2 in from the end of a belt on its centre line, or a
+   * pad. Default: to its left. It reaches 1.15 from the middle of its base; a point further away, it stretches toward.
+   * Between belts it hands work along when it keeps their beat: its `period` is the time between two crates on them
+   * (a belt's `period` ÷ its `items`), its `delay` 0, and their crates ride at least 1 apart. The crate that reaches
+   * the end of the belt it picks from waits there for it, and the one it puts down rides away on the belt it places on.
    */
   pick?: Vec3;
-  /** Where it puts work down. Default: to its right. */
+  /** Where it puts work down: 0.2 in from the start of a belt on its centre line, or a pad. Default: to its right. */
   place?: Vec3;
   /** It swings only while running; otherwise it rests over `pick`. */
   status?: Status;
-  /** Tone of the crate it carries across. Omit for an empty gripper. */
+  /** Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. */
   carrying?: Tone;
-  /** Seconds for one pick and place, there and back. Default 3.6. */
+  /** Seconds for one pick and place, there and back: between belts, a belt's `period` ÷ its `items`. Default 3.6. */
   period?: number;
-  /** Seconds into the cycle to start at, so arms side by side do not move as one. */
+  /**
+   * Seconds into the cycle to start at, so arms side by side do not move as one. Leave it 0 for an arm between belts:
+   * at 0 it keeps their beat.
+   */
   delay?: number;
   depth?: number;
   key?: string;
@@ -49,7 +54,17 @@ const L1 = 0.62,
   L2 = 0.55;
 const LINK_W = 0.2,
   LINK_T = 0.12;
-const CRATE = 0.3;
+/** The crate it carries: a belt's crate. */
+const CRATE = 0.36;
+/** Where in its cycle (iso-grip) it closes its gripper at the pick and opens it at the place. */
+const GRIP = 0.06,
+  LET_GO = 0.48;
+/**
+ * A belt's crates reach its end, and start on it, half a beat after the page's time 0 (crate i of n has ridden
+ * (i + 0.5) / n of the belt then): an arm on the belts' beat lets go then, so the crate it puts down starts on the belt
+ * it places on as the next one reaches the end of the belt it picks from, to wait there for it.
+ */
+const BEAT_PHASE = 0.5;
 
 /** A CSS cubic-bezier timing function, as a function of progress 0–1 (solved as browsers do: Newton, then halving). */
 function bezier(x1: number, y1: number, x2: number, y2: number) {
@@ -93,9 +108,9 @@ function reach(dx: number, dy: number, elbow: 1 | -1): [number, number] {
 
 /**
  * A pick-and-place arm: work being handled by an agent. While running it swings from `pick` to `place`, lowers its
- * quill at each end and carries a crate across; blocked, failed or idle, it rests over `pick`. Place it between two
- * belts, or between a pad and a belt (a staging area, a bin): its links swing over what stands in reach, so keep
- * taller things (a rack, a machine) out of it.
+ * quill at each end and carries a crate across, while the next waits on `pick`; blocked, failed or idle, it rests over
+ * `pick`. Place it between two belts on their beat (see `pick`), or between a pad and a belt (a staging area, a bin):
+ * its links swing over what stands in reach, so keep taller things (a rack, a machine) out of it.
  */
 export function isoArm(props: IsoArmProps = {}): IsoPart[] {
   const arm = armDrawing(props);
@@ -174,8 +189,10 @@ export function armDrawing({
     hi = [0, 1].map((k) => Math.max(...swept.map((p) => p[k])) + SWEPT_PAD);
   const swingFrom = z + ped + 0.06;
 
+  // how far into its cycle it is at the page's time 0: at a delay of 0, it lets go on a belt's beat
+  const into = ((((Number.isFinite(delay) ? delay : 0) + (LET_GO - BEAT_PHASE) * period) % period) + period) % period;
   // the delay goes in the shorthand: a renderer that updates the shorthand alone would reset a longhand
-  const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
+  const lag = `${(-into).toFixed(3)}s`;
   /** The quill and what it holds move straight down and up together. */
   const dropStyle = (unit: number) => ({
     "--iso-drop-a": `${(drops[0] * unit).toFixed(1)}px`,
@@ -262,11 +279,17 @@ export function armDrawing({
     return { unit, level, slab, tip, link, tone };
   };
 
+  /** Where the next crate waits for it: on `pick`, from the moment it lets go of one until it closes on the next. */
+  const waiting: Vec3 = [from[0] - CRATE / 2, from[1] - CRATE / 2, from[2]];
   /**
    * Where the crate it carries is at fraction `f` of the cycle, following the keyframes (iso-arm, iso-quill,
-   * iso-grip in kitbash.css): the box it fills, so the scene can place it among the parts around it at each moment.
+   * iso-grip and iso-wait in kitbash.css): the box it fills, so the scene can place it among the parts around it at
+   * each moment. Out of its gripper, it waits on `pick`.
    */
   const loadPose = (f: number): IsoPose => {
+    // it holds the crate from the bottom of the first dip to the bottom of the second (iso-grip); the rest of the
+    // cycle the next one waits on the pick (iso-wait), where it meets what stands there as a dip does
+    if (f < GRIP || f >= LET_GO) return { at: waiting, size: [CRATE, CRATE, CRATE], look: "dip" };
     const turn = (u: number, v: number) =>
       f < 0.12
         ? u
@@ -292,43 +315,57 @@ export function armDrawing({
     const top = Math.max(bottom + 0.01, Math.min(bottom + CRATE, swingFrom));
     // a dip is a look of its own, so the swing between is ordered on its own: high over a belt's crates, it is
     // always drawn after them, while in a dip it meets them where it picks and places
-    const look = (f >= 0 && f < 0.12) || (f >= 0.42 && f < 0.54) ? "dip" : "swing";
-    // it holds the crate from the bottom of the first dip to the bottom of the second (iso-grip): not there otherwise
-    const hidden = f < 0.06 || f >= 0.48;
-    return { at: [tx - CRATE / 2, ty - CRATE / 2, bottom], size: [CRATE, CRATE, top - bottom], look, hidden };
+    const look = f < 0.12 || f >= 0.42 ? "dip" : "swing";
+    return { at: [tx - CRATE / 2, ty - CRATE / 2, bottom], size: [CRATE, CRATE, top - bottom], look };
   };
-  /** The crate it carries: shown from the bottom of the first dip to the bottom of the second. */
+  /**
+   * The crate it carries, drawn as a belt's crate of its tone and kept square to the floor as the links turn: in its
+   * gripper from the bottom of the first dip to the bottom of the second, and waiting on `pick` the rest of the cycle.
+   */
   const drawLoad = (ctx: IsoCtx) => {
     if (!carrying) return h("g", null);
-    const { unit, level, slab, tip } = tools(ctx);
-    const crateTone = TONE_VAR[carrying];
+    const { unit, level } = tools(ctx);
+    const crate = (c: IsoCtx, at: Vec3) =>
+      drawBox(c, { at, size: [CRATE, CRATE, CRATE], tone: carrying, top: "tint", left: "tint", right: "solid" });
+    // at the tip of link 2, turned back by as much as both links turn it (the same keyframes, so it cancels at every
+    // moment), and taken out of the level plane: what is drawn inside lands where it would on screen, moved by the tip
+    const back = (u: number, v: number) => ({
+      "--iso-a": `${(-u).toFixed(2)}deg`,
+      "--iso-b": `${(-v).toFixed(2)}deg`,
+      transform: `rotate(${(-u).toFixed(2)}deg)`,
+      ...(active && { animation: `iso-arm ${period}s ${lag} infinite` }),
+    });
+    const cos = +ISO_COS.toFixed(5);
+    const flat = `matrix(${1 / (2 * cos)} ${-1 / (2 * cos)} ${1 / (2 * ISO_SIN)} ${1 / (2 * ISO_SIN)} 0 0)`;
+    const low = rest - CRATE - 0.02;
     return h(
       "g",
-      { key: "load", style: dropStyle(unit) },
+      { key: "load" },
       h(
         "g",
-        { style: { opacity: 0, ...(active && { animation: `iso-grip ${period}s step-end ${lag} infinite` }) } },
-        slab(
-          rest - CRATE - 0.02,
-          rest - 0.02,
-          true,
-          tip(CRATE, (f) => (f === "side" ? crateTone : SURFACE)),
-          "c",
-        ),
-        level(
-          rest - 0.02,
-          true,
-          h("rect", {
-            x: L2 * unit - (CRATE * unit) / 2,
-            y: -(CRATE * unit) / 2,
-            width: CRATE * unit,
-            height: CRATE * unit,
-            fill: crateTone,
-            "fill-opacity": 0.3,
-            stroke: INK,
-            "stroke-width": 1,
-          }),
-          "ct",
+        { key: "wait", style: active ? { animation: `iso-wait ${period}s step-end ${lag} infinite` } : undefined },
+        crate(ctx, waiting),
+      ),
+      h(
+        "g",
+        { key: "held", style: dropStyle(unit) },
+        h(
+          "g",
+          { style: { opacity: 0, ...(active && { animation: `iso-grip ${period}s step-end ${lag} infinite` }) } },
+          level(
+            low,
+            true,
+            h(
+              "g",
+              { transform: `translate(${(L2 * unit).toFixed(2)} 0)` },
+              h(
+                "g",
+                { style: back(a1 + a2, b1 + b2) },
+                h("g", { transform: flat }, crate({ ...ctx, offset: [0, 0, 0] }, [-CRATE / 2, -CRATE / 2, 0])),
+              ),
+            ),
+            "c",
+          ),
         ),
       ),
     );
@@ -365,7 +402,7 @@ export function armDrawing({
                 );
               },
             }),
-            clock: { seconds: period, delay: Number.isFinite(delay) ? delay : 0 },
+            clock: { seconds: period, delay: into },
             lapped: true,
           },
         }

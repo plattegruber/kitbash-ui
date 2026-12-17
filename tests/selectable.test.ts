@@ -59,8 +59,9 @@ describe("without the new props, the drawings are exactly as before", () => {
   it("factory floor: with and without tracked items", () => {
     const pinned = [
       // re-pinned when crews began to walk at running stations, front-row stations to face the reader, and the aisle
-      // was laid out so that nothing in it shares space
-      "9344a15e63620b55a128943ce875e4e1f4d7ed7e2226eaed083aaf991a819564",
+      // was laid out so that nothing in it shares space, and when a straight belt's crates became parts of their own
+      // (sorted apart from the belt, so what is set down on a belt's start is drawn over it)
+      "815460de9b84ffe81a4acd2d5a685f92d2c2f9a698949c241210fd7913da6d7a",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station

@@ -343,7 +343,8 @@ describe("the built-in movers", () => {
       isoConveyor({ key: "belt", at: [0, 0, 0], length: 3 }),
       isoBox({ key: "above", at: [0, 0, 0.8], size: [3, 0.7, 0.3] }),
     ]);
-    expect(order).toEqual(["belt", "above"]);
+    // its crates sort as parts of their own, on it and under what stands over it
+    expect(order).toEqual(["belt", "belt-crate0", "belt-crate1", "belt-crate2", "above"]);
   });
 
   it("the screen projection used by the rays matches the scene's", () => {

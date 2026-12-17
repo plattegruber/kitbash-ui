@@ -56,18 +56,19 @@ describe("conveyors", () => {
   });
 
   it("crates ride far enough apart never to overlap, and stand spread out when nothing moves", () => {
-    const belt = isoConveyor({ length: 3, items: 9, period: 6 });
-    const out = toHtml(belt.render({ unit: 32, pid: "s", offset: [0, 0, 0] }));
-    const crates = [...out.matchAll(/transform:translate\(([-\d.]+)px, ([-\d.]+)px\)/g)];
+    const belt = isoConveyor({ length: 3, items: 9, period: 6, running: false });
+    // its crates are parts of their own, sorted apart from the belt
+    const crates = belt.apart ?? [];
     // travel 2.54: three crates fit 0.7 apart
     expect(crates.length).toBe(3);
-    expect(new Set(crates.map((m) => m[1])).size).toBe(3);
+    expect(new Set(crates.map((c) => c.at[0].toFixed(2))).size).toBe(3);
   });
 
   it("keeps the delay and the play state in the one shorthand", () => {
     const out = html([isoConveyor({ length: 3, running: false })]);
     expect(out).not.toMatch(/animation-(delay|play-state)/);
-    expect(out).toMatch(/iso-travel [\d.]+s linear -[\d.]+s infinite paused/);
+    expect(out).toMatch(/iso-travel [\d.]+s linear infinite paused/);
+    expect(out).toMatch(/iso-route [\d.]+s linear -[\d.]+s infinite paused/);
   });
 });
 

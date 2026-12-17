@@ -167,9 +167,10 @@ stand in for a member of the form.
   give crossing routes cycle lengths with small whole ratios (a shuttle's cycle is twice its `period`). A mover you
   write joins in when its `travel` is `lapped`.
   A stopped mover is a still part (a stopped belt's crates pause where they are). An arm picks from the end of a belt
-  and places on its start, never mid-belt. Shells keep a scene's motion right across updates (`attachMotion`): loops on
-  the page's clock, so a part's phase depends only on the time and its `delay`, however often the scene updates, and the
-  glide of an element the renderer moved or sent on mid-glide. Write animation timing inside the `animation` shorthand,
+  and places on its start, never mid-belt; on the belts' beat (its `period` a belt's `period` ÷ `items`, its `delay` 0)
+  the crate that reaches the end is the one it lifts, and the one it puts down rides away. Shells keep a scene's motion
+  right across updates (`attachMotion`): loops on the page's clock, so a part's phase depends only on the time and its
+  `delay`, however often the scene updates, and the glide of an element the renderer moved or sent on mid-glide. Write animation timing inside the `animation` shorthand,
   never as a longhand beside it: a renderer that updates the shorthand alone resets the longhand.
 - Tracked work is `isoLane`: every lane gets the same list of crates and shows only those inside its own volume.
   A crate whose position changes glides there; between lanes it is hidden, which is how it "enters" a machine.

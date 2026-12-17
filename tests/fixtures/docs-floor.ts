@@ -38,7 +38,7 @@ export const docsFloor = () => [
     loop: "shuttle",
     status: "running",
   }),
-  isoArm({ at: [3.65, 6.6, 0], pick: [4.8, 6.6, 0], place: [3.25, 7.8, 0.4], status: "running", carrying: "info" }),
+  isoArm({ at: [3.65, 6.6, 0], pick: [4.8, 6.6, 0], place: [3.2, 7.8, 0.4], status: "running", carrying: "info" }),
   isoZone({ at: [4.8, 5.6, 0], size: [1.4, 1.2], fill: "dots", title: "staging" }),
   isoZone({ at: [0.5, 9, 0], size: [3, 2], fill: "cross", title: "scrap" }),
   isoConveyor({
@@ -48,6 +48,9 @@ export const docsFloor = () => [
       [8, 10, 0],
     ],
     running: true,
+    // the arm's beat: one crate every 3.6 s
+    items: 2,
+    period: 7.2,
   }),
   isoRover({
     variant: "drone",
