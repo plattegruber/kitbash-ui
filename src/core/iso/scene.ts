@@ -30,7 +30,10 @@ export interface IsoPart {
    * Leave it out and the part is treated as reaching all the way up.
    */
   height?: number;
-  /** -2 = floor, -1.5 = painted areas, -1 = ground markings, 0 = objects, 1 = overlay (labels). */
+  /**
+   * -2 = floor, -1.5 = painted areas, -1 = ground markings, 0 = objects, 0.5 = marks over the objects (a pile's count),
+   * 1 = overlay (labels).
+   */
   layer: number;
   /** Explicit sort key; overrides the one derived from `at` and `footprint`. */
   depth?: number;

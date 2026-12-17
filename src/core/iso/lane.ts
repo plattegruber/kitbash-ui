@@ -39,18 +39,35 @@ const morePlace = (side: IsoLaneCrate["moreSide"]) =>
       ? { x: 5.5, anchor: "start" as const }
       : { x: 0, anchor: "middle" as const };
 const MORE_LIFT = 5;
+/** The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels. */
+export const COUNT_LAYER = 0.5;
 
 /**
  * The box on screen a crate's "+N" takes, its halo included, relative to where the crate's `at` projects (its far
  * bottom corner). For laying out what stands near a pile: a label's pole, say.
  */
-export function moreBox(more: number, side: IsoLaneCrate["moreSide"], unit: number): ScreenBox {
+export function moreBox(
+  more: number,
+  side: IsoLaneCrate["moreSide"],
+  unit: number,
+  [dx, dy]: [number, number] = [0, 0],
+): ScreenBox {
   const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
   const { x, anchor } = morePlace(side);
   const w = `+${more}`.length * MORE_CHAR;
-  const x0 = tx + x - (anchor === "end" ? w : anchor === "middle" ? w / 2 : 0);
+  const x0 = tx + dx + x - (anchor === "end" ? w : anchor === "middle" ? w / 2 : 0);
+  const y = ty + dy - MORE_LIFT;
   // figures stand 0.7em above the baseline; the halo adds 1.5px all round
-  return [x0 - 1.5, ty - MORE_LIFT - 6.3 - 1.5, x0 + w + 1.5, ty - MORE_LIFT + 1.5];
+  return [x0 - 1.5, y - 6.3 - 1.5, x0 + w + 1.5, y + 1.5];
+}
+
+/**
+ * The box on screen the pennant on a followed crate takes, its strokes included, relative to where the crate's `at`
+ * projects (its far bottom corner): its pole stands on the middle of the lid, its flag flies right.
+ */
+export function pennantBox(unit: number): ScreenBox {
+  const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
+  return [tx - 0.6, ty - 13.5, tx + 8.5, ty + 0.6];
 }
 
 export interface IsoLaneCrate {
@@ -67,13 +84,21 @@ export interface IsoLaneCrate {
    * a glyph). Use for the one item the reader is following.
    */
   highlight?: boolean;
-  /** Draws "+N" above it: how many more crates are piled in the same spot. */
+  /**
+   * Draws "+N" above it: how many more crates are piled in the same spot. The lane it rests in draws the count in a
+   * part of its own (in its `apart`), over every object and under the labels.
+   */
   more?: number;
   /**
    * Which side of the crate its "+N" stands on: the open side of a pile, away from the crate next to it in its row,
    * whose pennant would fly over a count above the middle. Default: centred above it.
    */
   moreSide?: "left" | "right";
+  /**
+   * Moves its "+N" this many px from where `moreSide` puts it, [right, down]: to stand clear of something drawn near
+   * the pile, such as a label or its pole.
+   */
+  moreShift?: [number, number];
   /** Buried in a pile. It keeps its place, so it can glide out when its turn comes, but draws nothing. */
   hidden?: boolean;
   /** Framed in ink: the item the reader chose. */
@@ -113,6 +138,62 @@ export interface IsoLaneProps {
  * is then visible on both and hidden in between, so it goes into a machine and comes out the other side.
  */
 export function isoLane({ at, size, height = 1.3, crates, only, selectable, depth, key }: IsoLaneProps): IsoPart {
+  // A pile's count stands over everything but the labels, in a part of its own drawn by the lane the pile rests in: no
+  // lane drawing the pile's crates over again, and nothing in front of the pile, ever covers it. It stands past the edge
+  // of the lane's volume if need be (on the open side of a pile at the end of a belt or a pad there is little of it),
+  // and stands still, as piles do: a crate that comes to the top of a pile in another lane finds its count waiting for
+  // it. Its button's name says it already.
+  const piles = crates.filter(
+    (c) =>
+      !c.hidden &&
+      !!c.more &&
+      c.at[0] + SIZE / 2 >= at[0] &&
+      c.at[0] + SIZE / 2 < at[0] + size[0] &&
+      c.at[1] + SIZE / 2 >= at[1] &&
+      c.at[1] + SIZE / 2 < at[1] + size[1],
+  );
+  const counts: IsoPart | false = piles.length > 0 && {
+    at,
+    footprint: size,
+    height: Math.min(height, SIZE),
+    layer: COUNT_LAYER,
+    key: key && `${key}-counts`,
+    screen: ({ unit, offset }) => {
+      const boxes = piles.map((c) => {
+        const [px, py] = project(add(offset, c.at), unit);
+        const [x0, y0, x1, y1] = moreBox(c.more!, c.moreSide, unit, c.moreShift);
+        return [px + x0, py + y0, px + x1, py + y1];
+      });
+      return [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...boxes.map((b) => b[k]))) as ScreenBox;
+    },
+    render: ({ unit, offset }) => {
+      const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
+      return h(
+        "g",
+        null,
+        piles.map((c) => {
+          const [px, py] = project(add(offset, c.at), unit);
+          const more = morePlace(c.moreSide);
+          const [dx, dy] = c.moreShift ?? [0, 0];
+          return h(
+            "text",
+            {
+              key: `more-${c.id}`,
+              x: +(px + tx + dx + more.x).toFixed(1),
+              y: +(py + ty + dy - MORE_LIFT).toFixed(1),
+              "text-anchor": more.anchor,
+              stroke: "var(--color-surface)",
+              "stroke-width": 3,
+              "paint-order": "stroke",
+              "aria-hidden": "true",
+              class: "num fill-ink text-[9px] font-medium",
+            },
+            `+${c.more}`,
+          );
+        }),
+      );
+    },
+  };
   return {
     at,
     footprint: size,
@@ -121,6 +202,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
     layer: 0,
     depth,
     key,
+    apart: counts ? [counts] : undefined,
     render: (ctx) => {
       const { unit, offset } = ctx;
       const [x, y, z] = add(offset, at);
@@ -258,30 +340,6 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
             );
           }),
         ),
-        // A pile's count, drawn by the lane it rests in, past the edge of its volume if need be: on the open side of a
-        // pile at the end of a belt or a pad there is little of it. It stands still, as piles do: a crate that comes to
-        // the top of a pile in another lane finds its count waiting for it. Its button's name says it already.
-        sorted
-          .filter((c) => !c.hidden && c.more && home(add(offset, c.at)))
-          .map((c) => {
-            const [px, py] = project(add(offset, c.at), unit);
-            const more = morePlace(c.moreSide);
-            return h(
-              "text",
-              {
-                key: `more-${c.id}`,
-                x: +(px + tx + more.x).toFixed(1),
-                y: +(py + ty - MORE_LIFT).toFixed(1),
-                "text-anchor": more.anchor,
-                stroke: "var(--color-surface)",
-                "stroke-width": 3,
-                "paint-order": "stroke",
-                "aria-hidden": "true",
-                class: "num fill-ink text-[9px] font-medium",
-              },
-              `+${c.more}`,
-            );
-          }),
       );
     },
   };

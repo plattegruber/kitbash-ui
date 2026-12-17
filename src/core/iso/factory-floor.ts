@@ -2,7 +2,7 @@ import { formatPercent } from "../format";
 import { STATUS_META, type Status, type Tone } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h } from "../vnode";
-import { isoLane, moreBox, type IsoLaneCrate } from "./lane";
+import { isoLane, moreBox, pennantBox, type IsoLaneCrate } from "./lane";
 import { isoAgent, isoConveyor, isoCrate, isoFloor, isoLabel, isoPipe, isoStack, type IsoLabelProps } from "./parts";
 import { add, ISO_COS, project, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
@@ -183,6 +183,9 @@ export function placeItems(
   });
 }
 
+/** Where a pile's count stands: on a side of its top crate (or centred over it), moved [right, down] in px. */
+type CountPlace = { side: "left" | "right" | undefined; shift?: [number, number] };
+
 /** How far apart labels keep on screen, in px, beyond the reach of their focus rings and shadows. */
 const LABEL_GAP = 2;
 
@@ -191,9 +194,14 @@ const LABEL_GAP = 2;
  * or point, or any of the boxes in `keep` (what must stay in sight under them). A label hangs to the right of its pole,
  * so where one reaches over the pole of a label to its right, it must stand above that label: they are placed from
  * right to left, each on the shortest pole (at least its own `rise`) that clears the labels already placed, every point
- * and every box kept. Returns the rise of each label, in order.
+ * and every box kept. Returns the rise of each label, in order, and what each draws: its box (its focus ring
+ * included), its pole and its point.
  */
-function raiseLabels(labels: IsoLabelProps[], unit: number, keep: ScreenBox[] = []): number[] {
+function raiseLabels(
+  labels: IsoLabelProps[],
+  unit: number,
+  keep: ScreenBox[] = [],
+): { rise: number[]; boxes: ScreenBox[]; poles: ScreenBox[]; points: ScreenBox[] } {
   const ctx = { unit, pid: "", offset: [0, 0, 0] as Vec3 };
   type Box = [x0: number, y0: number, x1: number, y1: number];
   // each label's box as drawn on its point (rise 0), with the 3px its focus ring and shadow take as a button: isoLabel
@@ -204,7 +212,8 @@ function raiseLabels(labels: IsoLabelProps[], unit: number, keep: ScreenBox[] = 
     return { ax, ay, x0, x1, top, bottom: ay + 3 };
   });
   const rise = labels.map((p) => p.rise ?? 26);
-  const taken: Box[] = [...keep, ...flags.map(({ ax, ay }): Box => [ax - 2, ay - 2, ax + 2, ay + 2])];
+  const points = flags.map(({ ax, ay }): Box => [ax - 2, ay - 2, ax + 2, ay + 2]);
+  const taken: Box[] = [...keep, ...points];
   const meets = (a: Box, b: Box) =>
     a[0] < b[2] + LABEL_GAP && b[0] < a[2] + LABEL_GAP && a[1] < b[3] + LABEL_GAP && b[1] < a[3] + LABEL_GAP;
   const order = flags.map((_, i) => i).sort((i, j) => flags[j].ax - flags[i].ax || flags[j].ay - flags[i].ay || i - j);
@@ -217,7 +226,12 @@ function raiseLabels(labels: IsoLabelProps[], unit: number, keep: ScreenBox[] = 
       rise[i] = Math.ceil(bottom - hit[1] + LABEL_GAP + 1e-6);
     taken.push(box(), [ax - 0.5, ay - rise[i], ax + 0.5, ay]);
   }
-  return rise;
+  return {
+    rise,
+    boxes: flags.map(({ x0, x1, top, bottom }, i): Box => [x0, top - rise[i], x1, bottom - rise[i]]),
+    poles: flags.map(({ ax, ay }, i): Box => [ax - 0.5, ay - rise[i], ax + 0.5, ay]),
+    points,
+  };
 }
 
 /**
@@ -391,21 +405,27 @@ export function factoryFloor({
     selected,
     stations.map((_, i) => room(i)),
   );
-  const crates = placed.map(({ item, station, slot, more, hidden }): IsoLaneCrate => ({
-    id: item.id,
-    status: item.status,
-    highlight: item.id === highlight,
-    more,
-    moreSide: more ? pileSide(station) : undefined,
-    hidden,
-    selected: item.id === selected ? true : undefined,
-    label: selectable
-      ? `${item.id}, ${STATUS_META[item.status ?? "queued"].label.toLowerCase()}, at ${stations[station].label}${more ? `, and ${more} more` : ""}`
-      : undefined,
-    ...rest(station, slot),
-  }));
+  /** Where each pile's count stands, by the id of its top crate: chosen once the labels are placed (below). */
+  const countAt = new Map<string, CountPlace>();
+  const crates = (): IsoLaneCrate[] =>
+    placed.map(({ item, station, slot, more, hidden }): IsoLaneCrate => ({
+      id: item.id,
+      status: item.status,
+      highlight: item.id === highlight,
+      more,
+      moreSide: more ? countAt.get(item.id)?.side : undefined,
+      moreShift: more ? countAt.get(item.id)?.shift : undefined,
+      hidden,
+      selected: item.id === selected ? true : undefined,
+      label: selectable
+        ? `${item.id}, ${STATUS_META[item.status ?? "queued"].label.toLowerCase()}, at ${stations[station].label}${more ? `, and ${more} more` : ""}`
+        : undefined,
+      ...rest(station, slot),
+    }));
+  // each lane keeps its place in the parts, and is drawn once the counts' places are known (below)
+  const laneSlots: { slot: number; key: string; at: Vec3; size: [number, number]; only?: string[] }[] = [];
   const lane = (key: string, at: Vec3, size: [number, number], only?: string[]) =>
-    items && parts.push(isoLane({ key: `${key}-lane`, at, size, crates, only, selectable }));
+    items && laneSlots.push({ slot: parts.push(null) - 1, key: `${key}-lane`, at, size, only });
   /**
    * Where the line turns out of an arm station, its base stands inside the turn: work rides along x behind it, then
    * away along y in front of it. The lanes in front of it (over that leg and the belt across the aisle) would show a
@@ -503,26 +523,38 @@ export function factoryFloor({
     return stations[j].status === "idle" || (j > 0 && kind(j - 1) !== "machine" && gives[j - 1]) ? 0 : run.count;
   };
 
-  /** Where the count on each station's pile stands, of two figures, wherever a pile would stand. */
-  const counts: ScreenBox[] = items
-    ? stations.map((_, j): ScreenBox => {
-        const [px, py] = project(rest(j, room(j) - 1).at, unit);
-        const [x0, y0, x1, y1] = moreBox(99, pileSide(j), unit);
-        return [px + x0, py + y0, px + x1, py + y1];
-      })
-    : [];
+  /** The piles: where each one's top crate stands on screen, its count, and the side its count stands on by default. */
+  const piles = placed
+    .filter((p) => p.more > 0)
+    .map(({ item, station, slot, more }) => {
+      const [px, py] = project(rest(station, slot).at, unit);
+      return { id: item.id, more, px, py, open: pileSide(station) };
+    });
+  /** The pennant on the followed item, which a count keeps clear of too. */
+  const pennants = placed
+    .filter((p) => p.item.id === highlight && !p.hidden)
+    .map(({ station, slot }): ScreenBox => {
+      const [px, py] = project(rest(station, slot).at, unit);
+      const [x0, y0, x1, y1] = pennantBox(unit);
+      return [px + x0, py + y0, px + x1, py + y1];
+    });
+  /** Where a pile's count stands on screen on one side of it (or centred over it), its halo included. */
+  const countBox = (pile: (typeof piles)[number], { side, shift }: CountPlace): ScreenBox => {
+    const [x0, y0, x1, y1] = moreBox(pile.more, side, unit, shift);
+    return [pile.px + x0, pile.py + y0, pile.px + x1, pile.py + y1];
+  };
   /** The count a pole standing on `at`, `rise` px tall, would pass through, if any: a 1px line, kept `LABEL_GAP` clear. */
-  const crossed = (at: Vec3, rise: number) => {
+  const crossed = (counts: ScreenBox[], at: Vec3, rise: number) => {
     const [ax, ay] = project(at, unit);
     const reach = LABEL_GAP + 0.5;
     return counts.find(([x0, y0, x1, y1]) => ax > x0 - reach && ax < x1 + reach && ay - rise < y1 && ay > y0);
   };
   /** A label's point moved along x until its pole passes no count: right while it stays short of `max`, else left. */
-  const clearOfCounts = (at: Vec3, rise: number, min: number, max: number): Vec3 => {
+  const clearOfCounts = (counts: ScreenBox[], at: Vec3, rise: number, min: number, max: number): Vec3 => {
     const reach = LABEL_GAP + 0.5 + 1e-6;
     const step = (dir: 1 | -1, limit: number) => {
       let p: Vec3 = at;
-      for (let c = crossed(p, rise); c; c = crossed(p, rise)) {
+      for (let c = crossed(counts, p, rise); c; c = crossed(counts, p, rise)) {
         const ax = project(p, unit)[0];
         const x = p[0] + (dir > 0 ? c[2] + reach - ax : c[0] - reach - ax) / (ISO_COS * unit);
         if (dir > 0 ? x > limit : x < limit) return null;
@@ -530,7 +562,7 @@ export function factoryFloor({
       }
       return p;
     };
-    return crossed(at, rise) ? (step(1, max) ?? step(-1, min) ?? at) : at;
+    return crossed(counts, at, rise) ? (step(1, max) ?? step(-1, min) ?? at) : at;
   };
 
   let labelDepth = -Infinity;
@@ -640,10 +672,9 @@ export function factoryFloor({
       render: (ctx) => h("g", selectTarget(s.id), p.render(ctx)),
     });
     // A front-row label stands in front of the station: over a gate, it clears the raised boom and the lamp; on a
-    // dock, behind the code painted at the pad's near edge. A dock whose tracked work stands in a row across it keeps
-    // its label at its far corner, as in the back row: in front, its pole would rise through the count on its pile.
+    // dock, behind the code painted at the pad's near edge.
     const labelAt: Vec3 =
-      row === 0 || (items && s.variant === "dock" && !turnsInto(i))
+      row === 0
         ? [x + 0.2, y + 0.2, hgt]
         : s.variant === "dock"
           ? [x + 0.2, y + D - Math.min(0.7, Math.max(0.2, 18 / unit)), hgt]
@@ -812,12 +843,17 @@ export function factoryFloor({
     }
   });
 
-  // What the labels leave in sight: the counts, and where the line turns into a pad, the work riding across the pad's
-  // strip, along y and on along x, under where the labels nearby hang (each place a crate passes there, on its way or
-  // resting).
-  const keep = [...counts];
-  stations.forEach((_, i) => {
+  // What the labels leave in sight: where the line turns into a pad and something rides its strip, along y and on
+  // along x, the work riding it, under where the labels nearby hang (each place a crate passes there, on its way or
+  // resting). Anonymous work rides it while its run carries crates or one stands at its end; tracked work rests on a
+  // dock's (it only passes over another's).
+  const strips: ScreenBox[] = [];
+  stations.forEach((s, i) => {
     if (kind(i) !== "pad" || !turnsInto(i)) return;
+    const rides = items
+      ? s.variant === "dock" && placed.some((p) => p.station === i)
+      : rideCount(i) > 0 || (active(i) && feeds[i] && !(i + 1 < n && active(i + 1)));
+    if (!rides) return;
     const line = stripLine(i);
     for (let k = 0; k <= Math.ceil(lengthOf(line) / 0.1); k++) {
       const [cx, cy] = pointAt(line, k * 0.1).p;
@@ -826,32 +862,129 @@ export function factoryFloor({
       );
       const xs = corners.map((p) => p[0]),
         ys = corners.map((p) => p[1]);
-      keep.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+      strips.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
     }
   });
-  // where labels would meet, the poles of those on the left grow
-  let rises = raiseLabels(
-    labels.map((l) => l.props),
-    unit,
-    keep,
-  );
-  // A pole never rises through a count. One that would moves along its station's edge, right past the count (in a U's
-  // front row, past the count on the pile of the station after it), or left of it where the edge ends first; then the
-  // poles are raised again. A few rounds settle them.
-  for (let round = 0, moved = true; moved && round < 4; round++) {
-    moved = false;
-    labels.forEach((label, i) => {
-      const at = clearOfCounts(label.props.at, rises[i], pos(i)[0], pos(i)[0] + W - 0.2);
-      if (at[0] !== label.props.at[0]) [label.props, moved] = [{ ...label.props, at }, true];
+  const meets = (a: ScreenBox, b: ScreenBox) =>
+    a[0] < b[2] + LABEL_GAP && b[0] < a[2] + LABEL_GAP && a[1] < b[3] + LABEL_GAP && b[1] < a[3] + LABEL_GAP;
+  /**
+   * Where labels would meet, the poles of those on the left grow, clear of the work riding a strip and of the counts in
+   * `reserved`. A pole never rises through one of those counts either: one that would moves along its station's edge,
+   * right past the count (in a U's front row, past the count on the pile of the station after it), or left of it where
+   * the edge ends first; then the poles are raised again. A few rounds settle them.
+   */
+  const placeLabels = (reserved: ScreenBox[]) => {
+    const props = labels.map((l) => l.props);
+    let raised = raiseLabels(props, unit, [...strips, ...reserved]);
+    for (let round = 0, moved = !!reserved.length; moved && round < 4; round++) {
+      moved = false;
+      props.forEach((p, i) => {
+        const at = clearOfCounts(reserved, p.at, raised.rise[i], pos(i)[0], pos(i)[0] + W - 0.2);
+        if (at[0] !== p.at[0]) [props[i], moved] = [{ ...p, at }, true];
+      });
+      if (moved) raised = raiseLabels(props, unit, [...strips, ...reserved]);
+    }
+    return { props, ...raised };
+  };
+  // Each pile's count stands clear of every label, pole and pennant, and of the other counts: on the pile's open side,
+  // or a little way off it (further out, a little up, or down beside the pile), or else centred over the pile, or else
+  // on its other side (over the crate next to it), each as near its own place as it can.
+  const reach = Math.min(24, Math.max(8, Math.round(unit * 0.6))),
+    drop = Math.min(12, Math.round(C * unit)),
+    lift = 4;
+  const placesNear = (pile: (typeof piles)[number], reach: number, lift: number, drop: number) => {
+    const other = pile.open === "left" ? "right" : "left";
+    const out = pile.open === "left" ? -1 : 1;
+    const all: (CountPlace & { cost: number })[] = [];
+    for (let a = 0; a <= reach; a++)
+      for (let b = -lift; b <= drop; b++) {
+        all.push({ side: pile.open, shift: [out * a, b], cost: a + Math.abs(b) });
+        if (a === 0 && b <= 0) all.push({ side: undefined, shift: [0, b], cost: 4 - b });
+        if (b <= 0) all.push({ side: other, shift: [-out * a, b], cost: 8 + a - b });
+      }
+    return all.sort((p, q) => p.cost - q.cost);
+  };
+  const places = piles.map((pile) => placesNear(pile, reach, lift, drop));
+  /** Places further off, up to twice as far: for where the labels would rise a long way to make room nearer. */
+  const further = (k: number) =>
+    placesNear(piles[k], reach * 2, reach, drop * 2).filter((p) => p.cost > places[k][places[k].length - 1].cost);
+  /**
+   * Lays out the labels clear of the counts `reserved` (by pile), then finds each other count the first clear place.
+   * Returns the labels, where each count stands, and the piles whose counts found none.
+   */
+  const settle = (reserved: Map<number, CountPlace>) => {
+    const taken = [...reserved].map(([k, place]) => countBox(piles[k], place));
+    const hung = placeLabels(taken);
+    const drawn = [...hung.boxes, ...hung.poles, ...hung.points, ...pennants];
+    const at = new Map(reserved);
+    const blocked: number[] = [];
+    piles.forEach((pile, k) => {
+      if (reserved.has(k)) return;
+      const near = [...drawn, ...taken];
+      const place = places[k].find((place) => !near.some((d) => meets(countBox(pile, place), d)));
+      if (!place) return blocked.push(k);
+      at.set(k, place);
+      taken.push(countBox(pile, place));
     });
-    if (moved)
-      rises = raiseLabels(
-        labels.map((l) => l.props),
-        unit,
-        keep,
-      );
+    return { hung, at, taken, blocked, tallest: Math.max(0, ...hung.rise) };
+  };
+  /**
+   * Where no place is clear for a count, the labels make way for it. The places that ask least of them come first:
+   * those only labels' boxes cover (not their poles or points, a pennant or another count), by the height those rise
+   * to clear them, all together. Of the first few, the count takes the one that leaves the fewest other counts with no
+   * place, and then the lowest poles.
+   */
+  const makeWay = (k: number, { hung, taken }: ReturnType<typeof settle>) => {
+    // the cheapest place under each set of labels: the labels that rise differ from one to the next
+    const ranked = new Map<string, { place: CountPlace; raise: number }>();
+    for (const place of places[k]) {
+      const box = countBox(piles[k], place);
+      if ([...hung.poles, ...hung.points, ...pennants, ...taken].some((d) => meets(box, d))) continue;
+      let raise = 0;
+      const under: number[] = [];
+      hung.boxes.forEach((b, i) => {
+        // rising, its pole would pass through the count
+        const pole = hung.poles[i];
+        if (!meets(box, b)) return;
+        under.push(i);
+        raise += pole[0] < box[2] + LABEL_GAP && box[0] < pole[2] + LABEL_GAP ? Infinity : b[3] + LABEL_GAP - box[1];
+      });
+      const key = under.join();
+      if (raise < (ranked.get(key)?.raise ?? Infinity)) ranked.set(key, { place, raise });
+    }
+    const options = [...ranked.values()]
+      .sort((a, b) => a.raise - b.raise)
+      .slice(0, 6)
+      .map(({ place }) => ({ place, away: 0 }));
+    // or further off, where nothing rises, but the count stands away from its pile
+    const drawn = [...hung.boxes, ...hung.poles, ...hung.points, ...pennants, ...taken];
+    const off = further(k).find((place) => !drawn.some((d) => meets(countBox(piles[k], place), d)));
+    if (off) options.push({ place: off, away: off.cost * 2 });
+    return options.length ? options : [{ place: { side: piles[k].open }, away: 0 }];
+  };
+  let reserved = new Map<number, CountPlace>();
+  let state = settle(reserved);
+  while (state.blocked.length) {
+    const k = state.blocked[0];
+    const tries = makeWay(k, state).map(({ place, away }) => {
+      const next = new Map(reserved).set(k, place);
+      const state = settle(next);
+      return { reserved: next, state, score: state.tallest + away };
+    });
+    ({ reserved, state } = tries.reduce((a, b) =>
+      b.state.blocked.length < a.state.blocked.length ||
+      (b.state.blocked.length === a.state.blocked.length && b.score < a.score)
+        ? b
+        : a,
+    ));
   }
-  labels.forEach(({ slot, depth, props }, k) => (parts[slot] = { ...isoLabel({ ...props, rise: rises[k] }), depth }));
+  const hung = state.hung;
+  piles.forEach((pile, k) => countAt.set(pile.id, state.at.get(k)!));
+  labels.forEach(
+    ({ slot, depth }, k) => (parts[slot] = { ...isoLabel({ ...hung.props[k], rise: hung.rise[k] }), depth }),
+  );
+  const tracked = crates();
+  laneSlots.forEach(({ slot, ...lane }) => (parts[slot] = isoLane({ ...lane, crates: tracked, selectable })));
 
   const working = stations.some((s) => STATUS_META[s.status].active);
   // The aisle, in front of the piles and the crews (which reach 1.04 in front of the stations). Each rover shuttles a
