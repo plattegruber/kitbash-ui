@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import { isoMast } from "../src/core/iso/mast";
 import { isoShed, isoTower } from "../src/core/iso/buildings";
 import { factoryFloor } from "../src/core/iso/factory-floor";
-import { isoBox, isoFloor } from "../src/core/iso/parts";
+import { isoBox, isoFloor, isoPipe } from "../src/core/iso/parts";
 import { project, type Vec3 } from "../src/core/iso/projection";
 import { isoRover } from "../src/core/iso/rover";
 import { isoGroup, isoScene, type IsoChild, type IsoPart, type IsoSceneProps } from "../src/core/iso/scene";
 import { yardScene as exampleYard } from "../src/example/yard";
+import { liftedBeltScene } from "../src/docs/lifted";
 import { worksScene } from "../src/docs/works";
 import { yardScene as docsYard } from "../src/docs/yard";
 import { docsFloor } from "./fixtures/docs-floor";
@@ -41,6 +42,7 @@ describe("a scene's frame", () => {
         exampleYard({ run, load: 0.67, budgetLeft: 0.68, stored: 7, prod: run, traffic: 0.5 }),
       ]);
     }
+    for (const live of [true, false]) scenes.push([`lifted belt ${live}`, liftedBeltScene({ live })]);
     PIN_FLOORS.forEach((props, i) => scenes.push([`factory floor ${i}`, factoryFloor(props)]));
     scenes.push(["docs floor", { extent: [10, 11.5, 4], label: "The yard", parts: docsFloor() }]);
     for (const [name, props] of scenes) expect(viewBox(props), name).toBe(oldFrame(props));
@@ -80,6 +82,45 @@ describe("a scene's frame", () => {
     expect(holds(f, [5, 1, 0], 32)).toBe(true);
     expect(holds(f, [4, 0, 3], 32)).toBe(true);
     expect(holds(f, [5, 0, 3], 32)).toBe(true);
+  });
+
+  it("holds the whole of a pipe on the floor, its arrowhead too, and leaves the extent as it is for one inside it", () => {
+    for (const points of [
+      [
+        [0, 0, 0],
+        [8, 0, 0],
+      ],
+      [
+        [0, 0, 0],
+        [0, -3, 0],
+        [-4, -3, 0],
+      ],
+    ] as [Vec3, Vec3][]) {
+      const pipe = isoPipe({ points });
+      const f = frame({ extent: [2, 2, 1], label: "t", padding: 0, parts: [pipe] });
+      for (const at of points) expect(holds(f, at, 32), `${at}`).toBe(true);
+      // the arrowhead, 7 px back from the end and 3.5 px either side of the line, inside the frame too
+      const node = isoScene({ extent: [2, 2, 1], label: "t", padding: 0, parts: [pipe] }, "f");
+      const head = JSON.stringify(node).match(/translate\((-?[\d.]+) (-?[\d.]+)\) rotate\((-?[\d.]+)\)/)!;
+      const [ex, ey, deg] = head.slice(1).map(Number);
+      const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+      for (const n of [-3.5, 3.5]) {
+        const [x, y] = [ex - 7 * c - n * s, ey - 7 * s + n * c];
+        expect(x >= f.x0 - 0.1 && x <= f.x1 + 0.1 && y >= f.y0 - 0.1 && y <= f.y1 + 0.1, `head corner ${x} ${y}`).toBe(
+          true,
+        );
+      }
+    }
+    const inside = isoPipe({
+      points: [
+        [0.5, 0.5, 0],
+        [3, 0.5, 0],
+        [3, 2.5, 0],
+      ],
+    });
+    expect(viewBox({ extent: [4, 3, 2], label: "t", parts: [inside] })).toBe(
+      viewBox({ extent: [4, 3, 2], label: "t", parts: [] }),
+    );
   });
 
   it("leaves the extent as it is for parts inside it, and frames a part without a height by its footprint", () => {

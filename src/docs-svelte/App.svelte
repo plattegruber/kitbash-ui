@@ -66,6 +66,7 @@
   import { createTheme } from "@/core";
   import { themeState } from "@/svelte";
   import { ORDER_ACTIONS, RUN_COLUMNS, RUN_ROWS, STATIONS } from "../docs/basics";
+  import { liftedBeltScene } from "../docs/lifted";
   import { worksScene } from "../docs/works";
   import { yardScene } from "../docs/yard";
   import ChatSection from "./ChatSection.svelte";
@@ -672,6 +673,11 @@
               })}
               class="shrink-0"
             />
+          </div>
+        </Panel>
+        <Panel code="I-04" title="A lifted belt: a cart drives under it between the stilts" flush>
+          <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
+            <IsoScene {...liftedBeltScene({ live })} class="shrink-0" />
           </div>
         </Panel>
         <!-- Things to click on a floor that fits its width -->

@@ -930,14 +930,19 @@ export function isoPipe(props: IsoPipeProps): IsoPart {
   if (!points.every((p) => p.length === 3 && p.every(Number.isFinite)))
     throw new Error("isoPipe: every point in `points` must be three finite numbers [x, y, z]");
   if (points.some((p) => p[2] > 0)) return overheadPipe(props);
+  // the line through the points on screen, and its arrowhead at the end: a fixed size whatever the unit
+  const line = (ctx: IsoCtx) => {
+    const pts = points.map((p) => project(add(ctx.offset, p), ctx.unit));
+    const [ex, ey] = pts[pts.length - 1];
+    const [px, py] = pts[pts.length - 2];
+    return { pts, ex, ey, turn: Math.atan2(ey - py, ex - px) };
+  };
   return part(
     points[0],
     [0, 0],
     (ctx) => {
-      const pts = points.map((p) => project(add(ctx.offset, p), ctx.unit));
+      const { pts, ex, ey, turn } = line(ctx);
       const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
-      const [ex, ey] = pts[pts.length - 1];
-      const [px, py] = pts[pts.length - 2] ?? pts[0];
       const color = TONE_VAR[tone];
       return h(
         "g",
@@ -953,11 +958,24 @@ export function isoPipe(props: IsoPipeProps): IsoPart {
         h("path", {
           d: "M0 0-7-3.5V3.5Z",
           fill: color,
-          transform: `translate(${ex.toFixed(1)} ${ey.toFixed(1)}) rotate(${((Math.atan2(ey - py, ex - px) * 180) / Math.PI).toFixed(1)})`,
+          transform: `translate(${ex.toFixed(1)} ${ey.toFixed(1)}) rotate(${((turn * 180) / Math.PI).toFixed(1)})`,
         }),
       );
     },
-    { layer: -1, key },
+    {
+      layer: -1,
+      key,
+      // the whole line, not the point it starts at: every point, the arrowhead's corners and half the stroke
+      screen: (ctx) => {
+        const { pts, ex, ey, turn } = line(ctx);
+        const [c, s] = [Math.cos(turn), Math.sin(turn)];
+        const head = [-3.5, 3.5].map((n): [number, number] => [ex - 7 * c - n * s, ey - 7 * s + n * c]);
+        const all = [...pts, ...head];
+        const xs = all.map(([x]) => x),
+          ys = all.map(([, y]) => y);
+        return [Math.min(...xs) - 0.75, Math.min(...ys) - 0.75, Math.max(...xs) + 0.75, Math.max(...ys) + 0.75];
+      },
+    },
   );
 }
 

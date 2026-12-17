@@ -48,15 +48,18 @@ function carry(el: Element, prop: string, running: Animation, from: string, to: 
     b = offset(to),
     at = running.currentTime;
   if (!a || !b || typeof at !== "number") return g.easing;
-  // where the glide playing now would be a moment later
-  const STEP = 16;
-  running.currentTime = at + STEP;
-  const next = offset(getComputedStyle(el).getPropertyValue(prop));
+  // where the glide playing now was a moment ago, back no further than where it set off: never past its end, where
+  // the element would read as already at the new place and seem to race there
+  const STEP = Math.min(16, at - Number(running.effect?.getTiming().delay ?? 0));
+  if (!(STEP >= 1)) return g.easing;
+  running.currentTime = at - STEP;
+  const prev = offset(getComputedStyle(el).getPropertyValue(prop));
+  running.currentTime = at;
   const d = [b[0] - a[0], b[1] - a[1]],
     far = d[0] * d[0] + d[1] * d[1];
-  if (!next || far < 0.25) return g.easing;
+  if (!prev || far < 0.25) return g.easing;
   // its speed toward the new place, as a slope of the new glide's progress over its time
-  const slope = (((next[0] - a[0]) * d[0] + (next[1] - a[1]) * d[1]) / far / STEP) * g.duration;
+  const slope = (((a[0] - prev[0]) * d[0] + (a[1] - prev[1]) * d[1]) / far / STEP) * g.duration;
   if (!(slope > 0.05)) return g.easing;
   const end = /^cubic-bezier\([^,]+,[^,]+,([^,]+),([^)]+)\)$/.exec(g.easing);
   const x = 1 / 3;
