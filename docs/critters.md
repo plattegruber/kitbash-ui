@@ -43,10 +43,14 @@ status, and overrides that must be tokens.
 The first round drew every critter in ink on the surface, with the lamp as its only colour. Feedback asked for more
 colour control, in the theme and per critter. What answers it:
 
-- **Theme tokens.** `--color-critter-line`, `-face`, `-shade`, `-detail` and `-eye` default to the ink and surfaces, so
-  a theme can restyle critters apart from its panels. `--color-critter-1` to `-6` are six identity tints per theme.
-  `tests/tokens.test.ts` checks that each carries the ink line (4.5:1) and detail (3:1), and stays quieter against
-  the surface than every status tone.
+- **Theme tokens.** `--color-critter-line`, `-face`, `-shade`, `-detail` and `-eye`, so a theme can restyle critters
+  apart from its panels, and `--color-critter-1` to `-6`, six identity tints per theme. `tests/tokens.test.ts` checks
+  that the critter line (4.5:1) and detail (3:1) read on the face and every tint, and that a tint is less coloured
+  than every status tone.
+- **Dark critters are lit bodies in dark line.** The first dark palette took the theme's own roles: cream line on
+  near-black bodies. It read as a photographic negative. In light, roles follow ink and surface; in dark they are
+  their own values: mid-tone bodies (`#a9a79f`, tints around 60% lightness) in a line one shade off the page, so a part
+  drawn as line alone, such as an antenna or a wheel, still shows.
 - **A seeded `tint` trait.** Dealt by name from `kit.tints` with the same stable pick as parts, so adding it moved no
   existing trait. `plain` has weight 0, so it is dealt only when pinned.
 - **`paint` at generation.** The `paint` prop, and a kit's own `paint`, override any role. Values must be colour tokens

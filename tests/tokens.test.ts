@@ -6,7 +6,16 @@ const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), 
 const block = (selector: string) => {
   const start = css.indexOf(`${selector} {`);
   const body = css.slice(start, css.indexOf("}", start));
-  return Object.fromEntries([...body.matchAll(/--bl-([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
+  const raw = Object.fromEntries([...body.matchAll(/--bl-([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  // a token may name another (`--bl-critter-line: var(--bl-ink)`), in its own block or the root's
+  const root = selector === ":root" ? raw : block(":root");
+  const get = (v: string): string => (v.startsWith("var(--bl-") ? get(raw[v.slice(9, -1)] ?? root[v.slice(9, -1)]) : v);
+  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, get(v)])) as Record<string, string>;
+};
+// how coloured a colour is: a tint must stay calmer than any status tone, in either theme
+const chroma = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return Math.max(...c) - Math.min(...c);
 };
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5]
@@ -36,14 +45,14 @@ describe.each([
       expect(contrast(t[token], t.surface), `${token} on surface`).toBeGreaterThanOrEqual(3);
     },
   );
-  it.each(["critter-1", "critter-2", "critter-3", "critter-4", "critter-5", "critter-6"])(
-    "%s carries a critter's ink line (4.5:1) and detail (3:1), and stays soft beside a status",
+  it.each(["critter-face", "critter-1", "critter-2", "critter-3", "critter-4", "critter-5", "critter-6"])(
+    "%s carries a critter's line (4.5:1) and detail (3:1), and stays calmer than a status",
     (token) => {
-      expect(contrast(t.ink, t[token]), `ink on ${token}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(t["ink-3"], t[token]), `ink-3 on ${token}`).toBeGreaterThanOrEqual(3);
-      // a tint is identity, not a signal: never as loud against the surface as a status tone
+      expect(contrast(t["critter-line"], t[token]), `line on ${token}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t["critter-detail"], t[token]), `detail on ${token}`).toBeGreaterThanOrEqual(3);
+      // a tint is identity, not a signal: never as coloured as a status tone
       for (const tone of ["signal", "info", "ok", "warn", "fail"])
-        expect(contrast(t[token], t.surface), `${token} vs ${tone}`).toBeLessThan(contrast(t[tone], t.surface));
+        expect(chroma(t[token]), `${token} vs ${tone}`).toBeLessThan(chroma(t[tone]));
     },
   );
   it("text on the signal fill and inverted text are readable", () => {

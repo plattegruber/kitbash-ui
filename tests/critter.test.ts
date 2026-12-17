@@ -562,6 +562,8 @@ describe("critter: colour", () => {
     const mono = extendCritterKit(CRITTER_KIT, { remove: { tints: CRITTER_TINTS.map((t) => t.id) } });
     expect(critterTraits("a", { kit: mono }).tint).toBe("");
     expect([...fills(critter({ name: "a", kit: mono, size: "lg" }))].filter((f) => /critter-\d/.test(f))).toEqual([]);
+    // the upgrade note's way back to the untinted look
+    expect(critterTraits("a", { kit: { ...CRITTER_KIT, tints: [] } }).tint).toBe("");
   });
   it("keeps a genome written before tints working, with no tint", () => {
     const old: CritterGenome = (t) => {

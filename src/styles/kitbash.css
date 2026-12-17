@@ -65,18 +65,19 @@
   --bl-series-2: #f26430;
   --bl-series-3: #2bb5a8;
   --bl-series-4: #a57bea;
-  /* the roles again, so a dark subtree (a theme set below the root) reads its own ink and surfaces */
-  --bl-critter-line: var(--bl-ink);
-  --bl-critter-face: var(--bl-surface);
-  --bl-critter-shade: var(--bl-sunk);
-  --bl-critter-detail: var(--bl-ink-3);
-  --bl-critter-eye: var(--bl-surface);
-  --bl-critter-1: #26345a;
-  --bl-critter-2: #45302a;
-  --bl-critter-3: #1d4240;
-  --bl-critter-4: #382c55;
-  --bl-critter-5: #423c22;
-  --bl-critter-6: #46282f;
+  /* dark critters stay lit bodies drawn in dark line, as on paper: a light line on a dark body reads as a negative.
+     The line is a shade off the page, so a part drawn as line alone (an antenna, a wheel) still shows */
+  --bl-critter-line: #2c303a;
+  --bl-critter-face: #a9a79f;
+  --bl-critter-shade: #75736c;
+  --bl-critter-detail: #44474f;
+  --bl-critter-eye: #ece8dd;
+  --bl-critter-1: #8197d4;
+  --bl-critter-2: #d39878;
+  --bl-critter-3: #72b5a6;
+  --bl-critter-4: #a58ed8;
+  --bl-critter-5: #c6b066;
+  --bl-critter-6: #d4899b;
 }
 
 /* ── 2. Semantic tokens → Tailwind utilities ─────────────────────────────── */
