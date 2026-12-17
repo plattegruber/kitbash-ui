@@ -120,6 +120,30 @@ describe("attachMotion", () => {
     root.remove();
   });
 
+  it("plays a `translate` beside a transform as a glide of its own, with its own timing", async () => {
+    // a crate past the belt across where a U's line turns: the rest of its x is its y move's `translate`
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const { el, played } = glider();
+    el.style.setProperty("translate", "0px 0px");
+    el.style.transition = "transform 115ms cubic-bezier(0.45, 0, 0.55, 1) 115ms, translate 460ms linear 230ms";
+    root.append(el);
+    const off = attachMotion(root);
+    el.style.setProperty("translate", "-30px -15px");
+    el.style.transform = "translate(10px, 25px)";
+    await settle();
+    expect(played.map(({ frames, timing }) => [frames, timing])).toEqual([
+      [
+        [{ transform: "translate(10px, 5px)" }, { transform: "translate(10px, 25px)" }],
+        { ...timing, duration: 115, delay: 115 },
+      ],
+      [[{ translate: "0px" }, { translate: "-30px -15px" }], { ...timing, easing: "linear" }],
+    ]);
+    off();
+    root.remove();
+  });
+
   it("a second change while a glide plays starts from where the element is, and replaces that glide", async () => {
     const root = document.createElement("div");
     document.body.append(root);

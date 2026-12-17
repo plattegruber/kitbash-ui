@@ -10,6 +10,8 @@ const SIZE = 0.36;
 /** "+N" is set in 9px mono figures: 5.4px a character, and a 3px halo round them. */
 const MORE_CHAR = 5.4;
 const STEP = 230; // ms: the short first leg of a move; the main leg takes twice as long (690 ms in all)
+/** ms: where a move changes rows (see `cross`), the first leg splits in two: along its row to the crossing, then across. */
+const HALF = STEP / 2;
 /**
  * ms: a quick lift off the floor or set-down onto it, at the start or the end of a glide that runs on along a row of
  * raised surfaces: done before the glide carries the crate 0.55 along the longest row, so it never lies below a pad.
@@ -85,6 +87,13 @@ export interface IsoLaneCrate {
   at: Vec3;
   /** The axis it travels last, i.e. the direction of the belt it arrives on. Default "x". */
   arrive?: "x" | "y";
+  /**
+   * Where its line changes rows, as in a U: the `x` (of its far corner) of the belt across, and whether it rests past
+   * that belt along the line (`past`) or before it. A crate that comes to rest on the other side then rides along its
+   * row to the belt, across on it and on along the other row (in the first leg along its row, the next across, the
+   * last on), instead of straight across between rows. Pass the same `x` for every crate. Default: no crossing.
+   */
+  cross?: { x: number; past: boolean };
   /** Shown by texture (hatch running, dots queued, cross failed) or a glyph on the lid, as well as colour. */
   status?: Status;
   /**
@@ -126,9 +135,10 @@ export interface IsoLaneProps {
   crates: IsoLaneCrate[];
   /**
    * Show only these crates (by id), for a lane through whose window a crate passing elsewhere would be drawn wrongly
-   * (one in front of a part that crates pass behind on their way to it). A crate that comes to rest here shows once
-   * the first leg of its move is done, as it turns onto the belt that brings it; one that leaves shows until the leg
-   * of its move that takes it out of the lane's footprint ends. Default: all of them.
+   * (one in front of a part that crates pass behind on their way to it). A crate listed that comes here shows once it
+   * turns onto the line that brings it: when the first leg of its move is done, or, where it changes rows (`cross`),
+   * as it sets off across; one that leaves shows until the leg of its move that takes it out of the lane's footprint
+   * ends. Default: all of them.
    */
   only?: string[];
   /**
@@ -226,13 +236,14 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
       // the status glyph (drawn on 12px) at about two thirds of the lid's height: 8px at the default unit, never
       // under 6px or over the 12px it has in a label
       const glyph = Math.min(1, Math.max(0.5, (SIZE * unit * 0.7) / 12));
-      const move = (delay: number, ms: number) => `transform ${ms}ms cubic-bezier(0.45, 0, 0.55, 1) ${delay}ms`;
+      const move = (delay: number, ms: number, prop = "transform") =>
+        `${prop} ${ms}ms cubic-bezier(0.45, 0, 0.55, 1) ${delay}ms`;
       // A crate changes height where it stands clear of what it rides on: one that comes to rest raised rises off the
-      // floor at the start of its move, over the first leg when that leg takes it across (it arrives along x), and in
-      // `LIFT` when it sets off along x, the way a row of pads runs; one that comes to rest on the floor lands in the
-      // last `LIFT` of its move, past the pads it rode over.
-      const lift = (cz: number, alongX: boolean) =>
-        cz > 0 ? move(0, alongX ? STEP : LIFT) : move(STEP * 3 - LIFT, LIFT);
+      // floor at the start of its move, over the first leg when that leg takes it across (it arrives along x, and
+      // changes no rows), and in `LIFT` when it may set off along x, the way a row of pads runs; one that comes to rest
+      // on the floor lands in the last `LIFT` of its move, past the pads it rode over.
+      const lift = (cz: number, acrossFirst: boolean) =>
+        cz > 0 ? move(0, acrossFirst ? STEP : LIFT) : move(STEP * 3 - LIFT, LIFT);
       const shift = ([sx, sy]: number[]) => `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
       // a crate belongs to the lane its middle rests over: there it is a button, elsewhere only drawing
       const home = ([cx, cy]: Vec3) =>
@@ -253,6 +264,13 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
           sorted.map((c) => {
             const [cx, cy, cz] = add(offset, c.at);
             const alongX = (c.arrive ?? "x") === "x";
+            // Its x in two parts where its line changes rows: up to the belt across (`xa`), and on past it (`xb`), so
+            // that a move to the other row runs along its own to the belt, across, and along the other. In the row
+            // before the belt, xa is the whole of it; past the belt, xa stands at the belt. The part that changes
+            // only when it changes rows moves first, then it goes across, then along the row it comes to rest in.
+            const via = c.cross && c.cross.x + offset[0];
+            const [xa, xb] = via !== undefined && c.cross!.past ? [via, cx - via] : [cx, 0];
+            const lead = !!c.cross && alongX;
             const status = c.status ?? "queued";
             const meta = STATUS_META[status];
             const look = CRATE_LOOK[status];
@@ -267,8 +285,19 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
             const shown = !only || only.includes(c.id);
             const [a, lo, span] = alongX ? [cy, y, d] : [cx, x, w];
             const hide = a + SIZE <= lo || a >= lo + span ? STEP : STEP * 3;
-            const slideX = alongX ? move(STEP, STEP * 2) : move(0, STEP);
-            // Three nested moves, one per world axis, so a crate turns corners instead of cutting across.
+            // along x last, it goes across first (after a leg along the other row to the belt across, where it
+            // changes rows, once it has risen off the floor); along y last, along x first
+            const [slideA, slideB] = !alongX
+              ? [move(0, STEP), move(0, STEP, "translate")]
+              : !lead
+                ? [move(STEP, STEP * 2), move(STEP, STEP * 2, "translate")]
+                : c.cross!.past
+                  ? [move(LIFT, HALF - LIFT), move(STEP, STEP * 2, "translate")]
+                  : [move(STEP, STEP * 2), move(LIFT, HALF - LIFT, "translate")];
+            const slideY = !alongX ? move(STEP, STEP * 2) : lead ? move(HALF, HALF) : move(0, STEP);
+            const show = lead ? HALF : STEP;
+            // Three nested moves, one per world axis (and where its line changes rows, a second move along x, in the
+            // middle one's `translate`), so a crate turns corners instead of cutting across.
             return h(
               "g",
               {
@@ -279,22 +308,29 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
                     : selectTarget(c.id)
                   : {}),
                 style: {
-                  transform: shift(project([cx, 0, 0], unit)),
-                  transition: only ? `${slideX}, visibility 1ms linear ${shown ? STEP : hide}ms` : slideX,
+                  transform: shift(project([xa, 0, 0], unit)),
+                  transition: only ? `${slideA}, visibility 1ms linear ${shown ? show : hide}ms` : slideA,
                   visibility: only && (shown ? "visible" : "hidden"),
                 },
               },
               h(
                 "g",
                 {
-                  style: {
-                    transform: shift(project([0, cy, 0], unit)),
-                    transition: alongX ? move(0, STEP) : move(STEP, STEP * 2),
-                  },
+                  // past the belt across, where its line changes rows, the rest of its x: a move of its own
+                  style:
+                    via === undefined
+                      ? { transform: shift(project([0, cy, 0], unit)), transition: slideY }
+                      : {
+                          transform: shift(project([0, cy, 0], unit)),
+                          translate: project([xb, 0, 0], unit)
+                            .map((v) => `${v.toFixed(1)}px`)
+                            .join(" "),
+                          transition: `${slideY}, ${slideB}`,
+                        },
                 },
                 h(
                   "g",
-                  { style: { transform: shift(project([0, 0, cz], unit)), transition: lift(cz, alongX) } },
+                  { style: { transform: shift(project([0, 0, cz], unit)), transition: lift(cz, alongX && !lead) } },
                   !c.hidden && {
                     ...drawBox(local, {
                       size: [SIZE, SIZE, SIZE],
