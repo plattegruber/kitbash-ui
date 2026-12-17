@@ -1,6 +1,7 @@
 import { createElement, memo, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import {
   applyControlDefaults,
+  childKeys,
   isEditableInput,
   textareaDefault,
   type StyleMap,
@@ -151,7 +152,7 @@ const Control = memo(
       if ("multiple" in attrs) props.defaultValue = chosen;
       else if (chosen.length > 0) props.defaultValue = chosen[chosen.length - 1];
     }
-    return createElement(tag, props, ...node.children.map((c, i) => render(c, i)));
+    return createElement(tag, props, ...renderList(node.children));
   },
   (a, b) => sameNode(a.node, b.node),
 );
@@ -173,11 +174,23 @@ const elements = new WeakMap<VNode, ReactElement>();
  * has not typed in; a box, a radio and a select keep what they show (give one a new `key` to start it over).
  * `open` on `<details>` opens it and is never taken back.
  */
-export function render(node: VChild | VChild[], index?: number): ReactNode {
-  if (Array.isArray(node)) return node.map((n, i) => render(n, i));
+export function render(node: VChild | VChild[]): ReactNode {
+  if (Array.isArray(node)) return renderList(node);
+  // alone, a node is keyed by its own key, if it has one
+  return renderNode(node, typeof node !== "string" && node.key !== undefined ? `k:${node.key}` : null);
+}
+
+/**
+ * Siblings, keyed by `childKeys`, as the Svelte renderer keys them: explicit and positional keys get different
+ * prefixes, so a caller's key "1" can never meet sibling number 1, and a key that repeats is made unique.
+ */
+function renderList(list: VChild[]): ReactNode[] {
+  const keys = childKeys(list);
+  return list.map((c, i) => renderNode(c, keys[i]));
+}
+
+function renderNode(node: VChild, key: string | null): ReactNode {
   if (typeof node === "string") return node;
-  // Explicit and positional keys get different prefixes, so a caller's key "1" can never meet sibling number 1.
-  const key = node.key !== undefined ? `k:${node.key}` : index === undefined ? null : `i:${index}`;
   const made = elements.get(node);
   // A node without a key of its own is a different element at a different position.
   if (made && made.key === key) return made;
@@ -194,7 +207,7 @@ export function render(node: VChild | VChild[], index?: number): ReactNode {
       else props.ref = openDetails;
       props.suppressHydrationWarning = true;
     }
-    element = createElement(tag, props, ...node.children.map((c, i) => render(c, i)));
+    element = createElement(tag, props, ...renderList(node.children));
   }
   elements.set(node, element);
   return element;
