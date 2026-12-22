@@ -1,6 +1,7 @@
 // Accessibility audit: loads every page in a real browser in both themes and runs axe-core (WCAG 2.1 A and AA).
 // Run with `npm run a11y`. Set CHROMIUM_PATH to use an already-installed browser, and A11Y_JOBS to audit that many
-// pages at once (default 1; leave a core free, as every page animates and axe is all script).
+// pages at once (default 1; leave a core free, as every page animates and axe is all script), A11Y_ONLY to audit only
+// the pages whose address contains it (`A11Y_ONLY=live`), and A11Y_PORT to serve on another port than 5311.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
@@ -13,6 +14,8 @@ const ROUTES = ["", "/order/418", "/agent/smith-a", "/station/test", "/yard/budg
 const WIDE = { width: 1920, height: 1080 };
 const LAPTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
+/** live.html has read its recording: the runs are in the table (its lines are drawn in the same render). */
+const LIVE_READY = "table tbody tr";
 const PAGES = [
   { path: "/", overlays: true, tabs: false },
   { path: "/svelte.html", overlays: true, tabs: false },
@@ -32,13 +35,18 @@ const PAGES = [
   { path: "/example.html#review", ready: "[role=tablist]", tabs: true, example: "review" },
   { path: "/example.html#projects" },
   { path: "/example.html#settings", ready: "form", example: "settings" },
+  // live.html on its recording, so the audit never depends on GitHub: as it opens, then with a run chosen
+  { path: "/live.html?fixture=1", ready: LIVE_READY, example: "live" },
+  { path: "/live.html?fixture=1", ready: LIVE_READY, viewport: LAPTOP },
+  { path: "/live.html?fixture=1", ready: LIVE_READY, viewport: PHONE },
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 // axe gives up on contrast wherever a pseudo-element overlaps the text (paper grain, panel ticks, card edges), which
 // here is almost everywhere. Contrast is therefore measured in a second pass with those decorations switched off.
 const NO_PSEUDO = "*::before, *::after { content: none !important; }";
 
-const server = await createServer({ server: { port: 5311, strictPort: true }, logLevel: "error" });
+const PORT = Number(process.env.A11Y_PORT) || 5311;
+const server = await createServer({ server: { port: PORT, strictPort: true }, logLevel: "error" });
 await server.listen();
 const executablePath =
   process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH) ? process.env.CHROMIUM_PATH : undefined;
@@ -206,6 +214,15 @@ async function auditExample(page, name, example) {
     found += await audit(page, `${name} send back open`);
     await closeDialog();
   }
+  if (example === "live") {
+    // a run chosen in the table opens in the inspector, and is framed on its line
+    await page
+      .getByRole("button", { name: /CI #60/ })
+      .first()
+      .click();
+    await page.locator("h3", { hasText: "CI #60" }).waitFor();
+    found += await audit(page, `${name} run chosen`);
+  }
   if (example === "settings") {
     await page.getByRole("textbox", { name: /Daily cap/ }).fill("lots");
     await page.getByText("Between $1 and $200.").waitFor();
@@ -235,7 +252,7 @@ async function auditPage({
   const page = await context.newPage();
   // pace=0: the scripted agent of the docs' chat does not pause between its messages
   const [file, hash] = path.split("#");
-  await page.goto(`http://localhost:5311${file}?pace=0${hash ? `#${hash}` : ""}`);
+  await page.goto(`http://localhost:${PORT}${file}${file.includes("?") ? "&" : "?"}pace=0${hash ? `#${hash}` : ""}`);
   // ready = the page has rendered its heading and a scene (or what it shows instead), and its fonts have loaded
   await page.locator("h1").first().waitFor();
   await page
@@ -296,7 +313,10 @@ async function auditPage({
   await context.close();
 }
 
-const queue = PAGES.flatMap((page) => ["light", "dark"].map((colorScheme) => ({ ...page, colorScheme })));
+const only = process.env.A11Y_ONLY;
+const queue = PAGES.filter((page) => !only || page.path.includes(only)).flatMap((page) =>
+  ["light", "dark"].map((colorScheme) => ({ ...page, colorScheme })),
+);
 const jobs = Math.max(1, Number(process.env.A11Y_JOBS) || 1);
 await Promise.all(
   Array.from({ length: jobs }, async () => {

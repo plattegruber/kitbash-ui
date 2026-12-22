@@ -58,6 +58,13 @@ export function Projects({ sim, arg }: TabProps) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
         <h2 className="label min-w-0 flex-1 truncate text-ink">Projects · {project.id}</h2>
+        {/* the simulation's projects are made up; this one is not */}
+        <a
+          href="live.html"
+          className="label shrink-0 text-xs text-ink-2 underline underline-offset-4 outline-none hover:text-ink focus-visible:focus-ring max-sm:hidden"
+        >
+          Live: Kitbash's own CI as a factory
+        </a>
         <Button
           size="sm"
           variant="ghost"

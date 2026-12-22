@@ -6,6 +6,7 @@ pin.
 
 [Live example](https://plattegruber.github.io/kitbash-ui/) ·
 [**Build your first factory**](./docs/first-factory.md) ·
+[Its own CI, live](https://plattegruber.github.io/kitbash-ui/live.html) ·
 [Component docs (React)](https://plattegruber.github.io/kitbash-ui/docs.html) ·
 [(Svelte)](https://plattegruber.github.io/kitbash-ui/svelte.html) · [`llms.txt`](./llms.txt) ·
 [`AGENTS.md`](./AGENTS.md) · [Changelog](./CHANGELOG.md)
@@ -267,7 +268,8 @@ Contracts, edge cases and integration patterns live outside this file:
 
 ```sh
 npm install
-npm run dev                # React docs at /, Svelte docs at /svelte.html, the example app at /example.html
+npm run dev                # React docs at /, Svelte docs at /svelte.html, the example app at /example.html,
+                           # GitHub Actions as a factory at /live.html
 npm run build              # tsc + svelte-check + production build
 npm run check              # types, design-rule checker, unit, DOM and mounted-shell tests, formatting
 npm run a11y               # axe-core (WCAG 2.1 A and AA) on every page, light and dark
@@ -288,6 +290,17 @@ components, the way an app would use them (`src/example/`, React). Its five tabs
   send it back with a note.
 - **Projects**: each repository's live orders, its roadmap as a timeline and a graph, and its health.
 - **Settings**: the model tier, merge policies, the daily budget, notifications drawn from a JSON Schema, and a reset.
+
+**Live** (`/live.html`; [on Pages](https://plattegruber.github.io/kitbash-ui/live.html)) is the same kit on real
+data: a public repository's GitHub Actions as a factory (`src/live/`, React). Each workflow is a line whose stations
+are its jobs (or the steps of its one job), each run a crate at the stage it has reached, with the figures, the runs
+as a table and a log of what changed. It reads GitHub's public API from the browser without signing in, at most once
+a minute and with conditional requests, shows the hourly budget it has left, and backs off when refused. Add
+`?repo=owner/name` for another repository; with `?fixture=1`, or when GitHub cannot be asked, it shows a recording
+(`src/live/fixture.json`, made by `node scripts/record-live.mjs`) and says so. GitHub's statuses map onto Kitbash's
+six: queued, requested and pending are `queued`; in progress is `running`; waiting and action required are
+`blocked`; success is `done`; failure, timed out and startup failure are `failed`; cancelled, skipped, neutral and
+stale are `idle`.
 
 The React and Svelte docs (`/`, which is `docs.html` on Pages, and `/svelte.html`) show every component in each
 shell on a simulated live line.

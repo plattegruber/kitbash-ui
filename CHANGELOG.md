@@ -139,6 +139,8 @@ before you pull.
 
 ### Fixed
 
+- **The React renderer writes `colspan` and `rowspan` as `colSpan` and `rowSpan`**, so an empty `DataTable` no longer
+  warns in development.
 - **Tracked work is no longer painted over the station where a U turns out.** A crate passing behind or through a
   machine, press, scanner or gate at the turn used to show over it for a moment; the followed item's pennant still
   shows, and is covered by a crate nearer the reader.
@@ -292,6 +294,19 @@ before you pull.
 
 ### Added
 
+- **Build your first factory** (`docs/first-factory.md`): a 15-minute guide from the README's Quick start to a
+  working factory: a `FactoryFloor` from your own data with your states mapped onto the six statuses; a yard around it
+  with `factoryFloor()` and `IsoScene`; a part of your own (`render` with `drawBox`/`drawPlane`, `footprint`,
+  `height`, `apart`, and a mover with `travel` via `routeMotion`), tested with `drawOrder`; and the rules for motion
+  and access. Every sample is a file in the repository that is type-checked and run in React and Svelte, and a test
+  fails if the page and the files differ.
+- **`live.html`: a real repository's GitHub Actions as a factory.** Each workflow is a `FactoryFloor` line whose
+  stations are its jobs (or the steps of its one job), runs in flight are crates at the stage they reached, with a
+  `StatRow`, a sortable `DataTable` of runs, a `LogStream` of changes and an inspector. GitHub's statuses map onto the
+  six (queued/requested/pending → `queued`, in_progress → `running`, waiting/action_required → `blocked`, success →
+  `done`, failure/timed_out/startup_failure → `failed`, cancelled/skipped/neutral/stale → `idle`). It polls at most
+  once a minute with `If-None-Match`, shows the requests left, backs off on 403/429, and falls back to a labelled
+  recording (`?fixture=1`; `node scripts/record-live.mjs` re-records). `?repo=owner/name` shows another public repo.
 - **The example app is one operator board.** The Control Room drops its lenses for a single page that answers "what
   needs me, where is the work stuck, what is it costing": six figures each counted from the simulation (with how it is
   counted a tooltip away, and the window each covers in its caption), what needs you, the line beside its crew (each
