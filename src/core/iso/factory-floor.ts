@@ -62,6 +62,11 @@ export interface FactoryFloorProps {
   /** Name painted on the floor. */
   title?: string;
   /**
+   * Draw its own floor slab (and `title`). Default true. false: the line stands on a floor of yours, through `isoGroup`
+   * (`isoGroup({ at }, factoryFloor({ …, floor: false }).parts)`), whose `extent` is the line's.
+   */
+  floor?: boolean;
+  /**
    * Pixels per world unit. Default 32. With `fit`, how large labels are against the machines: on a narrow container,
    * a smaller unit (16–20) keeps them readable. Labels never overlap: where they would meet, their poles grow.
    */
@@ -248,13 +253,16 @@ export function factoryFloor({
   items,
   highlight,
   rovers = 0,
-  title,
+  title: named,
+  floor = true,
   unit = 32,
   fit,
   selected,
   selectable,
   class: className,
 }: FactoryFloorProps): IsoSceneProps {
+  // without its floor, no title is painted, and the carts need not start past one
+  const title = floor ? named : undefined;
   const n = stations.length;
   const u = (layout ?? (n > 4 ? "u" : "line")) === "u";
   // an empty line is a normal input: the floor of one empty bay
@@ -286,7 +294,7 @@ export function factoryFloor({
     .map((s) => `${s.label} ${STATUS_META[s.status].label.toLowerCase()}${waiting(s)}`)
     .join("; ");
 
-  const parts: IsoChild[] = [isoFloor({ size: [floorW, floorD], title })];
+  const parts: IsoChild[] = floor ? [isoFloor({ size: [floorW, floorD], title })] : [];
 
   const fromI = rework ? stations.findIndex((s) => s.id === rework.from) : -1;
   const toI = rework ? stations.findIndex((s) => s.id === rework.to) : -1;

@@ -37,7 +37,7 @@ One floor that uses each of them, laid out so that nothing shares space (the rul
 ```tsx
 const parts = [
   isoFloor({ size: [10, 11.5] }),
-  isoShed({ at: [1, 1, 0], status: "running", code: "H1" }), // a hall: lit glazing, smokes while running
+  isoShed({ at: [1, 1, 0], status: "running", code: "H1", label: { title: "Hall" } }), // a hall: lit glazing, smokes while running
   isoTower({ at: [5, 1, 0], status: "running", load: 0.8 }), // something that oversees; floors light with load
   isoTank({ at: [7, 1, 0], level: 0.6 }), // something that fills up
   isoMast({ at: [8.9, 1, 0], status: "running", traffic: 0.6 }), // where shipped work is served; rings run with traffic
@@ -50,6 +50,7 @@ const parts = [
     loop: "shuttle",
     status: "running",
     carrying: "info",
+    track: true, // its route painted on the floor as a dashed lane
   }),
   isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }), // gantry; its load clears belts and low stacks under it
   isoRack({ at: [1, 6, 0], count: 7 }), // stored work: slots fill bottom up, empty ones read as capacity
@@ -101,6 +102,20 @@ belt height (0.4) (rollers that turn while the station is active, or on a dock c
 and post, the lamp) in the part's `apart`, so work rides across the pad between them. `isoShed({ roof: "flat" })` swaps the sawtooth roof for fans that
 spin while it runs.
 
+A building, a station, a rack or a mast takes a `label` (`{ title, detail?, status?, select? }`): a flag that stands
+on its own top, clear of its chimney or its mast, with the part's status unless you give one. With `select`, the flag
+is the part's button for `onSelect` and a click on the part itself selects it too. Give `track` to a rover or a routed
+agent and its route is painted on the floor as a dashed lane, under everything that stands on it.
+
+A mover stands where `progress` puts it while it is not running. To stop one where it is and set it off again from
+there, keep its props and pass them on through `setRouteStatus` whenever its status changes:
+
+```ts
+let cart: IsoRoverProps = { route, period: 8 };
+cart = setRouteStatus(cart, "blocked"); // stops where it is now
+cart = setRouteStatus(cart, "running"); // goes on from there, the way it was heading
+```
+
 ### Kitbashing a floor that holds together
 
 - Put parts side by side, not inside each other. The scene sorts every part as a box in three dimensions, so a cart
@@ -111,7 +126,9 @@ spin while it runs.
   `route` waypoints instead, at the height they travel. Movers whose cycles fit a common one (equally long, or 4 s
   and 6 s: every 12 s; a shuttle's cycle is twice its `period`) are ordered against each other as they move; others
   (3.6 s and 4 s) only where one passes wholly behind, in front of or over the other. So give crossing routes periods
-  with small whole ratios.
+  with small whole ratios. Movers that share an aisle drive lanes of their own: offset their routes across it by at
+  least a mover's width and a margin (a cart is 0.46 wide, an agent 0.38), as `FactoryFloor` does for its rovers, or
+  they drive through each other.
 - An arm reaches 1.15 from the middle of its base and its links swing 0.8 over the higher of `pick` and `place`:
   what it reaches over must be lower, so keep racks and machines out of its reach. It picks from the end of a belt
   and places onto the start of one, never mid-belt: `pick` 0.2 in from the end, `place` 0.2 in from the start, on the
@@ -145,6 +162,25 @@ spin while it runs.
 - A belt lifted off the floor (`at` or `points` above z 0) stands on a pair of stilts under each end and evenly
   between, no more than 2 apart: route carts under it between them. A drone casts a faint mark on the floor under it.
 - Motion is CSS and follows `status`: a part that is not running stands still, so a quiet floor looks quiet.
+
+A `FactoryFloor` line can stand on a floor of yours, in a larger scene: leave out its own floor with `floor: false`
+and place its parts with `isoGroup`. Put the rest beside the line or in front of it, not behind: the line's labels
+rise over whatever stands behind it.
+
+```tsx
+const line = factoryFloor({ stations, rovers: 1, floor: false });
+const [w, d] = line.extent;
+<IsoScene
+  extent={[w + 4, d, 3.6]}
+  label="A site"
+  parts={[
+    isoFloor({ size: [w + 4, d] }),
+    isoGroup({ key: "line" }, line.parts),
+    isoTank({ at: [w + 2.2, 0.4, 0], level: 0.6, label: { title: "Cache" } }),
+    isoMast({ at: [w + 1.8, d - 1.2, 0], status: "running", label: { title: "Live" } }),
+  ]}
+/>;
+```
 
 `<FactoryFloor rovers={1} />` adds a cart shuttling along the aisle. A rover's `route` needs at least one waypoint
 (one means parked) and a pipe at least two points; fewer is an error that names the part.

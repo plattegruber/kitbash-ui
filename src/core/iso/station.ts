@@ -5,7 +5,7 @@
 import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { isoArm } from "./arm";
-import { drawBeacon, drawBox, isoCrate } from "./parts";
+import { drawBeacon, drawBox, isoCrate, withLabel, type IsoPartLabel } from "./parts";
 import { add, planeMatrix, project, ratio, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
@@ -43,6 +43,8 @@ export interface IsoStationProps {
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
   reverse?: boolean;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -163,7 +165,15 @@ function armCentre(
  * A place where work is done. State is encoded three ways at once (colour wash, beacon and motion),
  * and only a running station moves.
  */
-export function isoStation(
+export function isoStation(props: IsoStationProps = {}, hand: StationHand = {}): IsoPart {
+  const { at = [0, 0, 0], size = [2, 2, 1.3], variant = "machine", label } = props;
+  const body = station(props, hand);
+  // its label stands at its far corner, as FactoryFloor's do: on the machine, or on a dock's pad
+  const top = at[2] + (variant === "dock" ? PAD : size[2]);
+  return withLabel(body, label, [at[0] + 0.2, at[1] + 0.2, top], props.status);
+}
+
+function station(
   {
     at = [0, 0, 0],
     size = [2, 2, 1.3],
