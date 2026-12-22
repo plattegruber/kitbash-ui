@@ -352,6 +352,9 @@ describe("createLiveSource", () => {
     expect(loads).toHaveLength(1);
     expect(s.get().source).toBe("recorded");
     expect(s.get().notice?.kind).toBe("limited");
+    // the limit is per address, not per page: other tabs and tools spend it too
+    expect(s.get().notice?.title).toMatch(/your address/);
+    expect(s.get().notice?.detail).toMatch(/60 requests an hour/);
     expect(s.get().recorded?.repo).toBe("plattegruber/kitbash-ui");
     expect(timers.at(-1)!.ms).toBe((Math.round(AT / 1000) + 1800) * 1000 - AT + 1000);
     expect(s.get().log.at(-1)!.level).toBe("warn");

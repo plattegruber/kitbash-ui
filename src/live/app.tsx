@@ -158,7 +158,7 @@ export function App() {
           <div className="ml-auto flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 py-2">
             {state.rate ? (
               <Meter
-                className="w-44"
+                className="w-56"
                 size="sm"
                 label="GitHub requests"
                 value={state.rate.remaining / Math.max(1, state.rate.limit)}
@@ -205,7 +205,16 @@ export function App() {
             }}
           >
             <Field label="Public repository (owner/name)">
-              <Input name="repo" defaultValue={REPO} className="w-64" spellCheck={false} autoComplete="off" />
+              <Input
+                name="repo"
+                defaultValue={REPO}
+                className="w-64"
+                spellCheck={false}
+                autoComplete="off"
+                required
+                pattern="\s*[A-Za-z0-9][A-Za-z0-9\-]{0,38}/[A-Za-z0-9._\-]{1,100}\s*"
+                title="owner/name, e.g. plattegruber/kitbash-ui"
+              />
             </Field>
             <Button type="submit">Show</Button>
           </form>
@@ -216,7 +225,7 @@ export function App() {
         <section aria-label="The runs in four figures" className="rounded-sm border border-edge bg-surface">
           <StatRow columns={4}>
             <Stat label="Runs today" value={figures.today} unit={`of ${state.runs.length} listed`} />
-            <Stat label="Pass rate" value={figures.passRate} unit={`of ${stats.judged} finished`} />
+            <Stat label="Pass rate" value={figures.passRate} unit={`of ${stats.judged} passed or failed`} />
             <Stat label={`Median ${stats.medianOf ?? ""} run`} value={figures.median} lowerIsBetter />
             <Stat
               label={stats.waiting ? "Waiting for a runner" : "Longest wait for a runner"}
@@ -266,11 +275,15 @@ export function App() {
           ) : (
             <EmptyState
               className="xl:col-span-2"
-              title={state.source === "loading" ? "Asking GitHub" : "No workflow runs"}
+              title={
+                state.notice ? "Nothing to show" : state.source === "loading" ? "Asking GitHub" : "No workflow runs"
+              }
               detail={
-                state.source === "loading"
-                  ? "The newest runs and their jobs arrive in a moment."
-                  : "This repository has no GitHub Actions runs to show."
+                state.notice
+                  ? state.notice.title
+                  : state.source === "loading"
+                    ? "The newest runs and their jobs arrive in a moment."
+                    : "This repository has no GitHub Actions runs to show."
               }
             />
           )}
@@ -293,7 +306,7 @@ export function App() {
             {shown ? (
               <RunPanel run={shown} state={state} chosen={!!chosen} />
             ) : (
-              <EmptyState title="No run to show" detail="Choose a run in the table or on a line." />
+              <EmptyState title="No run to show" detail="A run opens here once GitHub has listed one." />
             )}
             <Panel
               level={3}

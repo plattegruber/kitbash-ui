@@ -283,8 +283,8 @@ export function createLiveSource(opts: LiveSourceOptions): LiveSource {
           title:
             refused.status === 429 || refused.rate?.remaining !== 0
               ? `GitHub asked this page to slow down (${refused.status})`
-              : "This page has used up its GitHub requests for the hour",
-          detail: `Without signing in GitHub allows 60 requests an hour from one address. Trying again at ${next}.${stale}`,
+              : "GitHub's hourly limit for your address is used up",
+          detail: `Without signing in, GitHub allows ${refused.rate?.limit ?? 60} requests an hour from one address, shared by every page and tool that uses it. Trying again at ${next}.${stale}`,
         }
       : {
           kind: e instanceof TypeError ? "offline" : "error",
