@@ -5,11 +5,12 @@
 From nothing to a working factory in four steps: a production line drawn from your data, a yard of buildings
 around it, a part of your own, and the rules that keep it honest. About fifteen minutes.
 
-Every sample on this page is a file in this repository (`src/docs/guide/` and `tests/guide-vault.test.ts`), type-checked
-and run by `npm run check`; `tests/guide.test.tsx` fails if this page and those files ever differ. The samples
-import this repository's barrels (`@/core`, `@/react`); install everything with
-`npx shadcn@latest add @kitbash/react` and yours are `@/kitbash/core` and `@/kitbash/react`. They are React; the
-Svelte spelling is at the end of step 1.
+It starts where the README's [Quick start](../README.md#quick-start) ends: the registry added, the components
+installed and the stylesheet imported. Every sample on this page is a file in this repository (`src/docs/guide/` and
+`tests/guide-vault.test.ts`), type-checked and run by `npm run check`; `tests/guide.test.tsx` fails if this page and
+those files ever differ. The samples import this repository's barrels (`@/core`, `@/react`); in an app that
+installed everything (`npx shadcn@latest add @kitbash/react`) they are `@/kitbash/core` and `@/kitbash/react`. They
+are React; the Svelte spelling is at the end of step 1.
 
 ## 1. A line from your data
 
@@ -89,7 +90,7 @@ export function FirstFloor({ jobs = JOBS, following }: { jobs?: Job[]; following
 }
 ```
 
-![The line from step 1: an intake dock, a press building PR-412 with a pennant on it, a scanner testing PR-415, a review gate with its boom down and PR-409 waiting before it, and an idle shipping dock, in a U](./assets/guide-1-floor.png)
+![The line from step 1: an intake dock, PR-412, the job this view follows, flagged with a pennant on the belt into a press, a scanner testing PR-415, a review gate with its boom down and PR-409 waiting before it, and an idle shipping dock, in a U](./assets/guide-1-floor.png)
 
 Change a job's `stage` and its crate rides the belts there, into each machine and out the other side. Each crate
 shows its status by texture or glyph as well as colour: hatched while running, dotted while queued, crossed when
@@ -122,11 +123,14 @@ failed. With five stations or more the line folds into a U; `layout="line"` keep
 ## 2. A yard around it
 
 `factoryFloor()` is the function behind the component. It returns scene props (`extent`, `parts`, `label`), so you can
-add parts of your own and hand the lot to `IsoScene`. Here a yard stands behind the line, at negative `y`, and each
-building shows a state of its own: a hall lights its glazing and smokes while it runs (`isoShed`), a tower lights
-floors with load (`isoTower`), a tank shows how full it is (`isoTank`), a rack fills its slots with stored work and,
-with `stacker`, a crane puts more away while it runs (`isoRack`), and a mast sends out rings with the traffic it
-serves (`isoMast`). A cart (`isoRover`) shuttles along the aisle between them.
+add parts of your own and hand the lot to `IsoScene`. It takes the component's props; what the component did for you,
+you now do yourself: pass `selectable: true` to make its stations and crates buttons, and `onSelect` to the scene.
+
+Here a yard stands behind the line, at negative `y`, and each building shows a state of its own: a hall lights its
+glazing and smokes while it runs (`isoShed`), a tower lights floors with load (`isoTower`), a tank shows how full it
+is (`isoTank`), a rack fills its slots with stored work and, with `stacker`, a crane puts more away while it runs
+(`isoRack`), and a mast sends out rings with the traffic it serves (`isoMast`). A cart (`isoRover`) shuttles along
+the aisle between them.
 
 <!-- sample: src/docs/guide/first-yard.tsx -->
 
@@ -194,9 +198,9 @@ export function FirstYard({ jobs = JOBS }: { jobs?: Job[] }) {
 
 Positions are `at: [x, y, z]` in grid units, from a part's far corner: `+x` runs down-right, `+y` down-left, `+z` up.
 The order of `parts` does not matter: the scene sorts them in three dimensions, so the cart passes in front of the
-hall without help, and labels always stay on top. Keep parts side by side, never inside each other, and keep the space a
-part claims clear: a rack's stacker aisle runs 0.45 along its near face, a mast's rings fill a slab in front of its
-dish.
+hall without help, and labels always stay on top. Keep parts side by side, never inside each other, and keep the
+space a part claims clear: a rack's stacker aisle is 0.45 deep along its near face and runs 0.5 past its near end, and
+a mast's rings fill a slab in front of its dish.
 
 - **`extent`** is the box you mean to frame, from the origin. A part outside it grows the frame, so nothing is cut
   off; here the line's own extent is enough and the yard grows the frame up and to the right.
@@ -210,7 +214,7 @@ dish.
 
 A part is a plain object, an `IsoPart`: where it stands (`at`), what it stands on (`footprint`), how tall it is
 (`height`), a `layer` (0 for objects) and `render(ctx)`, which returns markup. Draw with `drawBox`, `drawPlane`,
-`drawPolygon` and `drawBeacon`: they take points in the part's own space and add `ctx.offset` for you, so the part
+`drawPolygon` and `drawBeacon`: they take points in the same space as `at` and add `ctx.offset` for you, so the part
 also works inside an `isoGroup`. `footprint` and `height` are what the scene sorts by, so give the whole box,
 whatever sits on top included. A piece that stands apart from the body (a lamp on a post, a chimney) goes in
 `apart`, and is sorted on its own:
@@ -218,6 +222,22 @@ whatever sits on top included. A piece that stands apart from the body (a lamp o
 <!-- sample: src/docs/guide/vault.ts#vault -->
 
 ```ts
+import {
+  drawBeacon,
+  drawBox,
+  drawPlane,
+  h,
+  routeMotion,
+  STATUS_META,
+  type IsoFill,
+  type IsoPart,
+  type IsoPose,
+  type IsoRouteProps,
+  type IsoSpan,
+  type Status,
+  type Vec3,
+} from "@/core";
+
 export interface IsoVaultProps {
   /** Far-bottom corner. The vault is 1.2 × 1.2 × 1; its lamp stands 0.4 beyond it along x. */
   at?: Vec3;

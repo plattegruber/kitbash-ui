@@ -43,7 +43,10 @@ function source(ref: string) {
 
 describe("docs/first-factory.md", () => {
   const md = read("docs/first-factory.md");
-  const blocks = [...md.matchAll(/(?:<!-- sample: (\S+) -->\n\n?)?```(tsx|ts|svelte)\n([\s\S]*?)```/g)];
+  // every fenced block, whatever its language: only shell commands, CSS and JSON may stand without a file
+  const blocks = [...md.matchAll(/(?:<!-- sample: (\S+) -->\n\n?)?```(\w*)\n([\s\S]*?)```/g)].filter(
+    ([, , lang]) => !["sh", "css", "json"].includes(lang),
+  );
 
   it("shows only code that is a file of this repository, as that file is", () => {
     expect(blocks.length).toBeGreaterThan(4);
@@ -59,7 +62,8 @@ describe("docs/first-factory.md", () => {
   });
 });
 
-describe("the guide's samples", () => {
+// whole floors, mounted: under a loaded test run these take seconds, not the default five
+describe("the guide's samples", { timeout: 30_000 }, () => {
   it("step 1: a floor from data, the reader's choice framed", () => {
     const el = mount(<FirstFloor following="PR-412" />);
     press(el.querySelector('[role="button"][data-select="PR-409"]')!);

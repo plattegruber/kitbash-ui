@@ -1,3 +1,4 @@
+// #region vault
 import {
   drawBeacon,
   drawBox,
@@ -14,7 +15,6 @@ import {
   type Vec3,
 } from "@/core";
 
-// #region vault
 export interface IsoVaultProps {
   /** Far-bottom corner. The vault is 1.2 × 1.2 × 1; its lamp stands 0.4 beyond it along x. */
   at?: Vec3;
