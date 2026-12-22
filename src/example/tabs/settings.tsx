@@ -2,9 +2,10 @@
 // notification form is drawn from a JSON Schema, as an agent's question would be, and Save is the view's one
 // primary action. Stopping everything or starting over asks first.
 import { useState, type FormEvent } from "react";
-import { firstInvalid, readSchemaForm, schemaFields } from "@/core";
+import { firstInvalid, inputGroupControlClass, readSchemaForm, schemaFields } from "@/core";
 import {
   Button,
+  Callout,
   Choice,
   Dialog,
   Field,
@@ -12,12 +13,11 @@ import {
   InputGroup,
   KeyValues,
   LoadMatrix,
+  Markdown,
   Meter,
   Panel,
   SchemaForm,
-  Switch,
 } from "@/react";
-import { inputGroupControlClass } from "@/core";
 import { TIERS, type Policies, type Tier } from "../sim";
 import { ACTIVITY, HOURS, money } from "../state";
 import type { TabProps } from "./tab";
@@ -100,133 +100,156 @@ export function Settings({ sim, act, toaster }: TabProps) {
     });
   };
 
-  return (
-    // one column on a phone; two below 1280px with the tier and notifications across; from 1280px two columns side
-    // by side, what it costs on the left and how it behaves on the right
-    <div className="mx-auto grid w-full max-w-[1100px] gap-4 px-4 pt-4 pb-16 [grid-template-areas:'tier'_'policies'_'budget'_'notify'_'stop'] md:grid-cols-2 md:[grid-template-areas:'tier_tier'_'policies_budget'_'notify_notify'_'stop_stop'] xl:max-w-[1440px] xl:items-start xl:[grid-template-areas:'tier_policies'_'budget_policies'_'budget_notify'_'stop_notify']">
-      <h2 className="sr-only">Settings</h2>
-
-      <Panel level={3} code="S-01" title="Model tier" className="[grid-area:tier]">
-        <Fieldset
-          label="How hard the agents think"
-          hint="Changes the speed of the line and what each minute costs, from the next step on."
-        >
-          <div className="grid gap-2 sm:grid-cols-3">
-            {(Object.keys(TIERS) as Tier[]).map((t) => (
-              <Choice
-                key={t}
-                name="tier"
-                value={t}
-                title={TIERS[t].label}
-                description={`${TIERS[t].detail} · ${compared(t)} · ${perMinute(t)}`}
-                checked={sim.tier === t}
-                onChange={() => act({ type: "tier", tier: t })}
-              />
-            ))}
-          </div>
-        </Fieldset>
-      </Panel>
-
-      <Panel level={3} code="S-02" title="Policies" className="[grid-area:policies]">
-        <ul className="flex flex-col gap-4">
-          {POLICIES.map((p) => (
-            <li key={p.key} className="flex flex-col gap-1">
-              <Switch checked={sim.policies[p.key]} onChange={(on) => act({ type: "policy", key: p.key, on })}>
-                <span className="text-sm font-medium text-ink">{p.title}</span>
-              </Switch>
-              <p className="pl-11 text-xs leading-5 text-ink-3">{p.detail}</p>
-              {p.key === "night" ? (
-                <div className="mt-2 flex flex-col gap-1 pl-11">
-                  <span className="label text-ink-3">When each agent works, by hour</span>
-                  <LoadMatrix
-                    label="How busy each agent is in each hour of the day: the janitor works nights, the builders evenings"
-                    rowHeading="Agent"
-                    // a busy hour is not a bottleneck here: no cell takes the signal colour
-                    saturation={2}
-                    columns={HOURS}
-                    rows={ACTIVITY}
-                  />
-                </div>
-              ) : null}
-            </li>
+  const tier = (
+    <Panel level={3} code="S-01" title="Model tier">
+      <Fieldset
+        label="How hard the agents think"
+        hint="Changes the speed of the line and what each minute costs, from the next step on."
+      >
+        <div className="grid gap-2 sm:grid-cols-3">
+          {(Object.keys(TIERS) as Tier[]).map((t) => (
+            <Choice
+              key={t}
+              name="tier"
+              value={t}
+              title={TIERS[t].label}
+              description={`${TIERS[t].detail} · ${compared(t)} · ${perMinute(t)}`}
+              checked={sim.tier === t}
+              onChange={() => act({ type: "tier", tier: t })}
+            />
           ))}
-        </ul>
-      </Panel>
-
-      <Panel level={3} code="S-03" title="Budget" className="[grid-area:budget]">
-        <div className="flex flex-col gap-4">
-          <Meter
-            label="Spent today"
-            value={Math.min(1, sim.spend / sim.budget)}
-            valueLabel={`${money(sim.spend)} of $${sim.budget}`}
-            tone={sim.spend / sim.budget > 0.85 ? "warn" : "info"}
-          />
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (capBad) return;
-              act({ type: "budget", by: capValue - sim.budget });
-              toaster.push({ title: `Daily cap set to $${capValue}`, status: "done" });
-            }}
-          >
-            <Field
-              label="Daily cap"
-              hint="The line stops when it is reached; work in progress is kept."
-              error={capBad ? "Between $1 and $200." : undefined}
-            >
-              <InputGroup
-                start={<span className="num">$</span>}
-                invalid={capBad}
-                end={
-                  <Button type="submit" size="sm" variant="ghost">
-                    Set cap
-                  </Button>
-                }
-              >
-                <input
-                  inputMode="decimal"
-                  className={inputGroupControlClass({ class: "num" })}
-                  value={cap}
-                  onChange={(e) => setCap(e.target.value)}
-                  aria-invalid={capBad || undefined}
-                />
-              </InputGroup>
-            </Field>
-          </form>
-          <KeyValues
-            items={[
-              { label: "Tier", value: TIERS[sim.tier].label },
-              { label: "This month", value: money(sim.spendByDay.reduce((a, b) => a + b, 0)), numeric: true },
-            ]}
-          />
         </div>
-      </Panel>
-
-      <Panel level={3} code="S-04" title="Notifications" className="[grid-area:notify]">
-        <form noValidate onSubmit={save} aria-label="Notifications" className="flex flex-col gap-4">
-          <SchemaForm fields={NOTIFY} errors={errors} />
-          <div>
-            <Button type="submit" variant="primary">
-              Save notifications
-            </Button>
-          </div>
+      </Fieldset>
+    </Panel>
+  );
+  const policies = (
+    <Panel level={3} code="S-02" title="Policies">
+      <Fieldset label="What runs without you" hint="Each takes effect at the next step of the line.">
+        {POLICIES.map((p) => (
+          <Choice
+            key={p.key}
+            type="checkbox"
+            name={p.key}
+            title={p.title}
+            description={p.detail}
+            checked={sim.policies[p.key]}
+            onChange={(e) => act({ type: "policy", key: p.key, on: e.target.checked })}
+          />
+        ))}
+      </Fieldset>
+    </Panel>
+  );
+  const hours = (
+    <Panel level={3} code="S-03" title="When each agent works, by hour">
+      <LoadMatrix
+        label="How busy each agent is in each hour of the day: the janitor works nights, the builders evenings"
+        rowHeading="Agent"
+        // a busy hour is not a bottleneck here: no cell takes the signal colour
+        saturation={2}
+        columns={HOURS}
+        rows={ACTIVITY}
+      />
+    </Panel>
+  );
+  const budget = (
+    <Panel level={3} code="S-04" title="Budget">
+      <div className="flex flex-col gap-4">
+        <Meter
+          label="Spent today"
+          value={Math.min(1, sim.spend / sim.budget)}
+          valueLabel={`${money(sim.spend)} of $${sim.budget}`}
+          tone={sim.spend / sim.budget > 0.85 ? "warn" : "info"}
+        />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (capBad) return;
+            act({ type: "budget", by: capValue - sim.budget });
+            toaster.push({ title: `Daily cap set to $${capValue}`, status: "done" });
+          }}
+        >
+          <Field
+            label="Daily cap"
+            hint="The line stops when it is reached; work in progress is kept."
+            error={capBad ? "Between $1 and $200." : undefined}
+          >
+            <InputGroup
+              start="$"
+              invalid={capBad}
+              end={
+                // sm and ghost: it sits inside the field's frame, beside the value
+                <Button type="submit" size="sm" variant="ghost">
+                  Set cap
+                </Button>
+              }
+            >
+              <input
+                inputMode="decimal"
+                // a number: the tabular face, as every figure in Kitbash
+                className={inputGroupControlClass({ class: "num" })}
+                value={cap}
+                onChange={(e) => setCap(e.target.value)}
+                aria-invalid={capBad || undefined}
+              />
+            </InputGroup>
+          </Field>
         </form>
-      </Panel>
-
-      <Panel level={3} code="S-05" title="Stop or start over" className="[grid-area:stop]">
-        <div className="flex flex-wrap items-center gap-3">
+        <KeyValues
+          items={[
+            { label: "Tier", value: TIERS[sim.tier].label },
+            { label: "This month", value: money(sim.spendByDay.reduce((a, b) => a + b, 0)), numeric: true },
+          ]}
+        />
+      </div>
+    </Panel>
+  );
+  const notify = (
+    <Panel level={3} code="S-05" title="Notifications">
+      <form noValidate onSubmit={save} aria-label="Notifications" className="flex flex-col gap-4">
+        <SchemaForm fields={NOTIFY} errors={errors} />
+        <div>
+          <Button type="submit" variant="primary">
+            Save notifications
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+  const stop = (
+    <Panel level={3} code="S-06" title="Stop or start over">
+      <div className="flex flex-col gap-3">
+        <Callout
+          live={false}
+          title="Nothing is lost"
+          detail="Stopping keeps work in progress on its branch; flip Run to start again. Resetting puts the factory back to this morning."
+        />
+        <div className="flex flex-wrap gap-3">
           <Button variant="danger" onClick={() => setConfirm("stop")}>
             Stop every agent
           </Button>
           <Button variant="ghost" onClick={() => setConfirm("reset")}>
             Reset the simulation
           </Button>
-          <p className="min-w-0 flex-1 basis-64 text-sm text-ink-2">
-            Stopping keeps work in progress on its branch; flip Run to start again. Resetting puts the factory back to
-            this morning.
-          </p>
         </div>
-      </Panel>
+      </div>
+    </Panel>
+  );
+
+  return (
+    // one column on a phone, in the order a reader goes through them; from 1280px two: what it costs on the left,
+    // how it behaves on the right
+    <div className="grid items-start gap-3 p-3 xl:grid-cols-2">
+      <h2 className="sr-only">Settings</h2>
+      <div className="flex min-w-0 flex-col gap-3">
+        {tier}
+        {budget}
+        {hours}
+      </div>
+      <div className="flex min-w-0 flex-col gap-3">
+        {policies}
+        {notify}
+        {stop}
+      </div>
 
       <Dialog
         open={confirm !== undefined}
@@ -260,11 +283,13 @@ export function Settings({ sim, act, toaster }: TabProps) {
           </>
         }
       >
-        <p className="text-sm leading-6 text-ink-2">
-          {confirm === "stop"
-            ? "Each agent finishes the tool call it is in and stands by. Nothing is lost."
-            : "Every order, log line and setting goes back to how the factory started. The chat keeps its history."}
-        </p>
+        <Markdown
+          text={
+            confirm === "stop"
+              ? "Each agent finishes the tool call it is in and stands by. Nothing is lost."
+              : "Every order, log line and setting goes back to how the factory started. The chat keeps its history."
+          }
+        />
       </Dialog>
     </div>
   );

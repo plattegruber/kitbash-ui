@@ -19,12 +19,12 @@ const PAGES = [
   // the example app: the Control Room with each thing it can inspect, then the other four tabs with what they open
   ...ROUTES.map((route) => ({
     path: `/example.html#control-room${route}`,
-    ready: "#inspector h4",
+    ready: "#inspector h3",
     example: route ? "" : "inspect",
   })),
   // at other widths the board lays out again: three columns, two, and on a phone one, inspecting in a sheet
-  { path: "/example.html#control-room", ready: "#inspector h4", example: "inspect", viewport: WIDE },
-  { path: "/example.html#control-room", ready: "#inspector h4", example: "inspect", viewport: LAPTOP },
+  { path: "/example.html#control-room", ready: "#inspector h3", example: "inspect", viewport: WIDE },
+  { path: "/example.html#control-room", ready: "#inspector h3", example: "inspect", viewport: LAPTOP },
   { path: "/example.html#control-room", ready: "#crew", example: "phone", viewport: PHONE },
   { path: "/example.html#chat", ready: "[data-chat-header]", example: "chat" },
   { path: "/example.html#chat", ready: "[data-chat-header]", viewport: WIDE },
@@ -172,22 +172,19 @@ async function auditExample(page, name, example) {
   };
   if (example === "inspect") {
     // a worker in the crew band opens in the inspector; Escape goes back to the line as a whole
-    const smith = page.locator("#crew").getByRole("button", { name: /smith-a/, pressed: false });
+    const smith = page.locator("#crew").getByRole("link", { name: "Inspect smith-a" });
     await smith.click();
-    await page.locator("#inspector h4", { hasText: "smith-a" }).waitFor();
+    await page.locator("#inspector h3", { hasText: "smith-a" }).waitFor();
     found += await audit(page, `${name} agent inspected`);
     await page.keyboard.press("Escape");
-    await page.locator("#inspector h4", { hasText: "Line 1 today" }).waitFor();
+    await page.locator("#inspector h3", { hasText: "Line 1 today" }).waitFor();
     found += await audit(page, `${name} selection cleared`);
   }
   if (example === "phone") {
     // on a phone the inspector is a sheet over the board
-    await page
-      .locator("#crew")
-      .getByRole("button", { name: /smith-a/ })
-      .click();
+    await page.locator("#crew").getByRole("link", { name: "Inspect smith-a" }).click();
     await page.locator("dialog[open]").waitFor();
-    await page.locator("dialog[open] h3", { hasText: "smith-a" }).waitFor();
+    await page.locator("dialog[open] h2", { hasText: "smith-a" }).waitFor();
     found += await audit(page, `${name} inspector sheet open`);
     await closeDialog();
   }
