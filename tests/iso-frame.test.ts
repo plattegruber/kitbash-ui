@@ -39,7 +39,22 @@ describe("a scene's frame", () => {
         scenes.push([`works ${run} ${stored}`, worksScene({ run, failing: run === "blocked", stored })]);
       scenes.push([
         `example yard ${run}`,
-        exampleYard({ run, load: 0.67, budgetLeft: 0.68, stored: 7, prod: run, traffic: 0.5 }),
+        exampleYard({
+          hall: run,
+          hallDetail: "next 02:00",
+          run,
+          load: 0.67,
+          busy: "4/6",
+          budgetLeft: 0.68,
+          moneyLeft: "$14",
+          stored: 7,
+          lastStored: "#417",
+          moving: run,
+          prod: run,
+          traffic: 0.5,
+          lastHour: 2,
+          selected: "budget",
+        }),
       ]);
     }
     for (const live of [true, false]) scenes.push([`lifted belt ${live}`, liftedBeltScene({ live })]);

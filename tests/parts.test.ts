@@ -8,6 +8,7 @@ import { collapsibleIds } from "../src/core/ui/collapsible";
 import { externalLinkParts, isPlainClick } from "../src/core/ui/external-link";
 import { suggestionList, suggestionsId } from "../src/core/ui/field";
 import { PANES } from "../src/core/ui/panes";
+import { statHead } from "../src/core/ui/stat";
 import { STAT_ROW } from "../src/core/ui/stat-row";
 import { toHtml, type VNode } from "../src/core/vnode";
 
@@ -131,6 +132,16 @@ describe("PANES", () => {
  * The stat row's rules, read from its classes the way the browser does: for each width, which cells match the
  * selector of each `border-l` and `border-t` class. jsdom evaluates `:nth-child`, so the formulas are what is tested.
  */
+describe("statHead", () => {
+  it("marks the rolling value as a part, so a dense row can restyle it", () => {
+    const html = statHead({ label: "Shipped", value: "12", unit: "PRs" })
+      .map((n) => toHtml(n))
+      .join("");
+    expect(html).toMatch(/<span[^>]*data-part="value"[^>]*>/);
+    expect(html).toContain('data-part="label"');
+  });
+});
+
 describe("STAT_ROW", () => {
   type Width = "narrow" | "wide";
   const WIDE_AT: Record<number, string> = { 3: "2xl", 4: "3xl" };

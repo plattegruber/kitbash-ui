@@ -151,9 +151,15 @@ export function attachMotion(root: Element): () => void {
   const began = new WeakMap<Element, number>();
   const gliders = () => root.querySelectorAll<Glider>('[style*="transition"]');
   const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // an easing token's value, read once: easings do not change with the theme, and each read after the page has
+  // changed would make the browser work out every style on it again
+  const tokens = new Map<string, string>();
   const resolve = (v: string) => {
     const name = /^var\((--[\w-]+)/.exec(v)?.[1];
-    return name ? getComputedStyle(root).getPropertyValue(name).trim() || "ease" : v;
+    if (!name) return v;
+    let value = tokens.get(name);
+    if (value === undefined) tokens.set(name, (value = getComputedStyle(root).getPropertyValue(name).trim() || "ease"));
+    return value;
   };
   // Gliders nested in one another move one thing: a lane's crate is three, one per axis, and its delays send it
   // along one axis after the other.

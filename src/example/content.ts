@@ -298,6 +298,6 @@ export function foremanReply(ask: string, n: number, queued: number): Reply {
     kind: "file",
     repo,
     title,
-    text: `On it. Filed **#${n}** in \`${repo}\`${queued ? `, behind ${queued} other${queued === 1 ? "" : "s"} in the inbox` : ""}.\n\n1. **Spec**: read the code around it and write a short plan\n2. **Build** on \`${branch}\`\n3. **Test**, with a screenshot if anything visible changes\n\nAbout **$0.60** and **20 min** to a pull request. It will show up under *Waiting on you*.`,
+    text: `On it. Filed **#${n}** in \`${repo}\`${queued ? `, behind ${queued} other${queued === 1 ? "" : "s"} in the inbox` : ""}.\n\n1. **Spec**: read the code around it and write a short plan\n2. **Build** on \`${branch}\`\n3. **Test**, with a screenshot if anything visible changes\n\nAbout **$0.10** of agent time and **20 min** to a pull request. It will show up under *Waiting on you*.`,
   };
 }

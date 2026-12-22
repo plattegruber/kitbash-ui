@@ -5,7 +5,7 @@ import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from
 import { cn, createTheme, createToaster, openQuestions } from "@/core";
 import { AppFrame, Badge, Meter, StatusLamp, Switch, Toaster, useChat, useTheme } from "@/react";
 import { createForeman } from "./foreman";
-import { capped, initialState, lineStatus, waitingOnYou } from "./sim";
+import { agents, capped, initialState, LIMITS, lineStatus, waitingOnYou } from "./sim";
 import { money, reduce, TICK_MS, type Action } from "./state";
 import { ChatTab } from "./tabs/chat";
 import { ControlRoom } from "./tabs/control-room";
@@ -19,11 +19,14 @@ const toaster = createToaster();
 // `?pace=0` plays the foreman's script without pauses (the accessibility audit uses it); 1 is reading speed.
 const PACE = Number(new URLSearchParams(location.search).get("pace") ?? 1) || 0;
 
-/** The tab and its argument from the address: `#review/418` is the Review tab with pull request 418 open. */
+/**
+ * The tab and the rest of the address: `#review/418` is the Review tab with pull request 418 open, and
+ * `#control-room/order/418` the control room inspecting it. An address the tab does not know lands on the tab.
+ */
 function readHash(): { tab: TabId; arg?: string } {
-  const [tab, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
+  const [tab, ...rest] = decodeURIComponent(location.hash.slice(1)).split("/");
   const known = TABS.find((t) => t.id === tab);
-  return { tab: known ? known.id : "control-room", arg: known ? arg || undefined : undefined };
+  return { tab: known ? known.id : "control-room", arg: known ? rest.join("/") || undefined : undefined };
 }
 
 function useRoute() {
@@ -102,13 +105,19 @@ export function App() {
   const queue = waitingOnYou(sim);
   const props: TabProps = { sim, act, decide, arg, toaster, foreman, chat };
   const counts: Partial<Record<TabId, number>> = { chat: asking, review: queue.length };
+  const crew = agents(sim);
+  const working = crew.filter((a) => a.status === "running").length;
+  const held = sim.orders.find((o) => o.status === "blocked");
+  // the lamp says why the line is not running, in the words the control room's table uses
   const lineLabel: string | undefined = capped(sim)
-    ? "Budget hit"
+    ? "Stopped: budget reached"
     : !sim.running
       ? "Paused"
-      : queue.length >= 5
-        ? "Held for you"
-        : undefined;
+      : queue.length >= (LIMITS.review ?? 5)
+        ? "Held: review full"
+        : held
+          ? `Held: #${held.n} waits for room`
+          : undefined;
 
   const body: Record<TabId, ReactNode> = {
     "control-room": <ControlRoom {...props} />,
@@ -136,7 +145,12 @@ export function App() {
                 <span className="hidden truncate text-xs text-ink-3 sm:block">A simulated software factory</span>
               </span>
             </a>
-            <StatusLamp status={line} label={lineLabel} className="max-sm:hidden" />
+            <span className="flex items-center gap-2 max-sm:hidden">
+              <StatusLamp status={line} label={lineLabel} />
+              <span className="num text-xs whitespace-nowrap text-ink-3">
+                {working}/{crew.length} working
+              </span>
+            </span>
             <nav
               aria-label="Sections"
               className="relative order-last -mx-4 flex basis-full gap-1 overflow-x-auto border-t border-line px-3 [scrollbar-width:none] lg:order-none lg:mx-0 lg:basis-auto lg:border-t-0 lg:px-2"

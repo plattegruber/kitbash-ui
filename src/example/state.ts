@@ -4,6 +4,7 @@ import type { Status } from "@/core";
 import type { Task } from "./content";
 import {
   approve,
+  clockAt,
   file,
   initialState,
   raiseBudget,
@@ -29,7 +30,6 @@ export type Action =
   | { type: "budget"; by: number }
   | { type: "reset" };
 
-export const clock = () => new Date().toLocaleTimeString("en-GB", { hour12: false });
 export const money = (v: number) => `$${v.toFixed(2)}`;
 /** One minute of factory time, in real milliseconds. */
 export const TICK_MS = 1500;
@@ -37,13 +37,13 @@ export const TICK_MS = 1500;
 export function reduce(s: FactoryState, a: Action): FactoryState {
   switch (a.type) {
     case "tick":
-      return step(s, clock());
+      return step(s, clockAt(s.tick + 1));
     case "approve":
-      return approve(s, a.n, clock());
+      return approve(s, a.n, clockAt(s.tick));
     case "back":
-      return sendBack(s, a.n, clock(), a.note);
+      return sendBack(s, a.n, clockAt(s.tick), a.note);
     case "file":
-      return file(s, a.task, clock());
+      return file(s, a.task, clockAt(s.tick));
     case "run":
       return setRunning(s, a.on);
     case "tier":

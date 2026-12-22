@@ -11,6 +11,7 @@ import {
   Fieldset,
   InputGroup,
   KeyValues,
+  LoadMatrix,
   Meter,
   Panel,
   SchemaForm,
@@ -18,7 +19,7 @@ import {
 } from "@/react";
 import { inputGroupControlClass } from "@/core";
 import { TIERS, type Policies, type Tier } from "../sim";
-import { money } from "../state";
+import { ACTIVITY, HOURS, money } from "../state";
 import type { TabProps } from "./tab";
 
 const POLICIES: { key: keyof Policies; title: string; detail: string }[] = [
@@ -72,6 +73,10 @@ const compared = (t: Tier) =>
     ? "slowest and cheapest"
     : `${(TIERS[t].speed / TIERS.frugal.speed).toFixed(1)}× the pace, ${(TIERS[t].rate / TIERS.frugal.rate).toFixed(1)}× the cost`;
 
+/** What one agent costs for a minute of work on a tier, and an hour of the whole line (four slots) at that rate. */
+const perMinute = (t: Tier) =>
+  `$${TIERS[t].rate.toFixed(4)} an agent-minute · $${(TIERS[t].rate * 240).toFixed(2)} a busy hour`;
+
 export function Settings({ sim, act, toaster }: TabProps) {
   const [cap, setCap] = useState(String(sim.budget));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -96,10 +101,12 @@ export function Settings({ sim, act, toaster }: TabProps) {
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-[1100px] gap-4 px-4 pt-4 pb-16 md:grid-cols-2">
+    // one column on a phone; two below 1280px with the tier and notifications across; from 1280px two columns side
+    // by side, what it costs on the left and how it behaves on the right
+    <div className="mx-auto grid w-full max-w-[1100px] gap-4 px-4 pt-4 pb-16 [grid-template-areas:'tier'_'policies'_'budget'_'notify'_'stop'] md:grid-cols-2 md:[grid-template-areas:'tier_tier'_'policies_budget'_'notify_notify'_'stop_stop'] xl:max-w-[1440px] xl:items-start xl:[grid-template-areas:'tier_policies'_'budget_policies'_'budget_notify'_'stop_notify']">
       <h2 className="sr-only">Settings</h2>
 
-      <Panel level={3} code="S-01" title="Model tier" className="md:col-span-2">
+      <Panel level={3} code="S-01" title="Model tier" className="[grid-area:tier]">
         <Fieldset
           label="How hard the agents think"
           hint="Changes the speed of the line and what each minute costs, from the next step on."
@@ -111,7 +118,7 @@ export function Settings({ sim, act, toaster }: TabProps) {
                 name="tier"
                 value={t}
                 title={TIERS[t].label}
-                description={`${TIERS[t].detail} · ${compared(t)}`}
+                description={`${TIERS[t].detail} · ${compared(t)} · ${perMinute(t)}`}
                 checked={sim.tier === t}
                 onChange={() => act({ type: "tier", tier: t })}
               />
@@ -120,7 +127,7 @@ export function Settings({ sim, act, toaster }: TabProps) {
         </Fieldset>
       </Panel>
 
-      <Panel level={3} code="S-02" title="Policies">
+      <Panel level={3} code="S-02" title="Policies" className="[grid-area:policies]">
         <ul className="flex flex-col gap-4">
           {POLICIES.map((p) => (
             <li key={p.key} className="flex flex-col gap-1">
@@ -128,12 +135,25 @@ export function Settings({ sim, act, toaster }: TabProps) {
                 <span className="text-sm font-medium text-ink">{p.title}</span>
               </Switch>
               <p className="pl-11 text-xs leading-5 text-ink-3">{p.detail}</p>
+              {p.key === "night" ? (
+                <div className="mt-2 flex flex-col gap-1 pl-11">
+                  <span className="label text-ink-3">When each agent works, by hour</span>
+                  <LoadMatrix
+                    label="How busy each agent is in each hour of the day: the janitor works nights, the builders evenings"
+                    rowHeading="Agent"
+                    // a busy hour is not a bottleneck here: no cell takes the signal colour
+                    saturation={2}
+                    columns={HOURS}
+                    rows={ACTIVITY}
+                  />
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
       </Panel>
 
-      <Panel level={3} code="S-03" title="Budget">
+      <Panel level={3} code="S-03" title="Budget" className="[grid-area:budget]">
         <div className="flex flex-col gap-4">
           <Meter
             label="Spent today"
@@ -182,7 +202,7 @@ export function Settings({ sim, act, toaster }: TabProps) {
         </div>
       </Panel>
 
-      <Panel level={3} code="S-04" title="Notifications" className="md:col-span-2">
+      <Panel level={3} code="S-04" title="Notifications" className="[grid-area:notify]">
         <form noValidate onSubmit={save} aria-label="Notifications" className="flex flex-col gap-4">
           <SchemaForm fields={NOTIFY} errors={errors} />
           <div>
@@ -193,7 +213,7 @@ export function Settings({ sim, act, toaster }: TabProps) {
         </form>
       </Panel>
 
-      <Panel level={3} code="S-05" title="Stop or start over" className="md:col-span-2">
+      <Panel level={3} code="S-05" title="Stop or start over" className="[grid-area:stop]">
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="danger" onClick={() => setConfirm("stop")}>
             Stop every agent
