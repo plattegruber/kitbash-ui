@@ -21,10 +21,15 @@
 // Comparison: pixelmatch with a small colour threshold, anti-aliased pixels left out and a handful of pixels allowed
 // to differ, for the edges of text and slanted lines that another CPU may round differently; a face in another colour,
 // a part a unit away, parts drawn in the wrong order or one left out fail. Each failing shot is written to
-// tests/visual/output/ as expected | actual | difference.
+// tests/visual/output/ as expected | actual | difference, and the React shell's drawing of it to output/actual/, in the
+// baselines' own format: from CI's artifact, a machine that cannot draw the baselines (macOS) adopts CI's by copying.
+// When Playwright moves to another Chromium, text is drawn a little differently: make the baselines again.
+//
+// The server takes a free port, or VISUAL_PORT.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createServer as createNetServer } from "node:net";
 import { inflateSync } from "node:zlib";
 import pixelmatch from "pixelmatch";
 import { chromium } from "playwright";
@@ -37,7 +42,6 @@ const OUTPUT = join(root, "tests/visual/output");
 const BROWSER_FILE = join(BASELINES, "browser.txt");
 const UPDATE = process.argv.includes("--update");
 const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice("--only=".length);
-const PORT = 5501;
 /** Moments of the page's clock, in ms, at which shots that move are taken (in the light theme). */
 const MOMENTS = [0, 1700];
 const THEMES = ["light", "dark"];
@@ -54,7 +58,18 @@ if (process.platform !== "linux")
 rmSync(OUTPUT, { recursive: true, force: true });
 mkdirSync(BASELINES, { recursive: true });
 
-const server = await createServer({ server: { port: PORT, strictPort: true }, logLevel: "error" });
+// a free port, or VISUAL_PORT: another server on a fixed port (a dev server, a second run) cannot get in the way
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = createNetServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+const port = Number(process.env.VISUAL_PORT) || (await freePort());
+const server = await createServer({ server: { port, strictPort: true, host: "127.0.0.1" }, logLevel: "error" });
 await server.listen();
 const executablePath =
   process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH) ? process.env.CHROMIUM_PATH : undefined;
@@ -174,9 +189,11 @@ function check(file, actual, shell) {
     if (!expected.data.equals(actual.data)) nearly.push(`${shell} ${file}`);
     return;
   }
-  mkdirSync(OUTPUT, { recursive: true });
+  mkdirSync(join(OUTPUT, "actual"), { recursive: true });
   const out = join(OUTPUT, `${shell}-${file}`);
   writeFileSync(out, PNG.sync.write(sheet(expected, actual, result.diff)));
+  // the React shell's drawing as a baseline would hold it: from CI's artifact, it can be copied into baselines/
+  if (shell === "react") writeFileSync(join(OUTPUT, "actual", file), encode(actual));
   const what = shell === "svelte" ? `${result.why} from the React shell's baseline` : result.why;
   failures.push(`${shell}  ${file}  ${what}: ${out}`);
 }
@@ -320,7 +337,7 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     const began = Date.now();
-    await page.goto(`http://localhost:${PORT}/tests/visual/index.html?shell=${shell}`);
+    await page.goto(`http://127.0.0.1:${port}/tests/visual/index.html?shell=${shell}`);
     await page.waitForSelector(`html[data-ready="${shell}"]`, { state: "attached", timeout: 120_000 });
     if (errors.length) throw new Error(`${shell}: the catalogue did not draw:\n${errors.join("\n")}`);
     const uncovered = await page.evaluate(UNCOVERED);
@@ -328,8 +345,19 @@ try {
       throw new Error(
         `${shell}: no typeface in src/styles/fonts.css covers ${uncovered.map((c) => `“${c}” U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(", ")}: it would be drawn in a system font, which differs between machines`,
       );
-    // let the shells' first effects and the charts' measuring settle before anything is frozen
-    await page.waitForTimeout(300);
+    // let the shells' first effects and the charts' measuring settle before anything is frozen: the markup the same
+    // over three checks in a row (a loaded machine can take longer than any fixed wait)
+    await page.waitForFunction(
+      () => {
+        const now = document.querySelector("main").innerHTML;
+        const w = window;
+        w.__settle = now === w.__last ? (w.__settle ?? 0) + 1 : 0;
+        w.__last = now;
+        return w.__settle >= 3;
+      },
+      undefined,
+      { polling: 100, timeout: 30_000 },
+    );
     const all = await page.evaluate(SHOTS);
     const boxes = await page.evaluate(BOXES);
     const shots = all.map((s, k) => ({ ...s, box: boxes[k] })).filter((s) => !ONLY || s.id.includes(ONLY));
@@ -368,7 +396,12 @@ if (UPDATE) {
 }
 if (failures.length) {
   console.log(`\n${failures.length} shot${failures.length === 1 ? "" : "s"} differ:\n  ${failures.join("\n  ")}`);
-  if (otherBrowser) console.log(`\n(the baselines were made with Chromium ${madeWith}; this is ${version})`);
+  if (otherBrowser)
+    console.log(
+      `\n(the baselines were made with Chromium ${madeWith}; this is ${version}: if Playwright moved, run npm run visual:update)`,
+    );
+  if (!UPDATE && existsSync(join(OUTPUT, "actual")))
+    console.log(`\nthis run's drawing of each React shot that differs: ${join(OUTPUT, "actual")}`);
   process.exit(1);
 }
 // within tolerance but not the same to the pixel: worth a look if it grows (another CPU, another font rasteriser)

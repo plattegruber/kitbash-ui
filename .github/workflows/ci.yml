@@ -39,11 +39,18 @@ jobs:
         run: npx vite build
       # the Chromium build Playwright pins: the screenshot baselines are made with the same one
       - name: Browser for the audits and screenshots
+        id: browser
         run: npx playwright install --with-deps chromium
       - name: Accessibility audit (axe, both themes)
         run: npm run a11y
+      - name: Chat end to end (both docs pages, scripted agent)
+        run: npm run e2e
+      # runs even when the audit or the chat failed: what each finds is independent
       - name: Screenshots of the drawn components (iso kit, charts, critters; both themes, both shells)
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: npm run visual
+      # expected | actual | difference for each shot that differs, and actual/, this runner's drawing of each React shot
+      # that differs: copy those into tests/visual/baselines/ to adopt them
       - name: Keep the screenshots that differ
         if: failure()
         uses: actions/upload-artifact@v4
@@ -51,5 +58,3 @@ jobs:
           name: visual-differences
           path: tests/visual/output/
           if-no-files-found: ignore
-      - name: Chat end to end (both docs pages, scripted agent)
-        run: npm run e2e
