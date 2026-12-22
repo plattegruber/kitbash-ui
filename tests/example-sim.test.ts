@@ -5,6 +5,12 @@ import {
   STAGES,
   agents,
   approve,
+  burnPerHour,
+  capIn,
+  costPerPR,
+  firstPass,
+  stagesFor,
+  why,
   file,
   initialState,
   sendBack,
@@ -63,6 +69,89 @@ describe("personal factory simulation", () => {
     const filed = file(s, { repo: "blog", kind: "feat", title: "Dark mode" }, "t");
     expect(filed.orders.at(-1)).toMatchObject({ n: s.next, stage: "inbox" });
     expect(filed.next).toBe(s.next + 1);
+  });
+});
+
+describe("the numbers the control room shows", () => {
+  const approveOldest = (s: FactoryState) => {
+    const first = waitingOnYou(s)[0];
+    return first && s.tick % 6 === 0 ? approve(s, first.n, "12:00:00") : s;
+  };
+  const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+
+  it("bills every dollar to an agent: the agents' spend adds up to the day's at every tick", () => {
+    let s = initialState();
+    expect(sum(s.spendBy)).toBeCloseTo(s.spend, 2);
+    for (let i = 0; i < 300; i++) {
+      s = approveOldest(step(s, "12:00:00"));
+      expect(Math.abs(sum(s.spendBy) - s.spend)).toBeLessThan(0.01);
+    }
+  });
+
+  it("keeps today's history consistent with today's figures", () => {
+    const s = initialState();
+    expect(s.spendByDay.at(-1)).toBe(s.spend);
+    expect(s.shippedByDay.at(-1)).toBe(s.shippedToday);
+    const later = run(s, 30, approveOldest);
+    expect(later.spendByDay.at(-1)).toBe(later.spend);
+    for (const h of Object.values(later.tokenHistory)) expect(h.length).toBeLessThanOrEqual(60);
+  });
+
+  it("records each order's trail, and reads its minutes per stage from it", () => {
+    let s = initialState();
+    for (const o of s.orders) expect(o.trail.at(-1)).toEqual({ stage: o.stage, at: o.since });
+    s = run(s, 40, approveOldest);
+    for (const o of s.orders) {
+      expect(o.trail.at(-1)?.stage).toBe(o.stage);
+      const stages = stagesFor(o, s.tick);
+      expect(stages.map((x) => x.id)).toEqual(STAGES.map((x) => x.id));
+      expect(stages.find((x) => x.id === o.stage)?.detail).toMatch(/^\d+(h \d{2})?m( ×\d+)?$/);
+    }
+    const back = sendBack(initialState(), 418, "t");
+    const o = back.orders.find((x) => x.n === 418)!;
+    expect(o).toMatchObject({ youSentBack: 1, testFails: 0, rework: 1 });
+    expect(o.trail.at(-1)).toEqual({ stage: "build", at: back.tick });
+  });
+
+  it("names the agent working each order, and says why every order is where it is", () => {
+    const s = run(initialState(), 5);
+    for (const a of agents(s)) if (a.status === "running" && a.name !== "scribe") expect(a.order).toBeDefined();
+    for (const o of s.orders) expect(why(o, s).length).toBeGreaterThan(3);
+    const at = (n: number) => s.orders.find((o) => o.n === n)!;
+    expect(why(at(418), s)).toBe("waiting on you");
+    const running = s.orders.find((o) => o.status === "running" && o.stage === "build")!;
+    expect(why(running, s)).toMatch(/^smith-[ab] working · \d+%$/);
+  });
+
+  it("counts station details as n/limit · oldest, and order-minutes per station", () => {
+    const s = initialState();
+    const build = stations(s).find((x) => x.id === "build")!;
+    // the oldest wait, in five-minute steps
+    expect(build.detail).toMatch(/^2\/3 · (<5m|\d+m\+)$/);
+    expect(stations(s).find((x) => x.id === "review")!.detail).toBe("2/5 · 1h 25m+");
+    const next = step(s, "t");
+    expect(next.stageMinutes.review - s.stageMinutes.review).toBe(2);
+  });
+
+  it("follows first-pass flow as orders ship, and only ever narrows", () => {
+    const s = run({ ...initialState(), budget: 1e6 }, 400, approveOldest);
+    const f = s.flowToday;
+    expect(f.built).toBeGreaterThan(7);
+    expect(f.built).toBeGreaterThanOrEqual(f.passedFirst);
+    expect(f.passedFirst).toBeGreaterThanOrEqual(f.approvedFirst);
+    expect(f.shipped).toBe(s.shippedToday);
+  });
+
+  it("derives burn, the cap and cost per pull request from the state", () => {
+    const s = initialState();
+    expect(burnPerHour(s)).toBeCloseTo(0.0048 * 4 * 60, 5);
+    expect(capIn(s)).toMatch(/^in \d+h \d{2}m$/);
+    expect(capIn({ ...s, spend: 20 })).toBe("reached");
+    expect(capIn({ ...s, running: false })).toBe("not today");
+    expect(costPerPR(s)).toBeCloseTo(6.4 / 7, 5);
+    expect(firstPass([])).toBe(0);
+    expect(firstPass(s.runs.slice(-60))).toBeGreaterThan(0.5);
+    expect(file(s, { repo: "blog", kind: "feat", title: "x" }, "t").lastFiled).toBe(s.next);
   });
 });
 

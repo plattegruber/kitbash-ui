@@ -119,6 +119,9 @@ before you pull.
 
 ### Fixed
 
+- **Scenes update with less work.** `attachMotion` reads an easing token (`var(--ease-snap)`) once rather than for every
+  glider on every update, each read of which made the browser work out every style on the page again: a board with two
+  scenes spends about a quarter less script on each update.
 - **A pile's `+N` count is never hidden or crossed.** It takes the first of a few places near its pile clear of every
   label, the `highlight` pennant and the other counts, and is drawn over the labels' poles on a surface halo, so a pole
   behind it no longer reads as part of the number. Floors with piles lay out about as fast as without.
@@ -256,6 +259,15 @@ before you pull.
 
 ### Added
 
+- **The example app is one operator board.** The Control Room drops its lenses for a single page that answers "what
+  needs me, where is the work stuck, what is it costing": six figures each counted from the simulation (with how it is
+  counted a tooltip away), what needs you, the line and the yard side by side over the crew, what's stuck sorted by time
+  in stage with why, the log, and an inspector for whatever you pick (an order, an agent, a station, a part of the yard),
+  kept in the address (`#control-room/order/418`) so Back and links work. The chat is a 44rem transcript between the crew
+  and the floor, which follows the work it files; Review puts its evidence beside the diff from 1440px; Settings shows
+  when each agent works and what a tier costs a minute.
+- **`Stat` marks its figure `data-part="value"`**, so a dense row can restyle the number alone
+  (`[&_[data-part=label]+div>[data-part=value]]:text-2xl`).
 - **`isoArm` `carrying`**: between belts, give it the belts' `tone` (a belt's default is signal), or the crate changes
   colour as it is picked and put down. The docs example now does.
 - **`FactoryFloor` `highlight`** is described as drawn: a solid signal lid and a pennant, its sides keeping its status

@@ -7,13 +7,27 @@ import { createServer } from "vite";
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 // What each page must show before it is audited. A state that fails to open is an error, never a silent skip.
-const LENSES = ["floor", "crew", "board", "timeline", "graph", "load", "table"];
+// The Control Room is one board; what its inspector shows is in the address. Each is audited with it open.
+const ROUTES = ["", "/order/418", "/agent/smith-a", "/station/test", "/yard/budget"];
+const WIDE = { width: 1920, height: 1080 };
+const LAPTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
 const PAGES = [
   { path: "/", overlays: true, tabs: false },
   { path: "/svelte.html", overlays: true, tabs: false },
-  // the example app: every way the Control Room shows the fleet, then the other four tabs with what they open
-  ...LENSES.map((lens) => ({ path: `/example.html#control-room/${lens}`, example: lens === "crew" ? "inspect" : "" })),
+  // the example app: the Control Room with each thing it can inspect, then the other four tabs with what they open
+  ...ROUTES.map((route) => ({
+    path: `/example.html#control-room${route}`,
+    ready: "#inspector h4",
+    example: route ? "" : "inspect",
+  })),
+  // at other widths the board lays out again: three columns, two, and on a phone one, inspecting in a sheet
+  { path: "/example.html#control-room", ready: "#inspector h4", example: "inspect", viewport: WIDE },
+  { path: "/example.html#control-room", ready: "#inspector h4", example: "inspect", viewport: LAPTOP },
+  { path: "/example.html#control-room", ready: "#crew", example: "phone", viewport: PHONE },
   { path: "/example.html#chat", ready: "[data-chat-header]", example: "chat" },
+  { path: "/example.html#chat", ready: "[data-chat-header]", viewport: WIDE },
+  { path: "/example.html#chat", ready: "[data-chat-header]", viewport: LAPTOP },
   { path: "/example.html#review", ready: "[role=tablist]", tabs: true, example: "review" },
   { path: "/example.html#projects" },
   { path: "/example.html#settings", ready: "form", example: "settings" },
@@ -60,6 +74,8 @@ const unanchoredScrollers = (page) =>
     const found = new Set();
     for (const hidden of document.querySelectorAll(".sr-only")) {
       if (getComputedStyle(hidden).position !== "absolute") continue;
+      // one that is not laid out (inside a closed section or dialog) cannot grow anything
+      if (hidden.offsetParent === null) continue;
       let scroller = hidden.parentElement;
       while (scroller && !clips(scroller)) scroller = scroller.parentElement;
       // the box it is placed against: its nearest positioned ancestor, or the page
@@ -154,12 +170,25 @@ async function auditExample(page, name, example) {
     await page.locator("dialog[open]").waitFor({ state: "detached" });
   };
   if (example === "inspect") {
-    await page
-      .getByRole("button", { name: /^Inspect / })
-      .first()
-      .click();
-    await page.getByRole("button", { name: "Clear" }).waitFor();
+    // a worker in the crew band opens in the inspector; Escape goes back to the line as a whole
+    const smith = page.locator("#crew").getByRole("button", { name: /smith-a/, pressed: false });
+    await smith.click();
+    await page.locator("#inspector h4", { hasText: "smith-a" }).waitFor();
     found += await audit(page, `${name} agent inspected`);
+    await page.keyboard.press("Escape");
+    await page.locator("#inspector h4", { hasText: "Line 1 today" }).waitFor();
+    found += await audit(page, `${name} selection cleared`);
+  }
+  if (example === "phone") {
+    // on a phone the inspector is a sheet over the board
+    await page
+      .locator("#crew")
+      .getByRole("button", { name: /smith-a/ })
+      .click();
+    await page.locator("dialog[open]").waitFor();
+    await page.locator("dialog[open] h3", { hasText: "smith-a" }).waitFor();
+    found += await audit(page, `${name} inspector sheet open`);
+    await closeDialog();
   }
   if (example === "chat") {
     // the foreman asks about the oldest pull request waiting on review; answering it settles the card to one line
@@ -188,10 +217,10 @@ async function auditExample(page, name, example) {
   return found;
 }
 
-for (const { path, overlays, tabs, ready, example } of PAGES) {
+for (const { path, overlays, tabs, ready, example, viewport = { width: 1280, height: 900 } } of PAGES) {
   for (const colorScheme of ["light", "dark"]) {
     const context = await browser.newContext({
-      viewport: { width: 1280, height: 900 },
+      viewport,
       colorScheme,
       reducedMotion: "reduce",
     });
@@ -206,7 +235,7 @@ for (const { path, overlays, tabs, ready, example } of PAGES) {
       .first()
       .waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const name = `${path} [${colorScheme}]`;
+    const name = `${path} [${colorScheme}${viewport.width === 1280 ? "" : ` · ${viewport.width}×${viewport.height}`}]`;
     let found = await audit(page, name);
     if (overlays) {
       found += await auditChat(

@@ -17,28 +17,45 @@ import {
 /** Slots in the artifact store: 3 bays of 3 shelves. */
 export const STORE_SLOTS = 9;
 
-export function yardScene({
-  run,
-  load,
-  budgetLeft,
-  stored,
-  prod,
-  traffic,
-}: {
+/** The buildings a reader can open, by the id each label selects ("yard:tower" is the foreman's). */
+export type YardPick = "hall" | "tower" | "budget" | "store" | "prod";
+
+export interface YardInputs {
   run: Status;
   load: number;
   budgetLeft: number;
+  /** Today's money left, already formatted ("$13.58"). */
+  moneyLeft: string;
   /** Builds whose artifacts are in the store, 0 to STORE_SLOTS. */
   stored: number;
   /** Production: running while it serves what shipped. */
   prod: Status;
   /** 0–1: how busy production is. */
   traffic: number;
-}): IsoSceneProps {
+  /** Pull requests shipped in the last hour. */
+  lastHour: number;
+  /** Whether the night shift is on. */
+  night: boolean;
+  /** The building the reader has open. */
+  selected?: YardPick;
+}
+
+export function yardScene({
+  run,
+  load,
+  budgetLeft,
+  moneyLeft,
+  stored,
+  prod,
+  traffic,
+  lastHour,
+  night,
+  selected,
+}: YardInputs): IsoSceneProps {
   const tank: Status = budgetLeft <= 0 ? "blocked" : budgetLeft < 0.2 ? "queued" : "done";
   return {
     extent: [11.2, 6.4, 3.4],
-    unit: 26,
+    unit: 22,
     label: `The yard: the night-shift hall (${run}), the foreman's tower at ${Math.round(load * 100)}% load, and the budget tank with ${Math.round(budgetLeft * 100)}% of today's money left. An artifact store holds ${stored} of ${STORE_SLOTS} shipped builds, put away by a stacker crane. A courier cart drives between them, and the production mast (${prod}) serves what shipped, at ${Math.round(traffic * 100)}% of its capacity.`,
     parts: [
       isoFloor({ size: [11.2, 6.4], title: "YARD" }),
@@ -61,11 +78,50 @@ export function yardScene({
         carrying: "signal",
         period: 12,
       }),
-      isoLabel({ at: [2.2, 0.9, 1.4], side: "left", title: "Night shift", status: run, rise: 30 }),
-      isoLabel({ at: [5.1, 1.2, 2.6], title: "Foreman", detail: `${Math.round(load * 100)}% load`, status: run }),
-      isoLabel({ at: [7.8, 1.4, 1.6], title: "Budget", detail: `${Math.round(budgetLeft * 100)}% left`, status: tank }),
-      isoLabel({ at: [9.75, 0.9, 1.55], title: "Artifacts", detail: `${stored} of ${STORE_SLOTS}`, rise: 6 }),
-      isoLabel({ at: [10.5, 5.3, 2.9], side: "left", title: "Prod", status: prod, rise: 6 }),
+      isoLabel({
+        at: [2.2, 0.9, 1.4],
+        side: "left",
+        title: "Night shift",
+        detail: night ? "02:00" : "off",
+        status: run,
+        rise: 30,
+        select: "yard:hall",
+        selected: selected === "hall",
+      }),
+      isoLabel({
+        at: [5.1, 1.2, 2.6],
+        title: "Foreman",
+        detail: `${Math.round(load * 100)}% load`,
+        status: run,
+        select: "yard:tower",
+        selected: selected === "tower",
+      }),
+      isoLabel({
+        at: [7.8, 1.4, 1.6],
+        title: "Budget",
+        detail: `${moneyLeft} left`,
+        status: tank,
+        select: "yard:budget",
+        selected: selected === "budget",
+      }),
+      isoLabel({
+        at: [9.75, 0.9, 1.55],
+        title: "Artifacts",
+        detail: `${stored} of ${STORE_SLOTS}`,
+        rise: 6,
+        select: "yard:store",
+        selected: selected === "store",
+      }),
+      isoLabel({
+        at: [10.5, 5.3, 2.9],
+        side: "left",
+        title: "Prod",
+        detail: `${lastHour} in 1h`,
+        status: prod,
+        rise: 6,
+        select: "yard:prod",
+        selected: selected === "prod",
+      }),
     ],
   };
 }

@@ -17,12 +17,14 @@ export interface StatOptions {
 /** The label, rolling value, unit and direction-of-travel row of a Stat. Shells append a slot (e.g. a sparkline) after it. */
 export function statHead({ label, value, unit, delta, lowerIsBetter }: StatOptions): VNode[] {
   const good = delta === undefined || delta === 0 ? null : delta > 0 !== !!lowerIsBetter;
+  const figure = numberTicker({ value, class: "text-3xl leading-9 font-medium text-ink" });
+  figure.attrs["data-part"] = "value";
   return [
     h("div", { "data-part": "label", class: "label text-ink-3" }, label),
     h(
       "div",
       { class: "flex items-baseline gap-1.5" },
-      numberTicker({ value, class: "text-3xl leading-9 font-medium text-ink" }),
+      figure,
       unit && h("span", { "data-part": "unit", class: "label text-ink-3" }, unit),
       delta !== undefined &&
         h(
