@@ -14,7 +14,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # a full run takes about 13 minutes, most of it the accessibility audit and the chat end to end
+    # a full run takes about 15 minutes, most of it the accessibility audit, the chat end to end and the screenshots
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -37,9 +37,19 @@ jobs:
         run: npm run registry:consumer
       - name: Build
         run: npx vite build
+      # the Chromium build Playwright pins: the screenshot baselines are made with the same one
+      - name: Browser for the audits and screenshots
+        run: npx playwright install --with-deps chromium
       - name: Accessibility audit (axe, both themes)
-        run: |
-          npx playwright install --with-deps chromium
-          npm run a11y
+        run: npm run a11y
+      - name: Screenshots of the drawn components (iso kit, charts, critters; both themes, both shells)
+        run: npm run visual
+      - name: Keep the screenshots that differ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-differences
+          path: tests/visual/output/
+          if-no-files-found: ignore
       - name: Chat end to end (both docs pages, scripted agent)
         run: npm run e2e

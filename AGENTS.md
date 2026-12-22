@@ -220,7 +220,10 @@ stand in for a member of the form.
    `registry` regenerates `registry.json`, `r/*.json` and `llms.txt`. CI runs the same and fails on drift, and also
    runs `npm run registry:consumer`, which compiles a few items installed on their own.
 6. Look at it in both shells and both themes (`npm run dev`, then `/` and `/svelte.html`), and run
-   `npm run a11y` (axe in a real browser, both themes). If you touched the chat, run `npm run e2e` too. New text colours must reach 4.5:1 on paper, surface and
+   `npm run a11y` (axe in a real browser, both themes). If you touched the chat, run `npm run e2e` too. If you
+   changed what the core draws (the iso kit, a chart, a critter), run `npm run visual`; when a shot differs on
+   purpose, `npm run visual:update` rewrites its baseline: look at the new image before you commit it. A new part or
+   chart goes into `tests/visual/catalogue.ts`. New text colours must reach 4.5:1 on paper, surface and
    sunk; `tests/tokens.test.ts` checks the tokens.
 7. Add an entry to `CHANGELOG.md` under "Unreleased": what an app can now do, in the words an app author would use,
    with the prop or function names. Anything that can change an app that already uses Kitbash (markup, layout, a
