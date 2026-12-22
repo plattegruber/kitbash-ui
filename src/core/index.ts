@@ -47,6 +47,7 @@ export * from "./ui/switch";
 export * from "./ui/tabs";
 export * from "./ui/texture";
 export * from "./ui/theme";
+export * from "./ui/theme-check";
 export * from "./ui/toast";
 export * from "./ui/tooltip";
 export * from "./ui/work-order-list";
