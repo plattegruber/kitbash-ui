@@ -153,7 +153,8 @@ describe("taskGraph with onSelect", () => {
     click(api.querySelector("rect")!);
     expect(next).toHaveBeenCalledWith("api");
     // other keys, and keys on what is not a node, do nothing
-    expect(key(api, "ArrowRight").defaultPrevented).toBe(false);
+    expect(key(api, "a").defaultPrevented).toBe(false);
+    expect(key(api, "Escape").defaultPrevented).toBe(false);
     expect(key(root.querySelector("svg")!, "Enter").defaultPrevented).toBe(false);
     expect(next).toHaveBeenCalledTimes(1);
   });

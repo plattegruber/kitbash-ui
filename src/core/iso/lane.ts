@@ -1,9 +1,9 @@
 import { STATUS_META, TONE_VAR, type Status } from "../status";
-import { SELECT_RING_CLASS, selectButton, selectTarget } from "../ui/selectable";
+import { SELECT_RING_CLASS, hitBox, selectButton, selectHit, selectTarget, type HitBox } from "../ui/selectable";
 import { statusGlyph } from "../ui/status-lamp";
 import { h } from "../vnode";
 import { drawBox, type IsoFill } from "./parts";
-import { add, project, silhouette, type Vec3 } from "./projection";
+import { add, ISO_COS, project, silhouette, type Vec3 } from "./projection";
 import type { IsoPart, ScreenBox } from "./scene";
 
 const SIZE = 0.36;
@@ -273,9 +273,22 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
       // drawn over the lane's crates, through a window that reaches as high as the pennant does but leaves out the
       // crates' own, where no crate of the lane is drawn to cover.
       const flagged = sorted.filter((c) => c.highlight);
+      // A crate's box on screen about where it rests, and where its button takes the pointer: that box grown to
+      // `HIT_MIN` where the crates drawn before it (further back) leave room, so a small crate is easier to press and
+      // each keeps the clicks on what is seen of it. Inside the lane's window, which it does not widen.
+      const [hx, hy] = [SIZE * ISO_COS * unit, SIZE * unit];
+      const hit = (i: number): HitBox => {
+        const [px, py] = project(sorted[i].at, unit);
+        const under = sorted.slice(0, i).flatMap((o): HitBox[] => {
+          if (o.hidden) return [];
+          const [ox, oy] = project(o.at, unit);
+          return [[ox - px - hx, oy - py - hy, ox - px + hx, oy - py + hy]];
+        });
+        return hitBox([-hx, -hy, hx, hy], under).map((n) => +n.toFixed(1)) as HitBox;
+      };
       const flagClip = `${clip}-flag`;
       /** A crate's three nested moves, holding its box and marks, or (`flag`) only its pennant. */
-      const crate = (c: IsoLaneCrate, flag: boolean) => {
+      const crate = (c: IsoLaneCrate, flag: boolean, i = 0) => {
         const [cx, cy, cz] = add(offset, c.at);
         const alongX = (c.arrive ?? "x") === "x";
         // Its x in two parts where its line changes rows: up to the belt across (`xa`), and on past it (`xb`), so
@@ -349,6 +362,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
             h(
               "g",
               { style: { transform: shift(project([0, 0, cz], unit)), transition: lift(cz, alongX && !lead) } },
+              button && selectHit(hit(i)),
               !flag &&
                 !c.hidden && {
                   ...drawBox(local, {
@@ -434,7 +448,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
         h(
           "g",
           { key: "crates", "clip-path": `url(#${clip})` },
-          sorted.map((c) => crate(c, false)),
+          sorted.map((c, i) => crate(c, false, i)),
         ),
         flagged.length > 0 &&
           h(

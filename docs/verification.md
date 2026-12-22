@@ -37,6 +37,10 @@
   are `parentNode`, `setAttribute`, `remove`, `querySelectorAll` and `""` is filled and sent; long unbroken labels do
   not make a 390 px page scroll sideways; there is never more than one primary button in the chat; the console stays
   clean; and in a session of 1,200 rows Svelte's script time for one streamed piece stays within four times React's.
+  On both docs pages it also checks selection in drawings (`scripts/e2e-select.mjs`): a task graph and a factory floor
+  are each one stop for Tab, on the selected thing; the arrow keys, Home and End move inside and Enter selects, with
+  the focus ring shown; focus stays in the floor while the simulation moves its crates; and a crate's press area is at
+  least 24 px wide where nothing is drawn before it.
 - **Not checked**: the chat has never been run against a real agent process or inside Tauri (see
   [Chat over ACP](acp-chat.md)); nobody has used this with a screen reader yet; touch dragging has only been run in an emulated
   phone; native drag-and-drop is exercised by hand in Chromium, not in CI; nothing has been run in Safari, Firefox
