@@ -17,6 +17,8 @@ src/core/               framework-free TypeScript: ALL drawing, geometry, logic,
   ui/field.ts …         form recipes (inputClass, SELECT, CHECKBOX, FIELD), DIALOG, dataTable(), menu() + attachMenu(),
                         createToaster() + toastList()
   ui/markdown.ts        markdown() for text you did not write: raw HTML is text, URLs go through safeHref / safeImageSrc
+                        codeActions puts buttons on its fences, attachCodeActions() makes them answer
+  ui/tag-input.ts       a short list of values as chips: addTags(), tagChips(), attachTagInput()
   ui/follow.ts          attachFollow(): a scroll container that stays at its end while the reader is there
   ui/commands.ts        a command menu for a text box: commandToken(), filterCommands(), commandList(), attachCommands()
   ui/selectable.ts      selectButton(), selectArea(), selectTarget() mark what selects what inside a chart or a scene;
@@ -63,7 +65,9 @@ Svelte 5 (runes). Charts and scenes are custom SVG drawn by the core: do not add
 ## Rules
 
 1. **Tokens only.** Use the semantic utilities: `bg-paper bg-surface bg-sunk`, `text-ink text-ink-2 text-ink-3`,
-   `border-line border-ink`, `signal info ok warn fail`, `series-1…4`. In SVG use `var(--color-*)`.
+   `border-line border-edge border-ink`, `signal info ok warn fail`, `series-1…4`. In SVG use `var(--color-*)`.
+   A drawn frame (a panel, a menu, a button, a track) is `border-edge`; `border-ink` is for state that must read
+   loudest (focus, checked, selected). They match in light; in dark the frame is softer than the text.
    Never write a hex value, `gray-500`, or an arbitrary colour outside `kitbash.css`.
 2. **One status vocabulary.** State is always a `Status`: `idle | queued | running | blocked | failed | done`
    (`src/core/status.ts`). Do not invent `"success"`, `"error"`, `"pending"` or boolean flags like `isFailed`.
@@ -72,6 +76,7 @@ Svelte 5 (runes). Charts and scenes are custom SVG drawn by the core: do not add
    Pair colour with one of them.
 4. **Textures mean things.** `tx-hatch` = in progress / provisional. `tx-cross` = scrap / rejected.
    `tx-dots` = waiting / capacity. `tx-belt` = work happening right now (animated). Do not use them as decoration.
+   Text never stands on a bare texture: put each piece in a `TextureText` (`textureTextClass()`).
 5. **Motion means compute.** Animate only what is actively working (`STATUS_META[status].active`) or what just
    changed (a value ticking, a stamp landing, a row entering). No idle loops, no hover wiggles, no entrance
    choreography. Durations: 100–200 ms for feedback, up to 700 ms for data. Everything must still make sense with

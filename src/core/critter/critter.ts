@@ -67,10 +67,10 @@ export interface CritterProps {
 
 const SIZE_CLASS: Record<CritterSize, string> = { sm: "size-6", md: "size-8", lg: "size-12", xl: "size-24" };
 const PLATE_CLASS: Record<CritterSize, string> = {
-  sm: "rounded-xs border border-ink bg-paper p-px",
-  md: "rounded-xs border border-ink bg-paper p-0.5",
-  lg: "rounded-xs border border-ink bg-paper p-0.5",
-  xl: "rounded-xs border border-ink bg-paper p-0.5",
+  sm: "rounded-xs border border-edge bg-paper p-px",
+  md: "rounded-xs border border-edge bg-paper p-0.5",
+  lg: "rounded-xs border border-edge bg-paper p-0.5",
+  xl: "rounded-xs border border-edge bg-paper p-0.5",
 };
 /** The pose layer's glide: a pose or status change is feedback, 200 ms. */
 const POSE_CLASS = "transition-transform duration-200 ease-snap";

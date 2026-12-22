@@ -145,13 +145,13 @@ describe("chatQuestion: the card", () => {
     expect(all(card, (node) => /^h[1-6]$/.test(node.tag))).toEqual([]);
   });
 
-  it("is the one plate: ink border, hard shadow, a warn edge and the words 'Needs you'; nothing moves", () => {
+  it("is the one plate: a drawn edge, hard shadow, a warn edge and the words 'Needs you'; nothing moves", () => {
     const card = chatQuestion({
       question: question({ type: "options", options: [allow, reject] }, { detail: "Two lines.\nOf detail." }),
       idPrefix: P,
       primary: true,
     });
-    expect(classes(card)).toEqual(expect.arrayContaining(["border-ink", "shadow-plate", "bg-surface"]));
+    expect(classes(card)).toEqual(expect.arrayContaining(["border-edge", "shadow-plate", "bg-surface"]));
     const edge = one(card, (node) => node.key === "edge");
     expect(edge.attrs["aria-hidden"]).toBe("true");
     expect(classes(edge)).toEqual(expect.arrayContaining(["text-warn", "bg-current", "w-1"]));
@@ -418,7 +418,7 @@ describe("chatQuestion: form", () => {
     const card = chatQuestion({ question: question({ type: "form", fields: stuck }), idPrefix: P, primary: true });
     expect(buttons(card).map((button) => [text(button), button.attrs.type])).toEqual([["Skip", "button"]]);
     // the one thing left to press is drawn as a button, not as a quiet second choice
-    expect(classes(buttons(card)[0])).toEqual(expect.arrayContaining(["border-ink", "shadow-plate"]));
+    expect(classes(buttons(card)[0])).toEqual(expect.arrayContaining(["border-edge", "shadow-plate"]));
     expect(classes(buttons(card)[0])).not.toContain("bg-signal");
     expect(toHtml(card)).toContain("This field cannot be shown here");
     // an optional one does not stop the form
@@ -594,6 +594,7 @@ describe("chatQuestion: a page to open", () => {
     expect(padding(card)).toEqual(padding(plate));
     expect(classes(card)).not.toContain("shadow-plate");
     expect(classes(card)).not.toContain("border-ink");
+    expect(classes(card)).not.toContain("border-edge");
     expect(all(card, (node) => node.key === "edge")).toEqual([]);
     const html = toHtml(card);
     expect(html).toContain("Waiting for the page");
@@ -728,7 +729,9 @@ describe("chatQuestion: the record of an ended question", () => {
     else expect(text(one(outcome, part("value")))).toBe(chosen);
     // decided and quiet: no plate, no edge, no stamp, no status tone, nothing faint
     const html = toHtml(line);
-    expect(html).not.toMatch(/shadow-plate|border-ink|animate-|text-ok|text-warn|text-fail|text-ink-3|bg-signal/);
+    expect(html).not.toMatch(
+      /shadow-plate|border-ink|border-edge|animate-|text-ok|text-warn|text-fail|text-ink-3|bg-signal/,
+    );
     expect(html).not.toContain("Needs you");
     // on its own it is a bare line: the hairline belongs to a tool's block
     expect(classes(line)).not.toContain("border-t");
@@ -761,7 +764,7 @@ describe("chatQuestion: inside a tool's block", () => {
     });
     const names = classes(card);
     expect(names).toEqual(expect.arrayContaining(["border-t", "border-line"]));
-    for (const name of ["shadow-plate", "border-ink", "rounded-sm", "bg-surface", "border"])
+    for (const name of ["shadow-plate", "border-ink", "border-edge", "rounded-sm", "bg-surface", "border"])
       expect(names).not.toContain(name);
     expect(all(card, (node) => node.key === "edge")).toEqual([]);
     expect(toHtml(card)).toContain("Needs you");

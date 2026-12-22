@@ -20,7 +20,7 @@
     end?: Snippet;
     children?: Snippet;
   }
-  let { start, end, invalid, size, class: className, children, onmousedown, ...rest }: Props = $props();
+  let { start, end, invalid, size, width, class: className, children, onmousedown, ...rest }: Props = $props();
 </script>
 
 <!-- A press on the frame or a plain addon goes to the control; your own handler runs first and can cancel it. -->
@@ -30,7 +30,7 @@
     onmousedown?.(e);
     pressInputGroup(e);
   }}
-  class={INPUT_GROUP.root({ invalid, size, class: className })}
+  class={INPUT_GROUP.root({ invalid, size, width, class: className })}
 >
   {#if start}<span data-part="addon" class={INPUT_GROUP.addon}>{@render start()}</span>{/if}
   {@render children?.()}

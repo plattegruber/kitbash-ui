@@ -4,9 +4,9 @@ import { type ReactProps } from "./view";
 
 export type SelectProps = ReactProps<InputOptions> & Omit<ComponentProps<"select">, "size">;
 /** A native `<select>` with Kitbash's border and chevron. Pass `<option>` elements as children. */
-export function Select({ invalid, size, className, children, ...props }: SelectProps) {
+export function Select({ invalid, size, width, className, children, ...props }: SelectProps) {
   return (
-    <span className={SELECT.root(className)}>
+    <span className={SELECT.root(className, width)}>
       <select
         {...props}
         aria-invalid={invalid ? true : props["aria-invalid"]}

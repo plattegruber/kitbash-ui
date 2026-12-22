@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "react-tag-input",
+  "type": "registry:item",
+  "title": "react-tag-input",
+  "description": "tag-input for React 19: a thin shell over the core.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-field",
+    "@kitbash/core-input-group",
+    "@kitbash/core-tag-input",
+    "@kitbash/react-view"
+  ],
+  "files": [
+    {
+      "path": "src/react/tag-input.tsx",
+      "type": "registry:file",
+      "target": "kitbash/react/tag-input.tsx",
+      "content": "import { useEffect, useId, useRef, useState, type ComponentProps } from \"react\";\nimport { suggestionList, suggestionsId, type InputSuggestOptions } from \"../core/ui/field\";\nimport { pressInputGroup } from \"../core/ui/input-group\";\nimport { attachTagInput, TAG_INPUT, tagChips, type TagInputHandlers, type TagInputOptions } from \"../core/ui/tag-input\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type TagInputProps = ReactProps<TagInputOptions> &\n  InputSuggestOptions &\n  Omit<ComponentProps<\"input\">, \"size\" | \"width\" | \"type\" | \"value\" | \"defaultValue\" | \"onChange\" | \"children\"> & {\n    /** The list. Pass it with `onChange` to control it; leave it out and the field keeps its own, from `defaultValue`. */\n    value?: readonly string[];\n    defaultValue?: readonly string[];\n    /** Called with the whole list whenever a value joins or leaves it. */\n    onChange?: (values: string[]) => void;\n  };\n/**\n * A field for a short list of values: repositories, channels, model names. Enter, a comma, a pasted list or leaving the\n * field adds what is typed; a value that `check` refuses stays in the box with the reason under it. With a `name` the\n * form submits one entry per value. Other native attributes go to the `<input>`.\n */\nexport function TagInput({\n  value,\n  defaultValue,\n  onChange,\n  check,\n  suggestions,\n  invalid,\n  size,\n  width,\n  name,\n  required,\n  className,\n  ...props\n}: TagInputProps) {\n  const base = useId();\n  const root = useRef<HTMLDivElement>(null);\n  const [own, setOwn] = useState<readonly string[]>(defaultValue ?? []);\n  const [problem, setProblem] = useState<string | null>(null);\n  const values = value ?? own;\n  const locked = !!(props.disabled || props.readOnly);\n  // the controller reads these when something happens, so it is attached once\n  const on = useRef<TagInputHandlers>({ values, onChange: () => {} }).current;\n  Object.assign(on, {\n    values,\n    check,\n    locked,\n    onProblem: setProblem,\n    onChange: (next: string[]) => {\n      if (value === undefined) setOwn(next);\n      onChange?.(next);\n    },\n  } satisfies TagInputHandlers);\n  useEffect(() => attachTagInput(root.current!, on), [on]);\n  const suggest = suggestions !== undefined && suggestions.length > 0;\n  const chips = tagChips(values, { size, locked });\n  return (\n    <div ref={root} className={TAG_INPUT.root({ width, class: className })}>\n      <div className={TAG_INPUT.frame({ invalid: invalid || !!problem, size })} onMouseDown={pressInputGroup}>\n        {chips && render(chips)}\n        <input\n          autoComplete=\"off\"\n          {...props}\n          type=\"text\"\n          data-tag-draft=\"\"\n          list={suggest ? suggestionsId(base) : props.list}\n          required={required && values.length === 0}\n          aria-invalid={invalid || problem ? true : props[\"aria-invalid\"]}\n          aria-errormessage={problem ? `${base}-problem` : props[\"aria-errormessage\"]}\n          className={TAG_INPUT.draft(size)}\n        />\n      </div>\n      {problem && (\n        <p id={`${base}-problem`} role=\"alert\" data-part=\"problem\" className={TAG_INPUT.problem}>\n          {problem}\n        </p>\n      )}\n      <span role=\"status\" data-tag-status=\"\" className={TAG_INPUT.status} />\n      {suggest && render(suggestionList(suggestionsId(base), suggestions))}\n      {name && values.map((v, i) => <input key={i} type=\"hidden\" name={name} value={v} disabled={props.disabled} />)}\n    </div>\n  );\n}\n"
+    }
+  ]
+}

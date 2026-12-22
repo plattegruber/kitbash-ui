@@ -833,7 +833,7 @@ describe("critter: accessibility", () => {
   it("stands in an identity plate's frame", () => {
     const node = critter({ name: "a", frame: "plate", class: "crit" });
     expect(String(node.attrs.class).split(" ")).toEqual(
-      expect.arrayContaining(["size-8", "border", "border-ink", "bg-paper", "p-0.5", "rounded-xs", "crit"]),
+      expect.arrayContaining(["size-8", "border", "border-edge", "bg-paper", "p-0.5", "rounded-xs", "crit"]),
     );
   });
 });

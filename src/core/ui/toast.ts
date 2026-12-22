@@ -95,7 +95,7 @@ export function toastList({ toasts, class: className }: ToastListProps): VNode {
         {
           key: t.id,
           class:
-            "pointer-events-auto relative flex animate-enter items-start gap-2.5 rounded-sm border border-ink bg-surface py-2.5 pr-2 pl-3.5 shadow-plate",
+            "pointer-events-auto relative flex animate-enter items-start gap-2.5 rounded-sm border border-edge bg-surface py-2.5 pr-2 pl-3.5 shadow-plate",
         },
         calloutHead({ status: t.status ?? "done", title: t.title, detail: t.detail }),
         h(

@@ -11,8 +11,8 @@ export interface ButtonOptions {
 }
 
 const BUTTON_VARIANT = {
-  primary: "bg-signal text-on-signal border-ink shadow-plate",
-  secondary: "bg-surface text-ink border-ink shadow-plate",
+  primary: "bg-signal text-on-signal border-edge shadow-plate",
+  secondary: "bg-surface text-ink border-edge shadow-plate",
   danger: "bg-surface text-fail border-fail shadow-[2px_2px_0_0_var(--color-fail)]",
   ghost: "bg-transparent text-ink border-transparent not-disabled:hover:border-line not-disabled:hover:bg-surface",
 } as const;

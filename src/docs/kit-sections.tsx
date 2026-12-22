@@ -90,6 +90,7 @@ import {
   modeItems,
   modeLabel,
 } from "./kit-samples";
+import { CodeActionsDemo, ListDemos } from "./list-demos";
 import { QUEUE_DEFAULT, QUEUE_MAX, QUEUE_VIEWS } from "./decide-samples";
 import { Caption, Section } from "./parts";
 import { PanesDemo, SuggestDemo } from "./work-demos";
@@ -121,6 +122,13 @@ export function FormsSection() {
         </Panel>
         <Panel code="FM-05" title="Input · suggestions">
           <SuggestDemo />
+        </Panel>
+        <Panel
+          code="FM-06"
+          title="Tag input · Check item · controls in a row · text on a texture"
+          className="md:col-span-2"
+        >
+          <ListDemos />
         </Panel>
       </div>
     </Section>
@@ -442,6 +450,7 @@ export function ContentSection() {
               <Markdown level={3} live text={MARKDOWN_STREAM} />
               <Caption>One line · inline, its links opened by the app</Caption>
               <MarkdownLine />
+              <CodeActionsDemo />
               <p className="mt-2 border-t border-line pt-3 text-xs leading-5 text-ink-3">
                 The text is untrusted and may be half-arrived: raw HTML is shown as text, and every prefix of a reply
                 draws. A link outside <span className="num text-ink-2">prose</span> takes{" "}

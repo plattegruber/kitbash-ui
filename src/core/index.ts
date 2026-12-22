@@ -119,3 +119,7 @@ export * from "./critter/critter-default";
 export * from "./critter/critter";
 export * from "./critter/critter-lint";
 export * from "./chat/chat-activity";
+
+// Lists the reader edits: a checklist row, a field for a short list of values, text that stands on a texture
+export * from "./ui/check-item";
+export * from "./ui/tag-input";

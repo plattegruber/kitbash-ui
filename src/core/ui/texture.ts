@@ -13,3 +13,18 @@ const TEXTURE_CLASS: Record<TextureKind, string> = {
 export function textureClass(kind: TextureKind, tone: Tone = "neutral", className?: string) {
   return cn(TEXTURE_CLASS[kind], TONE_TEXT[tone], className);
 }
+
+export interface TextureTextOptions {
+  /** What the texture is drawn on: the chip takes the same colour. Default `surface`. */
+  ground?: "surface" | "paper" | "sunk";
+  class?: string;
+}
+const GROUND = { surface: "bg-surface", paper: "bg-paper", sunk: "bg-sunk" } as const;
+/**
+ * Classes for text that stands on a texture: a chip of the ground's colour, so no dot or line runs through the letters.
+ * It takes the ink, not the texture's tone, and each line of text that wraps has its own chip. Put one on every piece of
+ * text in a textured row.
+ */
+export function textureTextClass({ ground = "surface", class: className }: TextureTextOptions = {}) {
+  return cn("box-decoration-clone rounded-xs px-1 text-ink", GROUND[ground], className);
+}

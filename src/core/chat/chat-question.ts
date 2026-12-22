@@ -64,7 +64,7 @@ const OPENS: Record<string, true> = { "http:": true, "https:": true };
 /* ── classes ── */
 
 /** The one plate in the transcript: a question that waits on the reader. */
-const CARD_OPEN = "relative rounded-sm border border-ink bg-surface py-3 pr-3 pl-4 shadow-plate";
+const CARD_OPEN = "relative rounded-sm border border-edge bg-surface py-3 pr-3 pl-4 shadow-plate";
 /** A page that was opened waits on the page, not on the reader: a quiet frame, its words where the plate had them. */
 const CARD_QUIET = "rounded-sm border border-line bg-surface py-3 pr-3 pl-4";
 /** Inside a tool's block the block is the frame: the question is a section under a hairline. */

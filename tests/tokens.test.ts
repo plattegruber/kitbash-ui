@@ -55,6 +55,10 @@ describe.each([
         expect(chroma(t[token]), `${token} vs ${tone}`).toBeLessThan(chroma(t[tone]));
     },
   );
+  it("a drawn frame is visible on every ground (3:1), and never louder than the text it holds", () => {
+    for (const g of grounds) expect(contrast(t.edge, t[g]), `edge on ${g}`).toBeGreaterThanOrEqual(3);
+    expect(contrast(t.edge, t.surface)).toBeLessThanOrEqual(contrast(t.ink, t.surface));
+  });
   it("text on the signal fill and inverted text are readable", () => {
     expect(contrast(t["on-signal"], t.signal)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.paper, t.ink)).toBeGreaterThanOrEqual(4.5);

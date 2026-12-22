@@ -40,6 +40,7 @@
   } from "../docs/kit-samples";
   import CritterCrew from "./CritterCrew.svelte";
   import CritterPoses from "./CritterPoses.svelte";
+  import CodeActions from "./CodeActions.svelte";
   import Section from "./Section.svelte";
 
   let { code }: { code: string } = $props();
@@ -225,6 +226,7 @@
           {@render caption("One line · inline, its links opened by the app")}
           <Markdown inline class="text-sm font-medium" text={MARKDOWN_TITLE} onOpen={(href) => (opened = href)} />
           {#if opened}<span class="num text-xs text-ink-2">onOpen("{opened}")</span>{/if}
+          <CodeActions />
           <p class="mt-2 border-t border-line pt-3 text-xs leading-5 text-ink-3">
             The text is untrusted and may be half-arrived: raw HTML is shown as text, and every prefix of a reply draws.
             A link outside <span class="num text-ink-2">prose</span> takes

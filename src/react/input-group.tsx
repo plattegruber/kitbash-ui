@@ -24,7 +24,17 @@ const shown = (node: ReactNode) => node != null && typeof node !== "boolean" && 
  * `className="items-end"` so the button stays on the last line. A press on the frame or on a plain addon puts
  * the caret in the control.
  */
-export function InputGroup({ start, end, invalid, size, className, children, onMouseDown, ...props }: InputGroupProps) {
+export function InputGroup({
+  start,
+  end,
+  invalid,
+  size,
+  width,
+  className,
+  children,
+  onMouseDown,
+  ...props
+}: InputGroupProps) {
   return (
     <div
       {...props}
@@ -33,7 +43,7 @@ export function InputGroup({ start, end, invalid, size, className, children, onM
         onMouseDown?.(e);
         pressInputGroup(e);
       }}
-      className={INPUT_GROUP.root({ invalid, size, class: className })}
+      className={INPUT_GROUP.root({ invalid, size, width, class: className })}
     >
       {shown(start) && (
         <span data-part="addon" className={INPUT_GROUP.addon}>

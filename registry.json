@@ -502,6 +502,25 @@
       ]
     },
     {
+      "name": "core-check-item",
+      "type": "registry:item",
+      "title": "core-check-item",
+      "description": "Framework-free drawing and logic for check-item.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-markdown",
+        "@kitbash/core-prose"
+      ],
+      "files": [
+        {
+          "path": "src/core/ui/check-item.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/ui/check-item.ts"
+        }
+      ]
+    },
+    {
       "name": "core-choice",
       "type": "registry:item",
       "title": "core-choice",
@@ -1814,6 +1833,27 @@
       ]
     },
     {
+      "name": "core-tag-input",
+      "type": "registry:item",
+      "title": "core-tag-input",
+      "description": "Framework-free drawing and logic for tag-input.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-field",
+        "@kitbash/core-icon",
+        "@kitbash/core-input-group",
+        "@kitbash/core-marks"
+      ],
+      "files": [
+        {
+          "path": "src/core/ui/tag-input.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/ui/tag-input.ts"
+        }
+      ]
+    },
+    {
       "name": "core-task-graph",
       "type": "registry:item",
       "title": "core-task-graph",
@@ -2037,6 +2077,7 @@
         "@kitbash/core-chat-summary",
         "@kitbash/core-chat-thread",
         "@kitbash/core-chat-tool",
+        "@kitbash/core-check-item",
         "@kitbash/core-choice",
         "@kitbash/core-code-block",
         "@kitbash/core-collapsible",
@@ -2109,6 +2150,7 @@
         "@kitbash/core-status-lamp",
         "@kitbash/core-switch",
         "@kitbash/core-tabs",
+        "@kitbash/core-tag-input",
         "@kitbash/core-task-graph",
         "@kitbash/core-texture",
         "@kitbash/core-theme",
@@ -2133,6 +2175,7 @@
         "@kitbash/react-chat-plan",
         "@kitbash/react-chat-question",
         "@kitbash/react-chat-thread",
+        "@kitbash/react-check-item",
         "@kitbash/react-checkbox",
         "@kitbash/react-choice",
         "@kitbash/react-code-block",
@@ -2181,9 +2224,11 @@
         "@kitbash/react-status-lamp",
         "@kitbash/react-switch",
         "@kitbash/react-tabs",
+        "@kitbash/react-tag-input",
         "@kitbash/react-task-graph",
         "@kitbash/react-textarea",
         "@kitbash/react-texture",
+        "@kitbash/react-texture-text",
         "@kitbash/react-timeline",
         "@kitbash/react-toaster",
         "@kitbash/react-tooltip",
@@ -2456,6 +2501,26 @@
           "path": "src/react/chat-thread.tsx",
           "type": "registry:file",
           "target": "kitbash/react/chat-thread.tsx"
+        }
+      ]
+    },
+    {
+      "name": "react-check-item",
+      "type": "registry:item",
+      "title": "react-check-item",
+      "description": "check-item for React 19: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-check-item",
+        "@kitbash/core-external-link",
+        "@kitbash/core-field",
+        "@kitbash/react-view"
+      ],
+      "files": [
+        {
+          "path": "src/react/check-item.tsx",
+          "type": "registry:file",
+          "target": "kitbash/react/check-item.tsx"
         }
       ]
     },
@@ -3339,6 +3404,26 @@
       ]
     },
     {
+      "name": "react-tag-input",
+      "type": "registry:item",
+      "title": "react-tag-input",
+      "description": "tag-input for React 19: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-field",
+        "@kitbash/core-input-group",
+        "@kitbash/core-tag-input",
+        "@kitbash/react-view"
+      ],
+      "files": [
+        {
+          "path": "src/react/tag-input.tsx",
+          "type": "registry:file",
+          "target": "kitbash/react/tag-input.tsx"
+        }
+      ]
+    },
+    {
       "name": "react-task-graph",
       "type": "registry:item",
       "title": "react-task-graph",
@@ -3391,6 +3476,24 @@
           "path": "src/react/texture.tsx",
           "type": "registry:file",
           "target": "kitbash/react/texture.tsx"
+        }
+      ]
+    },
+    {
+      "name": "react-texture-text",
+      "type": "registry:item",
+      "title": "react-texture-text",
+      "description": "texture-text for React 19: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-texture",
+        "@kitbash/react-view"
+      ],
+      "files": [
+        {
+          "path": "src/react/texture-text.tsx",
+          "type": "registry:file",
+          "target": "kitbash/react/texture-text.tsx"
         }
       ]
     },
@@ -3604,6 +3707,7 @@
         "@kitbash/core-chat-summary",
         "@kitbash/core-chat-thread",
         "@kitbash/core-chat-tool",
+        "@kitbash/core-check-item",
         "@kitbash/core-choice",
         "@kitbash/core-code-block",
         "@kitbash/core-collapsible",
@@ -3676,6 +3780,7 @@
         "@kitbash/core-status-lamp",
         "@kitbash/core-switch",
         "@kitbash/core-tabs",
+        "@kitbash/core-tag-input",
         "@kitbash/core-task-graph",
         "@kitbash/core-texture",
         "@kitbash/core-theme",
@@ -3701,6 +3806,7 @@
         "@kitbash/svelte-chat-question",
         "@kitbash/svelte-chat-state",
         "@kitbash/svelte-chat-thread",
+        "@kitbash/svelte-check-item",
         "@kitbash/svelte-checkbox",
         "@kitbash/svelte-choice",
         "@kitbash/svelte-code-block",
@@ -3751,9 +3857,11 @@
         "@kitbash/svelte-status-lamp",
         "@kitbash/svelte-switch",
         "@kitbash/svelte-tabs",
+        "@kitbash/svelte-tag-input",
         "@kitbash/svelte-task-graph",
         "@kitbash/svelte-textarea",
         "@kitbash/svelte-texture",
+        "@kitbash/svelte-texture-text",
         "@kitbash/svelte-theme-state",
         "@kitbash/svelte-timeline",
         "@kitbash/svelte-toaster",
@@ -4041,6 +4149,25 @@
           "path": "src/svelte/ChatThread.svelte",
           "type": "registry:file",
           "target": "kitbash/svelte/ChatThread.svelte"
+        }
+      ]
+    },
+    {
+      "name": "svelte-check-item",
+      "type": "registry:item",
+      "title": "svelte-check-item",
+      "description": "check-item for Svelte 5: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-check-item",
+        "@kitbash/core-external-link",
+        "@kitbash/core-field"
+      ],
+      "files": [
+        {
+          "path": "src/svelte/CheckItem.svelte",
+          "type": "registry:file",
+          "target": "kitbash/svelte/CheckItem.svelte"
         }
       ]
     },
@@ -4967,6 +5094,26 @@
       ]
     },
     {
+      "name": "svelte-tag-input",
+      "type": "registry:item",
+      "title": "svelte-tag-input",
+      "description": "tag-input for Svelte 5: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-field",
+        "@kitbash/core-input-group",
+        "@kitbash/core-tag-input",
+        "@kitbash/svelte-view"
+      ],
+      "files": [
+        {
+          "path": "src/svelte/TagInput.svelte",
+          "type": "registry:file",
+          "target": "kitbash/svelte/TagInput.svelte"
+        }
+      ]
+    },
+    {
       "name": "svelte-task-graph",
       "type": "registry:item",
       "title": "svelte-task-graph",
@@ -5019,6 +5166,23 @@
           "path": "src/svelte/Texture.svelte",
           "type": "registry:file",
           "target": "kitbash/svelte/Texture.svelte"
+        }
+      ]
+    },
+    {
+      "name": "svelte-texture-text",
+      "type": "registry:item",
+      "title": "svelte-texture-text",
+      "description": "texture-text for Svelte 5: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-texture"
+      ],
+      "files": [
+        {
+          "path": "src/svelte/TextureText.svelte",
+          "type": "registry:file",
+          "target": "kitbash/svelte/TextureText.svelte"
         }
       ]
     },

@@ -135,7 +135,7 @@ export interface CommandListProps {
 export const COMMANDS = {
   /** Around the text box and the list: the list is placed against it. */
   anchor: "relative min-w-0",
-  list: "absolute bottom-full left-0 z-30 mb-1 max-h-60 w-full max-w-[min(28rem,100%)] min-w-0 overflow-y-auto rounded-sm border border-ink bg-surface p-1 shadow-plate",
+  list: "absolute bottom-full left-0 z-30 mb-1 max-h-60 w-full max-w-[min(28rem,100%)] min-w-0 overflow-y-auto rounded-sm border border-edge bg-surface p-1 shadow-plate",
   /** The option Enter would take is drawn inverted, as a chosen segment is: the whole row changes, not only its colour. */
   option:
     "group flex min-w-0 cursor-default items-baseline gap-3 rounded-xs px-2 py-1.5 text-sm text-ink select-none hover:bg-sunk aria-selected:bg-ink aria-selected:text-surface",

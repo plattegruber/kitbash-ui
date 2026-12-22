@@ -11,9 +11,10 @@ export const RADIO = {
       "group relative inline-flex cursor-default items-start gap-2 text-sm text-ink has-disabled:opacity-45",
       className,
     ),
-  input: "peer sr-only",
+  /** The native input, unseen, laid exactly over the frame, so a press on the frame is a press on the input. */
+  input: "peer absolute top-0.5 left-0 z-10 m-0 size-4 cursor-default appearance-none opacity-0",
   /** The frame. It sits 2px down so it centres on the first line of a label that wraps. */
-  box: "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-xs border border-ink bg-surface peer-checked:*:scale-100 peer-focus-visible:focus-ring",
+  box: "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-xs border border-edge bg-surface peer-checked:*:scale-100 peer-focus-visible:focus-ring",
   /**
    * The mark inside `box`: an 8px ink square that lands when the radio is chosen. It is drawn with borders, not a
    * background, because a forced-colours mode repaints backgrounds and the mark is the only sign of the choice.

@@ -66,7 +66,7 @@ export function dataTable({
         null,
         h(
           "tr",
-          { class: "border-b border-ink" },
+          { class: "border-b border-edge" },
           columns.map((c) => {
             const dir = sort?.column === c.id ? sort.direction : undefined;
             const arrow = h(

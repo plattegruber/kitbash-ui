@@ -16,7 +16,7 @@ const FRAME_CONTAINER: Record<FrameContainer, string> = { prose: "max-w-3xl px-4
 export const FRAME = {
   root: (className?: string) => cn("relative flex h-dvh min-h-0 flex-col overflow-hidden bg-paper text-ink", className),
   /** Top bar: a toolbar row with a rule below, clear of a phone's status bar. */
-  bar: "flex min-h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-3 border-b border-ink bg-paper px-4 pt-[env(safe-area-inset-top)]",
+  bar: "flex min-h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-3 border-b border-edge bg-paper px-4 pt-[env(safe-area-inset-top)]",
   /** The row under the bar: aside and main side by side. */
   body: "flex min-h-0 flex-1",
   /** Side column, shown from `md:` up. On a phone put the same content in a `Dialog` with `side="right"`. */

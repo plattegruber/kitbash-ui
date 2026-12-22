@@ -75,7 +75,8 @@ export const SEGMENTED = {
       "forced-colors:has-checked:underline forced-colors:has-checked:underline-offset-4",
       CELL_SIZE[size],
     ),
-  input: "sr-only",
+  /** The native radio, unseen, over the whole cell: a press anywhere on the cell is a press on the radio. */
+  input: "absolute inset-0 z-10 m-0 size-full cursor-default appearance-none opacity-0",
   legend: "sr-only",
   /**
    * The count after a label, written "· 25": tabular figures, room for two digits, so a count that ticks does not move
