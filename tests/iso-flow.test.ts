@@ -314,11 +314,20 @@ describe("FactoryFloor's arm stations and tracked items", () => {
 });
 
 /**
- * A tracked item's glide from one station to another, frame by frame, as the lanes draw it: the three nested moves
- * (one per world axis) and each lane's `visibility`, read off the rendered lanes before and after (their transforms,
- * and their transitions' delays, durations and easing), so it follows the real two-leg timing and the `only` delays.
- * Returns, for each lane, the frames in which it shows the item drawn wrongly against a part: painted over an arm's
- * pedestal it stands behind (or inside), or sunk into a belt, pad or strip it rides over.
+ * How far outside a lane's window (or a part's outline) a pixel's centre may lie and still count as inside it, in px:
+ * the window's corners and each of the item's moves are written to 0.1px, so a seam between two windows that meet, or
+ * a window and the item's edge, may lie up to 0.1px off where the geometry puts it. It keeps the check from turning on
+ * that rounding, and is too thin to hide a gap of a whole pixel (the floors here pass with none at all).
+ */
+const EDGE = 0.15;
+
+/**
+ * A tracked item's glide from one station to another, frame by frame, as the lanes draw it: the nested moves (one per
+ * world axis, and in a U the rest of its x past the belt across, in the y move's `translate`) and each lane's
+ * `visibility`, read off the rendered lanes before and after (their transforms, and their transitions' delays,
+ * durations and easing), so it follows the real timing of its legs and the `only` delays. Returns the frames in which
+ * it is drawn wrongly: in a lane, painted over an arm's pedestal it stands behind (or inside), or sunk into a belt, pad
+ * or strip it rides over; anywhere, passing through a pedestal's column, or missing pixels that should show (see below).
  */
 function glide(
   stations: FloorStation[],
@@ -364,7 +373,9 @@ function glide(
       inner = kids(middle)[0];
     return { clip, groups: [outer, middle, inner] };
   };
-  const shift = (g: VNode) => (String(g.style!.transform).match(/-?[\d.]+/g) ?? []).map(Number);
+  // each group's move, by the property it moves (where the line changes rows, the y group's `translate` is the rest of x)
+  const shift = (g: VNode, prop = "transform") =>
+    (String(g.style![prop] ?? "0 0").match(/-?[\d.]+/g) ?? []).map(Number);
   /** `transition` entries by property: delay, duration and easing. */
   const timing = (g: VNode) =>
     new Map(
@@ -393,10 +404,10 @@ function glide(
   const progress = (tm: { dur: number; delay: number; curve: string } | undefined, t: number) =>
     !tm ? 1 : ease(tm.curve, Math.min(1, Math.max(0, (t - tm.delay) / Math.max(tm.dur, 1e-9))));
   const points = (s: string) => s.split(" ").map((p) => p.split(",").map(Number) as [number, number]);
-  const area = (poly: [number, number][]) =>
-    Math.abs(
-      poly.reduce((a, [x, y], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * y, 0),
-    ) / 2;
+  /** Twice the area of a polygon, signed by its winding. */
+  const area2 = (poly: [number, number][]) =>
+    poly.reduce((a, [x, y], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * y, 0);
+  const area = (poly: [number, number][]) => Math.abs(area2(poly)) / 2;
   /** The part of convex polygon `a` inside convex polygon `b` (Sutherland–Hodgman). */
   const clipTo = (a: [number, number][], b: [number, number][]) => {
     const sign = Math.sign(
@@ -439,23 +450,63 @@ function glide(
   const { a, b } = pairs[0];
   const tms = b.groups.map(timing);
   const vis = (g: VNode) => g.style!.visibility !== "hidden";
+  // What stands in front of the item or paints over it, besides the lanes: every part on the object layer but the
+  // floor and an arm's links (`loose`: their box is the space they sweep, not what is drawn), by its box. Each lane and
+  // part with its place in the drawing order, and its outline as a convex region of the screen.
+  const region = (poly: [number, number][]) => {
+    const sign = Math.sign(area2(poly));
+    const edges = poly.map(([x0, y0], k) => {
+      const [x1, y1] = poly[(k + 1) % poly.length];
+      const l = Math.hypot(x1 - x0, y1 - y0) || 1;
+      return [x0, y0, (sign * (x1 - x0)) / l, (sign * (y1 - y0)) / l];
+    });
+    const xs = poly.map((p) => p[0]),
+      ys = poly.map((p) => p[1]);
+    return {
+      box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+      /** Whether (x, y) lies inside, or at most `eps` px outside. */
+      has: (x: number, y: number, eps: number) =>
+        edges.every(([x0, y0, dx, dy]) => dx * (y - y0) - dy * (x - x0) >= -eps),
+    };
+  };
+  const solids = all
+    .filter((p) => p.layer === 0 && p.key && !/-lane$/.test(p.key) && !p.loose && (p.height ?? 0) > 0)
+    .map((p) => ({
+      p,
+      box: boxOf(p),
+      rank: order.get(p.key!)!,
+      at: region(points(silhouette(p.at, [...p.footprint, p.height!], unit))),
+    }));
+  const windows = new Map(pairs.map(({ key, b }) => [key, { rank: order.get(key)!, at: region(points(b.clip)) }]));
+  const meets = (r: number[], s: number[]) => r[0] <= s[2] && s[0] <= r[2] && r[1] <= s[3] && s[1] <= r[3];
   for (let t = 0; t <= 700; t += 5) {
     // each group's own shift, part way from where it was to where it goes
-    const px = b.groups.map((g, k) => {
-      const [s0, s1] = [shift(a.groups[k]), shift(g)];
-      const f = progress(tms[k].get("transform"), t);
+    const px = [...b.groups.map((_, k) => [k, "transform"] as const), [1, "translate"] as const].map(([k, prop]) => {
+      const [s0, s1] = [shift(a.groups[k], prop), shift(b.groups[k], prop)];
+      const f = progress(tms[k].get(prop), t);
       return [s0[0] + (s1[0] - s0[0]) * f, s0[1] + (s1[1] - s0[1]) * f];
     });
-    const at: Vec3 = [px[0][0] / (ISO_COS * unit), -px[1][0] / (ISO_COS * unit), -px[2][1] / unit];
+    const at: Vec3 = [(px[0][0] + px[3][0]) / (ISO_COS * unit), -px[1][0] / (ISO_COS * unit), -px[2][1] / unit];
     const crate = { min: at, max: [at[0] + 0.36, at[1] + 0.36, at[2] + 0.36] as Vec3 };
     const outline = points(silhouette(at, [0.36, 0.36, 0.36], unit));
     const frame = `${t}ms [${at.map((v) => v.toFixed(2))}]`;
+    // never through a pedestal, shown or not: a crate's path keeps out of the column each one stands in
+    for (const { p, box } of beside)
+      if (
+        at[0] < box.max[0] - 1e-6 &&
+        at[0] + 0.36 > box.min[0] + 1e-6 &&
+        at[1] < box.max[1] - 1e-6 &&
+        at[1] + 0.36 > box.min[1] + 1e-6
+      )
+        note(`${move}: in ${p.key}'s column`, frame);
+    const showing: string[] = [];
     for (const { key, a, b } of pairs) {
       // a change of visibility over 1ms: visible all through the change, whichever way it goes
       const [shown0, shown1] = [vis(a.groups[0]), vis(b.groups[0])];
       const flip = timing(b.groups[0]).get("visibility");
       const shown = shown0 === shown1 ? shown0 : shown1 ? t > flip!.delay : t < flip!.delay + flip!.dur;
       if (!shown) continue;
+      showing.push(key);
       const seen = clipTo(outline, points(b.clip));
       if (area(seen) < 1) continue;
       // sunk into what it rides on, where that shows
@@ -474,6 +525,33 @@ function glide(
           );
       }
     }
+    // Missing: each pixel of the item that should show (no part it stands behind, or inside, covers it) is painted by
+    // whatever is drawn last there, in the scene's order: one of the lanes that show it, or a part behind it that the
+    // scene drew later. Lanes that show it all draw it in one place, so which of them wins does not matter; a part
+    // behind it drawn after the last of them paints over it, and where no lane shows it, it is not there at all. Parts
+    // count as their boxes (an item inside a machine's box is out of sight, though its cap is narrower than its base),
+    // and each pixel by its centre, `EDGE` aside.
+    const span = outline.reduce(
+      (r, [x, y]) => [Math.min(r[0], x), Math.min(r[1], y), Math.max(r[2], x), Math.max(r[3], y)],
+      [Infinity, Infinity, -Infinity, -Infinity],
+    );
+    const body = region(outline);
+    const lit = showing.map((k) => windows.get(k)!).filter((w) => meets(w.at.box, span));
+    const close = solids.filter((s) => meets(s.at.box, span));
+    const front = close.filter((s) => {
+      const rel = relate(crate, s.box);
+      return rel === -1 || rel === null;
+    });
+    const back = close.filter((s) => relate(crate, s.box) === 1);
+    let missing = 0;
+    for (let py = Math.floor(span[1]); py < span[3]; py++)
+      for (let px = Math.floor(span[0]); px < span[2]; px++) {
+        const [x, y] = [px + 0.5, py + 0.5];
+        if (!body.has(x, y, 0) || front.some((s) => s.at.has(x, y, EDGE))) continue;
+        const lane = Math.max(-1, ...lit.filter((w) => w.at.has(x, y, EDGE)).map((w) => w.rank));
+        if (lane < 0 || back.some((s) => s.rank > lane && s.at.has(x, y, -EDGE))) missing++;
+      }
+    if (missing > 0) note(`${move}: missing`, `${frame} ${missing}px`);
   }
   return [...out].map(([what, frames]) => `${what}, ${frames.length} frames from ${frames[0]}`);
 }
@@ -489,9 +567,14 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
     ["the example app's line", "u", ["dock", undefined, "arm", "scanner", "gate", "dock"]],
     ["a scanner first, then an arm, in a line", "line", ["scanner", "arm", undefined, "gate"]],
     ["a gate first, then arms, in a U", "u", ["gate", "arm", "arm", "scanner", "arm"]],
+    ["a dock after an arm at the turn of a U", "u", [undefined, "arm", "dock", undefined]],
+    ["a dock between arms at the turn of a U", "u", ["arm", "arm", "dock", "arm"]],
+    ["a gate after an arm at the turn of a U", "u", [undefined, "arm", "gate", "scanner"]],
+    ["an arm at the turn of a long U", "u", ["press", undefined, "arm", "scanner", "dock", "gate"]],
+    ["arms and docks in turn, in a line", "line", ["arm", "dock", "arm", "dock"]],
   ];
 
-  it("is never drawn over an arm's pedestal it passes behind, nor sunk into what it rides, forward or back", () => {
+  it("is never drawn over an arm's pedestal it passes behind, nor sunk into what it rides, nor missing, forward or back", () => {
     const failures: string[] = [];
     let moves = 0;
     for (const [what, layout, kinds] of configs) {
@@ -510,7 +593,7 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
             }
     }
     expect(failures.slice(0, 20)).toEqual([]);
-    expect(moves).toBe(486);
+    expect(moves).toBe(720);
   }, 60_000);
 
   it("a lane that shows only some crates hides one that leaves at the end of the leg that takes it out", () => {
@@ -539,6 +622,41 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
     expect(style({ id: "w", at: [-2, 0.4, 0.4] })[1]).toMatch(/^transform 230ms \S+ \S+ \S+ \S+ 0ms$/);
     expect(style({ id: "w", at: [-2, 0.4, 0.4], arrive: "y" })[1]).toMatch(/^transform 30ms .* 0ms$/);
     expect(style({ id: "w", at: [-2, 0.4, 0] })[1]).toMatch(/^transform 30ms .* 660ms$/);
+  });
+
+  it("changes rows only on the belt across: along its row to it, across, then along the other", () => {
+    const groups = (crate: IsoLaneCrate, only?: string[]) => {
+      const root = flat([isoLane({ at: [0, 0, 0.4], size: [9, 9], crates: [crate], only })])[0].render({
+        unit: 32,
+        pid: "s",
+        offset: [0, 0, 0],
+      });
+      const outer = (root.children[1] as VNode).children[0] as VNode;
+      const middle = outer.children[0] as VNode;
+      return { outer: outer.style!, middle: middle.style!, inner: (middle.children[0] as VNode).style! };
+    };
+    const x = (s: string | number | undefined, k = 0) => Number(/-?[\d.]+/g.exec(String(s))?.[k]) / (ISO_COS * 32);
+    // past the belt (x 4): the x up to it, and the rest of its x in the y move's `translate`
+    const past = groups({ id: "w", at: [1, 6, 0.4], cross: { x: 4, past: true } }, ["w"]);
+    expect(x(past.outer.transform)).toBeCloseTo(4, 1);
+    expect(x(past.middle.translate)).toBeCloseTo(-3, 1);
+    // arriving along x past it: up to the belt first (once off the floor), across, then on along its row; shown in a
+    // lane that lists it as it sets off across
+    expect(past.outer.transition).toMatch(/^transform 85ms \S+ \S+ \S+ \S+ 30ms, visibility 1ms linear 115ms$/);
+    expect(past.middle.transition).toMatch(/^transform 115ms .* 115ms, translate 460ms .* 230ms$/);
+    expect(past.inner.transition).toMatch(/^transform 30ms .* 0ms$/);
+    // before it: the rest of its x is nothing, and the leg along the other row runs in the `translate`
+    const before = groups({ id: "w", at: [1, 1, 0.4], cross: { x: 4, past: false } });
+    expect(x(before.outer.transform)).toBeCloseTo(1, 1);
+    expect(before.middle.translate).toBe("0.0px 0.0px");
+    expect(before.outer.transition).toMatch(/^transform 460ms .* 230ms$/);
+    expect(before.middle.transition).toMatch(/^transform 115ms .* 115ms, translate 85ms .* 30ms$/);
+    // arriving along y (onto the belt across), along x first, both parts at once (only one of them changes)
+    const onto = groups({ id: "w", at: [4, 3, 0.4], arrive: "y", cross: { x: 4, past: true } });
+    expect(onto.outer.transition).toMatch(/^transform 230ms .* 0ms$/);
+    expect(onto.middle.transition).toMatch(/^transform 460ms .* 230ms, translate 230ms .* 0ms$/);
+    // with no crossing, no `translate`
+    expect(groups({ id: "w", at: [1, 6, 0.4] }).middle.translate).toBeUndefined();
   });
 
   it("rises off the floor before the first station clear of what it rides on, and comes down onto it so, however far", () => {

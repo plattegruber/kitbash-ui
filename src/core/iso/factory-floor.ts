@@ -44,8 +44,9 @@ export interface FactoryFloorProps {
   rework?: { from: string; to: string; active?: boolean };
   /**
    * Tracked work items. Each is a crate waiting on the belt into its station (on the pad, for a dock; on the floor
-   * before it, for a first station that is not a dock); change an item's `at` and it travels there. Its status shows
-   * in its texture or glyph as well as its colour. Replaces the anonymous belt crates and queue stacks.
+   * before it, for a first station that is not a dock); change an item's `at` and it travels there, along the line: in
+   * a U it changes rows only on the belt across where the line turns. Its status shows in its texture or glyph as well
+   * as its colour. Replaces the anonymous belt crates and queue stacks.
    */
   items?: FloorItem[];
   /**
@@ -378,10 +379,13 @@ export function factoryFloor({
       mid = y + (D - C) / 2;
     if (stations[i].variant === "dock") {
       // on a dock's bed, from its far end in either row (the front row's label stands at the near end); where the line
-      // turns on it, back from where work leaves it, round the turn, close enough to stand three on the leg along x
+      // turns out on it, back from where work leaves it, round the turn, close enough to stand three on the leg along x;
+      // where it turns into it, back from the turn up the leg along y, in line with the belt across that brings them
+      // (an arm turning the line out before it stands inside its turn, beside that line: off it, a crate leaving would
+      // pass through the arm's pedestal)
       if (!turnsOut(i) && !turnsInto(i)) return { at: [x + W - 0.5 - n, mid, BELT_H] };
       const line = stripLine(i);
-      const { p, axis } = pointAt(line, lengthOf(line) - 0.2 - 0.4 * k);
+      const { p, axis } = pointAt(line, turnsInto(i) ? D / 2 - 0.4 * k : lengthOf(line) - 0.2 - 0.4 * k);
       return { at: [p[0] - C / 2, p[1] - C / 2, BELT_H], arrive: axis };
     }
     if (turnsInto(i)) return { at: [x + (W - C) / 2, y - BACK - C - n, BELT_H], arrive: "y" };
@@ -431,6 +435,8 @@ export function factoryFloor({
           ? `${item.id}, ${STATUS_META[item.status ?? "queued"].label.toLowerCase()}, at ${stations[station].label}${more ? `, and ${more} more` : ""}`
           : undefined,
       ...restAt(station, slot),
+      // in a U, work changes rows on the belt across where the line turns, never straight across the aisle
+      cross: n > cols ? { x: pos(cols - 1)[0] + (W - C) / 2, past: station >= cols } : undefined,
     }));
   // each lane keeps its place in the parts, and is drawn once the counts' places are known (below)
   const laneSlots: { slot: number; key: string; at: Vec3; size: [number, number]; only?: string[] }[] = [];
@@ -438,21 +444,13 @@ export function factoryFloor({
     items && laneSlots.push({ slot: parts.push(null) - 1, key: `${key}-lane`, at, size, only });
   /**
    * Where the line turns out of an arm station, its base stands inside the turn: work rides along x behind it, then
-   * away along y in front of it. The lanes in front of it (over that leg and the belt across the aisle) would show a
-   * crate passing behind the base over it, so they show only the crates that come to rest on the belt across the
-   * aisle, once they have turned onto it (none, when the next station is a dock: its work rests on its bed).
+   * away along y in front of it, down the belt across the aisle (work changes rows nowhere else, see `cross`). The
+   * lanes in front of it (over that leg and the belt) would show a crate passing behind the base over it, so they show
+   * only the crates that come to rest past the turn, once they have turned onto that leg, and until they turn off it
+   * back into the row before. Past the turn nothing is drawn through those lanes' windows but what rides that leg.
    */
-  const outOfArm = (i: number) => {
-    if (kind(i) !== "arm" || !turnsOut(i)) return undefined;
-    const { at } = beltFrom(i);
-    return placed
-      .filter(({ station, slot }) => {
-        if (station !== i + 1) return false;
-        const [cx, cy] = restAt(station, slot).at.map((v) => v + C / 2);
-        return cx > at[0] && cx < at[0] + BELT && cy > at[1] && cy < at[1] + GAP;
-      })
-      .map((p) => p.item.id);
-  };
+  const outOfArm = (i: number) =>
+    kind(i) === "arm" && turnsOut(i) ? placed.filter((p) => p.station > i).map((p) => p.item.id) : undefined;
 
   // how far a station's pad stands in from each side of its bay
   const padIn = (i: number) => (stations[i]?.variant === "arm" ? ARM_IN : 0);

@@ -34,9 +34,11 @@ function countBox(n: VNode): Box {
 function readLane(node: VNode) {
   const crates = new Map<string, [number, number]>();
   const pennants = new Map<string, Box>();
+  // a group's move: its transform, and its `translate` (the rest of a crate's x, where the line changes rows)
   const shift = (n: VNode) => {
     const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(String(n.style?.transform ?? ""));
-    return m ? [Number(m[1]), Number(m[2])] : [0, 0];
+    const t = /^([-\d.]+)px ([-\d.]+)px$/.exec(String(n.style?.translate ?? ""));
+    return [0, 1].map((k) => (m ? Number(m[k + 1]) : 0) + (t ? Number(t[k + 1]) : 0));
   };
   const walk = (n: VChild, at: [number, number], id: string | undefined) => {
     if (typeof n === "string") return;

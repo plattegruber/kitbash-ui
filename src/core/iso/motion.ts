@@ -29,12 +29,15 @@ function readTransition(value: string, resolve: (v: string) => string = (v) => v
   return out;
 }
 
-/** Where a translation puts an element, in px: a computed `matrix(1, 0, 0, 1, x, y)` or a `translate(x, y)`. */
+/**
+ * Where a translation puts an element, in px: a computed `matrix(1, 0, 0, 1, x, y)` or a `translate(x, y)`, or the
+ * value of a `translate` (`x y`).
+ */
 function offset(v: string): [number, number] | null {
   if (v === "none") return [0, 0];
   const m = /^matrix\(([^)]*)\)$/.exec(v)?.[1].split(",").map(Number);
   if (m) return m.length === 6 && m[0] === 1 && !m[1] && !m[2] && m[3] === 1 ? [m[4], m[5]] : null;
-  const t = /^translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)$/.exec(v);
+  const t = /^translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)$/.exec(v) ?? /^(-?[\d.]+)px(?:\s+(-?[\d.]+)px)?$/.exec(v);
   return t ? [+t[1], +(t[2] ?? 0)] : null;
 }
 
