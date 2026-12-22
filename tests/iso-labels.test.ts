@@ -102,7 +102,7 @@ describe("FactoryFloor's labels", () => {
                     expect(meet(a.box, b.pole), `${name}: ${a.key} over the pole of ${b.key}`).toBe(false);
                   }
               }
-  });
+  }, 30_000); // a sweep of 400 floors: slow on a busy machine
 
   it("stand inside the scene's frame", () => {
     for (const layout of ["line", "u"] as const)

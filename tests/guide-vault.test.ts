@@ -16,11 +16,13 @@ describe("isoVault and isoCourier", () => {
   });
 
   it("draw a courier going round the vault behind it and in front of it", () => {
+    // its near leg passes close enough in front that the two overlap on screen (from 2.8 on they only touch, and the
+    // scene leaves a pair that never overlaps in any order)
     const route: [Vec3, ...Vec3[]] = [
       [0.5, 0.5, 0],
       [3.9, 0.5, 0],
-      [3.9, 3.4, 0],
-      [0.5, 3.4, 0],
+      [3.9, 2.6, 0],
+      [0.5, 2.6, 0],
     ];
     const keys = order([isoVault({ at: [1.2, 1, 0], key: "v" }), isoCourier({ route, key: "pod" })]);
     const v = keys.indexOf("v");
