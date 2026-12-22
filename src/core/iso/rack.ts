@@ -1,6 +1,6 @@
 import type { Status, Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { drawBeacon, drawBox } from "./parts";
+import { drawBeacon, drawBox, withLabel, type IsoPartLabel } from "./parts";
 import { add, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
@@ -29,6 +29,8 @@ export interface IsoRackProps {
   stacker?: boolean;
   /** Seconds per store cycle with stacker. Default 4. */
   period?: number;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -63,6 +65,7 @@ export function isoRack({
   status,
   stacker = false,
   period = 4,
+  label,
   depth,
   key,
 }: IsoRackProps): IsoPart {
@@ -178,7 +181,9 @@ export function isoRack({
       return h("g", null, out);
     },
   };
-  if (!mode) return rack;
+  // its label stands on its top shelf at the far end, away from its beacon
+  const top = P(Math.min(0.3, length / 2), DEPTH / 2, height);
+  if (!mode) return withLabel(rack, label, top, status);
   const home = length + FEED / 2;
   // The aisle sorts on its own, wholly in front of the rack's near face, so the two order cleanly. Its box is still:
   // the stacker moves inside it with CSS and never leaves it, and lets its crate go at the rack's face.
@@ -247,7 +252,7 @@ export function isoRack({
       );
     },
   };
-  return { ...rack, apart: [aisle] };
+  return withLabel({ ...rack, apart: [aisle] }, label, top, status);
 }
 
 /**

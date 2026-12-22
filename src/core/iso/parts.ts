@@ -1,9 +1,9 @@
 import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
-import { selectArea, selectButton } from "../ui/selectable";
+import { selectArea, selectButton, selectTarget } from "../ui/selectable";
 import { statusGlyph } from "../ui/status-lamp";
 import { h, type VInput, type VNode } from "../vnode";
 import { add, planeMatrix, project, type IsoPlaneName, type Vec3 } from "./projection";
-import { routeMotion, type IsoRouteProps } from "./route";
+import { routeMotion, routeTrack, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoSpan } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -934,6 +934,25 @@ export function isoLabel({
   );
 }
 
+/**
+ * The `label` of a building, a station, a rack or a mast: an `isoLabel` the part stands at its own top. Its status is
+ * the part's unless you give one; with `select`, a click on the part selects it too.
+ */
+export type IsoPartLabel = Omit<IsoLabelProps, "at" | "key">;
+
+/**
+ * `part` with its label at `top`, the point of the part the label refers to, and with `select`, its body (and what
+ * stands apart from it, but for what travels) a target that selects the same id. `status` is the part's, as given.
+ */
+export function withLabel(part: IsoPart, label: IsoPartLabel | undefined, top: Vec3, status?: Status): IsoPart {
+  if (!label) return part;
+  const id = label.select;
+  const target = (p: IsoPart): IsoPart =>
+    id === undefined || p.travel ? p : { ...p, render: (ctx) => h("g", selectTarget(id), p.render(ctx)) };
+  const flag = isoLabel({ ...label, status: label.status ?? status, at: top, key: part.key && `${part.key}-label` });
+  return { ...target(part), apart: [...(part.apart ?? []).map(target), flag] };
+}
+
 export interface IsoPipeProps {
   /** World points the line passes through, in order of flow. At least two. */
   points: [Vec3, Vec3, ...Vec3[]];
@@ -1130,7 +1149,8 @@ function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
 /**
  * A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a
  * `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes
- * behind and in front of things as a rover does.
+ * behind and in front of things as a rover does. Movers that share an aisle drive lanes of their own: offset their
+ * routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46).
  */
 export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...walk }: IsoAgentProps = {}): IsoPart {
   const s = AGENT;
@@ -1147,9 +1167,11 @@ export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...wa
       (ctx) => motion.carrier(ctx, show, [drawAgent({ ...ctx, offset: [0, 0, 0] }, centred, status)], undefined, laps),
       { height, depth, key: copyKey },
     );
-  if (depth !== undefined || !motion.active) return copy(null, key);
+  const track = routeTrack({ ...walk, route: walk.route }, key && `${key}-track`);
+  const whole: IsoPart = { ...copy(null, key), apart: track ? [track] : undefined };
+  if (depth !== undefined || !motion.active) return whole;
   return {
-    ...copy(null, key),
+    ...whole,
     travel: {
       pose: (f) => {
         const p = motion.point(f).p;

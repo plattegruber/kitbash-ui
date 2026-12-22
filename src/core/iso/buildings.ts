@@ -6,7 +6,7 @@
  */
 import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
-import { drawBeacon, drawBox, drawPlane, drawPolygon } from "./parts";
+import { drawBeacon, drawBox, drawPlane, drawPolygon, withLabel, type IsoPartLabel } from "./parts";
 import { ISO_COS, add, project, ratio, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
 
@@ -40,6 +40,8 @@ export interface IsoShedProps {
   code?: string;
   /** Draw the chimney. It smokes while running. Default true. */
   chimney?: boolean;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -53,13 +55,15 @@ export function isoShed({
   at = [0, 0, 0],
   size = [3, 2, 0.9],
   bays,
-  status = "idle",
+  status: given,
   code,
   chimney = true,
   roof: roofKind = "sawtooth",
+  label,
   depth,
   key,
 }: IsoShedProps = {}): IsoPart {
+  const status = given ?? "idle";
   const [x, y, z] = at;
   const [w, d, hgt] = size;
   // room for a door, a roof tooth and the chimney's foot
@@ -276,7 +280,12 @@ export function isoShed({
       );
     },
   };
-  return { ...hall, apart: stack ? [stack, lamp] : [lamp] };
+  // its label stands on the roof's far edge, in the middle of the room the chimney and the lamp leave
+  const from = stack ? cx - x + 0.3 : 0,
+    to = w - 0.27;
+  const mid = to > from ? (from + to) / 2 : w / 2;
+  const onRoof = flat ? top + rise : top + rise * ((mid % bw) / bw || 1);
+  return withLabel({ ...hall, apart: stack ? [stack, lamp] : [lamp] }, label, [x + mid, y + 0.2, onRoof], given);
 }
 
 export interface IsoTankProps {
@@ -289,6 +298,8 @@ export interface IsoTankProps {
   /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
   level?: number;
   status?: Status;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -299,7 +310,8 @@ export function isoTank({
   radius = 0.8,
   height = 1.6,
   level,
-  status = "idle",
+  status: given,
+  label,
   depth,
   key,
 }: IsoTankProps = {}): IsoPart {
@@ -307,7 +319,8 @@ export function isoTank({
     throw new Error("isoTank: `radius` must be a finite number more than 0");
   if (!(height > 0 && Number.isFinite(height)))
     throw new Error("isoTank: `height` must be a finite number more than 0");
-  return {
+  const status = given ?? "idle";
+  const tank: IsoPart = {
     at,
     footprint: [radius * 2, radius * 2],
     height,
@@ -386,6 +399,8 @@ export function isoTank({
       );
     },
   };
+  // its label stands in the middle of its lid
+  return withLabel(tank, label, [at[0] + radius, at[1] + radius, at[2] + height], given);
 }
 
 export interface IsoTowerProps {
@@ -403,6 +418,8 @@ export interface IsoTowerProps {
   load?: number;
   /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -412,12 +429,14 @@ export function isoTower({
   at = [0, 0, 0],
   size = [1.1, 1.1, 2.6],
   floors = 4,
-  status = "idle",
+  status: given,
   load,
   code,
+  label,
   depth,
   key,
 }: IsoTowerProps = {}): IsoPart {
+  const status = given ?? "idle";
   const [x, y, z] = at;
   const [w, d, hgt] = size;
   // room for a shaft under its cab
@@ -462,7 +481,7 @@ export function isoTower({
       );
     },
   };
-  return {
+  const tower: IsoPart = {
     at,
     footprint: [w, d],
     height: shaft,
@@ -515,4 +534,6 @@ export function isoTower({
       );
     },
   };
+  // its label stands on the cab's roof at its right corner, clear of the mast in the middle
+  return withLabel(tower, label, [x + w - 0.1, y + 0.1, z + hgt], given);
 }

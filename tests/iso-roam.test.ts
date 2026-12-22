@@ -1,0 +1,128 @@
+// A mover whose status changes keeps its place: it stops where it is and sets off from there (setRouteStatus).
+import { describe, expect, it } from "vitest";
+import { isoAgent, isoBox, isoFloor, type IsoAgentProps } from "../src/core/iso/parts";
+import { isoRover } from "../src/core/iso/rover";
+import { isoScene, type IsoChild } from "../src/core/iso/scene";
+import { toHtml } from "../src/core/vnode";
+import { routeMotion, setRouteStatus, type IsoRouteProps } from "../src/core/iso/route";
+
+const lane: IsoRouteProps["route"] = [
+  [0, 0, 0],
+  [8, 0, 0],
+];
+const square: IsoRouteProps["route"] = [
+  [0, 0, 0],
+  [4, 0, 0],
+  [4, 4, 0],
+  [0, 4, 0],
+];
+/** Where a mover stands at the page's time `t` (seconds): its cycle's moment, then its point. */
+const at = (props: IsoRouteProps, t: number) => {
+  const m = routeMotion(props, "test");
+  const f = m.clock ? ((((t + m.clock.delay) / m.clock.seconds) % 1) + 1) % 1 : m.still;
+  return m.point(f).p.map((v) => +v.toFixed(6));
+};
+
+describe("setRouteStatus", () => {
+  it("stops a mover where it is, not at the start of its route", () => {
+    const rover: IsoRouteProps = { route: square, period: 8, delay: 1.5, status: "running" };
+    const t = 103.25;
+    const stopped = setRouteStatus(rover, "idle", t);
+    expect(stopped.status).toBe("idle");
+    expect(at(stopped, t + 40)).toEqual(at(rover, t));
+    // only the status changed: it would have stood at the start of its route
+    expect(at({ ...rover, status: "idle" }, t)).toEqual([0, 0, 0]);
+    expect(at(rover, t)).not.toEqual([0, 0, 0]);
+  });
+
+  it("sets it off from where it stands, keeping its pace from there", () => {
+    const rover: IsoRouteProps = { route: square, period: 8, delay: 1.5, status: "running" };
+    const stopped = setRouteStatus(rover, "blocked", 50.4);
+    const going = setRouteStatus(stopped, "running", 77.9);
+    expect(at(going, 77.9)).toEqual(at(stopped, 77.9));
+    expect(at(going, 77.9 + 2)).toEqual(at(rover, 50.4 + 2));
+    expect(going.delay).toBeGreaterThanOrEqual(0);
+    expect(going.delay).toBeLessThan(8);
+  });
+
+  it("a shuttle stopped on its way back goes on back, and one stopped on its way out goes on out", () => {
+    const shuttle: IsoRouteProps = { route: lane, loop: "shuttle", period: 4, status: "running" };
+    // 0.7 of its 8 s cycle: on its way back, 0.6 along the route
+    const back = setRouteStatus(shuttle, "idle", 5.6);
+    expect(back.progress).toBeCloseTo(0.6);
+    expect(at(back, 0)).toEqual([4.8, 0, 0]);
+    const again = setRouteStatus(back, "running", 31);
+    expect(at(again, 31)).toEqual([4.8, 0, 0]);
+    expect(at(again, 32)[0]).toBeLessThan(4.8);
+    // 0.2 of it: on its way out
+    const out = setRouteStatus(setRouteStatus(shuttle, "idle", 1.6), "running", 31);
+    expect(at(out, 31)).toEqual([3.2, 0, 0]);
+    expect(at(out, 32)[0]).toBeGreaterThan(3.2);
+  });
+
+  it("sets off from `progress` a mover that has not moved yet", () => {
+    const parked: IsoRouteProps = { route: square, period: 8, status: "idle", progress: 0.25 };
+    expect(at(parked, 0)).toEqual([4, 0, 0]);
+    const going = setRouteStatus(parked, "running", 12.5);
+    expect(at(going, 12.5)).toEqual([4, 0, 0]);
+  });
+
+  it("leaves the rest alone: a status of the same kind, a parked mover, one with no route", () => {
+    const rover: IsoRouteProps = { route: square, period: 8, delay: 1.5, status: "running", progress: 0.1 };
+    expect(setRouteStatus(rover, "running", 9)).toEqual(rover);
+    const idle = { ...rover, status: "idle" as const };
+    expect(setRouteStatus(idle, "failed", 9)).toEqual({ ...idle, status: "failed" });
+    expect(setRouteStatus({ route: [[1, 1, 0]] as IsoRouteProps["route"] }, "idle", 9)).toEqual({
+      route: [[1, 1, 0]],
+      status: "idle",
+    });
+    const standing: IsoAgentProps = { at: [1, 1, 0] };
+    expect(setRouteStatus(standing, "idle", 9)).toEqual({ at: [1, 1, 0], status: "idle" });
+  });
+});
+
+describe("track", () => {
+  const html = (parts: IsoChild[]) => toHtml(isoScene({ extent: [6, 6, 3], label: "Yard", parts }, "t"));
+  const dashed = (s: string) => [...s.matchAll(/<path d="([^"]+)"[^>]*stroke-dasharray="6 5"/g)].map((m) => m[1]);
+
+  it("paints a mover's route on the floor, dashed, closed for a circuit, and still", () => {
+    const route = square;
+    const out = html([isoRover({ route, track: true }), isoAgent({ route: lane, loop: "shuttle", track: true })]);
+    const [a, b] = dashed(out);
+    expect(a).toMatch(/Z$/);
+    expect(b).not.toMatch(/Z$/);
+    expect(b.match(/L/g)).toHaveLength(1);
+    expect(html([isoRover({ route })])).not.toContain('stroke-dasharray="6 5"');
+  });
+
+  it("is drawn under every object, and under a drone on the floor beneath its path", () => {
+    const flying = isoRover({
+      variant: "drone",
+      route: [
+        [0, 0, 2],
+        [4, 0, 2],
+      ],
+      loop: "shuttle",
+      track: true,
+    });
+    const low = isoRover({
+      route: [
+        [0, 0, 0],
+        [4, 0, 0],
+      ],
+      loop: "shuttle",
+      track: true,
+    });
+    const [high, ground] = dashed(html([flying, low]));
+    expect(high).toBe(ground);
+    const out = html([
+      isoFloor({ size: [6, 6] }),
+      isoBox({ at: [5, 5, 0], size: [0.5, 0.5, 0.5], tone: "fail" }),
+      flying,
+    ]);
+    const track = out.indexOf('stroke-dasharray="6 5"');
+    expect(track).toBeGreaterThan(out.indexOf("var(--color-line)"));
+    expect(track).toBeLessThan(out.indexOf("url(#t-hatch-fail)"));
+    expect(track).toBeLessThan(out.lastIndexOf("offset-path"));
+  });
+});

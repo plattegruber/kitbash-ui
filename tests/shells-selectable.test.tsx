@@ -9,6 +9,9 @@ import { Board } from "../src/react/board";
 import { FactoryFloor } from "../src/react/factory-floor";
 import { IsoScene } from "../src/react/iso-scene";
 import { TaskGraph } from "../src/react/task-graph";
+import { isoTower } from "../src/core/iso/buildings";
+import { isoRover, type IsoRoverProps } from "../src/core/iso/rover";
+import { setRouteStatus } from "../src/core/iso/route";
 import { isoStation } from "../src/core/iso/station";
 import SvelteBoard from "../src/svelte/Board.svelte";
 import SvelteFactoryFloor from "../src/svelte/FactoryFloor.svelte";
@@ -126,6 +129,23 @@ describe.each(["react", "svelte"] as const)("%s FactoryFloor", (shell) => {
 });
 
 describe.each(["react", "svelte"] as const)("%s IsoScene", (shell) => {
+  it("a part's label with `select` is its button, and a click on the part's body selects it too", () => {
+    const onSelect = vi.fn();
+    const scene = {
+      extent: [4, 4, 3],
+      label: "Yard",
+      parts: [isoTower({ at: [1, 1, 0], status: "running", label: { title: "Control", select: "ct" } })],
+      onSelect,
+    };
+    const { el } = mountIn(shell, { react: IsoScene, svelte: SvelteIsoScene }, scene);
+    const button = el.querySelector('[role="button"][aria-label="Control, running"]')!;
+    expect(button).not.toBeNull();
+    click(button.querySelector("rect")!);
+    // the tower's own drawing: a target, hidden from assistive technology, not a second stop for the keyboard
+    const body = el.querySelector('[data-select="ct"][aria-hidden="true"]')!;
+    click(body.querySelector("path, polygon, rect")!);
+    expect(onSelect.mock.calls).toEqual([["ct"], ["ct"]]);
+  });
   it("onSelect makes the scene a group", () => {
     const scene = { extent: [2, 2, 1], label: "Scene", parts: [] };
     const { el, set } = mountIn(shell, { react: IsoScene, svelte: SvelteIsoScene }, scene);
@@ -152,6 +172,39 @@ describe.each(["react", "svelte"] as const)("%s IsoScene", (shell) => {
     set(scene("failed"));
     expect(el.innerHTML).not.toBe(html);
     expect(el.innerHTML).toContain("var(--color-fail)");
+  });
+  it("a rover passed on through setRouteStatus stops where it is and sets off from there", () => {
+    // 8 s round a square of 16 screen-length units: at the page's 3 s, with 1 s of delay, half way round
+    let rover: IsoRoverProps = {
+      key: "cart",
+      route: [
+        [0, 0, 0],
+        [2, 0, 0],
+        [2, 2, 0],
+        [0, 2, 0],
+      ],
+      period: 8,
+      delay: 1,
+    };
+    const scene = () => ({ extent: [3, 3, 1], label: "Yard", parts: [isoRover(rover)] });
+    const { el, set } = mountIn(shell, { react: IsoScene, svelte: SvelteIsoScene }, scene());
+    const style = () => el.querySelector<SVGElement>("g[style*='offset-path']")!.getAttribute("style")!;
+    // where it stands while still (a share of its path), and how far into its cycle it was at the page's time 0
+    const still = () => Number(/offset-distance: ([\d.]+)%/.exec(style())?.[1]);
+    const lag = () => Number(/animation: 8s linear (-?[\d.]+)s infinite iso-route/.exec(style())?.[1]);
+    expect(lag()).toBe(-1);
+    rover = setRouteStatus(rover, "idle", 3);
+    set(scene());
+    expect(still()).toBe(50);
+    expect(style()).not.toContain("iso-route");
+    // 20 s later it goes on from half way: at (23 + delay) s into its cycle, half way round
+    rover = setRouteStatus(rover, "running", 23);
+    set(scene());
+    expect((((23 - lag()) % 8) + 8) % 8).toBeCloseTo(4);
+    // stopped again 2 s on, it stands a quarter further round
+    rover = setRouteStatus(rover, "blocked", 25);
+    set(scene());
+    expect(still()).toBe(75);
   });
 });
 

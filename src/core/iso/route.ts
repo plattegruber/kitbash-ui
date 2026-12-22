@@ -6,7 +6,7 @@
 import { STATUS_META, type Status } from "../status";
 import { h, type VNode, type StyleMap } from "../vnode";
 import { add, project, ratio, type Vec3 } from "./projection";
-import type { IsoCtx, IsoSpan } from "./scene";
+import type { IsoCtx, IsoPart, IsoSpan } from "./scene";
 
 export interface IsoRouteProps {
   /** Waypoints in world units (the mover's centre, on the ground or at a height). It travels them in order. One waypoint = parked there. */
@@ -16,7 +16,10 @@ export interface IsoRouteProps {
    * end, then start again at the first (a belt's crates).
    */
   loop?: "circuit" | "shuttle" | "once";
-  /** It moves only while running. Blocked and failed movers stop where `progress` puts them. */
+  /**
+   * It moves only while running; otherwise it stands where `progress` puts it. To stop a mover where it is and set it
+   * off again from there, change its status with `setRouteStatus`.
+   */
   status?: Status;
   /**
    * Seconds for one trip along the route (a shuttle takes this long each way, so its cycle is twice this). Movers
@@ -28,6 +31,8 @@ export interface IsoRouteProps {
   delay?: number;
   /** 0–1 position along the route while it is not moving. */
   progress?: number;
+  /** Paint the route on the floor as a dashed lane, under everything but the floor and its zones (a drone's: under its path). */
+  track?: boolean;
 }
 
 export interface IsoRouteMotion {
@@ -177,6 +182,85 @@ export function routeMotion(
   };
   const clock = active ? { seconds: total, delay: Number.isFinite(delay) ? delay : 0, held } : undefined;
   return { active, point, still, clock, carrier, ground };
+}
+
+/**
+ * The route painted on the floor: a dashed line along it, under where it climbs, closed for a circuit. A marking, as a
+ * zone is: it does not move. Null for a route of one waypoint, or without `track`.
+ */
+export function routeTrack({ route, loop = "circuit", track }: IsoRouteProps, key?: string): IsoPart | null {
+  if (!track || !route || route.length < 2) return null;
+  const ground = route.map((p): Vec3 => [p[0], p[1], 0]);
+  const min = [0, 1].map((k) => Math.min(...ground.map((p) => p[k])));
+  const max = [0, 1].map((k) => Math.max(...ground.map((p) => p[k])));
+  const points = (ctx: IsoCtx) => ground.map((p) => project(add(ctx.offset, p), ctx.unit));
+  return {
+    at: [min[0], min[1], 0],
+    footprint: [max[0] - min[0], max[1] - min[1]],
+    height: 0,
+    layer: -1,
+    key,
+    render: (ctx) =>
+      h("path", {
+        d: `${points(ctx)
+          .map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
+          .join("")}${loop === "circuit" && route.length > 2 ? "Z" : ""}`,
+        fill: "none",
+        stroke: "var(--color-ink-3)",
+        "stroke-width": 1.5,
+        "stroke-dasharray": "6 5",
+        "stroke-linejoin": "round",
+        "stroke-linecap": "round",
+      }),
+    screen: (ctx) => {
+      const pts = points(ctx);
+      const xs = pts.map(([x]) => x),
+        ys = pts.map(([, y]) => y);
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    },
+  };
+}
+
+/** The page's clock, in seconds: the one `attachMotion` keeps every loop on (the document's timeline). */
+function pageSeconds(): number {
+  const t = typeof document !== "undefined" ? document.timeline?.currentTime : null;
+  if (typeof t === "number") return t / 1000;
+  return typeof performance !== "undefined" ? performance.now() / 1000 : 0;
+}
+
+/**
+ * The same mover with its status changed and its place kept: stopping, it stands where it is now (its `progress`);
+ * setting off, it starts from where it stands (its `delay`), the way it was heading. Keep the props you rendered and
+ * pass them on through this whenever the status changes: `rover = setRouteStatus(rover, "idle")`. `now` is the page's
+ * clock in seconds, the one scenes move by; leave it out.
+ */
+export function setRouteStatus<P extends Partial<IsoRouteProps>>(
+  props: P,
+  status: Status,
+  now = pageSeconds(),
+): P & { status: Status } {
+  const { route, loop = "circuit", period = 8, delay = 0, progress } = props;
+  const was = STATUS_META[props.status ?? "running"].active,
+    will = STATUS_META[status].active;
+  const total = (loop === "shuttle" ? 2 : 1) * period;
+  if (was === will || !route || route.length < 2 || !(total > 0 && Number.isFinite(total)) || !Number.isFinite(now))
+    return { ...props, status };
+  const wrap = (n: number, m: number) => ((n % m) + m) % m;
+  const lag = Number.isFinite(delay) ? delay : 0;
+  if (!will) {
+    // where it is in its cycle now; a shuttle's `progress` is along the route either way, and the way it was heading
+    // is kept in `delay`, which a mover standing still does not use: the moment of its cycle at the page's time 0
+    const f = wrap((now + lag) / total, 1);
+    return { ...props, status, progress: loop === "shuttle" ? 1 - Math.abs(1 - 2 * f) : f, delay: f * total };
+  }
+  // the moment of its cycle at which it stands where `progress` puts it: a shuttle passes each place twice, out and
+  // back, and goes on the way it was heading when it stopped
+  const p = ratio(progress);
+  const kept = wrap(lag / total, 1);
+  const turns = loop === "shuttle" ? [p / 2, 1 - p / 2] : [p];
+  const apart = (f: number) => Math.min(wrap(f - kept, 1), wrap(kept - f, 1));
+  const f = turns.reduce((a, b) => (apart(b) < apart(a) ? b : a));
+  return { ...props, status, delay: wrap(f * total - now, total) };
 }
 
 /**

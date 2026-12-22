@@ -1,6 +1,6 @@
 import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
-import { drawBeacon, drawBox } from "./parts";
+import { drawBeacon, drawBox, withLabel, type IsoPartLabel } from "./parts";
 import { ISO_COS, ISO_SIN, add, planeMatrix, project, ratio, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
@@ -20,6 +20,8 @@ export interface IsoMastProps {
   facing?: "x" | "y";
   /** Short reference painted on the plinth. Left out where it does not fit, so keep it to two or three letters. */
   code?: string;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -85,13 +87,15 @@ export const mastRings = (traffic: number | undefined) => 1 + Math.round(ratio(t
 export function isoMast({
   at = [0, 0, 0],
   height = 3,
-  status = "idle",
+  status: given,
   traffic,
   facing = "x",
   code,
+  label,
   depth,
   key,
 }: IsoMastProps = {}): IsoPart {
+  const status = given ?? "idle";
   if (!(Number.isFinite(height) && height >= 1.5))
     throw new Error("isoMast: `height` must be a finite number of at least 1.5 world units");
   const [x, y, z] = at;
@@ -212,7 +216,9 @@ export function isoMast({
       );
     },
   };
-  if (status !== "running") return mast;
+  // its label stands on the top of its lamp
+  const top = P(BASE / 2, BASE / 2, z + height + 0.5);
+  if (status !== "running") return withLabel(mast, label, top, given);
 
   // the rings, in a slab just in front of the dish: drawn after anything behind the mast's face, so a drone flying
   // past at the dish's height sorts against them, not against the slim mast
@@ -245,5 +251,5 @@ export function isoMast({
         ),
       ),
   };
-  return { ...mast, apart: [slab] };
+  return withLabel({ ...mast, apart: [slab] }, label, top, given);
 }

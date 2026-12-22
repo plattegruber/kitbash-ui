@@ -2,7 +2,7 @@ import { STATUS_META, TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { drawBox, drawPlane } from "./parts";
 import { project, type Vec3 } from "./projection";
-import { routeMotion, type IsoRouteProps } from "./route";
+import { routeMotion, routeTrack, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -29,7 +29,9 @@ const DRONE = { body: 0.3, reach: 0.62, H: 0.2 };
  * A mover that follows a route: a cart on the floor (an AMR, a courier between stations, a job in transit) or a
  * drone in the air. It faces the way it is going and moves only while running. The scene draws one copy for each
  * place in the drawing order that its route passes through and shows only the copy for where it is now, so it goes
- * behind and in front of other objects (under a crane beam, round a tower) without any script.
+ * behind and in front of other objects (under a crane beam, round a tower) without any script. Movers that share an
+ * aisle drive lanes of their own: offset their routes across it by at least a mover's width and a margin (a cart is
+ * 0.46 wide, an agent 0.38), as FactoryFloor does for its rovers, or they drive through each other.
  */
 export function isoRover(props: IsoRoverProps): IsoPart {
   const { variant = "cart", status = "running", carrying, depth, key } = props;
@@ -88,7 +90,11 @@ export function isoRover(props: IsoRoverProps): IsoPart {
           motion.ground(ctx, [h("ellipse", { rx: ctx.unit * 0.34, ry: ctx.unit * 0.17, fill: INK, opacity: 0.12 })]),
       }
     : null;
-  const whole: IsoPart = { ...copy(null, pose(here.p, here.heading).look, key), apart: mark ? [mark] : undefined };
+  const marks = [mark, routeTrack(props, key && `${key}-track`)].filter((p): p is IsoPart => !!p);
+  const whole: IsoPart = {
+    ...copy(null, pose(here.p, here.heading).look, key),
+    apart: marks.length ? marks : undefined,
+  };
   // standing still, it is one box where it stands: sorted exactly, like anything else
   if (depth !== undefined || !motion.active) return whole;
   return {

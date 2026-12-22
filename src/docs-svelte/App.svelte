@@ -60,6 +60,7 @@
   import { themeState } from "@/svelte";
   import { ORDER_ACTIONS, RUN_COLUMNS, RUN_ROWS, STATIONS } from "../docs/basics";
   import { CELL_SOURCE, cellScene, partGallery } from "../docs/gallery";
+  import { siteScene } from "../docs/site";
   import { worksScene } from "../docs/works";
   import { yardScene } from "../docs/yard";
   import ChatSection from "./ChatSection.svelte";
@@ -636,6 +637,17 @@
                 run,
                 failing: sim.incident?.kind === "failed",
                 stored: 3 + (sim.shipped % 7),
+              })}
+              class="shrink-0"
+            />
+          </div>
+        </Panel>
+        <Panel code="I-23" title="A line on a site: FactoryFloor without its floor, in a larger scene" flush>
+          <div class="relative flex justify-center overflow-x-auto p-3 text-ink">
+            <IsoScene
+              {...siteScene({
+                stations: sim.stations.filter((s) => ["build", "test", "ship"].includes(s.id)),
+                live,
               })}
               class="shrink-0"
             />

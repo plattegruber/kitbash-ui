@@ -71,6 +71,7 @@ import { CRITTER_CARDS, critterCardFigure } from "./kit-samples";
 import { Caption, Section } from "./parts";
 import { AttentionQueueDemo, CollapsibleDemo, StatRowDemo, WorkspaceCardDemo } from "./work-demos";
 import { CELL_SOURCE, cellScene, partGallery, type GalleryPart } from "./gallery";
+import { siteScene } from "./site";
 import { worksScene } from "./works";
 import { yardScene } from "./yard";
 
@@ -749,6 +750,22 @@ export function App() {
                   run,
                   failing: sim.incident?.kind === "failed",
                   stored: 3 + (sim.shipped % 7),
+                })}
+                className="shrink-0"
+              />
+            </div>
+          </Panel>
+          <Panel
+            code="I-23"
+            title="A line on a site: FactoryFloor without its floor, in a larger scene"
+            flush
+            className="mt-4"
+          >
+            <div className="relative flex justify-center overflow-x-auto p-3 text-ink">
+              <IsoScene
+                {...siteScene({
+                  stations: sim.stations.filter((s) => ["build", "test", "ship"].includes(s.id)),
+                  live,
                 })}
                 className="shrink-0"
               />
