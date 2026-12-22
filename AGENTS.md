@@ -17,6 +17,8 @@ src/core/               framework-free TypeScript: ALL drawing, geometry, logic,
   ui/field.ts …         form recipes (inputClass, SELECT, CHECKBOX, FIELD), DIALOG, dataTable(), menu() + attachMenu(),
                         createToaster() + toastList()
   ui/markdown.ts        markdown() for text you did not write: raw HTML is text, URLs go through safeHref / safeImageSrc
+                        codeActions puts buttons on its fences, attachCodeActions() makes them answer
+  ui/tag-input.ts       a short list of values as chips: addTags(), tagChips(), attachTagInput()
   ui/follow.ts          attachFollow(): a scroll container that stays at its end while the reader is there
   ui/commands.ts        a command menu for a text box: commandToken(), filterCommands(), commandList(), attachCommands()
   ui/selectable.ts      selectButton(), selectArea(), selectTarget() mark what selects what inside a chart or a scene;
@@ -74,6 +76,7 @@ Svelte 5 (runes). Charts and scenes are custom SVG drawn by the core: do not add
    Pair colour with one of them.
 4. **Textures mean things.** `tx-hatch` = in progress / provisional. `tx-cross` = scrap / rejected.
    `tx-dots` = waiting / capacity. `tx-belt` = work happening right now (animated). Do not use them as decoration.
+   Text never stands on a bare texture: put each piece in a `TextureText` (`textureTextClass()`).
 5. **Motion means compute.** Animate only what is actively working (`STATUS_META[status].active`) or what just
    changed (a value ticking, a stamp landing, a row entering). No idle loops, no hover wiggles, no entrance
    choreography. Durations: 100–200 ms for feedback, up to 700 ms for data. Everything must still make sense with

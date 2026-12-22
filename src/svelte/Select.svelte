@@ -7,6 +7,7 @@
   let {
     invalid,
     size,
+    width,
     class: className,
     value = $bindable(),
     children,
@@ -14,7 +15,7 @@
   }: InputOptions & Omit<HTMLSelectAttributes, "class" | "size"> & { children?: Snippet } = $props();
 </script>
 
-<span class={SELECT.root(className)}>
+<span class={SELECT.root(className, width)}>
   <select
     {...rest}
     bind:value

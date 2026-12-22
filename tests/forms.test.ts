@@ -89,7 +89,11 @@ describe("inputClass and textareaClass", () => {
 
 describe("RADIO", () => {
   it("has the same parts as CHECKBOX: a hidden native input the frame answers to", () => {
-    expect(RADIO.input).toBe(CHECKBOX.input);
+    // unseen, and over the frame: a press on the drawing is a press on the control
+    for (const { input, root } of [RADIO, CHECKBOX]) {
+      expect(tokens(input)).toEqual(expect.arrayContaining(["peer", "absolute", "z-10", "size-4", "opacity-0"]));
+      expect(tokens(root())).toContain("relative");
+    }
     expect(tokens(RADIO.box)).toEqual(
       expect.arrayContaining(["size-4", "rounded-xs", "border-edge", "peer-focus-visible:focus-ring"]),
     );
@@ -288,7 +292,7 @@ describe("SEGMENTED", () => {
         "has-disabled:opacity-45",
       ]),
     );
-    expect(SEGMENTED.input).toBe("sr-only");
+    expect(tokens(SEGMENTED.input)).toEqual(expect.arrayContaining(["absolute", "inset-0", "z-10", "opacity-0"]));
     expect(SEGMENTED.legend).toBe("sr-only");
   });
   it("the chosen cell is underlined where forced colours repaint every cell alike", () => {

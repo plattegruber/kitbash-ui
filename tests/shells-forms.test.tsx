@@ -7,7 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inputGroupControlClass } from "../src/core/ui/input-group";
-import type { RadioOption } from "../src/core/ui/radio";
+import { RADIO, type RadioOption } from "../src/core/ui/radio";
+import { CHOICE } from "../src/core/ui/choice";
+import { SEGMENTED } from "../src/core/ui/segmented";
 import { Checkbox } from "../src/react/checkbox";
 import { Choice } from "../src/react/choice";
 import { Field, type FieldProps } from "../src/react/field";
@@ -236,7 +238,7 @@ describe.each(SHELLS)("%s Radio", (shell) => {
     expect(tokens(prod.closest("label"))).toContain("gap-3");
     expect(tokens(prod.closest("label"))).toContain("has-disabled:opacity-45");
     // the native radio is kept, hidden, as the peer the frame answers to: the consumer's class does not land on it
-    expect(tokens(prod)).toEqual(["peer", "sr-only"]);
+    expect(prod.className).toBe(RADIO.input);
     // the frame follows the input, and holds the square that is the mark
     expect(tokens(prod.nextElementSibling)).toContain("peer-checked:*:scale-100");
     expect(prod.nextElementSibling!.children).toHaveLength(1);
@@ -462,8 +464,8 @@ describe.each(SHELLS)("%s Choice", (shell) => {
     const card = input("solo").closest("label")!;
     expect(tokens(card)).toContain("has-checked:border-ink");
     // the native control is kept, hidden, as the peer the mark answers to; the consumer's class goes to the card
-    expect(tokens(input("crew"))).toEqual(["peer", "sr-only"]);
-    expect(tokens(input("review"))).toEqual(["peer", "sr-only"]);
+    expect(input("crew").className).toBe(CHOICE.input);
+    expect(input("review").className).toBe(CHOICE.input);
     expect(tokens(input("crew").closest("label"))).toEqual(expect.arrayContaining(["w-64", "has-checked:border-ink"]));
     expect(card.querySelector("[data-part=title]")?.textContent).toBe("Solo");
     expect(card.querySelector("[data-part=description]")?.textContent).toBe("One agent at a time");
@@ -514,7 +516,7 @@ describe.each(SHELLS)("%s Segmented", (shell) => {
     // each cell is a part a consumer can restyle
     expect(radios(form).every((r) => r.closest("label")!.getAttribute("data-part") === "item")).toBe(true);
     // the cell is what is drawn; the radio inside is kept, hidden, and the consumer's class is not put on it
-    expect(radios(form).map((r) => r.getAttribute("class"))).toEqual(["sr-only", "sr-only", "sr-only"]);
+    expect(radios(form).map((r) => r.getAttribute("class"))).toEqual(Array(3).fill(SEGMENTED.input));
   });
   it("disabled disables the whole group natively, and other native attributes reach the fieldset", () => {
     const onChange = vi.fn();

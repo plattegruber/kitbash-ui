@@ -1,7 +1,7 @@
 import { cn } from "../cn";
 import { h, type VNode } from "../vnode";
 import { buttonClass } from "./button";
-import { icon } from "./icon";
+import { icon, type IconName } from "./icon";
 import { showMarks } from "./marks";
 
 /** Classes for code inside a sentence: the mono face on a sunk chip. */
@@ -20,7 +20,19 @@ export interface CodeBlockProps {
   wrap?: boolean;
   /** Adds a copy button to the header. Call `attachCopy` on a parent element to make it work (the shells do). */
   copy?: boolean;
+  /**
+   * Buttons in the header, before the copy button: "Run", "Apply". Each carries `data-code-action` with its place in
+   * this list. For the fences of a Markdown text use its `codeActions`.
+   */
+  actions?: readonly CodeActionButton[];
   class?: string;
+}
+
+/** What a button on a code block says. */
+export interface CodeActionButton {
+  label: string;
+  icon?: IconName;
+  disabled?: boolean;
 }
 
 /**
@@ -35,11 +47,12 @@ export function codeBlock({
   label,
   wrap,
   copy,
+  actions = [],
   class: className,
 }: CodeBlockProps): VNode {
   const title = named && showMarks(named);
   const name = label ?? title;
-  const header = !!(title || language);
+  const header = !!(title || language || actions.length);
   const button =
     copy &&
     h(
@@ -53,7 +66,10 @@ export function codeBlock({
           variant: "ghost",
           size: "icon-sm",
           // the well clips what leaves it, so the ring is drawn inside the button
-          class: cn("group/copy text-ink-2 focus-visible:-outline-offset-2", header ? "ml-auto" : "m-0.5"),
+          class: cn(
+            "group/copy text-ink-2 focus-visible:-outline-offset-2",
+            header ? actions.length === 0 && "ml-auto" : "m-0.5",
+          ),
         }),
       },
       icon({ name: "copy", class: "group-data-copied/copy:hidden" }),
@@ -79,6 +95,29 @@ export function codeBlock({
         title &&
           h("span", { key: "title", "data-part": "title", class: "num min-w-0 truncate text-xs text-ink" }, title),
         language && h("span", { key: "language", "data-part": "language", class: "label text-ink-3" }, language),
+        actions.length > 0 &&
+          h(
+            "span",
+            { key: "actions", "data-part": "actions", class: "ml-auto flex shrink-0 items-center gap-0.5" },
+            actions.map((action, i) =>
+              h(
+                "button",
+                {
+                  key: action.label,
+                  type: "button",
+                  "data-code-action": i,
+                  disabled: action.disabled,
+                  class: buttonClass({
+                    variant: "ghost",
+                    size: "sm",
+                    class: "text-ink-2 focus-visible:-outline-offset-2",
+                  }),
+                },
+                action.icon && icon({ name: action.icon }),
+                action.label,
+              ),
+            ),
+          ),
         button,
       ),
     h(

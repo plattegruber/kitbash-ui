@@ -78,3 +78,8 @@ export * from "./stat-row";
 export * from "./item-group";
 export * from "./usage-list";
 export * from "./copy-button";
+
+// Lists the reader edits: a checklist row, a field for a short list of values, text that stands on a texture
+export * from "./check-item";
+export * from "./tag-input";
+export * from "./texture-text";

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "react-texture-text",
+  "type": "registry:item",
+  "title": "react-texture-text",
+  "description": "texture-text for React 19: a thin shell over the core.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-texture",
+    "@kitbash/react-view"
+  ],
+  "files": [
+    {
+      "path": "src/react/texture-text.tsx",
+      "type": "registry:file",
+      "target": "kitbash/react/texture-text.tsx",
+      "content": "import { type HTMLAttributes } from \"react\";\nimport { textureTextClass, type TextureTextOptions } from \"../core/ui/texture\";\nimport { type ReactProps } from \"./view\";\n\nexport type TextureTextProps = ReactProps<TextureTextOptions> & HTMLAttributes<HTMLSpanElement>;\n/** Text that stands on a texture (`tx-dots`, `tx-hatch` …), on a chip of the ground's colour so it can be read. */\nexport function TextureText({ ground, className, ...props }: TextureTextProps) {\n  return <span {...props} className={textureTextClass({ ground, class: className })} />;\n}\n"
+    }
+  ]
+}

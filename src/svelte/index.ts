@@ -83,3 +83,8 @@ export { default as StatRow } from "./StatRow.svelte";
 export { default as ItemGroup } from "./ItemGroup.svelte";
 export { default as UsageList } from "./UsageList.svelte";
 export { default as CopyButton } from "./CopyButton.svelte";
+
+// Lists the reader edits: a checklist row, a field for a short list of values, text that stands on a texture
+export { default as CheckItem } from "./CheckItem.svelte";
+export { default as TagInput } from "./TagInput.svelte";
+export { default as TextureText } from "./TextureText.svelte";

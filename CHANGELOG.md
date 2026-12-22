@@ -9,6 +9,10 @@ before you pull.
 
 ### Upgrade notes
 
+- **The native input of `Checkbox`, `Switch`, `Radio`, `Choice` and `Segmented` lies over what is drawn, unseen,**
+  instead of being clipped to a pixel. If you use the recipes (`CHECKBOX`, `SWITCH`, `RADIO`, `CHOICE`, `SEGMENTED`)
+  with markup of your own, keep `root` on the element around the input: it is what the input is placed against. In a
+  test, drop `force` (#53).
 - **The dark theme is warm graphite, and frames are drawn softer than text.** Dark `paper`, `surface`, `sunk`, `ink`,
   `ink-2`, `ink-3` and `line` changed: a warm charcoal in place of the cold blue-black, with panels lifted a shade.
   A new token, `edge` (`border-edge`, `var(--color-edge)`), draws frames: panels and their corner marks, menus,
@@ -114,6 +118,9 @@ before you pull.
 
 ### Fixed
 
+- **A test can press a `Checkbox`, `Switch`, `Radio`, `Choice` or `Segmented` cell.** The pointer lands on the real
+  input, so Playwright's `check()` and `setChecked()` work without `force`. `npm run e2e` presses every one on both docs
+  pages (#53).
 - **Work rides through scanners, gates and docks.** In `FactoryFloor` the belt into a `scanner`, `gate` or `dock` and
   the strip across its pad are one run, so crates pass under the scanner's arch, under the gate's raised boom and across
   the dock instead of appearing or vanishing at the pad's edge. While a gate's boom is down its crates wait in front of
@@ -237,6 +244,20 @@ before you pull.
 
 ### Added
 
+- **Buttons on a Markdown code block.** `<Markdown codeActions={(block) => block.language === "sh" && [{ label: "Run",
+onAction: ({ code }) => run(code) }]} />` puts buttons in the header of the fences you choose, nested ones included.
+  The blocks are the ones Kitbash's parser reads and `code` is the text as written, so an app no longer cuts messages at
+  each fence. A fence still arriving gets no button. `codeBlock({ actions })` draws them on a block of its own;
+  outside the shells, `attachCodeActions` makes them work (#50).
+- **`CheckItem`, one row of a checklist:** a checkbox, a title that may be a link (`href`, `onOpen`), a `detail` line, a
+  `value` and one action (`children`). It fits an `ItemGroup` (#51).
+- **`TextureText`, text you can read on a texture.** A chip of the ground's colour (`ground="surface" | "paper" |
+"sunk"`) behind each piece of text in a `tx-dots` or `tx-hatch` row; `textureTextClass()` in the core (#52).
+- **`TagInput`, a field for a short list of values.** Enter, a comma, a pasted list or leaving the field adds what is
+  typed. `check` refuses a value with a sentence, and the value stays in the box to correct, so a typo is not dropped.
+  Takes `suggestions`, `value` / `defaultValue` / `onChange`, and with a `name` submits one entry per value (#54).
+- **`width="auto"` on `Input`, `Select` and `InputGroup`,** for several in one wrapping row; add a width class
+  (`w-20`) to make one narrower. Full width stays the default (#55).
 - **Overhead pipes and lifted belts.** `isoPipe` with `points` above the floor runs overhead, a tube on legs that carts
   pass under; an `isoConveyor` lifted off the floor (`at` or `points` above z 0) stands on pairs of stilts, no more than
   2 apart, that carts drive between. Start and end an overhead pipe at a building's face.

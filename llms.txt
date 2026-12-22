@@ -14,9 +14,9 @@ Read AGENTS.md first: it holds the rules (tokens, status vocabulary, texture mea
   React uses `className`, `children` and `onClick`; Svelte uses `class`, snippets and `onclick`.
 - Isometric scenes take data, not children: `<IsoScene extent={[w, d, h]} label="…" parts={[isoFloor({…}), isoStation({…})]} />`.
 
-React components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TaskGraph, Textarea, Texture, Timeline, Toaster, Tooltip, TrendChart, UsageList, WorkOrderList, YieldGauge
+React components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, CheckItem, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TagInput, TaskGraph, Textarea, Texture, TextureText, Timeline, Toaster, Tooltip, TrendChart, UsageList, WorkOrderList, YieldGauge
 
-Svelte components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TaskGraph, Textarea, Texture, Timeline, Toaster, Tooltip, TrendChart, UsageList, View, WorkOrderList, YieldGauge
+Svelte components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, CheckItem, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TagInput, TaskGraph, Textarea, Texture, TextureText, Timeline, Toaster, Tooltip, TrendChart, UsageList, View, WorkOrderList, YieldGauge
 
 ## src/core/charts/cycle-strip.ts
 
@@ -3039,6 +3039,34 @@ export interface CalloutProps {
 }
 ```
 
+## src/core/ui/check-item.ts
+
+- `CHECK_ITEM` — Classes for one row of a checklist: a checkbox, a title, a detail line, a figure and one action. Ticked, the title is struck through as well as muted. Put rows in an `ItemGroup`, or in the `<li>`s of a list of your own.
+- `checkItemIds` — The ids that tie the checkbox to its title and detail, from one unique base (React `useId()`, Svelte `$props.id()`).
+- `checkItemHref` — The target to put on the title's `<a>`, or null when the title is not a link.
+
+```ts
+export interface CheckItemOptions {
+  /** What there is to do, in one line. It names the checkbox. */
+  title: string;
+  /** Makes the title a link. Checked with `safeHref`: a target it refuses leaves the title as text. */
+  href?: string;
+  /** The app's own link schemes to keep as links (`["tower"]` keeps `tower://run/42`). */
+  schemes?: readonly string[];
+  /** A second, quieter line: where it came from, why it is here. */
+  detail?: string;
+  /** A figure at the end of the row, already formatted: "25m", "$4.10". */
+  value?: string;
+  class?: string;
+}
+
+export interface CheckItemIds {
+  control: string;
+  title: string;
+  detail: string;
+}
+```
+
 ## src/core/ui/choice.ts
 
 - `CHOICE` — Classes for an option card: a whole bordered row you can press, built on `<label>` around a native radio or checkbox. Chosen is the drawn mark (the radio's square or the checkbox's tick) plus an ink border on a well.
@@ -3074,7 +3102,18 @@ export interface CodeBlockProps {
   wrap?: boolean;
   /** Adds a copy button to the header. Call `attachCopy` on a parent element to make it work (the shells do). */
   copy?: boolean;
+  /**
+   * Buttons in the header, before the copy button: "Run", "Apply". Each carries `data-code-action` with its place in
+   * this list. For the fences of a Markdown text use its `codeActions`.
+   */
+  actions?: readonly CodeActionButton[];
   class?: string;
+}
+
+export interface CodeActionButton {
+  label: string;
+  icon?: IconName;
+  disabled?: boolean;
 }
 
 export interface CopyHandlers {
@@ -3419,6 +3458,11 @@ export interface InputOptions {
   /** Marks the control as failing validation: fail-tone border, and `aria-invalid` in the shells. */
   invalid?: boolean;
   size?: "sm" | "md";
+  /**
+   * `full` (default) fills its container. `auto` is as wide as a native control, for several in one wrapping row; for
+   * another width in that row, add a width class (`w-20`).
+   */
+  width?: "full" | "auto";
   class?: string;
 }
 
@@ -3431,7 +3475,7 @@ export interface InputSuggestOptions {
   suggestions?: readonly string[];
 }
 
-export interface TextareaOptions extends Omit<InputOptions, "size"> {
+export interface TextareaOptions extends Omit<InputOptions, "size" | "width"> {
   /** Grows with its text, from one line (the height of an Input) to about nine, then scrolls. No drag handle. */
   autosize?: boolean;
 }
@@ -3557,6 +3601,8 @@ export interface InputGroupOptions {
   /** Draws the frame in the fail tone. Also set `aria-invalid` on the control inside. */
   invalid?: boolean;
   size?: "sm" | "md";
+  /** `full` (default) fills its container; `auto` is as wide as what it holds, for several in one wrapping row. */
+  width?: "full" | "auto";
   class?: string;
 }
 
@@ -3672,6 +3718,7 @@ export interface LogStreamProps {
 - `parseMarkdown` — Read Markdown into a tree of blocks. Understands paragraphs, `#` headings, fenced and indented code, block quotes, ordered, unordered and task lists, thematic breaks and GFM tables; inside them code spans, emphasis, strong, `~~strikethrough~~`, links, autolinks, bare URLs, images, backslash escapes, the common entities and hard line breaks. Raw HTML is text. Link and image targets are already vetted (`safeHref`, `safeImageSrc`). The text may stop anywhere: an unclosed fence is an open code block, an unclosed emphasis or link is the characters as typed, and a table without its delimiter row is a paragraph. Never throws.
 - `markdownParser` — A parser that remembers. Hand it a text, then the same text with more at the end (a message that is arriving), and it reads only the end again: the blocks that can no longer change are the very same objects as last time, so whatever was drawn for them can be kept. Any other text is read from the start. Same result as `parseMarkdown`.
 - `markdown` — Markdown as long-form text: a `prose` block of paragraphs, headings, lists, quotes, tables and code. Built for agent output, so the text is untrusted and may be half-arrived: raw HTML is shown as text, only `http:`, `https:`, `mailto:` and relative links become links, and every prefix of a message draws. Headings are `role="heading"` paragraphs starting at `level`, never fixed `h1`…`h6`. Fenced code is a `codeBlock`. A text that continues one drawn before (a message arriving) is read from where it last settled, and its settled blocks are the same VNodes.
+- `attachCodeActions` — Make the `codeActions` buttons of a drawn Markdown text work. `root` is the element `markdown()` drew, or one around it alone. A press reads the text again as it was drawn, finds the block the button stands on and calls that action's `onAction`. `on` is read at the press, so a shell attaches once and keeps it current. Returns a cleanup function.
 
 ```ts
 export interface MdText {
@@ -3794,8 +3841,33 @@ export interface MarkdownProps {
    * with no block inside it, in the size and colour of what holds it. Default false.
    */
   inline?: boolean;
+  /**
+   * Buttons for a fenced block, in its header: return them for the blocks that take one (`language === "sh"`), nothing
+   * for the rest. The blocks are the ones this reads, so an app needs no parser of its own. Asked at each drawing and
+   * again at the press. A block still arriving (`live`, its fence not closed) is not asked about: half a command must
+   * not be run. The shells make the buttons work; elsewhere call `attachCodeActions`.
+   */
+  codeActions?: CodeActions;
   class?: string;
 }
+
+export interface MarkdownCode {
+  /** The text of the block exactly as written, which is not always what is drawn (`showMarks`). */
+  code: string;
+  /** First word after the opening fence: "ts", "bash". */
+  language?: string;
+  /** Its place among the text's code blocks, from 0, those inside lists and quotes included. */
+  index: number;
+}
+
+export interface CodeAction extends CodeActionButton {
+  /** Called when the button is pressed, with the block it stands on. */
+  onAction: (block: MarkdownCode) => void;
+}
+
+export type CodeActions = (block: MarkdownCode) => readonly CodeAction[] | null | undefined | false;
+
+export type CodeActionHandlers = Pick<MarkdownProps, "text" | "schemes" | "live" | "codeActions">;
 ```
 
 ## src/core/ui/marks.ts
@@ -4258,12 +4330,57 @@ export interface StatusLampProps {
 - `nextTabIndex` — Roving-focus arithmetic for a tab list: which index a key press moves to (or null to ignore the key).
 - `resolveTab` — Which tab is current: the wanted one if it exists and is enabled, otherwise the first enabled tab, so the list always has a keyboard entry point. `undefined` only when every tab is disabled or there are none.
 
+## src/core/ui/tag-input.ts
+
+- `splitTags` — The values written in a piece of text: split at commas and line ends, trimmed, the empty ones left out.
+- `addTags` — Add what `text` holds to a list. A value already in the list is not added twice; one that `check` refuses is handed back.
+- `TAG_INPUT` — Classes for a field that holds a short list of values: a frame with one chip per value and a bare `<input>` after them. Mark that input `data-tag-draft` and the live region `data-tag-status`, and attach `attachTagInput`.
+- `tagChips` — The chips: one per value, each with a button (`data-tag-remove`) that takes it out, unless the field is `locked`.
+- `attachTagInput` — Makes a tag field work. Enter, a comma, a pasted list and leaving the field add what is typed; Backspace in an empty box takes the last value out, and a chip's button takes out its own, then hands focus back to the box. A refused value stays in the box to be corrected. Enter in an empty box still submits the form. `on` is read when something happens, so a shell attaches once and keeps it current. Returns a cleanup function.
+
+```ts
+export type TagCheck = (value: string, values: readonly string[]) => string | null | undefined | false;
+
+export interface TagInputOptions extends InputOptions {
+  /** Called for each value before it joins the list. Return a sentence to refuse it: it stays in the box, with the sentence under it. */
+  check?: TagCheck;
+}
+
+export interface TagsAdded {
+  /** The list with every value that was taken at its end. */
+  values: string[];
+  /** What was refused, as text to leave in the box: a typo is there to correct, never dropped. */
+  rest: string;
+  /** Why the first of them was refused, or null when nothing was. */
+  problem: string | null;
+}
+
+export interface TagInputHandlers {
+  /** The list as it is now. Read whenever something happens. */
+  values: readonly string[];
+  /** The list the reader asked for. */
+  onChange: (values: string[]) => void;
+  check?: TagCheck;
+  /** Why a value was refused, to show under the field; null once it is corrected or changed. */
+  onProblem?: (problem: string | null) => void;
+  /** Nothing can be added or taken out (`disabled`, `readonly`). */
+  locked?: boolean;
+}
+```
+
 ## src/core/ui/texture.ts
 
 - `textureClass` — Classes for a textured fill (legend swatch, empty state). hatch = in progress · cross = scrap · dots = waiting.
+- `textureTextClass` — Classes for text that stands on a texture: a chip of the ground's colour, so no dot or line runs through the letters. It takes the ink, not the texture's tone, and each line of text that wraps has its own chip. Put one on every piece of text in a textured row.
 
 ```ts
 export type TextureKind = "hatch" | "hatch-dense" | "cross" | "dots" | "grid";
+
+export interface TextureTextOptions {
+  /** What the texture is drawn on: the chip takes the same colour. Default `surface`. */
+  ground?: "surface" | "paper" | "sunk";
+  class?: string;
+}
 ```
 
 ## src/core/ui/theme.ts

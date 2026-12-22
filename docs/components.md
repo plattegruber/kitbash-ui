@@ -207,6 +207,10 @@ The rest of what an app's plain screens need, on the same rules. Every one is in
 - **Forms**: `Fieldset` (a group with one legend, hint and error), `Radio` / `RadioGroup`, `Choice` (a radio or
   checkbox drawn as a card with a description), `Segmented` (a few exclusive options in a row), `InputGroup` (an
   input with an icon, a prefix, a unit or a button inside its border), and `Textarea` with `autosize`.
+  `TagInput` holds a short list of values as chips. `width="auto"` on `Input`, `Select` and `InputGroup` lets several
+  share a wrapping row.
+- **Checklists**: `CheckItem` (a checkbox, a title that may be a link, a detail line, a figure and one action), in an
+  `ItemGroup` or a list of your own. `TextureText` keeps words readable on a textured row.
 - **Content**: `Icon` (25 drawn icons), `Callout` (a message in the status vocabulary, with actions), `Disclosure`
   (native `<details>`), `CodeBlock` with a copy button, `Diff`, `KeyValues`, `EmptyState`, `Divider`,
   `IdentityPlate`, `Markdown`, and `Critter` (a worker drawn from its name and posed by what it is doing; see
@@ -240,6 +244,29 @@ new-tab click stays the browser's. Do not also catch link clicks at the document
 you must have such a handler for links of your own, skip events that are already `defaultPrevented`.
 
 A chat for agent sessions is built on these: see [Chat over ACP](acp-chat.md).
+
+A short list, a checklist row, and a button on the code an agent wrote:
+
+```tsx
+<Field label="Repositories">
+  <TagInput
+    value={repos}
+    onChange={setRepos}
+    suggestions={known}
+    check={(name) => (known.includes(name) ? null : `No repository called ${name}.`)}
+  />
+</Field>
+<CheckItem title={task.title} href={task.url} detail={task.source} value="25m" checked={task.done} onChange={tick}>
+  <Button size="sm" variant="ghost">Skip</Button>
+</CheckItem>
+<Markdown
+  text={reply}
+  codeActions={(block) => block.language === "sh" && [{ label: "Run", onAction: ({ code }) => run(code) }]}
+/>
+```
+
+What `check` refuses stays in the box with its sentence under it. `codeActions` is asked about every code block the
+library's parser finds, except one that is still arriving.
 
 ## Decisions, commands, and more views than cells
 

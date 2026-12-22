@@ -1,6 +1,6 @@
 import { cn } from "../cn";
-import { h, type VInput, type VNode } from "../vnode";
-import { codeBlock } from "./code-block";
+import { h, reuse, type VInput, type VNode } from "../vnode";
+import { codeBlock, type CodeActionButton } from "./code-block";
 import { cursor } from "./cursor";
 import { PROSE_CLASS } from "./prose";
 
@@ -1150,8 +1150,31 @@ export interface MarkdownProps {
    * with no block inside it, in the size and colour of what holds it. Default false.
    */
   inline?: boolean;
+  /**
+   * Buttons for a fenced block, in its header: return them for the blocks that take one (`language === "sh"`), nothing
+   * for the rest. The blocks are the ones this reads, so an app needs no parser of its own. Asked at each drawing and
+   * again at the press. A block still arriving (`live`, its fence not closed) is not asked about: half a command must
+   * not be run. The shells make the buttons work; elsewhere call `attachCodeActions`.
+   */
+  codeActions?: CodeActions;
   class?: string;
 }
+
+/** A fenced or indented code block, as `codeActions` is given it. */
+export interface MarkdownCode {
+  /** The text of the block exactly as written, which is not always what is drawn (`showMarks`). */
+  code: string;
+  /** First word after the opening fence: "ts", "bash". */
+  language?: string;
+  /** Its place among the text's code blocks, from 0, those inside lists and quotes included. */
+  index: number;
+}
+
+export interface CodeAction extends CodeActionButton {
+  /** Called when the button is pressed, with the block it stands on. */
+  onAction: (block: MarkdownCode) => void;
+}
+export type CodeActions = (block: MarkdownCode) => readonly CodeAction[] | null | undefined | false;
 
 const ALIGN: Record<string, string> = { left: "text-left", center: "text-center", right: "text-right" };
 
@@ -1200,7 +1223,14 @@ function appendInside(node: VNode, tag: string, extra: VNode): VNode {
   return found ? { ...node, children } : node;
 }
 
-function listItem(item: MdItem, index: number, tight: boolean, level: number, tail: boolean): VNode {
+function listItem(
+  item: MdItem,
+  index: number,
+  tight: boolean,
+  level: number,
+  tail: boolean,
+  buttons?: CodeButtons,
+): VNode {
   const task = item.checked !== undefined;
   const last = item.children.length - 1;
   // in a tight list the words stand directly in the item, unless a block other than a nested list needs room below them
@@ -1218,7 +1248,7 @@ function listItem(item: MdItem, index: number, tight: boolean, level: number, ta
         "aria-label": "Task",
       }),
     item.children.map((child, i) => {
-      if (child.kind !== "paragraph") return block(child, i, level, tail && i === last);
+      if (child.kind !== "paragraph") return block(child, i, level, tail && i === last, buttons);
       const end = tail && i === last;
       const content = [inline(child.children), caret(end)];
       if (bare) return content;
@@ -1231,7 +1261,7 @@ function listItem(item: MdItem, index: number, tight: boolean, level: number, ta
   );
 }
 
-function block(node: MdBlock, index: number, level: number, tail: boolean): VInput {
+function block(node: MdBlock, index: number, level: number, tail: boolean, buttons?: CodeButtons): VInput {
   // index + kind: a growing message keeps the blocks it already has, and a block that changes kind is replaced
   const key = `${index}:${node.kind}`;
   switch (node.kind) {
@@ -1253,6 +1283,7 @@ function block(node: MdBlock, index: number, level: number, tail: boolean): VInp
         code: node.code,
         language: node.language,
         label: node.language ? `Code, ${node.language}` : "Code",
+        actions: buttons?.get(node),
       });
       return { ...(tail ? appendInside(view, "code", cursor()) : view), key };
     }
@@ -1260,14 +1291,14 @@ function block(node: MdBlock, index: number, level: number, tail: boolean): VInp
       return h(
         "blockquote",
         { key },
-        node.children.map((child, i) => block(child, i, level, tail && i === node.children.length - 1)),
+        node.children.map((child, i) => block(child, i, level, tail && i === node.children.length - 1, buttons)),
         caret(tail && node.children.length === 0),
       );
     case "list":
       return h(
         node.ordered ? "ol" : "ul",
         { key, start: node.ordered && node.start !== 1 ? node.start : undefined },
-        node.items.map((item, i) => listItem(item, i, node.tight, level, tail && i === node.items.length - 1)),
+        node.items.map((item, i) => listItem(item, i, node.tight, level, tail && i === node.items.length - 1, buttons)),
       );
     case "rule":
       return [h("hr", { key }), tail && h("p", { key: `${index}:cursor` }, cursor())];
@@ -1321,12 +1352,47 @@ function block(node: MdBlock, index: number, level: number, tail: boolean): VInp
   }
 }
 
+/** The buttons of each code block that has some. */
+type CodeButtons = Map<MdCodeBlock, readonly CodeAction[]>;
+
+/** Every code block in `blocks`, in the order they are read. */
+function codeIn(blocks: readonly MdBlock[], out: MdCodeBlock[] = []): MdCodeBlock[] {
+  for (const node of blocks) {
+    if (node.kind === "code") out.push(node);
+    else if (node.kind === "quote") codeIn(node.children, out);
+    else if (node.kind === "list") for (const item of node.items) codeIn(item.children, out);
+  }
+  return out;
+}
+
+/** What the app wants on each code block. One that is still arriving is passed over. */
+function codeButtons(blocks: readonly MdBlock[], live: boolean | undefined, ask: CodeActions): CodeButtons {
+  const buttons: CodeButtons = new Map();
+  codeIn(blocks).forEach((node, index) => {
+    if (live && node.open) return;
+    const actions = ask({ code: node.code, language: node.language, index });
+    if (actions && actions.length > 0) buttons.set(node, actions);
+  });
+  return buttons;
+}
+
+/** Blocks drawn with buttons, by the block: the drawing before, for `reuse`. */
+const buttoned = new WeakMap<MdBlock, VNode>();
+
 /** What was drawn for a block, so a block that did not change is the same VNode and costs the renderers nothing. */
 const drawings = new WeakMap<MdBlock, { index: number; level: number; node: VInput }>();
 
-function drawn(node: MdBlock, index: number, level: number, tail: boolean): VInput {
+function drawn(node: MdBlock, index: number, level: number, tail: boolean, buttons?: CodeButtons): VInput {
   // the block that carries the cursor is drawn each time: it is the one that is changing
-  if (tail) return block(node, index, level, true);
+  if (tail) return block(node, index, level, true, buttons);
+  // buttons are the app's to change from one drawing to the next, so a block that has some is drawn again; what it
+  // comes to is kept where it is the same
+  if (buttons && codeIn([node]).some((code) => buttons.has(code))) {
+    const next = block(node, index, level, false, buttons) as VNode;
+    const kept = reuse(buttoned.get(node), next);
+    buttoned.set(node, kept);
+    return kept;
+  }
   const made = drawings.get(node);
   if (made && made.index === index && made.level === level) return made.node;
   const fresh = block(node, index, level, false);
@@ -1341,17 +1407,52 @@ function drawn(node: MdBlock, index: number, level: number, tail: boolean): VInp
  * paragraphs starting at `level`, never fixed `h1`…`h6`. Fenced code is a `codeBlock`. A text that continues one
  * drawn before (a message arriving) is read from where it last settled, and its settled blocks are the same VNodes.
  */
-export function markdown({ text, level = 3, live, schemes, inline: oneLine, class: className }: MarkdownProps): VNode {
+export function markdown({
+  text,
+  level = 3,
+  live,
+  schemes,
+  inline: oneLine,
+  codeActions,
+  class: className,
+}: MarkdownProps): VNode {
   if (oneLine) return markdownLine(text, schemes, live, className);
   const blocks = parseGrowing(text, schemes);
+  const buttons = codeActions && codeButtons(blocks, live, codeActions);
   const base = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 3;
   return h(
     "div",
     { "data-part": "prose", class: cn(PROSE_CLASS, className) },
-    blocks.map((node, i) => drawn(node, i, base, !!live && i === blocks.length - 1)),
+    blocks.map((node, i) => drawn(node, i, base, !!live && i === blocks.length - 1, buttons)),
     // nothing has arrived yet: the cursor waits where the first paragraph will be
     live && blocks.length === 0 && h("p", { key: "0:paragraph" }, cursor()),
   );
+}
+
+/** The props the text was drawn with, read at the press. */
+export type CodeActionHandlers = Pick<MarkdownProps, "text" | "schemes" | "live" | "codeActions">;
+
+/**
+ * Make the `codeActions` buttons of a drawn Markdown text work. `root` is the element `markdown()` drew, or one around it
+ * alone. A press reads the text again as it was drawn, finds the block the button stands on and calls that action's
+ * `onAction`. `on` is read at the press, so a shell attaches once and keeps it current. Returns a cleanup function.
+ */
+export function attachCodeActions(root: Element, on: CodeActionHandlers): () => void {
+  const click = (e: Event) => {
+    if (!on.codeActions || !(e.target instanceof Element)) return;
+    const button = e.target.closest("[data-code-action]");
+    if (!button || !root.contains(button)) return;
+    const source = button.closest('[data-part="header"]')?.parentElement?.querySelector('pre[data-part="code"]');
+    const index = source ? [...root.querySelectorAll('pre[data-part="code"]')].indexOf(source) : -1;
+    const node = codeIn(parseGrowing(on.text, on.schemes))[index];
+    if (!node || (on.live && node.open)) return;
+    const block: MarkdownCode = { code: node.code, language: node.language, index };
+    const actions = on.codeActions(block);
+    const action = actions && actions[Number(button.getAttribute("data-code-action"))];
+    if (action && !action.disabled) action.onAction(block);
+  };
+  root.addEventListener("click", click);
+  return () => root.removeEventListener("click", click);
 }
 
 /** What may stand in one line: an image becomes its alt text, a break a space. */

@@ -1,5 +1,6 @@
 // Accessibility audit: loads every page in a real browser in both themes and runs axe-core (WCAG 2.1 A and AA).
-// Run with `npm run a11y`. Set CHROMIUM_PATH to use an already-installed browser.
+// Run with `npm run a11y`. Set CHROMIUM_PATH to use an already-installed browser, and A11Y_JOBS to audit that many
+// pages at once (default 1; leave a core free, as every page animates and axe is all script).
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
@@ -188,77 +189,83 @@ async function auditExample(page, name, example) {
   return found;
 }
 
-for (const { path, overlays, tabs, ready, example } of PAGES) {
-  for (const colorScheme of ["light", "dark"]) {
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 900 },
-      colorScheme,
-      reducedMotion: "reduce",
-    });
-    const page = await context.newPage();
-    // pace=0: the scripted agent of the docs' chat does not pause between its messages
-    const [file, hash] = path.split("#");
-    await page.goto(`http://localhost:5311${file}?pace=0${hash ? `#${hash}` : ""}`);
-    // ready = the page has rendered its heading and a scene (or what it shows instead), and its fonts have loaded
-    await page.locator("h1").first().waitFor();
-    await page
-      .locator(ready ?? 'svg[role="img"]')
-      .first()
-      .waitFor();
-    await page.evaluate(() => document.fonts.ready);
-    const name = `${path} [${colorScheme}]`;
-    let found = await audit(page, name);
-    if (overlays) {
-      found += await auditChat(
-        page,
-        name,
-        () => page.locator("#chat [data-chat-replay]").scrollIntoViewIfNeeded(),
-        DOCS_CHAT,
-      );
-      // overlays are only in the tree while open
-      const trigger = page.locator("[data-menu-trigger]").first();
-      await trigger.click();
-      await page.locator("[role=menu][data-open]").waitFor();
-      found += await audit(page, `${name} menu open`);
-      await page.keyboard.press("Escape");
-      await page.locator("[role=menu][data-open]").waitFor({ state: "detached" });
-      await page.getByRole("button", { name: "Open dialog" }).click();
+async function auditPage({ path, overlays, tabs, ready, example, colorScheme }) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    colorScheme,
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  // pace=0: the scripted agent of the docs' chat does not pause between its messages
+  const [file, hash] = path.split("#");
+  await page.goto(`http://localhost:5311${file}?pace=0${hash ? `#${hash}` : ""}`);
+  // ready = the page has rendered its heading and a scene (or what it shows instead), and its fonts have loaded
+  await page.locator("h1").first().waitFor();
+  await page
+    .locator(ready ?? 'svg[role="img"]')
+    .first()
+    .waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const name = `${path} [${colorScheme}]`;
+  let found = await audit(page, name);
+  if (overlays) {
+    found += await auditChat(
+      page,
+      name,
+      () => page.locator("#chat [data-chat-replay]").scrollIntoViewIfNeeded(),
+      DOCS_CHAT,
+    );
+    // overlays are only in the tree while open
+    const trigger = page.locator("[data-menu-trigger]").first();
+    await trigger.click();
+    await page.locator("[role=menu][data-open]").waitFor();
+    found += await audit(page, `${name} menu open`);
+    await page.keyboard.press("Escape");
+    await page.locator("[role=menu][data-open]").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Open dialog" }).click();
+    await page.locator("dialog[open]").waitFor();
+    found += await audit(page, `${name} dialog open`);
+    await page.keyboard.press("Escape");
+    await page.locator("dialog[open]").waitFor({ state: "detached" });
+    // the Layout section: a sheet on each edge, and a menu that opens upwards with ticked items
+    for (const sheet of ["Open side sheet", "Open bottom sheet"]) {
+      await page.getByRole("button", { name: sheet }).click();
       await page.locator("dialog[open]").waitFor();
-      found += await audit(page, `${name} dialog open`);
+      found += await audit(page, `${name} “${sheet}”`);
       await page.keyboard.press("Escape");
       await page.locator("dialog[open]").waitFor({ state: "detached" });
-      // the Layout section: a sheet on each edge, and a menu that opens upwards with ticked items
-      for (const sheet of ["Open side sheet", "Open bottom sheet"]) {
-        await page.getByRole("button", { name: sheet }).click();
-        await page.locator("dialog[open]").waitFor();
-        found += await audit(page, `${name} “${sheet}”`);
-        await page.keyboard.press("Escape");
-        await page.locator("dialog[open]").waitFor({ state: "detached" });
-      }
-      await page.locator("#layout [data-menu-trigger]").click();
-      await page.locator("[role=menu][data-open]").waitFor();
-      found += await audit(page, `${name} mode menu open`);
-      await page.keyboard.press("Escape");
-      await page.locator("[role=menu][data-open]").waitFor({ state: "detached" });
-      await page.getByRole("button", { name: "Raise a failure" }).click();
-      await page.locator("[data-dismiss]").first().waitFor();
-      found += await audit(page, `${name} toast showing`);
     }
-    if (tabs) {
-      const all = await page.getByRole("tab").all();
-      if (all.length < 2) throw new Error(`${name}: expected tabs to audit, found ${all.length}`);
-      for (const tab of all) {
-        await tab.click();
-        await page.locator('[role="tabpanel"]').first().waitFor();
-        found += await audit(page, `${name} tab “${(await tab.textContent())?.trim()}”`);
-      }
-    }
-    if (example) found += await auditExample(page, name, example);
-    console.log(`${found ? "✗" : "✓"} ${name}: ${found} node${found === 1 ? "" : "s"} failing`);
-    total += found;
-    await context.close();
+    await page.locator("#layout [data-menu-trigger]").click();
+    await page.locator("[role=menu][data-open]").waitFor();
+    found += await audit(page, `${name} mode menu open`);
+    await page.keyboard.press("Escape");
+    await page.locator("[role=menu][data-open]").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Raise a failure" }).click();
+    await page.locator("[data-dismiss]").first().waitFor();
+    found += await audit(page, `${name} toast showing`);
   }
+  if (tabs) {
+    const all = await page.getByRole("tab").all();
+    if (all.length < 2) throw new Error(`${name}: expected tabs to audit, found ${all.length}`);
+    for (const tab of all) {
+      await tab.click();
+      await page.locator('[role="tabpanel"]').first().waitFor();
+      found += await audit(page, `${name} tab “${(await tab.textContent())?.trim()}”`);
+    }
+  }
+  if (example) found += await auditExample(page, name, example);
+  console.log(`${found ? "✗" : "✓"} ${name}: ${found} node${found === 1 ? "" : "s"} failing`);
+  total += found;
+  await context.close();
 }
+
+const queue = PAGES.flatMap((page) => ["light", "dark"].map((colorScheme) => ({ ...page, colorScheme })));
+const jobs = Math.max(1, Number(process.env.A11Y_JOBS) || 1);
+await Promise.all(
+  Array.from({ length: jobs }, async () => {
+    while (queue.length) await auditPage(queue.shift());
+  }),
+);
 await browser.close();
 await server.close();
 if (total) {

@@ -5,6 +5,8 @@ export interface InputGroupOptions {
   /** Draws the frame in the fail tone. Also set `aria-invalid` on the control inside. */
   invalid?: boolean;
   size?: "sm" | "md";
+  /** `full` (default) fills its container; `auto` is as wide as what it holds, for several in one wrapping row. */
+  width?: "full" | "auto";
   class?: string;
 }
 
@@ -66,9 +68,10 @@ export function pressInputGroup(e: InputGroupPress): void {
  * A press anywhere else in the frame goes to the control (`pressInputGroup`).
  */
 export const INPUT_GROUP = {
-  root: ({ invalid, size = "md", class: className }: InputGroupOptions = {}) =>
+  root: ({ invalid, size = "md", width, class: className }: InputGroupOptions = {}) =>
     cn(
-      "flex w-full min-w-0 items-center",
+      "flex min-w-0 items-center",
+      width === "auto" ? "w-fit max-w-full" : "w-full",
       CONTROL_FRAME,
       "has-[:is(input,textarea,select):focus-visible]:border-ink has-[:is(input,textarea,select):focus-visible]:focus-ring has-[:is(input,textarea,select):disabled]:opacity-45",
       // a read-only control sits in a well, as a read-only Input does; here the well is the whole frame, and like

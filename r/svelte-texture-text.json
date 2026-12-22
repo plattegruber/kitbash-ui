@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "svelte-texture-text",
+  "type": "registry:item",
+  "title": "svelte-texture-text",
+  "description": "texture-text for Svelte 5: a thin shell over the core.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-texture"
+  ],
+  "files": [
+    {
+      "path": "src/svelte/TextureText.svelte",
+      "type": "registry:file",
+      "target": "kitbash/svelte/TextureText.svelte",
+      "content": "<script lang=\"ts\">\n  // Text that stands on a texture (tx-dots, tx-hatch …), on a chip of the ground's colour so it can be read.\n  import type { Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { textureTextClass, type TextureTextOptions } from \"../core/ui/texture\";\n\n  let {\n    ground,\n    class: className,\n    children,\n    ...rest\n  }: TextureTextOptions & Omit<HTMLAttributes<HTMLSpanElement>, \"class\"> & { children?: Snippet } = $props();\n</script>\n\n<span {...rest} class={textureTextClass({ ground, class: className })}>{@render children?.()}</span>\n"
+    }
+  ]
+}

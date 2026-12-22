@@ -37,6 +37,7 @@
     WORKSPACE_CHOICES,
   } from "../docs/kit-samples";
   import { QUEUE_DEFAULT, QUEUE_MAX, QUEUE_VIEWS } from "../docs/decide-samples";
+  import ListDemos from "./ListDemos.svelte";
   import Section from "./Section.svelte";
   import WorkSuggest from "./WorkSuggest.svelte";
 
@@ -239,5 +240,8 @@
       </div>
     </Panel>
     <Panel code="FM-05" title="Input · suggestions"><WorkSuggest /></Panel>
+    <Panel code="FM-06" title="Tag input · Check item · controls in a row · text on a texture" class="md:col-span-2">
+      <ListDemos />
+    </Panel>
   </div>
 </Section>

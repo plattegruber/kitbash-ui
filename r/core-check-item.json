@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "core-check-item",
+  "type": "registry:item",
+  "title": "core-check-item",
+  "description": "Framework-free drawing and logic for check-item.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core",
+    "@kitbash/core-markdown",
+    "@kitbash/core-prose"
+  ],
+  "files": [
+    {
+      "path": "src/core/ui/check-item.ts",
+      "type": "registry:file",
+      "target": "kitbash/core/ui/check-item.ts",
+      "content": "import { cn } from \"../cn\";\nimport { safeHref } from \"./markdown\";\nimport { LINK_CLASS } from \"./prose\";\n\nexport interface CheckItemOptions {\n  /** What there is to do, in one line. It names the checkbox. */\n  title: string;\n  /** Makes the title a link. Checked with `safeHref`: a target it refuses leaves the title as text. */\n  href?: string;\n  /** The app's own link schemes to keep as links (`[\"tower\"]` keeps `tower://run/42`). */\n  schemes?: readonly string[];\n  /** A second, quieter line: where it came from, why it is here. */\n  detail?: string;\n  /** A figure at the end of the row, already formatted: \"25m\", \"$4.10\". */\n  value?: string;\n  class?: string;\n}\n\n/**\n * Classes for one row of a checklist: a checkbox, a title, a detail line, a figure and one action. Ticked, the title is\n * struck through as well as muted. Put rows in an `ItemGroup`, or in the `<li>`s of a list of your own.\n */\nexport const CHECK_ITEM = {\n  root: (className?: string) =>\n    cn(\"group/check-item flex min-w-0 items-start gap-2.5 py-1.5 text-sm leading-5 text-ink\", className),\n  /** Around the checkbox and its drawn box, on the title's line. */\n  check: \"relative mt-0.5 flex shrink-0 has-disabled:opacity-45\",\n  body: \"flex min-w-0 flex-1 flex-col\",\n  /** The title: a `<label>` for the checkbox, or a link. */\n  title: (link: boolean) =>\n    cn(\n      \"w-fit max-w-full wrap-anywhere\",\n      link ? LINK_CLASS : \"cursor-default\",\n      \"group-has-[[data-part=check]:checked]/check-item:text-ink-3 group-has-[[data-part=check]:checked]/check-item:line-through\",\n    ),\n  detail: \"text-xs leading-4 text-ink-3 wrap-anywhere\",\n  value: \"num shrink-0 text-xs leading-5 text-ink-2\",\n  /** The action's slot. It is one line tall, so a small button does not push the row apart. */\n  action: \"-my-1 flex min-h-7 shrink-0 items-center gap-1\",\n};\n\nexport interface CheckItemIds {\n  control: string;\n  title: string;\n  detail: string;\n}\n/** The ids that tie the checkbox to its title and detail, from one unique base (React `useId()`, Svelte `$props.id()`). */\nexport function checkItemIds(base: string): CheckItemIds {\n  return { control: `${base}-check`, title: `${base}-title`, detail: `${base}-detail` };\n}\n\n/** The target to put on the title's `<a>`, or null when the title is not a link. */\nexport function checkItemHref({ href, schemes }: Pick<CheckItemOptions, \"href\" | \"schemes\">): string | null {\n  return href === undefined ? null : safeHref(href, schemes ?? []);\n}\n"
+    }
+  ]
+}

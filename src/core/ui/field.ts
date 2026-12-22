@@ -7,6 +7,11 @@ export interface InputOptions {
   /** Marks the control as failing validation: fail-tone border, and `aria-invalid` in the shells. */
   invalid?: boolean;
   size?: "sm" | "md";
+  /**
+   * `full` (default) fills its container. `auto` is as wide as a native control, for several in one wrapping row; for
+   * another width in that row, add a width class (`w-20`).
+   */
+  width?: "full" | "auto";
   class?: string;
 }
 
@@ -19,7 +24,7 @@ export interface InputSuggestOptions {
   suggestions?: readonly string[];
 }
 
-export interface TextareaOptions extends Omit<InputOptions, "size"> {
+export interface TextareaOptions extends Omit<InputOptions, "size" | "width"> {
   /** Grows with its text, from one line (the height of an Input) to about nine, then scrolls. No drag handle. */
   autosize?: boolean;
 }
@@ -51,9 +56,10 @@ const CONTROL = cn(
 );
 
 /** Classes for a native `<input>`. A `readonly` one sits in a well: you can copy from it, not type in it. */
-export function inputClass({ invalid, size = "md", class: className }: InputOptions = {}) {
+export function inputClass({ invalid, size = "md", width, class: className }: InputOptions = {}) {
   return cn(
     CONTROL,
+    width === "auto" && "w-auto max-w-full",
     size === "sm" ? "h-7 px-2 text-xs" : "h-9 px-2.5 text-sm",
     controlBorder(invalid),
     readonlyBorder(invalid),
@@ -98,7 +104,8 @@ export function textareaClass({ invalid, autosize, class: className }: TextareaO
 /** Classes for a native `<select>`: wrap it in `root` and put the `chevron` after it. */
 export const SELECT = {
   /** Never wider than its container, and free to shrink in a row: a long option is cut short, not let out of the row. */
-  root: (className?: string) => cn("relative inline-flex w-full max-w-full min-w-0", className),
+  root: (className?: string, width?: InputOptions["width"]) =>
+    cn("relative inline-flex max-w-full min-w-0", width === "auto" ? "w-auto" : "w-full", className),
   select: (o: InputOptions = {}) =>
     inputClass({ ...o, class: cn("min-w-0 cursor-default appearance-none pr-8", o.class) }),
   chevron: "pointer-events-none absolute top-1/2 right-2.5 size-3 -translate-y-1/2 text-ink-2",
@@ -109,8 +116,15 @@ export const SELECT = {
 /** Classes for a checkbox built on `<label><input type="checkbox">`. The mark is a drawn tick, not a colour change alone. */
 export const CHECKBOX = {
   root: (className?: string) =>
-    cn("group inline-flex cursor-default items-center gap-2 text-sm text-ink has-disabled:opacity-45", className),
-  input: "peer sr-only",
+    cn(
+      "group relative inline-flex cursor-default items-center gap-2 text-sm text-ink has-disabled:opacity-45",
+      className,
+    ),
+  /**
+   * The native input, unseen, laid exactly over the drawn box: a press on the box is a press on the input, so a test's
+   * `check()` and a screen reader's pointer find the real control.
+   */
+  input: "peer absolute top-1/2 left-0 z-10 m-0 size-4 -translate-y-1/2 cursor-default appearance-none opacity-0",
   box: "flex size-4 shrink-0 items-center justify-center rounded-xs border border-edge bg-surface text-surface transition-colors duration-150 peer-checked:bg-ink peer-focus-visible:focus-ring",
   /** Path for the tick, in a 12×12 viewBox. */
   markPath: "M2.5 6.2 5 8.7 9.5 3.6",
