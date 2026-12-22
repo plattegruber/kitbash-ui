@@ -596,7 +596,7 @@
       </div>
 
       <div class="grid gap-4 lg:grid-cols-5">
-        <Panel code="I-19" title="Compose your own cell" flush class="lg:col-span-3">
+        <Panel code="I-19" title="Compose your own cell" flush fill class="lg:col-span-3">
           <div class="relative flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
             <IsoScene
               {...cellScene({
@@ -606,11 +606,11 @@
                 testLoad: sim.stations[3].load,
                 testQueue: sim.stations[3].queue,
               })}
-              class="shrink-0"
+              fit
             />
           </div>
         </Panel>
-        <Panel code="I-20" title="Source" flush class="lg:col-span-2">
+        <Panel code="I-20" title="Source" flush fill class="lg:col-span-2">
           <pre
             class="relative num h-full overflow-x-auto bg-sunk p-3.5 text-[11.5px] leading-[18px] text-ink-2">{CELL_SOURCE}</pre>
         </Panel>

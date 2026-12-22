@@ -204,7 +204,8 @@ export function partGallery({
       scene: {
         extent: [7.4, 2.2, 2.4],
         unit: 30,
-        label: "Two carts on a loop round a machine, and a drone flying over it",
+        label:
+          "A cart on a loop round a machine, a blocked cart parked off the loop, and a drone flying over a second machine",
         parts: [
           isoBox({ at: [1.3, 0.75, 0], size: [0.8, 0.5, 0.9], tone: "info", left: "tint" }),
           isoBox({ at: [4.9, 0.4, 0], size: [1.6, 1.4, 1.2], tone: "neutral" }),
@@ -230,16 +231,8 @@ export function partGallery({
             carrying: "signal",
             period: 6,
           }),
-          isoRover({
-            route: [
-              [0.5, 0.4, 0],
-              [2.9, 0.4, 0],
-              [2.9, 1.6, 0],
-              [0.5, 1.6, 0],
-            ],
-            status: "blocked",
-            progress: 0.9,
-          }),
+          // parked in a bay off the loop: a cart that stops on the loop is in the way of the one that runs on it
+          isoRover({ route: [[3.6, 1.9, 0]], status: "blocked" }),
         ],
       },
     },
@@ -401,19 +394,30 @@ export function partGallery({
     {
       code: "I-18",
       name: "isoPipe · isoFloor",
-      note: "Routes on the ground: rework, data.",
+      note: "Routes on the ground: rework, data. Points above the floor run a pipe overhead, on legs where it runs far.",
       scene: {
-        extent: [3, 3, 0.6],
+        extent: [4, 3, 1.4],
         unit: 28,
-        label: "A floor with a flowing route",
+        label:
+          "Two buildings on a floor: a pipe overhead on a leg feeds one from the other, and a route on the floor flows back",
         parts: [
-          isoFloor({ size: [3, 3], grid: "dots" }),
+          isoFloor({ size: [4, 3] }),
+          isoBox({ at: [0.2, 0.3, 0], size: [0.7, 0.8, 1.1] }),
+          isoBox({ at: [3.1, 0.3, 0], size: [0.7, 0.8, 1.1] }),
           isoPipe({
             points: [
-              [0.5, 0.5, 0],
-              [2.5, 0.5, 0],
-              [2.5, 2.5, 0],
-              [0.8, 2.5, 0],
+              [0.9, 0.7, 0.8],
+              [3.1, 0.7, 0.8],
+            ],
+            tone: "info",
+            flow: live,
+          }),
+          isoPipe({
+            points: [
+              [3.45, 1.1, 0],
+              [3.45, 2.4, 0],
+              [0.55, 2.4, 0],
+              [0.55, 1.1, 0],
             ],
             tone: "warn",
             flow: live,
@@ -441,25 +445,21 @@ export function cellScene({
   /** How much waits at the test station, if known. */
   testQueue: number | undefined;
 }): IsoSceneProps {
+  // part for part, in the order of CELL_SOURCE beside it
   return {
     extent: [11, 7.4, 2.6],
     unit: 30,
-    label: "A two-line build cell that merges into one test station",
+    label: "Two build lines merging into one test station",
     parts: [
       isoFloor({ size: [11, 7.4], title: "CELL B — MERGE" }),
       isoStation({ at: [1, 0.8, 0], variant: "press", status: run, code: "B1" }),
-      isoStation({
-        at: [1, 4.4, 0],
-        variant: "press",
-        status: blocked ? "blocked" : run,
-        code: "B2",
-      }),
-      isoConveyor({ at: [3, 1.45, 0], length: 4.65, running: live, items: 3, period: 5 }),
+      isoStation({ at: [1, 4.4, 0], variant: "press", status: blocked ? "blocked" : run, code: "B2" }),
+      isoConveyor({ at: [3, 1.45, 0], length: 4.65, running: live, period: 5 }),
       isoConveyor({
         at: [3, 5.05, 0],
         length: 3.6,
-        running: live && !blocked,
         items: 2,
+        running: live && !blocked,
         tone: blocked ? "warn" : "signal",
       }),
       isoConveyor({
@@ -467,8 +467,8 @@ export function cellScene({
         axis: "y",
         length: 2.9,
         reverse: true,
-        running: live && !blocked,
         items: 2,
+        running: live && !blocked,
         tone: blocked ? "warn" : "signal",
       }),
       isoStation({ at: [7.65, 0.8, 0], status: run, load: testLoad, code: "T1" }),
@@ -476,6 +476,9 @@ export function cellScene({
       isoAgent({ at: [3.4, 3, 0], status: run }),
       isoAgent({ at: [4.3, 3.4, 0], status: blocked ? "blocked" : "idle" }),
       isoPipe({
+        tone: "warn",
+        dashed: true,
+        flow: blocked,
         points: [
           [9.65, 1.8, 0],
           [10.4, 1.8, 0],
@@ -483,52 +486,50 @@ export function cellScene({
           [2, 6.6, 0],
           [2, 6.45, 0],
         ],
-        tone: "warn",
-        dashed: true,
-        flow: blocked,
       }),
       isoLabel({ at: [1.2, 1, 1.46], title: "Build A", status: run }),
-      isoLabel({
-        at: [1.2, 4.6, 1.46],
-        side: "left",
-        title: "Build B",
-        status: blocked ? "blocked" : run,
-      }),
-      isoLabel({
-        at: [7.9, 1, 1.3],
-        title: "Test",
-        detail: `${testQueue ?? 0} queued`,
-        status: run,
-      }),
+      isoLabel({ at: [1.2, 4.6, 1.46], side: "left", title: "Build B", status: blocked ? "blocked" : run }),
+      isoLabel({ at: [7.9, 1, 1.3], title: "Test", detail: `${testQueue ?? 4} queued`, status: run }),
     ],
   };
 }
 
-/** The source shown beside the composed cell. */
-export const CELL_SOURCE = `<IsoScene
-  extent={[11, 7.4, 2.6]}
-  label="Build cell"
+/** The source shown beside the composed cell: the same scene, part for part, as it stands while both lines run. */
+export const CELL_SOURCE = `<IsoScene extent={[11, 7.4, 2.6]} unit={30}
+  label="Two build lines merging into one test station"
   parts={[
-    isoFloor({ size: [11, 7.4], title: "CELL B" }),
-
+    isoFloor({ size: [11, 7.4],
+      title: "CELL B — MERGE" }),
     isoStation({ at: [1, 0.8, 0], variant: "press",
       status: "running", code: "B1" }),
+    isoStation({ at: [1, 4.4, 0], variant: "press",
+      status: "running", code: "B2" }),
     isoConveyor({ at: [3, 1.45, 0], length: 4.65,
-      items: 3, period: 5 }),
+      period: 5 }),
+    isoConveyor({ at: [3, 5.05, 0], length: 3.6,
+      items: 2 }),
     isoConveyor({ at: [6.6, 2.15, 0], axis: "y",
-      length: 2.9, reverse: true }),
-
-    isoStation({ at: [7.65, 0.8, 0],
-      status: "running", load: 0.71, code: "T1" }),
-    isoStack({ at: [7.7, 3.3, 0], count: queue }),
+      length: 2.9, reverse: true, items: 2 }),
+    isoStation({ at: [7.65, 0.8, 0], status: "running",
+      load: 0.71, code: "T1" }),
+    isoStack({ at: [7.7, 3.3, 0], count: 4 }),
     isoAgent({ at: [3.4, 3, 0], status: "running" }),
-
+    isoAgent({ at: [4.3, 3.4, 0], status: "idle" }),
     isoPipe({ tone: "warn", dashed: true,
-      flow: reworking, points: route }),
+      points: [[9.65, 1.8, 0], [10.4, 1.8, 0],
+        [10.4, 6.6, 0], [2, 6.6, 0], [2, 6.45, 0]] }),
+    isoLabel({ at: [1.2, 1, 1.46], title: "Build A",
+      status: "running" }),
+    isoLabel({ at: [1.2, 4.6, 1.46], side: "left",
+      title: "Build B", status: "running" }),
     isoLabel({ at: [7.9, 1, 1.3], title: "Test",
-      detail: "3 queued", status: "running" }),
+      detail: "4 queued", status: "running" }),
   ]}
 />
+
+// Held up, line B's press and idle agent are "blocked",
+// its belts running: false, tone: "warn", and the pipe
+// flow: true.
 
 // The same call works in React and Svelte.
 // Or let data draw the whole line:
