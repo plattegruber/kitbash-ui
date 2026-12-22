@@ -8,7 +8,7 @@
 </script>
 
 <Panel flush class={wide ? "md:col-span-2" : undefined}>
-  <div class="tx-grid flex h-44 items-center justify-center p-2 text-ink"><IsoScene {...scene} /></div>
+  <div class="flex h-44 items-center justify-center p-2 text-ink"><IsoScene {...scene} /></div>
   <div class="border-t border-line px-3 py-2">
     <div class="flex items-baseline gap-2">
       <span class="num text-[11px] text-ink-3">{code}</span>

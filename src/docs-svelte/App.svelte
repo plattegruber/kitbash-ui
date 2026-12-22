@@ -199,7 +199,7 @@
             label={live ? undefined : "Paused"}
           />
         {/snippet}
-        <div class="relative tx-grid flex justify-center overflow-x-auto px-2 py-4 text-ink">
+        <div class="relative flex justify-center overflow-x-auto px-2 py-4 text-ink">
           <FactoryFloor
             rovers={1}
             items={floorItems(sim.orders)}
@@ -596,7 +596,7 @@
 
       <div class="grid gap-4 lg:grid-cols-5">
         <Panel code="I-19" title="Compose your own cell" flush class="lg:col-span-3">
-          <div class="relative tx-grid flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
+          <div class="relative flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
             <IsoScene
               {...cellScene({
                 run,
@@ -617,7 +617,7 @@
       <!-- the same spacing as on the React page: the section's gap and mt-4 -->
       <div class="mt-4 flex flex-col gap-9">
         <Panel code="I-21" title="A yard: rovers, a crane and buildings" flush>
-          <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
+          <div class="relative flex justify-center overflow-x-auto p-3 text-ink">
             <IsoScene
               {...yardScene({
                 run,
@@ -630,7 +630,7 @@
           </div>
         </Panel>
         <Panel code="I-22" title="Kitbashed: a bent belt, an arm, a scanner, racks, zones, a drone" flush>
-          <div class="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
+          <div class="relative flex justify-center overflow-x-auto p-3 text-ink">
             <IsoScene
               {...worksScene({
                 run,

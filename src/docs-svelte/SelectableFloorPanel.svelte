@@ -11,7 +11,7 @@
 
 <Panel code="I-23" title="Select a station or an item; fit the width" flush>
   <div class="grid md:grid-cols-[1fr_14rem]">
-    <div class="relative tx-grid p-3 text-ink">
+    <div class="relative p-3 text-ink">
       <FactoryFloor
         fit
         unit={24}

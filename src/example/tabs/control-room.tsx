@@ -146,7 +146,7 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
   );
   const yardPanel = (className?: string) => (
     <Panel level={3} code="Y-03" title="The yard · money, store, prod" flush className={className}>
-      <div className="tx-grid flex h-full items-center text-ink">{yard}</div>
+      <div className="flex h-full items-center text-ink">{yard}</div>
     </Panel>
   );
   const log = <Log lines={sim.log.slice(-40)} live={live} />;
@@ -209,7 +209,7 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
             wide && "grid grid-cols-[minmax(0,1fr)_minmax(19rem,24rem)] min-[150rem]:grid-cols-[minmax(0,1fr)_30rem]",
           )}
         >
-          <div className="tx-grid flex min-w-0 items-center text-ink">
+          <div className="flex min-w-0 items-center text-ink">
             <Line sim={sim} focus={focus} select={select} width={width} roomy={roomy} />
           </div>
           <Crew
@@ -1677,7 +1677,7 @@ function OverTime({
             level={3}
             className="rounded-sm border border-line bg-surface"
           >
-            <div className="tx-grid text-ink">{yard}</div>
+            <div className="text-ink">{yard}</div>
           </Collapsible>
         ) : null}
         <Collapsible title="Over time" level={3} className="rounded-sm border border-line bg-surface">

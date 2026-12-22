@@ -4439,7 +4439,7 @@ export interface TagInputHandlers {
 - `textureTextClass` — Classes for text that stands on a texture: a chip of the ground's colour, so no dot or line runs through the letters. It takes the ink, not the texture's tone, and each line of text that wraps has its own chip. Put one on every piece of text in a textured row.
 
 ```ts
-export type TextureKind = "hatch" | "hatch-dense" | "cross" | "dots" | "grid";
+export type TextureKind = "hatch" | "hatch-dense" | "cross" | "dots";
 
 export interface TextureTextOptions {
   /** What the texture is drawn on: the chip takes the same colour. Default `surface`. */

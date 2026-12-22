@@ -249,12 +249,6 @@
   background-image: radial-gradient(color-mix(in srgb, currentColor 60%, transparent) 0.8px, transparent 1.2px);
   background-size: 6px 6px;
 }
-@utility tx-grid {
-  background-image:
-    linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, currentColor 12%, transparent) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
 /* A moving hatch: the universal "work is happening here" fill. */
 @utility tx-belt {
   background-image: repeating-linear-gradient(

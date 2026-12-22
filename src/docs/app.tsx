@@ -186,7 +186,7 @@ export function App() {
               </>
             }
           >
-            <div className="relative tx-grid flex justify-center overflow-x-auto px-2 py-4 text-ink">
+            <div className="relative flex justify-center overflow-x-auto px-2 py-4 text-ink">
               <FactoryFloor
                 title="LINE 1 — MAIN"
                 rovers={1}
@@ -316,14 +316,13 @@ export function App() {
             </Panel>
 
             <Panel code="F-02" title="Textures">
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 {(
                   [
                     ["hatch", "in progress"],
                     ["hatch-dense", "shade"],
                     ["cross", "scrap"],
                     ["dots", "waiting"],
-                    ["grid", "floor"],
                   ] as [TextureKind, string][]
                 ).map(([kind, meaning]) => (
                   <div key={kind} className="flex flex-col gap-1">
@@ -708,7 +707,7 @@ export function App() {
 
           <div className="grid gap-4 lg:grid-cols-5">
             <Panel code="I-19" title="Compose your own cell" flush className="lg:col-span-3">
-              <div className="relative tx-grid flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
+              <div className="relative flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
                 <IsoScene
                   {...cellScene({
                     run,
@@ -726,7 +725,7 @@ export function App() {
             </Panel>
           </div>
           <Panel code="I-21" title="A yard: rovers, a crane and buildings" flush className="mt-4">
-            <div className="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
+            <div className="relative flex justify-center overflow-x-auto p-3 text-ink">
               <IsoScene
                 {...yardScene({
                   run,
@@ -744,7 +743,7 @@ export function App() {
             flush
             className="mt-4"
           >
-            <div className="relative tx-grid flex justify-center overflow-x-auto p-3 text-ink">
+            <div className="relative flex justify-center overflow-x-auto p-3 text-ink">
               <IsoScene
                 {...worksScene({
                   run,
@@ -830,7 +829,7 @@ function Mark() {
 function Part({ code, name, note, wide, children }: Omit<GalleryPart, "scene"> & { children: React.ReactNode }) {
   return (
     <Panel flush className={wide ? "md:col-span-2" : undefined}>
-      <div className="tx-grid flex h-44 items-center justify-center p-2 text-ink">{children}</div>
+      <div className="flex h-44 items-center justify-center p-2 text-ink">{children}</div>
       <div className="border-t border-line px-3 py-2">
         <div className="flex items-baseline gap-2">
           <span className="num text-[11px] text-ink-3">{code}</span>

@@ -9,6 +9,9 @@ before you pull.
 
 ### Upgrade notes
 
+- **The `grid` texture is gone.** `tx-grid` and `TextureKind` `"grid"` meant nothing (rule 4: textures mean
+  things), and the docs and the example no longer put scenes on graph paper. If you used `tx-grid` or
+  `<Texture kind="grid">`, drop it; an `isoFloor`'s own grid (`grid: "grid"`) is unchanged.
 - **`FactoryFloor` lane markup.** Each lane's window is only as tall as its crates need (taller where a resting
   crate's focus ring reaches past the lane's far side), so it no longer shows crates passing just behind it; give
   `isoLane` a `height` no taller than its crates need for the same. The followed crate's pennant is drawn inside its

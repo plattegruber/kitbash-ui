@@ -91,7 +91,7 @@ function Floor({ sim, unit }: { sim: FactoryState; unit: number }) {
   const filed =
     sim.lastFiled !== undefined && sim.orders.some((o) => o.n === sim.lastFiled) ? `#${sim.lastFiled}` : undefined;
   return (
-    <section aria-label="The line" className="tx-grid flex flex-col border-b border-line text-ink">
+    <section aria-label="The line" className="flex flex-col border-b border-line text-ink">
       <p className="label flex items-center gap-2 border-b border-line bg-surface px-3.5 py-2 text-ink-3">
         <span className="text-ink">Line 1</span>
         <span>· select anything to open it in the control room</span>

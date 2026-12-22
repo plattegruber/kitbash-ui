@@ -64,7 +64,7 @@ export function SelectableFloorPanel({ sim }: { sim: SimState }) {
   return (
     <Panel code="I-23" title="Select a station or an item; fit the width" flush>
       <div className="grid md:grid-cols-[1fr_14rem]">
-        <div className="relative tx-grid p-3 text-ink">
+        <div className="relative p-3 text-ink">
           <FactoryFloor
             fit
             unit={24}
