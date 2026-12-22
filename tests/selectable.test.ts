@@ -69,7 +69,7 @@ describe("without the new props, the drawings are exactly as before", () => {
       // the top of its lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be
       // hatched and a neutral solid face to be in shade (--color-shade), the codes to be painted on every station or
       // none, and a scanner's code to sit snug in its corner, clear of its arch's near post
-      "TBD",
+      "d97eaf2838870cc781c8d752786294fe4302c1aac26c8736b9314778d58691eb",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
@@ -97,7 +97,7 @@ describe("without the new props, the drawings are exactly as before", () => {
       // lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be hatched and a
       // neutral solid face to be in shade (--color-shade), the codes to be painted on every station or none, and a
       // scanner's code to sit snug in its corner, clear of its arch's near post
-      "TBD",
+      "199392604bab73bfa228c683ca7647546ad78dfa24e6e2c1b61e09d1e72f5ea7",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

@@ -202,7 +202,8 @@ describe("what the depth sort draws", () => {
           lastHour: 2,
           selected: "budget",
         }).parts,
-        17,
+        // 17, and one more once a tower's cab began to sort apart from its shaft
+        18,
         2,
       ],
       ...PIN_FLOORS.map((p, i): [string, IsoChild[], number, number] => [
@@ -214,7 +215,11 @@ describe("what the depth sort draws", () => {
     ];
     for (const [name, parts, most, rules] of budget) {
       const { order, keyframes } = drawn(parts);
-      expect([name, order.length <= most, keyframes <= rules]).toEqual([name, true, true]);
+      expect([name, order.length <= most, keyframes <= rules], `${order.length} ${keyframes}`).toEqual([
+        name,
+        true,
+        true,
+      ]);
     }
   });
 });

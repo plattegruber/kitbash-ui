@@ -270,8 +270,8 @@ const SAMPLES = 360;
 /** How close to the moment it changes, as a fraction of the cycle, a stretch is cut: a cut is written to 1e-5. */
 const CUT = 2e-7;
 /** The most laps of its own a mover is followed over to keep time with one on another clock, and the most in all. */
-const MAX_LAPS = 12;
-const LAP_BUDGET = 36;
+const MAX_LAPS = 8;
+const LAP_BUDGET = 24;
 /** The most clocks among movers that meet that the scene tries to fit into one cycle (the busiest). */
 const MAX_CLOCKS = 8;
 

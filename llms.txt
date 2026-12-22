@@ -2079,7 +2079,7 @@ export interface IsoShedProps {
   /** Far-bottom corner of the walls. */
   at?: Vec3;
   /**
-   * [width, depth, wall height]. Default [3, 2, 0.9]. A sawtooth roof adds 0.45 of a bay's width, at most 0.42 (the
+   * [width, depth, wall height], at least [0.8, 0.8, 0.4]. Default [3, 2, 0.9]. A sawtooth roof adds 0.45 of a bay's width, at most 0.42 (the
    * default hall's roof tops out at 1.32); a flat one adds 0.26 with its fans. The chimney stands 0.75 over the roof.
    */
   size?: Vec3;
@@ -2088,13 +2088,15 @@ export interface IsoShedProps {
    * hall: fans on the roof spin while it runs. Default sawtooth.
    */
   roof?: "sawtooth" | "flat";
-  /** Roof teeth (or roof fans) along x. Default: one per world unit of width. */
+  /** Roof teeth (or roof fans) along x, at least 1. Default: one per world unit of width. */
   bays?: number;
   status?: Status;
   /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
   /** Draw the chimney. It smokes while running. Default true. */
   chimney?: boolean;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -2102,13 +2104,15 @@ export interface IsoShedProps {
 export interface IsoTankProps {
   /** Far-bottom corner of the square it stands in, 2 × `radius` on a side. */
   at?: Vec3;
-  /** Default 0.8. */
+  /** More than 0. Default 0.8. */
   radius?: number;
-  /** From its foot to the top of its lid. Default 1.6. */
+  /** From its foot to the top of its lid, more than 0. Default 1.6. */
   height?: number;
   /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
   level?: number;
   status?: Status;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -2117,7 +2121,7 @@ export interface IsoTowerProps {
   /** Far-bottom corner of the shaft. */
   at?: Vec3;
   /**
-   * [width, depth, height to the cab's roof]. Default [1.1, 1.1, 2.6]. The cab overhangs the shaft by 0.12 all round;
+   * [width, depth, height to the cab's roof], at least [0.4, 0.4, 0.8]. Default [1.1, 1.1, 2.6]. The cab overhangs the shaft by 0.12 all round;
    * the mast and its lamp stand 0.55 over the roof.
    */
   size?: Vec3;
@@ -2128,6 +2132,8 @@ export interface IsoTowerProps {
   load?: number;
   /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -2135,7 +2141,7 @@ export interface IsoTowerProps {
 
 ## src/core/iso/crane.ts
 
-- `isoCrane` — A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, docks or stacks of up to 8 crates: its load clears them. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under the beam), so whatever stands or drives underneath sorts between them.
+- `isoCrane` — A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, docks or stacks of up to 8 crates, and let carts and workers drive and walk under it: its load clears them. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under the beam), so whatever stands or drives underneath sorts between them.
 
 ```ts
 export interface IsoCraneProps {
@@ -2147,8 +2153,8 @@ export interface IsoCraneProps {
   /** Footprint across the span. Default 1.4. */
   width?: number;
   /**
-   * Height of the beam. Default 2.1. The load hangs with its bottom 0.85 over the floor, clear of a belt's crates and
-   * of a stack of up to 8; at least 1.55 leaves it a rope to hang from.
+   * Height of the beam, at least 1.55. Default 2.1. The load hangs with its bottom 0.9 or more over the floor, clear of a
+   * belt's crates, a stack of up to 8, a cart and a walking isoAgent.
    */
   height?: number;
   /** The trolley travels only while running. */
@@ -2222,6 +2228,11 @@ export interface FactoryFloorProps {
   rovers?: number;
   /** Name painted on the floor. */
   title?: string;
+  /**
+   * Draw its own floor slab (and `title`). Default true. false: the line stands on a floor of yours, through `isoGroup`
+   * (`isoGroup({ at }, factoryFloor({ …, floor: false }).parts)`), whose `extent` is the line's.
+   */
+  floor?: boolean;
   /**
    * Pixels per world unit. Default 32. With `fit`, how large labels are against the machines: on a narrow container,
    * a smaller unit (16–20) keeps them readable. Labels never overlap: where they would meet, their poles grow.
@@ -2361,6 +2372,8 @@ export interface IsoMastProps {
   facing?: "x" | "y";
   /** Short reference painted on the plinth. Left out where it does not fit, so keep it to two or three letters. */
   code?: string;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -2391,11 +2404,12 @@ export interface MotionLeg {
 - `isoCrate` — One unit of work: a ticket, a PR, a build artifact.
 - `isoStack` — A pile of waiting work on a pallet: queue depth you can see from across the room.
 - `isoConveyor` — A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its turntables and its crates as separate parts, so whatever stands in the bend sorts correctly. Lifted off the floor (`at` or `points` above z 0), it stands on a pair of stilts under each end and evenly between, no more than 2 apart, each sorted on its own: route a cart under it between them.
-- `drawBeacon` — Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`.
+- `drawBeacon` — Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`. The lamp is 4.5 px across its radius from a unit of 32 up, and smaller in a compact scene, down to 2.5.
 - `isoBeacon` — A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still.
 - `isoLabel` — A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are.
+- `withLabel` — `part` with its label at `top`, the point of the part the label refers to, and with `select`, its body (and what stands apart from it, but for what travels) a target that selects the same id. `status` is the part's, as given.
 - `isoPipe` — A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead. Give points above the floor (z > 0) for a pipe overhead between buildings: a tube at that height, on legs down to the floor where it runs more than 2 units or turns in the air, sorted among the machines so a cart drives under it. Start and end it at a building's face, not inside it.
-- `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes behind and in front of things as a rover does.
+- `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes behind and in front of things as a rover does. Movers that share an aisle drive lanes of their own: offset their routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46).
 
 ```ts
 export type IsoFill = "paper" | "tint" | "solid" | "hatch" | "dense" | "cross" | "dots";
@@ -2450,7 +2464,7 @@ export interface IsoFloorProps {
   grid?: "grid" | "dots" | "none";
   /** Slab thickness in world units. */
   thickness?: number;
-  /** Text painted along the near-left edge, e.g. a line or bay name. */
+  /** Text painted along the near-left edge, e.g. a line or bay name. Left out where it does not fit along it. */
   title?: string;
 }
 
@@ -2465,14 +2479,17 @@ export interface IsoZoneProps {
    */
   fill?: "dots" | "hatch" | "cross";
   tone?: Tone;
-  /** Painted along its near-left edge, like a floor stencil. Decoration: say anything essential in a label. */
+  /**
+   * Painted along its near-left edge, like a floor stencil, and left out where it does not fit along it. Decoration:
+   * say anything essential in a label.
+   */
   title?: string;
   key?: string;
 }
 
 export interface IsoCrateProps {
   at?: Vec3;
-  /** Edge length in world units. Default 0.36. */
+  /** Edge length in world units, more than 0. Default 0.36. */
   size?: number;
   tone?: Tone;
   /** Fill of the lit faces. `tint` for normal work, `cross` for scrap, `hatch` for in-progress. */
@@ -2572,6 +2589,8 @@ export interface IsoLabelProps {
   key?: string;
 }
 
+export type IsoPartLabel = Omit<IsoLabelProps, "at" | "key">;
+
 export interface IsoPipeProps {
   /** World points the line passes through, in order of flow. At least two. */
   points: [Vec3, Vec3, ...Vec3[]];
@@ -2620,9 +2639,11 @@ export interface IsoRackProps {
   at?: Vec3;
   /** Which way its long side runs. Default "x". */
   axis?: "x" | "y";
-  /** Slots along its length, 0.5 each: the rack is `bays` × 0.5 + 0.08 long. Default 3. */
+  /** Slots along its length, 0.5 each, at least 1: the rack is `bays` × 0.5 + 0.08 long. Default 3. */
   bays?: number;
-  /** Shelves, 0.5 apart: the rack is `levels` × 0.5 + 0.05 high, its beacon 0.45 over its near end. Default 3. */
+  /**
+   * Shelves, 0.5 apart, at least 1: the rack is `levels` × 0.5 + 0.05 high, its beacon 0.45 over its near end. Default 3.
+   */
   levels?: number;
   /** How many slots hold a crate, filled from the bottom shelf up. More than fit: the top row turns dense ("and more"). */
   count: number;
@@ -2638,6 +2659,8 @@ export interface IsoRackProps {
   stacker?: boolean;
   /** Seconds per store cycle with stacker. Default 4. */
   period?: number;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }
@@ -2646,6 +2669,8 @@ export interface IsoRackProps {
 ## src/core/iso/route.ts
 
 - `routeMotion` — Follow a route. `name` is used in errors: the part that asked.
+- `routeTrack` — The route painted on the floor: a dashed line along it, under where it climbs, closed for a circuit. A marking, as a zone is: it does not move. Null for a route of one waypoint, or without `track`.
+- `setRouteStatus` — The same mover with its status changed and its place kept: stopping, it stands where it is now (its `progress`); setting off, it starts from where it stands (its `delay`), the way it was heading. Keep the props you rendered and pass them on through this whenever the status changes: `rover = setRouteStatus(rover, "idle")`. `now` is the page's clock in seconds, the one scenes move by; leave it out.
 - `shownDuring` — How a copy of a moving part is shown only during `show` (fractions of a cycle of `seconds`; null: always): its visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule that animation needs, to draw inside the copy.
 - `visibilityFrames` — The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle).
 
@@ -2658,7 +2683,10 @@ export interface IsoRouteProps {
    * end, then start again at the first (a belt's crates).
    */
   loop?: "circuit" | "shuttle" | "once";
-  /** It moves only while running. Blocked and failed movers stop where `progress` puts them. */
+  /**
+   * It moves only while running; otherwise it stands where `progress` puts it. To stop a mover where it is and set it
+   * off again from there, change its status with `setRouteStatus`.
+   */
   status?: Status;
   /**
    * Seconds for one trip along the route (a shuttle takes this long each way, so its cycle is twice this). Movers
@@ -2670,6 +2698,8 @@ export interface IsoRouteProps {
   delay?: number;
   /** 0–1 position along the route while it is not moving. */
   progress?: number;
+  /** Paint the route on the floor as a dashed lane, under everything but the floor and its zones (a drone's: under its path). */
+  track?: boolean;
 }
 
 export interface IsoRouteMotion {
@@ -2697,7 +2727,7 @@ export interface IsoRouteMotion {
 
 ## src/core/iso/rover.ts
 
-- `isoRover` — A mover that follows a route: a cart on the floor (an AMR, a courier between stations, a job in transit) or a drone in the air. It faces the way it is going and moves only while running. The scene draws one copy for each place in the drawing order that its route passes through and shows only the copy for where it is now, so it goes behind and in front of other objects (under a crane beam, round a tower) without any script.
+- `isoRover` — A mover that follows a route: a cart on the floor (an AMR, a courier between stations, a job in transit) or a drone in the air. It faces the way it is going and moves only while running. The scene draws one copy for each place in the drawing order that its route passes through and shows only the copy for where it is now, so it goes behind and in front of other objects (under a crane beam, round a tower) without any script. Movers that share an aisle drive lanes of their own: offset their routes across it by at least a mover's width and a margin (a cart is 0.46 wide, an agent 0.38), as FactoryFloor does for its rovers, or they drive through each other.
 
 ```ts
 export interface IsoRoverProps extends IsoRouteProps {
@@ -2898,6 +2928,8 @@ export interface IsoStationProps {
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
   reverse?: boolean;
+  /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
+  label?: IsoPartLabel;
   depth?: number;
   key?: string;
 }

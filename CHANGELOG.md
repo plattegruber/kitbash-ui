@@ -9,6 +9,25 @@ before you pull.
 
 ### Upgrade notes
 
+- **`isoGroup` lifts out a mover that only passes its parts.** A travelling child whose route never enters the
+  group's other parts (a cart on its rounds, an agent walking about) is now drawn as a part of the scene, in front of
+  and behind what it passes, not inside the group's `<g>`. Its keys stay scoped `group/key`, its copies are
+  `group/key-N`. Select a grouped mover by its key, not through the group's element. A mover that rides on the
+  group's parts (a belt's crates) stays in the group, whose box now grows to hold its route.
+- **Scenes with movers draw fewer copies**, so their markup, copy keys (`key-N`) and `iso-vis-*` keyframes change.
+  Re-pin any snapshot or hash of a scene with movers.
+- **Parts throw for sizes they cannot draw**, naming the part and the prop: an `isoTank` `radius` or `height` of 0 or
+  less; an `isoTower` `size` under `[0.4, 0.4, 0.8]`; an `isoShed` `size` under `[0.8, 0.8, 0.4]` or `bays` under 1;
+  an `isoRack` `bays` or `levels` under 1 (0 was drawn as 1); an `isoCrate` `size` of 0 or less; an `isoBox` `size`
+  that is negative or not finite; an `isoCrane` `height` under 1.55. A crane's load hangs 0.07 higher.
+- **`isoTower` returns its cab as a separate part in `apart`.** If you walk a tower's parts, include `apart`.
+- **`FactoryFloor` paints station codes on every station or on none** (none below about unit 31), and an arm's, a
+  gate's, a scanner's and a press's label moved onto the station. Pinned snapshots of a floor change.
+- **`isoFloor` and `isoZone` leave out a `title` that does not fit along their edge.** Shorten it or make the area
+  larger.
+- **Neutral solid faces are in shade** (`--color-shade`, new) instead of ink, and an idle station pad's side is
+  hatched. In the dark theme an idle part is no longer its own brightest thing.
+
 - **The `grid` texture is gone.** `tx-grid` and `TextureKind` `"grid"` meant nothing (rule 4: textures mean
   things), and the docs and the example no longer put scenes on graph paper. If you used `tx-grid` or
   `<Texture kind="grid">`, drop it; an `isoFloor`'s own grid (`grid: "grid"`) is unchanged.
@@ -138,6 +157,26 @@ before you pull.
   Rovers that drove along y and were keyed by slot (`key-slot3`) are now keyed `key-0`, `key-1` …
 
 ### Fixed
+
+- **A mover inside `isoGroup` is drawn in front of and behind the buildings it passes**, as outside a group. Before, it
+  was sorted as if parked where it starts.
+- **`isoGroup` around a `FactoryFloor`'s parts draws each label's pole once**, at the moved position.
+- **Two movers on different clocks that cross keep their order** when other movers elsewhere (a drone overhead, a
+  far-off arm) bring clocks of their own.
+- **Scenes with many movers draw far fewer copies.** A mover whose place in the drawing order does not really change
+  is drawn once: a drone over a field of arm cells is 1 copy, where it was 64. The docs page runs 658 animations
+  where it ran 1,775, with 98 `@keyframes` rules where it had 636.
+- **A cart or a walking `isoAgent` passes under an `isoCrane`'s load** without being drawn through it.
+- **An `isoArm`'s status lamp is never hidden by its own links**, in any pose.
+- **An `isoTower`'s cab sorts correctly** against parts beside it.
+- **Lamps scale with `unit`** (2.5–4.5 px radius), so they no longer dwarf a small scene; unchanged from unit 32 up.
+- **A machine station draws only the vent slots that fit its base**, and a scanner's code sits clear of its arch's post.
+- **`FactoryFloor` label points stand on the station** (an arm's, a gate's and a scanner's on its lamp, a press's on
+  its crossbar) instead of floating over the pad.
+- **Roaming robots no longer jump across the floor when their status changes**, if you pass their props through
+  `setRouteStatus`. The docs yard's rovers now stop where they are during an incident.
+- **Docs:** I-08's carts no longer drive through each other; I-20's source is exactly the I-19 cell; I-18 shows a pipe
+  overhead beside a flowing route on the floor.
 
 - **The React renderer writes `colspan` and `rowspan` as `colSpan` and `rowSpan`**, so an empty `DataTable` no longer
   warns in development.
@@ -293,6 +332,18 @@ before you pull.
   drawn twice as far off. The docs now say so.
 
 ### Added
+
+- **`setRouteStatus(props, status)`**: change a rover's or an agent's status and it keeps its place. Stopping, it
+  stands where it is; starting, it sets off from there. Keep the props you rendered and pass them through it whenever
+  the status changes: `cart = setRouteStatus(cart, "blocked")`.
+- **`track`** on `isoRover` and on an `isoAgent` with a `route`: the route painted on the floor as a dashed lane under
+  everything that stands on it.
+- **`label`** on `isoShed`, `isoTank`, `isoTower`, `isoRack`, `isoMast` and `isoStation` (`{ title, detail?, status?,
+select? }`): a flag on the part's own top, showing its status unless you give one. With `select` the flag is the
+  part's button, and a click on the part selects it too. No more working out building heights for `isoLabel`'s `at`.
+- **`factoryFloor({ floor: false })`**: the line without its own slab and title, to stand on a floor of yours in a
+  larger scene with `isoGroup({ key }, factoryFloor({ …, floor: false }).parts)`.
+- **`--color-shade`** (`var(--color-shade)` in SVG): the fill of a face in shade on an isometric part.
 
 - **Build your first factory** (`docs/first-factory.md`): a 15-minute guide from the README's Quick start to a
   working factory: a `FactoryFloor` from your own data with your states mapped onto the six statuses; a yard around it
