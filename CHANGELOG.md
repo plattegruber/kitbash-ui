@@ -9,6 +9,12 @@ before you pull.
 
 ### Upgrade notes
 
+- **`FactoryFloor` with `items`: pile counts no longer move labels.** Labels stand where they would with no tracked
+  items, so floors whose labels rose for counts have lower poles. Each label's pole and point are drawn by a part of
+  their own (`<label key>-pole`, under the counts), and a pile's count is a part of its own (`<lane key>-counts`) in
+  the lane's `apart`: code that looked for the `more-<id>` text inside a lane should look there. In a U, a turned
+  dock rests its tracked work up the leg of its strip in line with the belt across, and pinned snapshots of U floors
+  with `items` change.
 - **Repeated keys draw in both shells.** Two siblings with one `key` (two items with one id, two stations with one id)
   used to make the Svelte shell throw and leave a stale drawing, while React warned. Both shells now key children with
   `childKeys` from the core: the first keeps `k:<key>`, the n-th repeat is `r<n>:<key>`. If you rendered a list with
@@ -113,6 +119,11 @@ before you pull.
 
 ### Fixed
 
+- **A pile's `+N` count is never hidden or crossed.** It takes the first of a few places near its pile clear of every
+  label, the `highlight` pennant and the other counts, and is drawn over the labels' poles on a surface halo, so a pole
+  behind it no longer reads as part of the number. Floors with piles lay out about as fast as without.
+- **In a U, tracked work changes rows only on the belt across**, never straight over the open aisle, so it no longer
+  vanishes on the way or slides through an arm's base.
 - **Tracked work passes beside an arm, never through it.** In `FactoryFloor`, items glide across an `arm` station's pad
   beside its base, forwards and back (a failed test sent back to build no longer slides over the arm), and stay whole
   across the pad. Work waiting on the floor before the first station lifts onto the line as it sets off and sets down

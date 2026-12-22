@@ -2048,7 +2048,10 @@ export interface IsoArmProps {
   place?: Vec3;
   /** It swings only while running; otherwise it rests over `pick`. */
   status?: Status;
-  /** Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. */
+  /**
+   * Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. Between
+   * belts, give it their tone (a belt's default is signal), or the crate changes colour as it is picked and put down.
+   */
   carrying?: Tone;
   /**
    * Seconds for one pick and place, there and back: between belts, a belt's `period` ÷ its `items`. Default 4, the
@@ -2202,14 +2205,16 @@ export interface FactoryFloorProps {
   rework?: { from: string; to: string; active?: boolean };
   /**
    * Tracked work items. Each is a crate waiting on the belt into its station (on the pad, for a dock; on the floor
-   * before it, for a first station that is not a dock); change an item's `at` and it travels there. Its status shows
-   * in its texture or glyph as well as its colour. Replaces the anonymous belt crates and queue stacks.
+   * before it, for a first station that is not a dock); change an item's `at` and it travels there, along the line: in
+   * a U it changes rows only on the belt across where the line turns. Its status shows in its texture or glyph as well
+   * as its colour. Replaces the anonymous belt crates and queue stacks.
    */
   items?: FloorItem[];
   /**
-   * Id of the item the app follows: the one this view is about (the current job, the run on screen). Drawn solid
-   * in signal with a pennant, and always given a place in its station's row. The reader's choice is `selected`;
-   * an item that is both needs only `selected`, unless the app also follows it.
+   * Id of the item the app follows: the one this view is about (the current job, the run on screen). Drawn in signal
+   * with a pennant: a solid lid, its sides keeping its status texture (solid when its status shows by a glyph). It is
+   * always given a place in its station's row. The reader's choice is `selected`; an item that is both needs only
+   * `selected`, unless the app also follows it.
    */
   highlight?: string;
   /** Carts that shuttle along the aisle. They drive while any station is running. Default 0. */
@@ -2244,22 +2249,52 @@ export interface FactoryFloorProps {
 
 ## src/core/iso/lane.ts
 
+- `COUNT_LAYER` — The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels' boxes. FactoryFloor draws its labels' poles under it, so a pole passing behind a count is broken by its halo.
+- `moreBox` — The box on screen a crate's "+N" takes, its halo included, relative to where the crate's `at` projects (its far bottom corner). For laying out what stands near a pile: a label, say.
+- `pennantBox` — The box on screen the pennant on a followed crate takes, its strokes included, relative to where the crate's `at` projects (its far bottom corner): its pole stands on the middle of the lid, its flag flies right.
 - `isoLane` — A window onto tracked crates: it draws all of them, but only what is inside the volume above its surface shows. Put one over each belt and pad and give them all the same list. A crate that moves between two lanes is then visible on both and hidden in between, so it goes into a machine and comes out the other side.
 
 ```ts
 export interface IsoLaneCrate {
   /** Identity. A crate with the same id glides to its new position when `at` changes. */
   id: string;
-  /** Where it rests: the far-bottom corner of the crate, in the same space as the lane's `at`. */
+  /**
+   * Where it rests: the far-bottom corner of the crate, in the same space as the lane's `at`. A crate that changes
+   * height on the way rises off the floor as its move starts, or comes down onto it as its move ends.
+   */
   at: Vec3;
   /** The axis it travels last, i.e. the direction of the belt it arrives on. Default "x". */
   arrive?: "x" | "y";
+  /**
+   * Where its line changes rows, as in a U: the `x` (of its far corner) of the belt across, and whether it rests past
+   * that belt along the line (`past`) or before it. A crate that comes to rest on the other side then rides along its
+   * row to the belt, across on it and on along the other row (in the first leg along its row, the next across, the
+   * last on), instead of straight across between rows. Pass the same `x` for every crate. Default: no crossing.
+   */
+  cross?: { x: number; past: boolean };
   /** Shown by texture (hatch running, dots queued, cross failed) or a glyph on the lid, as well as colour. */
   status?: Status;
-  /** Draw it solid, with a pennant. Use for the one item the reader is following. */
+  /**
+   * Draw it in signal with a pennant: a solid lid, its sides keeping its status texture (solid when its status shows by
+   * a glyph). Use for the one item the reader is following.
+   */
   highlight?: boolean;
-  /** Draws "+N" above it: how many more crates are piled in the same spot. */
+  /**
+   * Draws "+N" above it: how many more crates are piled in the same spot, on a halo in the surface colour. The lane it
+   * rests in draws the count in a part of its own (in its `apart`, at `COUNT_LAYER`), over every object and under the
+   * labels.
+   */
   more?: number;
+  /**
+   * Which side of the crate its "+N" stands on: the open side of a pile, away from the crate next to it in its row,
+   * whose pennant would fly over a count above the middle. Default: centred above it.
+   */
+  moreSide?: "left" | "right";
+  /**
+   * Moves its "+N" this many px from where `moreSide` puts it, [right, down]: to stand clear of something drawn near
+   * the pile, such as a label.
+   */
+  moreShift?: [number, number];
   /** Buried in a pile. It keeps its place, so it can glide out when its turn comes, but draws nothing. */
   hidden?: boolean;
   /** Framed in ink: the item the reader chose. */
@@ -2277,6 +2312,14 @@ export interface IsoLaneProps {
   height?: number;
   /** Every tracked crate on the floor, not only the ones resting here. Pass the same list to each lane. */
   crates: IsoLaneCrate[];
+  /**
+   * Show only these crates (by id), for a lane through whose window a crate passing elsewhere would be drawn wrongly
+   * (one in front of a part that crates pass behind on their way to it). A crate listed that comes here shows once it
+   * turns onto the line that brings it: when the first leg of its move is done, or, where it changes rows (`cross`),
+   * as it sets off across; one that leaves shows until the leg of its move that takes it out of the lane's footprint
+   * ends. Default: all of them.
+   */
+  only?: string[];
   /**
    * Each crate selects its id when clicked (see `attachSelect`). The lane a crate rests in makes it a button; its
    * copies in the other lanes only answer the pointer, so the keyboard reaches each crate once.
@@ -2683,7 +2726,10 @@ export interface IsoPart {
    * Leave it out and the part is treated as reaching all the way up.
    */
   height?: number;
-  /** -2 = floor, -1.5 = painted areas, -1 = ground markings, 0 = objects, 1 = overlay (labels). */
+  /**
+   * -2 = floor, -1.5 = painted areas, -1 = ground markings, 0 = objects, 0.5 = marks over the objects and the labels'
+   * poles (a pile's count), 1 = overlay (labels).
+   */
   layer: number;
   /** Explicit sort key; overrides the one derived from `at` and `footprint`. */
   depth?: number;
@@ -4404,7 +4450,8 @@ export interface WorkOrderListProps {
 ## src/core/vnode.ts
 
 - `h` — Create a VNode. Falsy attributes and children are dropped; `style` is an object; `key` is lifted out.
-- `reuse` — `next`, with every subtree that describes the same markup as `prev` did at its place handed back as `prev`'s own object. A renderer keeps what it made for a VNode it has seen before, so a view drawn again with little changed (a scene on a dashboard that updates every second) costs a walk over plain objects rather than a new render. Children are matched by `key`, and by position when they have none. Neither tree is changed.
+- `reuse` — `next`, with every subtree that describes the same markup as `prev` did at its place handed back as `prev`'s own object. A renderer keeps what it made for a VNode it has seen before, so a view drawn again with little changed (a scene on a dashboard that updates every second) costs a walk over plain objects rather than a new render. Children are matched by `key` (a key that repeats, in order), and by position when they have none. Neither tree is changed.
+- `childKeys` — The key a renderer gives each child of a list, unique among them: `t:<i>` for text, `i:<i>` for a node without a key, `k:<key>` for one with. A key that repeats among siblings (two items with one id) is made unique rather than left to the framework, which would throw (Svelte) or warn (React): the n-th repeat is `r<n>:<key>`, a form no key of its own can take, so a unique key is `k:<key>` whatever its siblings are. Every renderer keys children with this, so a list draws the same in each shell, duplicates and all.
 - `styleToString` — `{ width: "4px", "--x": 1 }` → `"width:4px;--x:1"`
 - `toHtml` — Serialise a VNode to an HTML/SVG string.
 - `isEditableInput` — Whether `value` on this `<input>` VNode is text the reader edits (a default), not a fixed value the view owns. Types are read as written, in lower case.
