@@ -177,7 +177,14 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
   const keydown = (e: Event) => {
     const event = e as KeyboardEvent;
     const { key, target } = event;
-    if (!(target instanceof Element) || !isItem(target)) return;
+    if (!(target instanceof Element)) return;
+    // the drawing holding focus for a thing that could not take it: an arrow, Home or End goes to the drawing's stop
+    if (target === lent && key in MOVES && !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) {
+      e.preventDefault();
+      focus(items().find((el) => el.getAttribute("tabindex") === "0" && drawn(el)) ?? items().find(drawn));
+      return;
+    }
+    if (!isItem(target)) return;
     if (key === "Enter" || key === " ") {
       // only the button itself: a link, or a control inside something selectable, keeps its own keys
       if (!target.matches(BUTTON) || owner(target) !== target) return;
@@ -188,8 +195,10 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
     if (!(key in MOVES) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     e.preventDefault();
     const all = items();
+    // Home and End to the first and the last that are drawn: a crate hidden in a machine cannot take focus
+    const shown = key === "Home" || key === "End" ? all.filter(drawn) : all;
     const next =
-      key === "Home" ? all[0] : key === "End" ? all[all.length - 1] : nearest(target, all, MOVES[key as Move]);
+      key === "Home" ? shown[0] : key === "End" ? shown[shown.length - 1] : nearest(target, all, MOVES[key as Move]);
     if (next && next !== target) focus(next);
   };
 
@@ -205,6 +214,8 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
   // leaves the drawing altogether (an order shipped), instead of to the start of the page
   let held: { id: string | null; el: Element; around: (string | null)[] } | null = null;
   let live = true;
+  // the latest wait for a thing to take focus back from the drawing: an earlier one stops
+  let waits = 0;
   /** Whether focus cannot stay on `el`: it left the drawing, stopped being a stop, or is hidden. */
   const unfocusable = (el: Element) =>
     !isItem(el) ||
@@ -222,6 +233,13 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
     const to = (e as FocusEvent).relatedTarget;
     if (to) held = null;
     if (to instanceof Node && root.contains(to)) return;
+    // The thing lost focus because it cannot keep it (hidden as a crate passes through a machine, or gone): back into
+    // the drawing before anything else runs, so the page never holds it, not even for a frame
+    const lost = !to && held && unfocusable(held.el) ? held : null;
+    queueMicrotask(() => {
+      const active = document.activeElement;
+      if (live && lost && held === lost && !(active && root.contains(active))) recover(null);
+    });
     setTimeout(() => {
       if (!live) return;
       const active = document.activeElement;
@@ -247,13 +265,17 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
   const recover = (active: Element | null) => {
     if (!held) return;
     const { id, around } = held;
-    const all = items();
-    const by = (want: string | null) => all.find((b) => idOf(b) === want);
-    const at = around.indexOf(id);
-    const next =
-      by(id) ??
-      [...around.slice(at + 1), ...around.slice(0, Math.max(0, at)).reverse()].map(by).find((b) => !!b) ??
-      all[0];
+    const pick = () => {
+      const all = items();
+      const by = (want: string | null) => all.find((b) => idOf(b) === want);
+      const at = around.indexOf(id);
+      return (
+        by(id) ??
+        [...around.slice(at + 1), ...around.slice(0, Math.max(0, at)).reverse()].map(by).find((b) => !!b) ??
+        all[0]
+      );
+    };
+    const next = pick();
     if (next === active) return;
     if (next) focus(next, true);
     if (next && document.activeElement === next) return;
@@ -265,13 +287,21 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
       drawing.setAttribute("tabindex", "-1");
       lent = drawing;
     }
+    // A wait of a moment shows no ring round the whole drawing (the browser's own, which would flash); with nothing
+    // left to wait for, the drawing keeps it, as where focus is
+    if (next && drawing === lent) drawing.style.setProperty("outline-style", "none");
     focus(drawing, true);
     if (!next) return;
     let tries = 0;
+    const turn = ++waits;
     const again = () => {
-      if (!live || document.activeElement !== drawing || !isItem(next) || ++tries > WAIT_FRAMES) return;
-      focus(next, true);
-      if (document.activeElement !== next) frame(again);
+      if (turn !== waits) return; // a later wait took over
+      const waiting = live && document.activeElement === drawing && ++tries <= WAIT_FRAMES;
+      // looked up again each frame: the thing may have moved on once more while it was waited for
+      const want = waiting ? pick() : undefined;
+      if (want) focus(want, true);
+      if (want && document.activeElement !== want) frame(again);
+      else if (drawing === lent) drawing.style.removeProperty("outline-style");
     };
     frame(again);
   };
@@ -301,6 +331,7 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
     root.removeEventListener("focusout", focusout);
     live = false;
     lent?.removeAttribute("tabindex");
+    (lent as SVGElement | null)?.style.removeProperty("outline-style");
     // every stop as the view drew it: a button is one, a link is the browser's
     for (const el of items())
       if (el.matches(BUTTON)) el.setAttribute("tabindex", "0");
@@ -327,6 +358,12 @@ const MOVES: Record<Move, [number, number]> = {
   End: [0, 0],
 };
 
+/** Whether a thing is drawn where it can take focus: it has a box on screen and is not hidden. */
+function drawn(el: Element) {
+  const b = el.getBoundingClientRect();
+  return !(b.width === 0 && b.height === 0) && getComputedStyle(el).visibility !== "hidden";
+}
+
 /**
  * The thing nearest `from` on screen in direction `[dx, dy]`: of those whose middle lies that way, the one with the
  * least distance along it plus twice the distance across it (none across when their boxes share a row, or a column),
@@ -339,8 +376,8 @@ function nearest(from: Element, all: Element[], [dx, dy]: [number, number]): Ele
   let best: { el: Element; score: number; dist: number } | undefined;
   for (const el of all) {
     if (el === from) continue;
+    if (!drawn(el)) continue;
     const b = el.getBoundingClientRect();
-    if ((b.width === 0 && b.height === 0) || getComputedStyle(el).visibility === "hidden") continue;
     const bx = b.left + b.width / 2;
     const by = b.top + b.height / 2;
     const along = (bx - ax) * dx + (by - ay) * dy;

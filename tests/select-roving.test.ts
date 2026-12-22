@@ -206,13 +206,53 @@ describe("one stop for the keyboard", () => {
     crate.style.visibility = "hidden";
     crate.focus = () => {};
     crate.blur();
+    // before any other task runs: the page never holds focus, not even for a frame
+    await Promise.resolve();
+    const svg = root.querySelector("svg")!;
+    expect(document.activeElement).toBe(svg);
+    // and the browser's own ring does not flash round the whole drawing while it waits
+    expect(svg.style.getPropertyValue("outline-style")).toBe("none");
     await tick();
-    expect(document.activeElement).toBe(root.querySelector("svg"));
+    expect(document.activeElement).toBe(svg);
     // it comes out the other side
     crate.style.visibility = "";
     delete (crate as Partial<SVGElement>).focus;
     await new Promise((r) => setTimeout(r, 60));
     expect(document.activeElement).toBe(crate);
+    expect(svg.style.getPropertyValue("outline-style")).toBe("");
+  });
+
+  it("an arrow on the drawing while it holds focus goes to its stop", async () => {
+    const root = floor();
+    disposers.push(attachSelect(root, {}));
+    for (const b of root.querySelectorAll<SVGElement>('[role="button"][data-select]'))
+      b.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10);
+    const crate = root.querySelector<SVGElement>('[role="button"][data-select="WO-9"]')!;
+    crate.focus();
+    // hidden for good: the wait gives up, and the drawing keeps focus
+    crate.style.visibility = "hidden";
+    crate.focus = () => {};
+    crate.blur();
+    await tick();
+    const svg = root.querySelector("svg")!;
+    expect(document.activeElement).toBe(svg);
+    const e = key(svg, "ArrowDown");
+    expect(e.defaultPrevented).toBe(true);
+    const now = document.activeElement!;
+    expect(now.matches('[role="button"][data-select]')).toBe(true);
+    expect(id(now)).not.toBe("WO-9");
+  });
+
+  it("Home and End pass over a thing that is hidden (a crate inside a machine)", () => {
+    const root = graph();
+    const all = [...root.querySelectorAll<SVGElement>('[role="button"][data-select]')];
+    all[0].style.visibility = "hidden";
+    all[all.length - 1].style.visibility = "hidden";
+    all[2].focus();
+    key(all[2], "Home");
+    expect(document.activeElement).toBe(all[1]);
+    key(all[1], "End");
+    expect(document.activeElement).toBe(all[all.length - 2]);
   });
 
   it("a crate's new button that cannot take focus yet (hidden until it turns onto its lane) gets it when it can", async () => {

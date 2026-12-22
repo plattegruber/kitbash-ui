@@ -58,6 +58,58 @@ const where = (svg) =>
     return a.getAttribute("data-select") ?? a.getAttribute("href") ?? "drawing";
   });
 
+/**
+ * Watches focus in a running floor from inside the page, every 20 ms, for `ms`: it starts on a crate (ids beginning
+ * `prefix`), the last one seen to move, and starts again on another every 3 s. Wrong: focus on the page or outside the
+ * drawing, or focus gone from a crate that is still a button there. `holds`: how often the drawing itself held focus,
+ * for a crate that could not take it yet (hidden as it passes through a machine). `moves`: how often a focused crate
+ * moved.
+ */
+const watchFocus = (svg, prefix, ms) =>
+  svg.evaluate(
+    async (svg, [prefix, ms]) => {
+      const crates = () => [...svg.querySelectorAll(`[data-select^="${prefix}"][role="button"]`)];
+      const button = (id) => svg.querySelector(`[data-select="${CSS.escape(id)}"][role="button"]`);
+      const x = (b) => b.getBoundingClientRect().x;
+      const where = () => {
+        const a = document.activeElement;
+        if (!a || a === document.body) return "page";
+        if (a === svg) return "drawing";
+        return svg.contains(a) ? (a.getAttribute("data-select") ?? "?") : "outside";
+      };
+      const wrong = [];
+      let [moves, holds] = [0, 0];
+      // where each crate was when focus last started on one, to tell which have moved since
+      let last = new Map(crates().map((b) => [b.dataset.select, x(b)]));
+      let on = null;
+      const start = () => {
+        const all = crates();
+        (all.filter((b) => Math.abs(x(b) - (last.get(b.dataset.select) ?? 0)) > 2).at(-1) ?? all.at(-1))?.focus();
+        on = where();
+      };
+      start();
+      const t0 = performance.now();
+      for (let i = 0; performance.now() - t0 < ms; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        const now = where();
+        if (now === "page" || now === "outside") wrong.push(now);
+        else if (now !== on) {
+          if (now === "drawing") holds++;
+          if (on !== "drawing" && button(on)) wrong.push(`${on} to ${now}`);
+          if (now !== "drawing") on = now;
+        }
+        const b = on && on !== "drawing" ? button(on) : null;
+        if (b && Math.abs(x(b) - (last.get(on) ?? 0)) > 2) moves++;
+        if (i % 150 === 149) {
+          start();
+          last = new Map(crates().map((c) => [c.dataset.select, x(c)]));
+        } else if (b) last.set(on, x(b));
+      }
+      return { wrong: [...new Set(wrong)].slice(0, 5), moves, holds };
+    },
+    [prefix, ms],
+  );
+
 async function run({ shell, path }) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
   // the docs pages are long and busy; on a loaded machine one step can take seconds
@@ -123,20 +175,19 @@ async function run({ shell, path }) {
   await check(
     `${shell}: on the floor, focus stays on a crate while the simulation moves it, never on the page`,
     async () => {
+      // with the crates' glides on: a crate is hidden for a moment where it passes through a machine
+      await page.emulateMedia({ reducedMotion: "no-preference" });
       await floor.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      const crate = await floor.evaluate((el) =>
-        [...el.querySelectorAll('[data-select^="WO"][role="button"]')].map((b) => b.dataset.select).at(0),
-      );
-      if (!crate) return "no crate to focus";
-      await floor.locator(`[data-select="${crate}"][role="button"]`).focus();
-      const seen = new Set();
-      for (let i = 0; i < 40; i++) {
-        seen.add(await where(floor));
-        if (i % 10 === 9) await page.keyboard.press(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"][(i / 10) | 0]);
-        await page.waitForTimeout(150);
+      const seen = await watchFocus(floor, "WO", 9000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      if (seen.wrong.length) return `focus went wrong: ${seen.wrong.join(", ")}`;
+      // arrows inside the floor while it runs
+      for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "End", "Home"]) {
+        await page.keyboard.press(k);
+        const at = await where(floor);
+        if (at === "page" || at.startsWith("outside")) return `after ${k}, focus is on ${at}`;
       }
-      if ([...seen].some((s) => s === "page" || s.startsWith("outside")))
-        return `focus went to ${[...seen].join(", ")}`;
+      if (seen.moves === 0) console.log("          (the focused crates did not move this time)");
     },
   );
 
@@ -157,6 +208,26 @@ async function run({ shell, path }) {
 }
 
 for (const p of PAGES) await run(p);
+
+// The example's Control Room: a busy line, where a crate is hidden for a moment as it passes the arm station
+await check("example: on the Control Room's floor, focus stays on a crate as it moves through the line", async () => {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  page.setDefaultTimeout(120000);
+  await page.goto(`http://127.0.0.1:${port}/example.html#control-room`);
+  const floor = page.locator("#line svg[role=group]").first();
+  await floor.waitFor();
+  const stops = await page.evaluate(
+    (item) => [...document.querySelectorAll(item)].filter((b) => b.tabIndex === 0).length,
+    ITEM,
+  );
+  const seen = await watchFocus(floor, "#", 30000);
+  await page.close();
+  if (stops !== 2)
+    return `${stops} stops for the keyboard in the drawings, wanted 2 (one per drawing: the line and the yard)`;
+  if (seen.wrong.length) return `focus went wrong: ${seen.wrong.join(", ")}`;
+  if (seen.moves === 0) return "no focused crate moved in 30 s";
+  console.log(`          (${seen.moves} moves of a focused crate; the drawing held focus ${seen.holds} times)`);
+});
 await browser.close();
 await server.close();
 console.log(`\n${passed} passed, ${failed} failed`);
