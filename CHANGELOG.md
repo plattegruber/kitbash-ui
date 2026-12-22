@@ -261,11 +261,15 @@ before you pull.
 
 - **The example app is one operator board.** The Control Room drops its lenses for a single page that answers "what
   needs me, where is the work stuck, what is it costing": six figures each counted from the simulation (with how it is
-  counted a tooltip away), what needs you, the line and the yard side by side over the crew, what's stuck sorted by time
-  in stage with why, the log, and an inspector for whatever you pick (an order, an agent, a station, a part of the yard),
-  kept in the address (`#control-room/order/418`) so Back and links work. The chat is a 44rem transcript between the crew
-  and the floor, which follows the work it files; Review puts its evidence beside the diff from 1440px; Settings shows
-  when each agent works and what a tier costs a minute.
+  counted a tooltip away, and the window each covers in its caption), what needs you, the line beside its crew (each
+  worker's task, tokens and spend, and you with what you approved and sent back), what's stuck (stuck first, then
+  longest in stage, with why), the log, tests, the yard, and an inspector for whatever you pick (an order, an agent, a
+  station, a part of the yard), kept in the address (`#control-room/order/418`) so Back and links work. Picking an order
+  frames its station and flags its crate on the floor. At 1920px and wider it is three columns with no margins. The chat
+  is a 44rem transcript between the crew and the floor, which follows the work it files, with the log under it; Review
+  puts its evidence beside the diff from 1440px; Settings shows when each agent works and what a tier costs a minute.
+  The simulation's money and counts agree with each other: an order's cost is the agent-minutes it took, burn is the
+  last hour's, a paused or capped line shows its work held, and "approved by you" plus "by policy" is what shipped.
 - **`Stat` marks its figure `data-part="value"`**, so a dense row can restyle the number alone
   (`[&_[data-part=label]+div>[data-part=value]]:text-2xl`).
 - **`isoArm` `carrying`**: between belts, give it the belts' `tone` (a belt's default is signal), or the crate changes

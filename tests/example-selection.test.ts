@@ -41,8 +41,14 @@ describe("control room selection", () => {
 
     const o = focusOf({ kind: "order", n: smith.order! }, sim);
     expect(o).toMatchObject({ order: `#${smith.order}`, station: "build", agents: ["smith-a"] });
-    expect(o.floorSelected).toBe(`#${smith.order}`);
-    expect(o.highlight).toBeUndefined();
+    // the floor raises the order's station, and follows the crate in signal while it is worked
+    expect(o.floorSelected).toBe("build");
+    expect(o.highlight).toBe(`#${smith.order}`);
+    const waiting = focusOf({ kind: "order", n: 418 }, sim);
+    expect(waiting).toMatchObject({ order: "#418", station: "review", floorSelected: "review" });
+    expect(waiting.highlight).toBeUndefined();
+    // paused, nothing moves: no pennant
+    expect(focusOf({ kind: "order", n: smith.order! }, { ...sim, running: false }).highlight).toBeUndefined();
 
     expect(focusOf({ kind: "station", id: "build" }, sim)).toMatchObject({
       station: "build",

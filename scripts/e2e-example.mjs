@@ -140,7 +140,7 @@ try {
         );
       }
       if (width >= 1440) {
-        await check(`${width}×${height}: the crew band and the first rows of what's stuck above the fold`, async () => {
+        await check(`${width}×${height}: the crew and the first rows of what's stuck above the fold`, async () => {
           const crew = await box(page, "#crew");
           const row = await box(page, "#stuck tbody tr");
           const wrong = [];
@@ -187,7 +187,7 @@ try {
         const h = await heading(page);
         return h?.includes("Line 1 today") ? "" : `the inspector shows “${h}”`;
       });
-      await check("selection: a worker in the crew band is inspected, pressed and in the address", async () => {
+      await check("selection: a worker in the crew is inspected, pressed and in the address", async () => {
         await page
           .locator("#crew")
           .getByRole("button", { name: /smith-a/, pressed: false })
@@ -219,6 +219,17 @@ try {
           .getByRole("button", { name: /smith-a/ })
           .evaluate((el) => getComputedStyle(el).boxShadow);
         return outline.includes("inset") ? "" : `smith-a has no outline (${outline})`;
+      });
+      await check("selection: an order on the floor is flagged, and its station is the one framed", async () => {
+        // #421 is being built: its crate carries the pennant, and the build station is current
+        const flagged = await page.locator('#line [data-select="#421"] path[fill="var(--color-signal)"]').count();
+        const current = await page
+          .locator('#line [aria-current="true"]')
+          .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
+        if (!flagged) return "#421 is not flagged on the floor";
+        return current.length === 1 && /build/i.test(current[0])
+          ? ""
+          : `current on the floor: ${JSON.stringify(current)}`;
       });
       await check("selection: Back goes to what was inspected before", async () => {
         await page.goBack();

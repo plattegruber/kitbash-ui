@@ -27,7 +27,7 @@ import {
 } from "@/react";
 import { changeFor, PROJECTS } from "../content";
 import { useMedia } from "../media";
-import { firstPass, stagesFor, waitingOnYou, type FactoryState, type Order } from "../sim";
+import { duration, firstPass, stagesFor, waitingOnYou, type FactoryState, type Order } from "../sim";
 import { href, type TabProps } from "./tab";
 
 const NEWLINE = String.fromCharCode(10);
@@ -128,7 +128,7 @@ function PullRequest({
   const change = changeFor(o.task);
   const project = PROJECTS.find((p) => p.id === o.task.repo);
   const runs = sim.runs.filter((r) => r.label === `#${o.n}`);
-  const around = runs.length >= 3 ? runs : sim.runs.slice(-30);
+  const around = runs.length >= 3 ? runs : sim.runs.slice(-60);
   const checks = (
     <>
       <KeyValues
@@ -145,7 +145,7 @@ function PullRequest({
           value={firstPass(around)}
           target={0.9}
           label="First pass"
-          caption={runs.length >= 3 ? `runs of #${o.n}` : "the line's last 30 runs"}
+          caption={runs.length >= 3 ? `runs of #${o.n}` : "the line's last 60 runs"}
         />
       ) : null}
       <RunTape label={`Test runs of #${o.n} and the line around it`} runs={around} />
@@ -163,9 +163,9 @@ function PullRequest({
         <div className="flex flex-wrap items-center gap-2">
           <StatusLamp status="blocked" label="Needs you" />
           <Badge>{o.task.repo}</Badge>
-          <Badge variant="hatch">{o.task.kind}</Badge>
+          <Badge variant="outline">{o.task.kind}</Badge>
           <span className="num text-xs text-ink-3">
-            #{o.n} · waiting {sim.tick - o.since}m · {o.rework ? `sent back ${o.rework}×` : "first try"}
+            #{o.n} · waiting {duration(sim.tick - o.since)} · {o.rework ? `sent back ${o.rework}×` : "first try"}
           </span>
         </div>
         <h3 className="text-lg leading-6 font-semibold text-ink">{o.task.title}</h3>

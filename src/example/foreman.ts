@@ -144,7 +144,7 @@ const node24: Beat[] = [
       about: "b",
       title: "recipe-box fails one test on Node 24",
       detail:
-        "The share-link signer uses an old crypto import. smith-b can fix it (about 10 minutes, ~$0.30), or recipe-box can stay on Node 22 for now.",
+        "The share-link signer uses an old crypto import. smith-b can fix it (about 10 minutes, ~$0.05), or recipe-box can stay on Node 22 for now.",
       options: [
         { id: "fix", label: "Let smith-b fix it", intent: "allow" },
         { id: "pin", label: "Keep it on 22", intent: "neutral" },
@@ -223,7 +223,7 @@ const garden: Beat[] = [
   {
     ask: {
       title: "File a fix for the sensor warm-up?",
-      detail: "garden-pi · wait for the probe after power-on · about $0.40",
+      detail: "garden-pi · wait for the probe after power-on · about $0.05",
       options: [
         { id: "file", label: "File it", intent: "allow" },
         { id: "skip", label: "Leave it", intent: "neutral" },

@@ -7,6 +7,9 @@ import {
   approve,
   burnPerHour,
   capIn,
+  clockAt,
+  floorItems,
+  shownStatus,
   costPerPR,
   firstPass,
   stagesFor,
@@ -133,6 +136,29 @@ describe("the numbers the control room shows", () => {
     expect(next.stageMinutes.review - s.stageMinutes.review).toBe(2);
   });
 
+  it("counts merged by you and by policy as they ship, so they add up to what shipped", () => {
+    let s = initialState();
+    expect(s.byYou + s.byPolicy).toBe(s.shippedToday);
+    for (let i = 0; i < 200; i++) {
+      s = approveOldest(step(s, "t"));
+      expect(s.byYou + s.byPolicy).toBe(s.shippedToday);
+    }
+    const last = s.shipped.at(-1)!;
+    expect(last.cost).toBeGreaterThan(0);
+    expect(last.trail?.at(-1)?.stage).toBe("ship");
+  });
+
+  it("seeds what each order cost from the minutes it was worked, and shows nothing running while stopped", () => {
+    const s = initialState();
+    for (const o of s.orders) expect(o.cost).toBeLessThan(0.0048 * (1 - o.born) + 1e-9);
+    const paused = { ...s, running: false };
+    expect(s.orders.some((o) => o.status === "running")).toBe(true);
+    expect(s.orders.some((o) => shownStatus(o, paused) === "running")).toBe(false);
+    expect(floorItems({ ...s, spend: s.budget }).some((i) => i.status === "running")).toBe(false);
+    expect(clockAt(0)).toBe("07:45");
+    expect(clockAt(-85)).toBe("06:20");
+  });
+
   it("follows first-pass flow as orders ship, and only ever narrows", () => {
     const s = run({ ...initialState(), budget: 1e6 }, 400, approveOldest);
     const f = s.flowToday;
@@ -147,7 +173,12 @@ describe("the numbers the control room shows", () => {
     expect(burnPerHour(s)).toBeCloseTo(0.0048 * 4 * 60, 5);
     expect(capIn(s)).toMatch(/^in \d+h \d{2}m$/);
     expect(capIn({ ...s, spend: 20 })).toBe("reached");
-    expect(capIn({ ...s, running: false })).toBe("not today");
+    expect(capIn({ ...s, running: false })).toBe("paused");
+    // the burn is the last hour's spend: steady from minute to minute, and it falls off while paused
+    const later = run(s, 20);
+    const burns = [later, step(later, "t"), step(step(later, "t"), "t")].map(burnPerHour);
+    for (const b of burns) expect(Math.abs(b - burns[0])).toBeLessThan(0.1);
+    expect(burnPerHour(run({ ...s, running: false }, 30))).toBeLessThan(burnPerHour(s) * 0.6);
     expect(costPerPR(s)).toBeCloseTo(6.4 / 7, 5);
     expect(firstPass([])).toBe(0);
     expect(firstPass(s.runs.slice(-60))).toBeGreaterThan(0.5);

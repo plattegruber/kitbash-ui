@@ -40,15 +40,19 @@ describe("a scene's frame", () => {
       scenes.push([
         `example yard ${run}`,
         exampleYard({
+          hall: run,
+          hallDetail: "next 02:00",
           run,
           load: 0.67,
+          busy: "4/6",
           budgetLeft: 0.68,
           moneyLeft: "$14",
           stored: 7,
+          lastStored: "#417",
+          moving: run,
           prod: run,
           traffic: 0.5,
           lastHour: 2,
-          night: true,
           selected: "budget",
         }),
       ]);

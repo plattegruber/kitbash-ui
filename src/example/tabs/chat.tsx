@@ -4,18 +4,27 @@
 // one primary button.
 import { useState } from "react";
 import { chatActivity, type ChatActivity } from "@/core";
-import { Chat, Critter, FactoryFloor, Pane, Panes, StatusLamp } from "@/react";
+import { Chat, Critter, FactoryFloor, LogStream, Pane, Panes, StatusLamp } from "@/react";
 import { COMMANDS, TRY } from "../foreman";
 import { useWidth } from "../media";
 import { crewPose, picked, selArg } from "../selection";
-import { agents, floorItems, stations, waitingOnYou, type Agent, type FactoryState } from "../sim";
+import {
+  agents,
+  duration,
+  floorItems,
+  lineStatus,
+  stations,
+  waitingOnYou,
+  type Agent,
+  type FactoryState,
+} from "../sim";
 import { href, type TabProps } from "./tab";
 
 const COLUMNS = {
-  "2xl": "17rem minmax(0,44rem) minmax(0,1fr)",
-  xl: "17rem minmax(0,44rem) minmax(0,1fr)",
-  lg: "17rem minmax(0,44rem) minmax(20rem,1fr)",
-  sm: "17rem minmax(0,44rem) minmax(0,1fr)",
+  "2xl": "19rem minmax(0,44rem) minmax(0,1fr)",
+  xl: "19rem minmax(0,44rem) minmax(0,1fr)",
+  lg: "19rem minmax(0,44rem) minmax(20rem,1fr)",
+  sm: "19rem minmax(0,44rem) minmax(0,1fr)",
 } as const;
 
 export function ChatTab({ sim, foreman, chat }: TabProps) {
@@ -23,13 +32,16 @@ export function ChatTab({ sim, foreman, chat }: TabProps) {
   const width = useWidth();
   const activity = chatActivity(chat);
   const crew = agents(sim);
+  const three = width === "2xl";
   const floor = width === "2xl" || width === "xl";
   return (
     <>
       <h2 className="sr-only">Chat</h2>
       <Panes columns={COLUMNS[width]}>
-        <Pane id="chat-crew" label="Crew" collapsed={width !== "2xl"} className="flex flex-col">
-          <CrewList crew={crew} activity={activity} />
+        <Pane id="chat-crew" label="Crew" collapsed={!three} className="flex flex-col">
+          <CrewList crew={crew} activity={activity} big />
+          <Waiting sim={sim} />
+          <Try onPick={setDraft} />
         </Pane>
         <Pane label="Conversation" scroll={false} className="min-h-[32rem]">
           <Chat
@@ -45,18 +57,29 @@ export function ChatTab({ sim, foreman, chat }: TabProps) {
             commands={COMMANDS}
           />
         </Pane>
-        <Pane label={floor ? "On the floor" : "Around the chat"} className="flex flex-col">
-          {floor ? <Floor sim={sim} unit={width === "2xl" ? 30 : 26} /> : null}
-          <div className={floor ? "grid grid-cols-2 border-b border-line" : "flex flex-col"}>
-            <Try onPick={setDraft} />
-            <Waiting sim={sim} />
-          </div>
-          {width !== "2xl" ? (
-            <section className="flex flex-col gap-2 px-3.5 py-3">
-              <h3 className="label text-ink-3">The crew</h3>
-              <CrewList crew={crew} activity={activity} compact={floor} />
+        <Pane label={floor ? "On the floor" : "Around the chat"} scroll={!three} className="flex flex-col">
+          {floor ? <Floor sim={sim} unit={three ? 30 : 26} /> : null}
+          {three ? (
+            // the line's own log under it, so what the chat sets going can be read as well as seen
+            <section aria-label="What just happened" className="flex min-h-48 flex-1 flex-col">
+              <h3 className="label flex items-center gap-2 border-b border-line bg-surface px-3.5 py-2 text-ink-3">
+                <span className="text-ink">What just happened</span>
+                <span>· the line, live</span>
+              </h3>
+              <LogStream lines={sim.log.slice(-40)} live={lineStatus(sim) === "running"} className="min-h-0 flex-1" />
             </section>
-          ) : null}
+          ) : (
+            <>
+              <div className={floor ? "grid grid-cols-2 border-b border-line" : "flex flex-col"}>
+                <Try onPick={setDraft} />
+                <Waiting sim={sim} />
+              </div>
+              <section className="flex flex-col gap-2 px-3.5 py-3">
+                <h3 className="label text-ink-3">The crew</h3>
+                <CrewList crew={crew} activity={activity} compact={floor} />
+              </section>
+            </>
+          )}
         </Pane>
       </Panes>
     </>
@@ -93,7 +116,7 @@ function Floor({ sim, unit }: { sim: FactoryState; unit: number }) {
 
 function Try({ onPick }: { onPick: (text: string) => void }) {
   return (
-    <section className="flex flex-col gap-2 border-line px-3.5 py-3 max-xl:border-b xl:border-r">
+    <section className="flex flex-col gap-2 border-line px-3.5 py-3 max-xl:border-b xl:border-r 2xl:border-r-0 2xl:border-b">
       <h3 className="label text-ink-3">Try</h3>
       <ul className="flex flex-col gap-1">
         {TRY.map((t) => (
@@ -116,7 +139,7 @@ function Try({ onPick }: { onPick: (text: string) => void }) {
 function Waiting({ sim }: { sim: FactoryState }) {
   const queue = waitingOnYou(sim);
   return (
-    <section className="flex flex-col gap-2 px-3.5 py-3">
+    <section className="flex flex-col gap-2 border-b border-line px-3.5 py-3 xl:border-b-0 2xl:border-b">
       <h3 className="label text-ink-3">Waiting on you</h3>
       {queue.length ? (
         <ul className="flex flex-col gap-1.5">
@@ -126,7 +149,7 @@ function Waiting({ sim }: { sim: FactoryState }) {
                 #{o.n}
               </a>
               <span className="min-w-0 truncate text-ink-2">{o.task.title}</span>
-              <span className="num ml-auto shrink-0 text-xs text-ink-3">{sim.tick - o.since}m</span>
+              <span className="num ml-auto shrink-0 text-xs text-ink-3">{duration(sim.tick - o.since)}</span>
             </li>
           ))}
         </ul>
@@ -138,7 +161,18 @@ function Waiting({ sim }: { sim: FactoryState }) {
 }
 
 /** One row per agent. The foreman takes its status, pose and task from the chat while a turn runs. */
-function CrewList({ crew, activity, compact }: { crew: Agent[]; activity: ChatActivity; compact?: boolean }) {
+function CrewList({
+  crew,
+  activity,
+  compact,
+  big,
+}: {
+  crew: Agent[];
+  activity: ChatActivity;
+  compact?: boolean;
+  /** The larger critter, in its own pane. */
+  big?: boolean;
+}) {
   return (
     <ul className={compact ? "grid grid-cols-2 gap-x-4 gap-y-2.5" : "flex flex-col"}>
       {crew.map((a) => {
@@ -154,7 +188,7 @@ function CrewList({ crew, activity, compact }: { crew: Agent[]; activity: ChatAc
                 : "flex min-w-0 items-start gap-2.5 border-b border-line px-3.5 py-2.5"
             }
           >
-            <Critter size="md" name={a.name} status={status} pose={crewPose(a, activity)} />
+            <Critter size={big ? "lg" : "md"} name={a.name} status={status} pose={crewPose(a, activity)} />
             <span className="flex min-w-0 flex-col gap-0.5">
               <StatusLamp size="sm" status={status} label={a.name} className="num text-xs" />
               <span className="line-clamp-2 text-xs leading-4 text-ink-3">{task}</span>

@@ -13,6 +13,8 @@ import {
   type ChatState,
   type FloorItem,
   type FloorStation,
+  type LogLine,
+  type Run,
   type TableColumn,
   type TableSort,
 } from "@/core";
@@ -46,7 +48,7 @@ import {
   UsageList as UsageListBase,
   YieldGauge as YieldGaugeBase,
 } from "@/react";
-import { useWidth, type Width } from "../media";
+import { useMedia, useWidth, type Width } from "../media";
 import { crewPose, focusOf, parseSel, picked, selArg, type Focus, type Selection } from "../selection";
 import {
   LIMITS,
@@ -63,8 +65,10 @@ import {
   floorItems,
   lineStatus,
   median,
+  shownStatus,
   stagesFor,
   stations,
+  stuck,
   waitingOnYou,
   why,
   type Agent,
@@ -96,6 +100,8 @@ const LINK = "label text-ink-2 underline underline-offset-2 outline-none hover:t
 
 export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
   const width = useWidth();
+  // the widest windows have room for every column of the table and a larger line
+  const roomy = useMedia("(min-width: 140rem)");
   const sel = parseSel(arg);
   const crew = useMemo(() => agents(sim), [sim]);
   const focus = focusOf(sel, sim, crew);
@@ -116,12 +122,15 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
     return () => document.removeEventListener("keydown", onKey);
   }, [key]);
 
-  // said once when the selection changes, not on every tick
+  // said when the selection changes, and again when what is selected moves on (a stage, a status, shipped); not on
+  // every tick
   const [said, setSaid] = useState("");
-  useEffect(() => setSaid(announce(sel, sim)), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const topic = `${key ?? ""}|${subjectState(sel, sim)}`;
+  useEffect(() => setSaid(announce(sel, sim)), [topic]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wide = width === "2xl" || width === "xl";
-  const tests = <Tests sim={sim} />;
+  const live = lineStatus(sim) === "running";
+  const tests = <Tests runs={sim.runs.slice(-60)} failing={sim.orders.filter((o) => o.status === "failed").length} />;
   const inspector = (
     <Inspector sim={sim} crew={crew} sel={sel} focus={focus} select={select} act={act} decide={decide} />
   );
@@ -131,8 +140,16 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
       crew={crew}
       selected={focus.yard ?? (sel?.kind === "agent" && sel.id === "foreman" ? "tower" : undefined)}
       select={select}
+      unit={width === "2xl" || width === "sm" ? 16 : 20}
+      fit={width === "2xl"}
     />
   );
+  const yardPanel = (className?: string) => (
+    <Panel level={3} code="Y-03" title="The yard · money, store, prod" flush className={className}>
+      <div className="tx-grid flex h-full items-center text-ink">{yard}</div>
+    </Panel>
+  );
+  const log = <Log lines={sim.log.slice(-40)} live={live} />;
 
   return (
     <div
@@ -141,7 +158,8 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
         "[grid-template-areas:'rail'_'strip'_'hero'_'band'_'over']",
         "lg:grid-cols-[minmax(0,1fr)_20rem] lg:[grid-template-areas:'strip_strip'_'hero_rail'_'band_rail'_'over_over']",
         "xl:grid-cols-[minmax(0,1fr)_22rem]",
-        "2xl:grid-cols-[21rem_minmax(0,1fr)_25rem] 2xl:[grid-template-areas:'strip_strip_strip'_'rail_hero_insp'_'band_band_insp'_'over_over_over']",
+        "2xl:grid-cols-[20rem_minmax(0,1fr)_25rem] 2xl:[grid-template-areas:'strip_strip_strip'_'rail_hero_insp'_'yard_band_insp'_'over_over_over']",
+        "min-[140rem]:grid-cols-[26rem_minmax(0,1fr)_28rem]",
       )}
     >
       <h2 className="sr-only">Control room</h2>
@@ -150,23 +168,31 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
         {said}
       </p>
 
-      <Strip sim={sim} />
+      <Strip figures={figures(sim)} single={width === "sm"} />
 
-      <div
-        className={cn(
-          "flex min-w-0 flex-col gap-3 [grid-area:rail]",
-          (width === "xl" || width === "lg") && "sticky top-3 max-h-[calc(100dvh-4.75rem)] self-start",
-        )}
-      >
-        <NeedsYou sim={sim} focusOrder={focus.order} select={select} decide={decide} act={act} />
-        {width === "2xl" ? tests : null}
-        {width === "2xl" ? <Shipped sim={sim} select={select} /> : null}
-        {width === "xl" || width === "lg" ? (
-          <InspectorPanel sel={sel} clear={clear} className="min-h-0 flex-1">
-            {inspector}
-          </InspectorPanel>
-        ) : null}
-      </div>
+      {width === "2xl" ? (
+        // the rail takes the hero's height and never sets it: a card more or less moves nothing else on the page
+        <div className="relative min-h-[24rem] min-w-0 [grid-area:rail]">
+          <div className="absolute inset-0 flex flex-col gap-3">
+            <NeedsYou sim={sim} focusOrder={focus.order} select={select} decide={decide} act={act} fill />
+            {tests}
+          </div>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            "flex min-w-0 flex-col gap-3 [grid-area:rail]",
+            width !== "sm" && "sticky top-3 max-h-[calc(100dvh-4.75rem)] self-start",
+          )}
+        >
+          <NeedsYou sim={sim} focusOrder={focus.order} select={select} decide={decide} act={act} />
+          {width !== "sm" ? (
+            <InspectorPanel sel={sel} clear={clear} className="min-h-0 flex-1">
+              {inspector}
+            </InspectorPanel>
+          ) : null}
+        </div>
+      )}
 
       <Panel
         id="line"
@@ -180,26 +206,35 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
       >
         <div
           className={cn(
-            "tx-grid grid text-ink",
-            width === "2xl" && "grid-cols-[62fr_38fr]",
-            width === "xl" && "grid-cols-[55fr_45fr]",
+            wide && "grid grid-cols-[minmax(0,1fr)_minmax(19rem,24rem)] min-[150rem]:grid-cols-[minmax(0,1fr)_30rem]",
           )}
         >
-          <Line sim={sim} focus={focus} select={select} width={width} />
-          {wide ? <div className="flex items-center border-l border-line">{yard}</div> : null}
+          <div className="tx-grid flex min-w-0 items-center text-ink">
+            <Line sim={sim} focus={focus} select={select} width={width} roomy={roomy} />
+          </div>
+          <Crew
+            sim={sim}
+            crew={crew}
+            focus={focus}
+            sel={sel}
+            select={select}
+            chat={chat}
+            layout={wide ? "column" : "band"}
+            big={width !== "sm"}
+          />
         </div>
-        <Crew sim={sim} crew={crew} focus={focus} sel={sel} select={select} chat={chat} width={width} />
       </Panel>
+
+      {width === "2xl" ? yardPanel("[grid-area:yard] h-[18.5rem]") : null}
 
       <div
         className={cn(
           "grid min-w-0 gap-3 [grid-area:band]",
-          width === "2xl" && "grid-cols-[minmax(0,1fr)_minmax(0,30rem)]",
-          width === "xl" && "grid-cols-[minmax(0,1fr)_24rem]",
-          width === "lg" && "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]",
+          width === "2xl" && "grid-cols-[minmax(0,1fr)_26rem]",
+          width === "xl" && "grid-cols-[minmax(0,1fr)_22rem]",
         )}
       >
-        <Stuck sim={sim} focus={focus} select={select} width={width} />
+        <Stuck sim={sim} focus={focus} select={select} width={width} roomy={roomy} />
         {width === "sm" ? (
           <Collapsible
             title="What just happened"
@@ -207,22 +242,11 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
             level={3}
             className="rounded-sm border border-line bg-surface"
           >
-            <LogStream lines={sim.log.slice(-40)} live={lineStatus(sim) === "running"} className="h-64" />
+            <LogStream lines={sim.log.slice(-40)} live={live} className="h-64" />
           </Collapsible>
         ) : (
-          <Log sim={sim} />
+          log
         )}
-        {width === "lg" ? (
-          <Panel
-            level={3}
-            code="Y-03"
-            title="The yard · money, store, prod"
-            flush
-            className="col-span-2 mx-auto w-full max-w-[30rem]"
-          >
-            <div className="tx-grid text-ink">{yard}</div>
-          </Panel>
-        ) : null}
       </div>
 
       {width === "2xl" ? (
@@ -233,7 +257,14 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
         </div>
       ) : null}
 
-      <OverTime sim={sim} width={width} tests={width === "2xl" ? null : tests} yard={width === "sm" ? yard : null} />
+      <OverTime
+        spendByDay={sim.spendByDay}
+        budget={sim.budget}
+        cycle={sim.cycle.slice(-30)}
+        width={width}
+        tests={width === "2xl" ? null : tests}
+        yard={width === "2xl" ? null : width === "sm" ? yard : yardPanel()}
+      />
 
       {width === "sm" ? (
         <Dialog open={!!sel} onClose={clear} title="Inspector" side="bottom">
@@ -244,6 +275,13 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
       ) : null}
     </div>
   );
+}
+
+/** What the selected thing is doing, in a word: the status line speaks again when it changes. */
+function subjectState(sel: Selection | undefined, sim: FactoryState): string {
+  if (sel?.kind !== "order") return "";
+  const o = sim.orders.find((x) => x.n === sel.n);
+  return o ? `${o.stage}:${shownStatus(o, sim)}` : sim.shipped.some((x) => x.n === sel.n) ? "shipped" : "gone";
 }
 
 /** What the status line says when the selection changes. */
@@ -310,7 +348,7 @@ function Figure({ how, children, ...stat }: FigureProps) {
   return (
     <Stat
       {...stat}
-      className="relative gap-0.5 pr-7 @[56rem]:grid @[56rem]:grid-cols-[auto_minmax(0,1fr)] @[56rem]:items-end @[56rem]:gap-x-3 @[56rem]:[&>[data-part=label]]:col-span-2"
+      className="relative gap-0.5 pr-7 @[52rem]:grid @[52rem]:grid-cols-[auto_minmax(0,1fr)] @[52rem]:items-end @[52rem]:gap-x-3 @[52rem]:[&>[data-part=label]]:col-span-2"
     >
       <div className="min-w-0 pb-1">{children}</div>
       <Tooltip content={how}>
@@ -331,116 +369,170 @@ function Figure({ how, children, ...stat }: FigureProps) {
 const DENSE =
   "[&_[data-part=grid]>*]:px-3 [&_[data-part=grid]>*]:py-2 [&_[data-part=label]+div>[data-part=value]]:text-2xl [&_[data-part=label]+div>[data-part=value]]:leading-8";
 
-const Strip = memo(function Strip({ sim }: { sim: FactoryState }) {
+/** The six numbers, worked out once per tick: the strip draws again only when one of them changes. */
+function figures(sim: FactoryState) {
   const queue = waitingOnYou(sim);
   const recent = sim.cycle.slice(-30);
   const p50 = median(recent);
   const before = median(sim.cycle.slice(-60, -30));
-  const days = sim.shippedByDay.slice(0, 29);
-  const fp = firstPass(sim.runs.slice(-60));
   const perPR = costPerPRByDay(sim);
-  const running = lineStatus(sim) === "running";
-  const oldest = queue[0] ? sim.tick - queue[0].since : 0;
+  return {
+    shipped: sim.shippedToday,
+    shippedByDay: sim.shippedByDay,
+    // whole days only: today is not over, so it is shown against them and not compared
+    shippedMean: mean(sim.shippedByDay.slice(0, 29)),
+    p50,
+    p95: quantile(recent, 0.95),
+    p50Before: before,
+    recent,
+    fp: firstPass(sim.runs.slice(-60)),
+    waiting: queue.length,
+    oldest: queue[0] ? sim.tick - queue[0].since : 0,
+    spend: sim.spend,
+    budget: sim.budget,
+    burn: burnPerHour(sim),
+    capIn: capIn(sim),
+    capped: capped(sim),
+    running: lineStatus(sim) === "running",
+    perPR: costPerPR(sim),
+    perPRBefore: mean(perPR.slice(0, 29)),
+    perPRByDay: perPR,
+  };
+}
+type Figures = ReturnType<typeof figures>;
+
+const Strip = memo(function Strip({
+  figures: f,
+  single,
+}: {
+  figures: Figures;
+  /** One row of all six, two across: on a phone, where two groups of three would leave holes. */
+  single: boolean;
+}) {
+  const flow = (
+    <>
+      <Figure
+        label="Shipped today"
+        value={String(f.shipped)}
+        unit="PRs"
+        how="Pull requests shipped (merged) today so far. The line is the last 30 days; today is not over, so it is shown beside the daily mean of the 29 before it and not compared with it"
+      >
+        <span className="num block truncate text-right text-[11px] leading-3 text-ink-3">
+          {f.shippedMean.toFixed(1)}/day, 29d
+        </span>
+        <Sparkline height={18} data={f.shippedByDay} label="Pull requests shipped per day, last 30 days" />
+      </Figure>
+      <Figure
+        label="Idea → merged"
+        value={duration(f.p50)}
+        unit="p50"
+        delta={f.p50Before ? f.p50 / f.p50Before - 1 : undefined}
+        lowerIsBetter
+        how="Minutes from filed to merged: the median of the last 30 shipped orders, against the median of the 30 before them"
+      >
+        <span className="num block truncate text-right text-[11px] leading-3 text-ink-3">
+          last 30 · p95 {duration(f.p95)}
+        </span>
+        <Sparkline height={18} data={f.recent} tone="info" label="Minutes from idea to merged, last 30 orders" />
+      </Figure>
+      <Figure
+        label="First pass"
+        value={`${Math.round(f.fp * 100)}%`}
+        unit="of last 60 runs"
+        how="Test runs that passed on the first try (not failed, not reworked), of the last 60 runs. The same window everywhere it is shown"
+      >
+        <Meter
+          size="sm"
+          label="First-pass yield"
+          hideLabel
+          value={f.fp}
+          target={0.9}
+          valueLabel="target 90%"
+          tone={f.fp < 0.9 ? "warn" : "ok"}
+        />
+      </Figure>
+    </>
+  );
+  const cost = (
+    <>
+      <Figure
+        label="Waiting on you"
+        value={String(f.waiting)}
+        unit={`of ${LIMITS.review}`}
+        how={`Pull requests at your gate. At ${LIMITS.review} the line holds until you review one`}
+      >
+        <Meter
+          size="sm"
+          label="Review queue"
+          hideLabel
+          valueLabel={f.waiting ? `oldest ${duration(f.oldest)}` : "empty"}
+          value={f.waiting / (LIMITS.review ?? 5)}
+          tone={f.waiting >= (LIMITS.review ?? 5) ? "warn" : "info"}
+        />
+      </Figure>
+      <Figure
+        label="Spent today"
+        value={money(f.spend)}
+        unit={`of $${f.budget}`}
+        how={`Today's spend on every agent. At the last hour's burn, ${money(f.burn)}/h, the daily cap is reached ${f.capIn}`}
+      >
+        <Meter
+          size="sm"
+          label="Today's budget"
+          hideLabel
+          value={Math.min(1, f.spend / f.budget)}
+          valueLabel={f.capped ? "cap reached" : f.capIn === "paused" ? "paused" : `cap ${f.capIn}`}
+          tone={f.spend / f.budget > 0.85 ? "warn" : "info"}
+          active={f.running}
+        />
+      </Figure>
+      <Figure
+        label="All-in per PR"
+        value={money(f.perPR)}
+        delta={f.perPR / Math.max(0.01, f.perPRBefore) - 1}
+        lowerIsBetter
+        how="Everything the fleet spent today (night shift, chat, retries, work still open) ÷ pull requests shipped today, against the mean of the 29 days before. An order's own cost, in the inspector, is only the minutes worked on it"
+      >
+        <Sparkline
+          height={24}
+          data={f.perPRByDay}
+          format={(v) => money(v)}
+          label="All-in spend per shipped pull request, last 30 days"
+        />
+      </Figure>
+    </>
+  );
+  if (single)
+    return (
+      <section id="figures" aria-label="The fleet in six numbers" className="min-w-0 [grid-area:strip]">
+        <div className="rounded-sm border border-line bg-surface">
+          <p className="label border-b border-line px-3 py-0.5 text-ink-3">The fleet, today</p>
+          <StatRow columns={3} className={DENSE}>
+            {flow}
+            {cost}
+          </StatRow>
+        </div>
+      </section>
+    );
   return (
     <section id="figures" aria-label="The fleet in six numbers" className="@container min-w-0 [grid-area:strip]">
       <div className="grid rounded-sm border border-line bg-surface @[86rem]:grid-cols-2">
         <div className="min-w-0 @max-[86rem]:border-b @max-[86rem]:border-line">
           <p className="label border-b border-line px-3 py-0.5 text-ink-3">Flow · fleet, today</p>
           <StatRow columns={3} className={DENSE}>
-            <Figure
-              label="Shipped today"
-              value={String(sim.shippedToday)}
-              unit="PRs"
-              delta={sim.shippedToday / Math.max(1, mean(days)) - 1}
-              how="Pull requests merged today, against the daily mean of the previous 29 days (whole days)"
-            >
-              <Sparkline height={24} data={sim.shippedByDay} label="Pull requests shipped per day, last 30 days" />
-            </Figure>
-            <Figure
-              label="Idea → merged"
-              value={duration(p50)}
-              unit="p50"
-              delta={before ? p50 / before - 1 : undefined}
-              lowerIsBetter
-              how="Minutes from filed to merged, median of the last 30 shipped orders, against the 30 before them"
-            >
-              <span className="num block text-right text-[11px] leading-3 text-ink-3">
-                p95 {duration(quantile(recent, 0.95))}
-              </span>
-              <Sparkline height={18} data={recent} tone="info" label="Minutes from idea to merged, last 30 orders" />
-            </Figure>
-            <Figure
-              label="First pass"
-              value={`${Math.round(fp * 100)}%`}
-              unit="of last 60"
-              how="Test runs that passed on the first try (not failed, not reworked), of the last 60 runs"
-            >
-              <Meter
-                size="sm"
-                label="First-pass yield"
-                hideLabel
-                value={fp}
-                target={0.9}
-                valueLabel="target 90%"
-                tone={fp < 0.9 ? "warn" : "ok"}
-              />
-            </Figure>
+            {flow}
           </StatRow>
         </div>
         <div className="min-w-0 @[86rem]:border-l @[86rem]:border-line">
           <p className="label border-b border-line px-3 py-0.5 text-ink-3">You and cost · fleet, today</p>
           <StatRow columns={3} className={DENSE}>
-            <Figure
-              label="Waiting on you"
-              value={String(queue.length)}
-              unit={`of ${LIMITS.review}`}
-              how={`Pull requests at your gate. At ${LIMITS.review} the line holds until you review one`}
-            >
-              <Meter
-                size="sm"
-                label="Review queue"
-                hideLabel
-                valueLabel={queue.length ? `oldest ${duration(oldest)}` : "empty"}
-                value={queue.length / (LIMITS.review ?? 5)}
-                tone={queue.length >= (LIMITS.review ?? 5) ? "warn" : "info"}
-              />
-            </Figure>
-            <Figure
-              label="Spent today"
-              value={money(sim.spend)}
-              unit={`of $${sim.budget}`}
-              how={`Today's spend on every agent. At ${money(burnPerHour(sim))}/h the daily cap is reached ${capIn(sim)}`}
-            >
-              <Meter
-                size="sm"
-                label="Today's budget"
-                hideLabel
-                value={Math.min(1, sim.spend / sim.budget)}
-                valueLabel={capped(sim) ? "cap reached" : `cap ${capIn(sim)}`}
-                tone={sim.spend / sim.budget > 0.85 ? "warn" : "info"}
-                active={running}
-              />
-            </Figure>
-            <Figure
-              label="Per merged PR"
-              value={money(costPerPR(sim))}
-              delta={costPerPR(sim) / Math.max(0.01, mean(perPR.slice(0, 29))) - 1}
-              lowerIsBetter
-              how="Today's spend ÷ pull requests merged today (work still in progress is in the spend), against the 29 days before"
-            >
-              <Sparkline
-                height={24}
-                data={perPR}
-                format={(v) => money(v)}
-                label="Spend per merged pull request, last 30 days"
-              />
-            </Figure>
+            {cost}
           </StatRow>
         </div>
       </div>
     </section>
   );
-});
+}, same);
 
 // —— Y-01: what needs you ——
 
@@ -450,12 +542,15 @@ function NeedsYou({
   select,
   decide,
   act,
+  fill,
 }: {
   sim: FactoryState;
   focusOrder?: string;
   select: Select;
   decide: TabProps["decide"];
   act: TabProps["act"];
+  /** Take the rail's free height, and scroll inside it when the cards need more. */
+  fill?: boolean;
 }) {
   const queue = waitingOnYou(sim);
   const cap = capped(sim);
@@ -472,7 +567,8 @@ function NeedsYou({
       level={3}
       code="Y-01"
       title="Needs you"
-      className="shrink-0 outline-none"
+      scroll={fill}
+      className={cn("outline-none", fill ? "min-h-0 flex-1" : "shrink-0")}
       actions={
         <Badge variant={count ? "solid" : "outline"} tone={count ? "warn" : undefined}>
           {count}
@@ -583,53 +679,20 @@ function OrderList({
   );
 }
 
-// —— S-01: what got done ——
-
-function Shipped({ sim, select }: { sim: FactoryState; select: Select }) {
-  const last = [...sim.shipped].reverse().slice(0, 8);
-  return (
-    <Panel
-      level={3}
-      code="S-01"
-      title="What shipped"
-      flush
-      scroll
-      className="min-h-32 flex-1"
-      actions={
-        <span className="num text-xs text-ink-3">
-          {sim.byYou} you · {sim.byPolicy} policy
-        </span>
-      }
-    >
-      <OrderList
-        select={select}
-        items={last.map((s) => ({
-          n: s.n,
-          title: s.title,
-          status: "done",
-          meta: `${s.repo} · ${s.by === "you" ? "approved by you" : "merged by policy"} · ${duration(sim.tick - s.tick)} ago`,
-        }))}
-      />
-    </Panel>
-  );
-}
-
-const Tests = memo(function Tests({ sim }: { sim: FactoryState }) {
-  const runs = sim.runs.slice(-60);
+const Tests = memo(function Tests({ runs, failing }: { runs: Run[]; failing: number }) {
   const fp = firstPass(runs);
-  const failing = sim.orders.filter((o) => o.status === "failed").length;
   return (
     <Panel level={3} code="T-01" title="Is it passing" className="shrink-0">
       <div className="flex flex-col gap-2">
         <RunTape height={44} label="The last 60 test runs: failures cross-hatched, rework hatched" runs={runs} />
         <p className="num text-xs text-ink-2">
-          {Math.round(fp * 100)}% first pass · {failing} failing now ·{" "}
+          {Math.round(fp * 100)}% first pass, last {runs.length} runs · {failing} failing now ·{" "}
           {runs.filter((r) => r.status === "blocked").length} reworked
         </p>
       </div>
     </Panel>
   );
-});
+}, same);
 
 // —— L-01: the line and the yard ——
 
@@ -643,42 +706,47 @@ function LineBadges({ sim }: { sim: FactoryState }) {
       <Badge variant={held ? "solid" : "outline"} tone={held ? "warn" : undefined}>
         <span className="num">held {held}</span>
       </Badge>
-      <Badge variant="hatch" className="max-sm:hidden">
-        {TIERS[sim.tier].label}
-      </Badge>
+      <Badge className="max-sm:hidden">{TIERS[sim.tier].label} tier</Badge>
     </>
   );
 }
 
-const UNIT: Record<Width, number> = { "2xl": 24, xl: 22, lg: 20, sm: 16 };
+// a larger unit draws the labels smaller against the machines: where the line is narrow they would stack up on poles
+const UNIT: Record<Width, number> = { "2xl": 24, xl: 26, lg: 26, sm: 20 };
+/** How tall the line may grow: past it the drawing stays centred, and the table below keeps its rows on screen. */
+const LINE_HEIGHT: Record<Width, string> = { "2xl": "max-h-[34rem]", xl: "max-h-[26rem]", lg: "", sm: "" };
 
-const Line = memo(function Line({
+function Line({
   sim,
   focus,
   select,
   width,
+  roomy,
 }: {
   sim: FactoryState;
   focus: Focus;
   select: Select;
   width: Width;
+  roomy: boolean;
 }) {
-  const st = stations(sim);
-  const items = floorItems(sim);
+  // on a phone the list below carries each station's numbers; labels without them leave the floor its height
+  const st = stations(sim).map((x) => (width === "sm" ? { ...x, detail: undefined } : x));
   const rework = sim.orders.some((o) => o.stage === "test" && o.status === "failed");
   return (
     <LineScene
       stations={st}
-      items={items}
+      items={floorItems(sim)}
       rework={rework}
       selected={focus.floorSelected}
       highlight={focus.highlight}
       unit={UNIT[width]}
-      rovers={width === "sm" ? 0 : 1}
+      // the cart costs a repaint every frame: only where there is room to see it
+      rovers={width === "2xl" ? 1 : 0}
+      height={roomy && width === "2xl" ? "max-h-[44rem]" : LINE_HEIGHT[width]}
       select={select}
     />
   );
-});
+}
 
 /** The floor, drawn again only when what it shows changes. */
 const LineScene = memo(
@@ -690,10 +758,11 @@ const LineScene = memo(
     highlight?: string;
     unit: number;
     rovers: number;
+    height: string;
     select: Select;
   }) {
     return (
-      <div className="flex min-w-0 justify-center px-1 py-1">
+      <div className="flex min-w-0 flex-1 justify-center px-1 py-1">
         <FactoryFloor
           fit
           unit={p.unit}
@@ -705,58 +774,81 @@ const LineScene = memo(
           selected={p.selected}
           highlight={p.highlight}
           onSelect={p.select}
-          className="w-full"
+          className={cn("w-full", p.height)}
         />
       </div>
     );
   },
   (a, b) =>
-    JSON.stringify([a.stations, a.items, a.rework, a.selected, a.highlight, a.unit, a.rovers]) ===
-    JSON.stringify([b.stations, b.items, b.rework, b.selected, b.highlight, b.unit, b.rovers]),
+    JSON.stringify([a.stations, a.items, a.rework, a.selected, a.highlight, a.unit, a.rovers, a.height]) ===
+    JSON.stringify([b.stations, b.items, b.rework, b.selected, b.highlight, b.unit, b.rovers, b.height]),
 );
-
-const round = (v: number) => Math.round(v * 20) / 20;
 
 function Yard({
   sim,
   crew,
   selected,
   select,
+  unit,
+  fit,
 }: {
   sim: FactoryState;
   crew: Agent[];
   selected?: YardInputs["selected"];
   select: Select;
+  /** Smaller in a narrow panel: its labels stay readable against the buildings. */
+  unit: number;
+  /** A cap on its height where its panel has a fixed one: the scene shrinks to fit rather than spill out. */
+  fit?: boolean;
 }) {
   const line = lineStatus(sim);
+  const live = sim.running && !capped(sim);
   const working = crew.filter((a) => a.status === "running").length;
+  const janitor = crew.find((a) => a.name === "janitor");
+  const lastHour = sim.shipped.filter((s) => sim.tick - s.tick < 60).length;
+  // something is on its way out, or just went: the courier carries it and the stacker puts its build away
+  const shipping = sim.orders.some((o) => o.stage === "ship") || sim.shipped.some((s) => sim.tick - s.tick < 2);
+  const last = sim.shipped.at(-1);
   const inputs: YardInputs = {
-    run: line === "idle" ? "idle" : capped(sim) ? "blocked" : "running",
-    load: round(working / crew.length),
-    budgetLeft: round(Math.max(0, 1 - sim.spend / sim.budget)),
+    hall: janitor?.status ?? "idle",
+    hallDetail: sim.policies.night ? "next 02:00" : "off",
+    run: line === "idle" ? "idle" : capped(sim) ? "blocked" : working ? "running" : "idle",
+    load: working / crew.length,
+    busy: `${working}/${crew.length}`,
+    budgetLeft: Math.round(Math.max(0, 1 - sim.spend / sim.budget) * 20) / 20,
     moneyLeft: `$${Math.max(0, sim.budget - sim.spend).toFixed(0)}`,
-    // each shipped build's artifacts go into the store; a full store is sent off and starts again
-    stored: sim.shippedToday % (STORE_SLOTS + 1),
-    // production serves what has shipped: busy with what shipped in the last hour, still while the line is paused
-    prod: sim.shippedToday === 0 ? "idle" : sim.running ? "running" : "done",
-    lastHour: sim.shipped.filter((s) => sim.tick - s.tick < 60).length,
-    traffic: round(Math.min(1, sim.shipped.filter((s) => sim.tick - s.tick < 60).length / 4)),
-    night: sim.policies.night,
+    stored: Math.min(STORE_SLOTS, sim.shippedToday),
+    lastStored: last ? `#${last.n}` : undefined,
+    moving: live && shipping ? "running" : "idle",
+    // production serves what shipped in the last hour; with nothing new it stands still
+    prod: live && lastHour ? "running" : lastHour || sim.shippedToday ? "done" : "idle",
+    lastHour,
+    traffic: Math.min(1, lastHour / 4),
     selected,
   };
-  return <YardScene inputs={inputs} select={select} />;
+  return <YardScene inputs={inputs} unit={unit} select={select} fit={fit} />;
 }
 
 const YardScene = memo(
-  function YardScene({ inputs, select }: { inputs: YardInputs; select: Select }) {
+  function YardScene({
+    inputs,
+    unit,
+    select,
+    fit,
+  }: {
+    inputs: YardInputs;
+    unit: number;
+    select: Select;
+    fit?: boolean;
+  }) {
     const scene = useMemo(() => yardScene(inputs), [inputs]);
     return (
       <div className="flex w-full min-w-0 justify-center px-1 py-1">
-        <IsoScene {...scene} fit onSelect={select} className="w-full" />
+        <IsoScene {...scene} unit={unit} fit onSelect={select} className={fit ? "max-h-[15rem] w-full" : "w-full"} />
       </div>
     );
   },
-  (a, b) => JSON.stringify(a.inputs) === JSON.stringify(b.inputs),
+  (a, b) => a.unit === b.unit && a.fit === b.fit && JSON.stringify(a.inputs) === JSON.stringify(b.inputs),
 );
 
 // —— C-01: the crew ——
@@ -768,7 +860,8 @@ function Crew({
   sel,
   select,
   chat,
-  width,
+  layout,
+  big,
 }: {
   sim: FactoryState;
   crew: Agent[];
@@ -776,62 +869,67 @@ function Crew({
   sel?: Selection;
   select: Select;
   chat: ChatState;
-  width: Width;
+  /** `column`: one row each, beside the line. `band`: a row of cells under it that scrolls sideways. */
+  layout: "column" | "band";
+  /** Room for the larger critter. */
+  big: boolean;
 }) {
   const activity = chatActivity(chat);
   const queue = waitingOnYou(sim);
   const youStatus = queue.length >= (LIMITS.review ?? 5) ? "blocked" : queue.length ? "queued" : "idle";
   const youSelected = sel?.kind === "station" && sel.id === "review";
-  const wide = width === "2xl" || width === "xl";
+  const column = layout === "column";
+  const cells = [
+    ...crew.map((a) => {
+      const foreman = a.name === "foreman" && activity.status === "running";
+      return {
+        name: a.name,
+        status: foreman ? ("running" as const) : a.status,
+        pose: crewPose(a, activity),
+        task: foreman && activity.detail ? `Chat: ${activity.detail}` : (a.task ?? ""),
+        progress: a.progress,
+        figures: `${tokensText(a.tokens)} tok · ${money(sim.spendBy[a.name] ?? 0)}`,
+        pressed: sel?.kind === "agent" && sel.id === a.name,
+        related: focus.agents.includes(a.name),
+        onPress: () => select(a.name),
+      };
+    }),
+    {
+      name: "you",
+      human: true,
+      status: youStatus as Agent["status"],
+      pose: "review",
+      task: queue.length
+        ? `${queue.length} waiting · oldest ${duration(sim.tick - queue[0].since)}`
+        : "Nothing waiting",
+      progress: undefined,
+      figures: `${sim.byYou} approved · ${sim.sentBack} sent back`,
+      pressed: youSelected,
+      related: youSelected,
+      onPress: () => select("review"),
+    },
+  ];
   return (
-    <section aria-label="The crew" id="crew" className="border-t border-line bg-surface">
-      <h4 className="sr-only">The crew</h4>
+    <section
+      aria-label="The crew"
+      id="crew"
+      className={cn("bg-surface", column ? "flex min-w-0 flex-col border-l border-line" : "border-t border-line")}
+    >
+      <h4 className={column ? "label border-b border-line px-3 py-1.5 text-ink-3" : "sr-only"}>
+        The crew · tokens and spend today
+      </h4>
       <ul
         className={cn(
-          wide
-            ? "grid grid-cols-7 divide-x divide-line"
-            : "relative flex snap-x snap-mandatory divide-x divide-line overflow-x-auto [&>li]:w-[9.5rem] [&>li]:shrink-0 [&>li]:snap-start",
+          column
+            ? "grid flex-1 auto-rows-fr divide-y divide-line"
+            : "relative flex snap-x snap-mandatory divide-x divide-line overflow-x-auto [&>li]:w-[10rem] [&>li]:shrink-0 [&>li]:snap-start",
         )}
       >
-        {crew.map((a) => {
-          const pressed = sel?.kind === "agent" && sel.id === a.name;
-          const related = focus.agents.includes(a.name);
-          const foreman = a.name === "foreman" && activity.status === "running";
-          return (
-            <li key={a.name} className="min-w-0">
-              <CrewCell
-                big={width === "2xl"}
-                name={a.name}
-                status={foreman ? "running" : a.status}
-                pose={crewPose(a, activity)}
-                task={foreman && activity.detail ? `Chat: ${activity.detail}` : (a.task ?? "")}
-                progress={a.progress}
-                figures={`${tokensText(a.tokens)} tok · ${money(sim.spendBy[a.name] ?? 0)}`}
-                pressed={pressed}
-                related={related}
-                onPress={() => select(a.name)}
-              />
-            </li>
-          );
-        })}
-        <li className="min-w-0">
-          <CrewCell
-            big={width === "2xl"}
-            name="you"
-            human
-            status={youStatus}
-            pose="review"
-            task={
-              queue.length
-                ? `${queue.length} waiting · oldest ${duration(sim.tick - queue[0].since)}`
-                : "Nothing waiting"
-            }
-            figures={`${sim.byYou} merged today`}
-            pressed={youSelected}
-            related={youSelected}
-            onPress={() => select("review")}
-          />
-        </li>
+        {cells.map((c) => (
+          <li key={c.name} className="min-w-0">
+            <CrewCell {...c} big={big} column={column} />
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -839,6 +937,7 @@ function Crew({
 
 function CrewCell({
   big,
+  column,
   name,
   human,
   status,
@@ -850,8 +949,8 @@ function CrewCell({
   related,
   onPress,
 }: {
-  /** Room for the larger critter. */
-  big?: boolean;
+  big: boolean;
+  column: boolean;
   name: string;
   human?: boolean;
   status: Agent["status"];
@@ -863,29 +962,54 @@ function CrewCell({
   related: boolean;
   onPress: () => void;
 }) {
+  const critter = (
+    <Critter size={big ? "lg" : "md"} name={name} status={status} pose={pose} kind={human ? "human" : undefined} />
+  );
+  // the lamp keeps its status colour: the name in it is already ink
+  const lamp = <StatusLamp size="sm" status={status} label={name} className="min-w-0" />;
+  const meter =
+    progress !== undefined ? (
+      <Meter size="sm" label={`${name} progress`} hideLabel value={progress} active={status === "running"} />
+    ) : null;
+  const frame = cn(
+    "h-full w-full min-w-0 text-left outline-none hover:bg-sunk focus-visible:focus-ring focus-visible:-outline-offset-2",
+    pressed && "bg-sunk",
+    // an inset ink frame, which the focus ring (an outline) does not replace
+    related && "shadow-[inset_0_0_0_2px_var(--color-ink)]",
+  );
+  if (column)
+    return (
+      <button
+        type="button"
+        aria-pressed={pressed}
+        onClick={onPress}
+        className={cn(frame, "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-3 py-1")}
+      >
+        {critter}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex min-w-0 items-center justify-between gap-2">
+            {lamp}
+            <span className="num shrink-0 text-[11px] leading-4 text-ink-3">{figures}</span>
+          </span>
+          <span className="truncate text-xs leading-4 text-ink-2">{task}</span>
+          {meter ?? <span aria-hidden className="h-1.5" />}
+        </span>
+      </button>
+    );
   return (
     <button
       type="button"
       aria-pressed={pressed}
       onClick={onPress}
-      className={cn(
-        "flex h-full w-full min-w-0 flex-col gap-1 px-2.5 py-2 text-left outline-none hover:bg-sunk focus-visible:focus-ring focus-visible:-outline-offset-2",
-        pressed && "bg-sunk",
-        // an inset ink frame, which the focus ring (an outline) does not replace
-        related && "shadow-[inset_0_0_0_2px_var(--color-ink)]",
-      )}
+      className={cn(frame, "flex flex-col gap-1 px-2.5 py-2")}
     >
       <span className="flex items-center gap-2">
-        <Critter size={big ? "lg" : "md"} name={name} status={status} pose={pose} kind={human ? "human" : undefined} />
-        <StatusLamp size="sm" status={status} label={name} className="num min-w-0 text-xs font-medium text-ink" />
+        {critter}
+        {lamp}
       </span>
       <span className="line-clamp-2 min-h-8 text-xs leading-4 text-ink-2">{task}</span>
-      {progress !== undefined ? (
-        <Meter size="sm" label={`${name} progress`} hideLabel value={progress} active={status === "running"} />
-      ) : (
-        <span aria-hidden className="h-1.5" />
-      )}
-      <span className="num text-[11px] leading-4 text-ink-3">{figures}</span>
+      {meter}
+      <span className="num mt-auto text-[11px] leading-4 text-ink-3">{figures}</span>
     </button>
   );
 }
@@ -897,67 +1021,97 @@ const COLUMNS: TableColumn[] = [
   { id: "title", label: "Title" },
   { id: "repo", label: "Repo", sortable: true },
   { id: "stage", label: "Station", sortable: true },
-  { id: "status", label: "Status", sortable: true },
   { id: "inStage", label: "In stage", numeric: true, sortable: true },
   { id: "age", label: "Age", numeric: true, sortable: true },
   { id: "cost", label: "Spent", numeric: true, sortable: true },
   { id: "why", label: "Why" },
 ];
-const NARROW = new Set(["repo", "age", "cost"]);
+/** Columns the inspector also shows, left out unless the table is wide: the title and the reason come first. */
+const SPARE = new Set(["repo", "age", "cost"]);
 
-function Stuck({ sim, focus, select, width }: { sim: FactoryState; focus: Focus; select: Select; width: Width }) {
-  const [sort, setSort] = useState<TableSort>({ column: "inStage", direction: "desc" });
+function Stuck({
+  sim,
+  focus,
+  select,
+  width,
+  roomy,
+}: {
+  sim: FactoryState;
+  focus: Focus;
+  select: Select;
+  width: Width;
+  roomy: boolean;
+}) {
+  // stuck first, then the longest in its stage; a header sorts by that column instead
+  const [sort, setSort] = useState<TableSort | undefined>(undefined);
+  const inStage = (o: Order) => sim.tick - o.since;
+  const ordered = [...sim.orders].sort(
+    (a, b) => Number(stuck(b, sim)) - Number(stuck(a, sim)) || inStage(b) - inStage(a),
+  );
+  const count = ordered.filter((o) => stuck(o, sim)).length;
+  const actions = (
+    <span className="num text-xs text-ink-3">
+      {count} stuck · {sim.orders.length} open
+    </span>
+  );
   if (width === "sm")
     return (
-      <Panel id="stuck" tabIndex={-1} level={3} code="O-01" title="What's stuck" flush className="outline-none">
+      <Panel
+        id="stuck"
+        tabIndex={-1}
+        level={3}
+        code="O-01"
+        title="What's stuck"
+        flush
+        className="outline-none"
+        actions={actions}
+      >
         <OrderList
           select={select}
           selected={focus.order}
-          items={[...sim.orders]
-            .sort((a, b) => a.since - b.since)
-            .map((o) => ({
-              n: o.n,
-              title: o.task.title,
-              status: o.status,
-              meta: `${stageLabel(o.stage)} · ${duration(sim.tick - o.since)} · ${why(o, sim)}`,
-            }))}
+          items={ordered.map((o) => ({
+            n: o.n,
+            title: o.task.title,
+            status: shownStatus(o, sim),
+            meta: `${stageLabel(o.stage)} · ${duration(inStage(o))} · ${why(o, sim)}`,
+          }))}
         />
       </Panel>
     );
   const rank = (o: Order) => STAGES.findIndex((s) => s.id === o.stage);
-  const rows = sim.orders.map((o) => ({
+  const rows = ordered.map((o) => ({
     id: ref(o),
     cells: {
       id: { text: ref(o), sortValue: o.n },
       title: o.task.title,
       repo: o.task.repo,
       stage: { text: stageLabel(o.stage), sortValue: rank(o) },
-      status: { text: o.status, status: o.status },
-      inStage: { text: duration(sim.tick - o.since), sortValue: sim.tick - o.since },
+      inStage: { text: duration(inStage(o)), sortValue: inStage(o) },
       age: { text: duration(sim.tick - o.born), sortValue: sim.tick - o.born },
       cost: { text: money(o.cost), sortValue: o.cost },
-      why: why(o, sim),
+      // the order's lamp stands with the reason: what it is doing, and why
+      why: { text: why(o, sim), status: shownStatus(o, sim) },
     },
   }));
-  const columns = width === "2xl" ? COLUMNS : COLUMNS.filter((c) => !NARROW.has(c.id));
+  const columns = width === "2xl" && roomy ? COLUMNS : COLUMNS.filter((c) => !SPARE.has(c.id));
   return (
     <Panel
       id="stuck"
       tabIndex={-1}
       level={3}
       code="O-01"
-      title="What's stuck · longest in stage first"
+      title="What's stuck · then longest in stage"
       flush
       scroll
-      className="h-[17rem] outline-none"
-      actions={<span className="num text-xs text-ink-3">{sim.orders.length} open</span>}
+      className="h-[18.5rem] outline-none"
+      actions={actions}
     >
       <DataTable
-        label="Open orders, longest in stage first"
+        label="Open orders: held, failed, waiting on you or waiting 20 minutes and more first, then the longest in stage"
         columns={columns}
-        rows={sortRows(rows, sort)}
+        rows={sort ? sortRows(rows, sort) : rows}
         sort={sort}
-        onSort={(c) => setSort(nextSort(sort, c))}
+        onSort={(c) => setSort(nextSort(sort ?? { column: "", direction: "asc" }, c))}
         selectedId={focus.order}
         onSelect={select}
         className="[&_td]:py-1.5 [&_td]:whitespace-nowrap [&_td:nth-child(2)]:w-full [&_td:nth-child(2)]:max-w-0 [&_td:nth-child(2)]:truncate [&_th]:py-1.5 [&_th]:whitespace-nowrap"
@@ -968,7 +1122,7 @@ function Stuck({ sim, focus, select, width }: { sim: FactoryState; focus: Focus;
 
 // —— G-01: what just happened ——
 
-const Log = memo(function Log({ sim }: { sim: FactoryState }) {
+const Log = memo(function Log({ lines, live }: { lines: LogLine[]; live: boolean }) {
   return (
     <Panel
       level={3}
@@ -976,13 +1130,13 @@ const Log = memo(function Log({ sim }: { sim: FactoryState }) {
       title="What just happened"
       flush
       fill
-      className="h-[17rem]"
+      className="h-[18.5rem]"
       actions={<span className="label text-ink-3">fleet · live</span>}
     >
-      <LogStream lines={sim.log.slice(-40)} live={lineStatus(sim) === "running"} className="h-full" />
+      <LogStream lines={lines} live={live} className="h-full" />
     </Panel>
   );
-});
+}, same);
 
 // —— Y-02: the inspector ——
 
@@ -1033,7 +1187,7 @@ interface InspectorProps {
 
 function Inspector(p: InspectorProps) {
   const { sel } = p;
-  if (!sel) return <LineToday sim={p.sim} crew={p.crew} />;
+  if (!sel) return <LineToday sim={p.sim} crew={p.crew} select={p.select} />;
   if (sel.kind === "order") return <OrderDetail {...p} n={sel.n} />;
   if (sel.kind === "agent") return <AgentDetail {...p} name={sel.id} />;
   if (sel.kind === "station") return <StationDetail {...p} id={sel.id} />;
@@ -1062,28 +1216,29 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 }
 const Stack = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-3">{children}</div>;
 
-function LineToday({ sim, crew }: { sim: FactoryState; crew: Agent[] }) {
+function LineToday({ sim, crew, select }: { sim: FactoryState; crew: Agent[]; select: Select }) {
   const st = stations(sim);
   const total = STAGES.reduce((n, s) => n + sim.stageMinutes[s.id], 0);
   const working = crew.filter((a) => a.status === "running").length;
   const f = sim.flowToday;
+  const latest = [...sim.shipped].reverse().slice(0, 5);
   return (
     <Stack>
       <Subject>Line 1 today</Subject>
       <KeyValues
         items={[
           { label: "Working", value: `${working} of ${crew.length} agents`, numeric: true },
-          { label: "Burn", value: `${money(burnPerHour(sim))}/h`, numeric: true },
+          { label: "Burn, last hour", value: `${money(burnPerHour(sim))}/h`, numeric: true },
           { label: "Daily cap", value: capIn(sim), numeric: true },
           {
-            label: "Merged",
-            value: `${sim.byYou + sim.byPolicy} · ${sim.byYou} by you · ${sim.byPolicy} by policy`,
+            label: "Shipped",
+            value: `${sim.shippedToday} · ${sim.byYou} approved by you · ${sim.byPolicy} by policy`,
             numeric: true,
           },
-          { label: "Sent back", value: String(sim.sentBack), numeric: true },
+          { label: "Sent back by you", value: String(sim.sentBack), numeric: true },
         ]}
       />
-      <Part title="Where time goes">
+      <Part title="Where time goes · order-minutes today">
         <UsageList
           label="Order-minutes by station today"
           columns={["Minutes", "Now"]}
@@ -1097,18 +1252,47 @@ function LineToday({ sim, crew }: { sim: FactoryState; crew: Agent[] }) {
             }))}
         />
       </Part>
-      <Part title="First-pass flow · shipped today">
+      <Part title={`The ${f.shipped} orders shipped today · first time through`}>
         <FlowRibbon
           height={120}
-          label="Orders shipped today: how many passed tests, and your review, the first time"
+          label={`Of the ${f.shipped} orders shipped today, ${f.passedFirst} passed their tests the first time, and ${f.approvedFirst} of those were also approved by you or a policy without being sent back`}
           stages={[
-            { id: "built", label: "Shipped", count: f.built },
-            { id: "tests", label: "Tests 1st try", count: f.passedFirst },
-            { id: "you", label: "You 1st try", count: f.approvedFirst },
+            { id: "built", label: "Shipped today", count: f.shipped },
+            { id: "tests", label: "Tests passed 1st try", count: f.passedFirst },
+            { id: "you", label: "Never sent back", count: f.approvedFirst },
           ]}
         />
       </Part>
+      <Part title="Shipped last">
+        <OrderList
+          className="-mx-3.5 border-y border-line"
+          select={select}
+          items={latest.map((s) => ({
+            n: s.n,
+            title: s.title,
+            status: "done",
+            meta: `${s.repo} · ${s.by === "you" ? "approved by you" : "merged by policy"} · ${duration(sim.tick - s.tick)} ago`,
+          }))}
+        />
+      </Part>
     </Stack>
+  );
+}
+
+/** A few log lines, time then text, left-aligned. Not a live region: the board's one log is G-01. */
+function Lines({ lines, source = true }: { lines: LogLine[]; source?: boolean }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {lines.map((l) => (
+        <li key={l.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-xs leading-4">
+          <span className="num text-ink-3">{l.time}</span>
+          <span className="text-ink-2">
+            {source ? <span className="num text-ink">{l.source} </span> : null}
+            {l.text}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1118,6 +1302,22 @@ function OrderDetail({ sim, crew, select, decide, n }: InspectorProps & { n: num
   const stamp = verdict ? (
     <Stamp key={verdict.tick} verdict={verdict.verdict} by={`you · ${duration(sim.tick - verdict.tick)} ago`} />
   ) : null;
+  const runs = sim.runs.filter((r) => r.label === `#${n}`);
+  const lines = sim.log.filter((l) => l.text.includes(`#${n}`) || l.text.includes(`order ${n}`)).slice(-5);
+  const history = (
+    <>
+      {runs.length ? (
+        <Part title="Its test runs">
+          <RunTape height={32} label={`Test runs of #${n}`} runs={runs} />
+        </Part>
+      ) : null}
+      {lines.length ? (
+        <Part title="Its last log lines">
+          <Lines lines={lines} />
+        </Part>
+      ) : null}
+    </>
+  );
   if (!o) {
     const s = sim.shipped.find((x) => x.n === n);
     return (
@@ -1129,14 +1329,28 @@ function OrderDetail({ sim, crew, select, decide, n }: InspectorProps & { n: num
         {s ? (
           <>
             <StatusLamp status="done" label="Shipped · it left the floor" />
+            {s.trail ? (
+              <Pipeline stages={stagesFor({ stage: "ship", status: "done", trail: s.trail }, s.tick)} />
+            ) : null}
             <KeyValues
               items={[
                 { label: "Repo", value: s.repo },
                 { label: "Merged by", value: s.by === "you" ? "you" : "policy" },
                 { label: "Shipped", value: `${duration(sim.tick - s.tick)} ago`, numeric: true },
                 ...(s.minutes ? [{ label: "Idea → merged", value: duration(s.minutes), numeric: true }] : []),
+                ...(s.cost !== undefined ? [{ label: "Spent", value: money(s.cost), numeric: true }] : []),
+                ...(s.testFails !== undefined
+                  ? [
+                      {
+                        label: "Sent back",
+                        value: `${s.testFails} by tests · ${s.youSentBack ?? 0} by you`,
+                        numeric: true,
+                      },
+                    ]
+                  : []),
               ]}
             />
+            {history}
           </>
         ) : (
           <EmptyState title={`#${n} is not on the line`} detail="It shipped before today, or never existed." />
@@ -1145,25 +1359,19 @@ function OrderDetail({ sim, crew, select, decide, n }: InspectorProps & { n: num
     );
   }
   const worker = crew.find((a) => a.order === n);
-  const stages = stagesFor(o, sim.tick);
-  const runs = sim.runs.filter((r) => r.label === ref(o));
-  const lines = sim.log.filter((l) => l.text.includes(ref(o)) || l.text.includes(`order ${n}`)).slice(-5);
+  const status = shownStatus(o, sim);
   return (
     <Stack>
       <div className="flex flex-col gap-1">
-        <StatusLamp status={o.status} label={`${stageLabel(o.stage)} · ${o.status}`} />
+        <StatusLamp status={status} label={`${stageLabel(o.stage)} · ${status}`} />
         <Subject>
           <span className="num">#{o.n}</span> {o.task.title}
         </Subject>
         <p className="text-sm leading-5 text-ink-2">{why(o, sim)}</p>
       </div>
       {stamp}
-      <Pipeline stages={stages} size="sm" />
-      <KeyValues
-        layout="inline"
-        className="[&_dd]:text-xs"
-        items={stages.filter((x) => x.detail).map((x) => ({ label: x.label, value: x.detail!, numeric: true }))}
-      />
+      {/* each stage with the minutes the order spent there */}
+      <Pipeline stages={stagesFor(o, sim.tick)} />
       <KeyValues
         items={[
           { label: "Repo", value: o.task.repo },
@@ -1189,16 +1397,7 @@ function OrderDetail({ sim, crew, select, decide, n }: InspectorProps & { n: num
           </a>
         </div>
       ) : null}
-      {runs.length ? (
-        <Part title="Its test runs">
-          <RunTape height={32} label={`Test runs of #${o.n}`} runs={runs} />
-        </Part>
-      ) : null}
-      {lines.length ? (
-        <Part title="Its last log lines">
-          <KeyValues items={lines.map((l) => ({ label: l.time ?? "", value: `${l.source} ${l.text}` }))} />
-        </Part>
-      ) : null}
+      {history}
     </Stack>
   );
 }
@@ -1246,7 +1445,7 @@ function AgentDetail({ sim, crew, select, name }: InspectorProps & { name: strin
       </Part>
       {lines.length ? (
         <Part title="Its last log lines">
-          <KeyValues items={lines.map((l) => ({ label: l.time ?? "", value: l.text }))} />
+          <Lines lines={lines} source={false} />
         </Part>
       ) : null}
     </Stack>
@@ -1343,7 +1542,7 @@ function YardDetail({ sim, crew, act, select, id }: InspectorProps & { id: "hall
           items={[
             { label: "Tier", value: TIERS[sim.tier].label },
             { label: "Rate", value: `$${TIERS[sim.tier].rate.toFixed(4)} per agent-minute`, numeric: true },
-            { label: "Burn now", value: `${money(burnPerHour(sim))}/h`, numeric: true },
+            { label: "Burn, last hour", value: `${money(burnPerHour(sim))}/h`, numeric: true },
             { label: "Cap", value: capIn(sim), numeric: true },
           ]}
         />
@@ -1428,15 +1627,22 @@ function YardDetail({ sim, crew, act, select, id }: InspectorProps & { id: "hall
 
 // —— H: over time, below the fold ——
 
-const OverTime = memo(function OverTime({
-  sim,
+// not memoised: it is handed drawings; its charts are, on their data
+function OverTime({
+  spendByDay,
+  budget,
+  cycle,
   width,
   tests,
   yard,
 }: {
-  sim: FactoryState;
+  spendByDay: number[];
+  budget: number;
+  /** The last 30 shipped orders' minutes from idea to merged: the window the strip's p50 is read from. */
+  cycle: number[];
   width: Width;
   tests: ReactNode;
+  /** The yard, where the hero has no room for it. */
   yard: ReactNode;
 }) {
   const panels = (
@@ -1445,18 +1651,18 @@ const OverTime = memo(function OverTime({
         <TrendChart
           height={150}
           label="Spend per day over the last 30 days, against the daily cap"
-          series={[{ id: "spend", label: "Spent", data: sim.spendByDay }]}
+          series={[{ id: "spend", label: "Spent", data: spendByDay }]}
           xLabels={DAYS}
-          target={{ value: sim.budget, label: `cap $${sim.budget}` }}
+          target={{ value: budget, label: `cap $${budget}` }}
           format={(v) => money(v)}
         />
       </Panel>
-      <Panel level={3} code="H-02" title="Idea → merged · every order">
+      <Panel level={3} code="H-02" title={`Idea → merged · last ${cycle.length} shipped`}>
         <CycleStrip
-          values={sim.cycle}
+          values={cycle}
           limit={240}
           format={(m) => duration(m)}
-          label="Minutes from filed to merged for each of the last shipped orders; past 4 hours drawn hollow"
+          label={`Minutes from filed to merged for each of the last ${cycle.length} shipped orders; past 4 hours drawn hollow`}
         />
       </Panel>
       {tests}
@@ -1482,9 +1688,13 @@ const OverTime = memo(function OverTime({
   return (
     <section
       aria-label="Over time"
-      className="grid gap-3 [contain-intrinsic-size:auto_22rem] [content-visibility:auto] [grid-area:over] md:grid-cols-2 xl:grid-cols-3"
+      className={cn(
+        "grid gap-3 [contain-intrinsic-size:auto_22rem] [content-visibility:auto] [grid-area:over] md:grid-cols-2",
+        yard ? "xl:grid-cols-4" : tests ? "xl:grid-cols-3" : "xl:grid-cols-2",
+      )}
     >
+      {yard}
       {panels}
     </section>
   );
-});
+}

@@ -2,7 +2,7 @@
 // floor, the yard, the crew, the queue and the table; it lives in the address (#control-room/order/418), so Back
 // undoes it and a link opens it. Pure: the tab reads it, the tests check it.
 import type { ChatActivity } from "@/core";
-import { STAGES, agents, type Agent, type FactoryState, type StageId } from "./sim";
+import { STAGES, agents, shownStatus, type Agent, type FactoryState, type StageId } from "./sim";
 
 /** The yard's buildings a reader can open: the night-shift hall, the budget tank, the artifact store, production. */
 export const YARD_IDS = ["hall", "budget", "store", "prod"] as const;
@@ -56,9 +56,9 @@ export interface Focus {
   /** Agents to outline in the crew. */
   agents: string[];
   yard?: YardId;
-  /** What the floor frames in ink. */
+  /** What the floor frames in ink, raising its label: the station the selection is at. */
   floorSelected?: string;
-  /** What the floor follows in signal: only work that is moving now. */
+  /** The crate the floor follows in signal: only work that is moving now. */
   highlight?: string;
 }
 
@@ -76,11 +76,14 @@ export function focusOf(sel: Selection | undefined, sim: FactoryState, crew: Age
     const o = sim.orders.find((x) => x.n === sel.n);
     const ref = `#${sel.n}`;
     if (!o) return { order: ref, agents: [] };
+    // a crate is a few pixels across, and one being worked is inside its machine: the station shows where it is, and
+    // the crate itself carries the pennant while it is moving
     return {
       order: ref,
       station: o.stage,
       agents: crew.filter((a) => a.order === sel.n).map((a) => a.name),
-      floorSelected: ref,
+      floorSelected: o.stage,
+      highlight: shownStatus(o, sim) === "running" ? ref : undefined,
     };
   }
   const a = crew.find((x) => x.name === sel.id);

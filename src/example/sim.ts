@@ -85,6 +85,12 @@ export interface Shipped {
   tick: number;
   /** Minutes from filed to shipped. */
   minutes?: number;
+  /** Dollars spent on it: the agent-minutes worked on it. */
+  cost?: number;
+  /** Its way down the line, kept for the post-mortem: what its pipeline's minutes are read from. */
+  trail?: Order["trail"];
+  testFails?: number;
+  youSentBack?: number;
 }
 
 export interface Policies {
@@ -133,6 +139,16 @@ export interface FactoryState {
   flowToday: { built: number; passedFirst: number; approvedFirst: number; shipped: number };
   /** The order the foreman filed last, to follow it. */
   lastFiled?: number;
+  /** Dollars spent in each of the last 60 minutes, oldest first: what the burn rate is read from. */
+  burnLog: number[];
+}
+
+/** The factory's clock at tick 0, in minutes after midnight (07:45). */
+const START = 7 * 60 + 45;
+/** The time of day at `tick`, as "07:45". */
+export function clockAt(tick: number): string {
+  const m = (((START + tick) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
 function mulberry32(seed: number) {
@@ -175,20 +191,31 @@ function seedTrail(stage: StageId, born: number, since: number): Order["trail"] 
   }));
 }
 
-const order = (n: number, task: Task, stage: StageId, status: Status, progress = 0, born = -40): Order => ({
-  n,
-  task,
-  stage,
-  status,
-  since: born + 10,
-  born,
-  progress,
-  rework: 0,
-  testFails: 0,
-  youSentBack: 0,
-  cost: 0.2 + ((n * 37) % 90) / 100,
-  trail: seedTrail(stage, born, born + 10),
-});
+/** What an order has cost by tick 0: each minute it spent at a station where an agent works it, at the balanced rate. */
+function seedCost(trail: Order["trail"]): number {
+  return trail.reduce((sum, t, i) => {
+    if (!SLOTS[t.stage]) return sum;
+    return sum + Math.max(0, (trail[i + 1]?.at ?? 0) - t.at) * TIERS.balanced.rate;
+  }, 0);
+}
+
+const order = (n: number, task: Task, stage: StageId, status: Status, progress = 0, born = -40): Order => {
+  const trail = seedTrail(stage, born, born + 10);
+  return {
+    n,
+    task,
+    stage,
+    status,
+    since: born + 10,
+    born,
+    progress,
+    rework: 0,
+    testFails: 0,
+    youSentBack: 0,
+    cost: seedCost(trail),
+    trail,
+  };
+};
 
 /** A fresh order in the inbox, filed at `tick`. */
 const filed = (n: number, task: Task, tick: number): Order => ({
@@ -231,10 +258,61 @@ export function initialState(): FactoryState {
       order(425, task("Update the neovim"), "inbox", "queued", 0, -2),
     ],
     shipped: [
-      { n: 411, title: "Lower the soil target for the tomatoes", repo: "garden-pi", by: "you", tick: -300 },
-      { n: 414, title: "Bump astro 5.14 → 5.15", repo: "blog", by: "policy", tick: -200 },
-      { n: 415, title: "Monthly report: group by envelope", repo: "ledger", by: "you", tick: -150 },
-      { n: 417, title: "Write up the k3s upgrade notes", repo: "homelab", by: "policy", tick: -80 },
+      {
+        n: 411,
+        title: "Lower the soil target for the tomatoes",
+        repo: "garden-pi",
+        by: "you",
+        tick: -300,
+        minutes: 96,
+        cost: 0.08,
+      },
+      {
+        n: 412,
+        title: "Bump serde 1.0.210 → 1.0.214",
+        repo: "ledger",
+        by: "policy",
+        tick: -280,
+        minutes: 31,
+        cost: 0.04,
+      },
+      {
+        n: 413,
+        title: "Fix the typo in the backup docs",
+        repo: "homelab",
+        by: "policy",
+        tick: -255,
+        minutes: 22,
+        cost: 0.03,
+      },
+      { n: 414, title: "Bump astro 5.14 → 5.15", repo: "blog", by: "policy", tick: -200, minutes: 28, cost: 0.04 },
+      {
+        n: 415,
+        title: "Monthly report: group by envelope",
+        repo: "ledger",
+        by: "you",
+        tick: -150,
+        minutes: 141,
+        cost: 0.11,
+      },
+      {
+        n: 416,
+        title: "Show the last watering on the dashboard",
+        repo: "garden-pi",
+        by: "you",
+        tick: -120,
+        minutes: 77,
+        cost: 0.09,
+      },
+      {
+        n: 417,
+        title: "Write up the k3s upgrade notes",
+        repo: "homelab",
+        by: "policy",
+        tick: -80,
+        minutes: 35,
+        cost: 0.05,
+      },
     ],
     shippedToday: 7,
     byYou: 3,
@@ -253,15 +331,15 @@ export function initialState(): FactoryState {
     log: [
       {
         id: "l0",
-        time: "06:58:02",
+        time: clockAt(-213),
         level: "ok",
         source: "janitor",
         text: "night sweep done: 4 repos, 6 bumps, 1 sent back",
       },
-      { id: "l1", time: "07:12:40", level: "info", source: "foreman", text: "morning brief written" },
+      { id: "l1", time: clockAt(-100), level: "info", source: "foreman", text: "morning brief written" },
       {
         id: "l2",
-        time: "07:31:09",
+        time: clockAt(-85),
         level: "warn",
         source: "inspector",
         text: "order 418 held for you: touches the valve schedule",
@@ -283,6 +361,8 @@ export function initialState(): FactoryState {
     tokenHistory,
     stageMinutes: { inbox: 68, spec: 84, build: 168, test: 76, review: 312, ship: 53 },
     flowToday: { built: 7, passedFirst: 6, approvedFirst: 5, shipped: 7 },
+    // four slots busy for the last hour
+    burnLog: Array.from({ length: 60 }, () => TIERS.balanced.rate * 4),
   };
 }
 
@@ -291,10 +371,10 @@ const ref = (o: Order) => `#${o.n}`;
 const autoMerges = (o: Order, p: Policies) => (o.task.kind === "deps" && p.deps) || (o.task.kind === "docs" && p.docs);
 const count = (orders: Order[], stage: StageId) => orders.filter((o) => o.stage === stage).length;
 
-/** One minute of factory time. `time` is the wall-clock stamp for any log lines it writes. */
+/** One minute of factory time. `time` is the clock (`clockAt`) for any log lines it writes. */
 export function step(s: FactoryState, time: string): FactoryState {
   const capped = s.spend >= s.budget;
-  if (!s.running || capped) return { ...s, tick: s.tick + 1 };
+  if (!s.running || capped) return { ...s, tick: s.tick + 1, burnLog: [...s.burnLog, 0].slice(-60) };
   const tick = s.tick + 1;
   const rnd = mulberry32(tick * 7919 + 13);
   const tier = TIERS[s.tier];
@@ -302,7 +382,7 @@ export function step(s: FactoryState, time: string): FactoryState {
   const runs = [...s.runs];
   const cycle = [...s.cycle];
   const shipped = [...s.shipped];
-  let { shippedToday, byPolicy, next, backlog } = s;
+  let { shippedToday, byYou, byPolicy, next, backlog } = s;
   const flowToday = { ...s.flowToday };
   const spendBy = { ...s.spendBy };
   const stageMinutes = { ...s.stageMinutes };
@@ -318,6 +398,9 @@ export function step(s: FactoryState, time: string): FactoryState {
   // Ship: gone from the floor two minutes after it lands, with a changelog line from the scribe.
   for (const o of orders.filter((o) => o.stage === "ship" && tick - o.since >= 2)) {
     shippedToday++;
+    // counted as it ships, so "merged by you / by policy" always adds up to what shipped
+    if (o.status === "done") byYou++;
+    else byPolicy++;
     const minutes = Math.max(1, tick - o.born);
     cycle.push(minutes);
     flowToday.built++;
@@ -331,6 +414,10 @@ export function step(s: FactoryState, time: string): FactoryState {
       by: o.status === "done" ? "you" : "policy",
       tick,
       minutes,
+      cost: o.cost,
+      trail: [...o.trail, { stage: "ship", at: tick }],
+      testFails: o.testFails,
+      youSentBack: o.youSentBack,
     });
     say("ok", "scribe", `${ref(o)} shipped to ${o.task.repo} · changelog updated`);
   }
@@ -359,7 +446,6 @@ export function step(s: FactoryState, time: string): FactoryState {
       }
       if (auto) {
         move(o, "ship", "running");
-        byPolicy++;
         say("info", "inspector", `${ref(o)} merged under policy (${o.task.kind})`);
       } else if (count(orders, "review") < (LIMITS.review ?? 5)) {
         move(o, "review", "queued");
@@ -414,6 +500,13 @@ export function step(s: FactoryState, time: string): FactoryState {
       if (who) spendBy[who] = (spendBy[who] ?? 0) + tier.rate;
     });
   }
+  // the scribe writes the changelog of what is shipping, billed to that order
+  const out = orders.find((o) => o.stage === "ship");
+  if (out) {
+    out.cost += tier.rate;
+    spend += tier.rate;
+    spendBy.scribe = (spendBy.scribe ?? 0) + tier.rate;
+  }
 
   const tokens = { ...s.tokens };
   const tokenHistory: Record<string, number[]> = {};
@@ -439,6 +532,7 @@ export function step(s: FactoryState, time: string): FactoryState {
     orders,
     shipped: shipped.slice(-20),
     shippedToday,
+    byYou,
     byPolicy,
     next,
     backlog,
@@ -453,6 +547,7 @@ export function step(s: FactoryState, time: string): FactoryState {
     tokenHistory,
     stageMinutes,
     flowToday,
+    burnLog: [...s.burnLog, spend - s.spend].slice(-60),
   };
 }
 
@@ -474,7 +569,6 @@ export function approve(s: FactoryState, n: number, time: string): FactoryState 
           }
         : x,
     ),
-    byYou: s.byYou + 1,
     verdict: { n, verdict: "pass", tick: s.tick },
     log: [...s.log, { id: `a${n}-${s.tick}`, time, level: "ok", source: "you", text: `approved #${n} · merging` }],
   };
@@ -595,8 +689,17 @@ export function stations(s: FactoryState): FloorStation[] {
   });
 }
 
+/**
+ * An order's status as the board shows it: while the line is paused or stopped at the cap, nothing is being worked,
+ * so an order whose slot was running waits (paused) or is blocked (the cap).
+ */
+export function shownStatus(o: Order, s: FactoryState): Status {
+  if (o.status !== "running" || (s.running && !capped(s))) return o.status;
+  return capped(s) ? "blocked" : "queued";
+}
+
 export const floorItems = (s: FactoryState): FloorItem[] =>
-  s.orders.map((o) => ({ id: ref(o), at: o.stage, status: o.status }));
+  s.orders.map((o) => ({ id: ref(o), at: o.stage, status: shownStatus(o, s) }));
 
 export function workOrders(s: FactoryState): WorkOrder[] {
   const rank = (o: Order) => STAGES.findIndex((x) => x.id === o.stage);
@@ -605,7 +708,7 @@ export function workOrders(s: FactoryState): WorkOrder[] {
     .map((o) => ({
       id: ref(o),
       title: o.task.title,
-      status: o.status,
+      status: shownStatus(o, s),
       stage: label(o.stage),
       age: `${Math.max(1, s.tick - o.born)}m`,
       assignee: o.task.repo,
@@ -659,12 +762,17 @@ export const runningSlots = (s: FactoryState) =>
     ? s.orders.filter((o) => o.status === "running" && o.stage !== "ship" && o.stage !== "inbox").length
     : 0;
 
-/** Dollars an hour at this tier with the slots that run now. */
-export const burnPerHour = (s: FactoryState) => TIERS[s.tier].rate * runningSlots(s) * 60;
+/** Dollars an hour, from what was spent over the last 60 minutes: steady from one minute to the next. */
+export const burnPerHour = (s: FactoryState) =>
+  s.burnLog.length ? (s.burnLog.reduce((a, b) => a + b, 0) * 60) / s.burnLog.length : 0;
 
-/** When the daily cap is reached at this burn: "in 3h 10m", "reached", or "not today" (idle, or beyond 16 hours). */
+/**
+ * When the daily cap is reached at the last hour's burn: "in 3h 10m", "reached", "paused", or "not today" (nothing
+ * spent lately, or beyond 16 hours).
+ */
 export function capIn(s: FactoryState): string {
   if (capped(s)) return "reached";
+  if (!s.running) return "paused";
   const burn = burnPerHour(s);
   const hours = burn > 0 ? (s.budget - s.spend) / burn : Infinity;
   return hours > 16 ? "not today" : `in ${duration(hours * 60)}`;
@@ -709,8 +817,9 @@ export function why(o: Order, s: FactoryState): string {
   } else if (!s.running) {
     text = "paused";
   } else if (o.status === "running") {
-    const who = workerOf(s, o.n);
-    text = `${who?.name ?? "working"} working · ${Math.round(o.progress * 100)}%`;
+    const who = workerOf(s, o.n)?.name ?? "the agent";
+    // finished this minute: it hands on at the next
+    text = o.progress >= 1 ? `${who} done · handing on` : `${who} working · ${Math.floor(o.progress * 100)}%`;
   } else {
     const ahead = s.orders
       .filter((x) => x.stage === o.stage && x.status === "running")
@@ -720,8 +829,20 @@ export function why(o: Order, s: FactoryState): string {
   return text + back;
 }
 
-/** An order's way down the line, each stage with the minutes it spent there ("14m ×2" when it came back). */
-export function stagesFor(o: Order, tick: number): PipelineStage[] {
+/**
+ * Whether an order is stuck: held by a full station, failed, waiting on you, or waiting 20 minutes and more where no
+ * one works it. What the control room's table puts first.
+ */
+export function stuck(o: Order, s: FactoryState): boolean {
+  if (o.status === "blocked" || o.status === "failed" || o.stage === "review") return true;
+  return shownStatus(o, s) !== "running" && o.stage !== "ship" && s.tick - o.since >= 20;
+}
+
+/**
+ * An order's way down the line, each stage with the minutes it spent there ("14m ×2" when it came back); a stage it
+ * has not reached says nothing. A shipped order's record works too, read at the tick it shipped.
+ */
+export function stagesFor(o: Pick<Order, "stage" | "status" | "trail">, tick: number): PipelineStage[] {
   const at = STAGES.findIndex((s) => s.id === o.stage);
   const spent = new Map<StageId, { minutes: number; visits: number }>();
   o.trail.forEach((t, i) => {
@@ -735,7 +856,7 @@ export function stagesFor(o: Order, tick: number): PipelineStage[] {
       id: s.id,
       label: s.label,
       status: i < at ? "done" : i === at ? o.status : "idle",
-      detail: time ? `${duration(time.minutes)}${time.visits > 1 ? ` ×${time.visits}` : ""}` : undefined,
+      detail: time ? `${duration(time.minutes)}${time.visits > 1 ? ` ×${time.visits}` : ""}` : "",
     };
   });
 }
