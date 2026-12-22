@@ -19,6 +19,9 @@
   --bl-ink-2: #4a4e57; /* secondary text */
   --bl-ink-3: #5e626a; /* muted text, axes: 4.5:1 or better on paper, surface and sunk */
   --bl-line: #d3cec1; /* hairlines */
+  /* a drawn frame (panels, menus, buttons, tracks): the ink on paper, softer than text in the dark */
+  --bl-edge: var(--bl-ink);
+  --bl-plate: var(--bl-ink); /* the hard offset shadow under a plate */
   --bl-signal: #f0501a; /* the one loud colour: "this is moving". A fill, not a text colour */
   --bl-signal-ink: #b83a0c; /* signal for small text: readable on paper */
   --bl-on-signal: #15171c;
@@ -47,16 +50,19 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bl-paper: #101216;
-  --bl-surface: #171a20;
-  --bl-sunk: #0b0d10;
-  --bl-ink: #ece8dd;
-  --bl-ink-2: #a9a79f;
-  --bl-ink-3: #8b8c91;
-  --bl-line: #2c303a;
+  /* warm graphite: the paper's own warmth, a shade lifted panel, and frames drawn softer than the text they hold */
+  --bl-paper: #1a1917;
+  --bl-surface: #22211e;
+  --bl-sunk: #141311;
+  --bl-ink: #ebe5d6;
+  --bl-ink-2: #b5afa1;
+  --bl-ink-3: #948f83;
+  --bl-line: #38362f;
+  --bl-edge: #7d786d;
+  --bl-plate: #0a0a09;
   --bl-signal: #f26430;
   --bl-signal-ink: #f26430;
-  --bl-on-signal: #101216;
+  --bl-on-signal: #1a1917;
   --bl-info: #6e8bff;
   --bl-ok: #3fbf7f;
   --bl-warn: #f2b735;
@@ -67,17 +73,17 @@
   --bl-series-4: #a57bea;
   /* dark critters stay lit bodies drawn in dark line, as on paper: a light line on a dark body reads as a negative.
      The line is a shade off the page, so a part drawn as line alone (an antenna, a wheel) still shows */
-  --bl-critter-line: #2c303a;
+  --bl-critter-line: var(--bl-line);
   --bl-critter-face: #a9a79f;
   --bl-critter-shade: #75736c;
-  --bl-critter-detail: #44474f;
+  --bl-critter-detail: #4f4c44;
   --bl-critter-eye: #ece8dd;
-  --bl-critter-1: #8197d4;
+  --bl-critter-1: #8ca1db;
   --bl-critter-2: #d39878;
   --bl-critter-3: #72b5a6;
-  --bl-critter-4: #a58ed8;
+  --bl-critter-4: #ad97dc;
   --bl-critter-5: #c6b066;
-  --bl-critter-6: #d4899b;
+  --bl-critter-6: #d68fa0;
 }
 
 /* ── 2. Semantic tokens → Tailwind utilities ─────────────────────────────── */
@@ -89,6 +95,7 @@
   --color-ink-2: var(--bl-ink-2);
   --color-ink-3: var(--bl-ink-3);
   --color-line: var(--bl-line);
+  --color-edge: var(--bl-edge);
   --color-signal: var(--bl-signal);
   --color-signal-ink: var(--bl-signal-ink);
   --color-on-signal: var(--bl-on-signal);
@@ -122,8 +129,8 @@
   --radius-md: 3px;
 
   /* Elevation is a hard offset, never a blur. */
-  --shadow-plate: 2px 2px 0 0 var(--bl-ink);
-  --shadow-plate-lg: 4px 4px 0 0 var(--bl-ink);
+  --shadow-plate: 2px 2px 0 0 var(--bl-plate);
+  --shadow-plate-lg: 4px 4px 0 0 var(--bl-plate);
 
   --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-settle: cubic-bezier(0.34, 1.4, 0.64, 1);

@@ -49,8 +49,8 @@ colour control, in the theme and per critter. What answers it:
   than every status tone.
 - **Dark critters are lit bodies in dark line.** The first dark palette took the theme's own roles: cream line on
   near-black bodies. It read as a photographic negative. In light, roles follow ink and surface; in dark they are
-  their own values: mid-tone bodies (`#a9a79f`, tints around 60% lightness) in a line one shade off the page, so a part
-  drawn as line alone, such as an antenna or a wheel, still shows.
+  their own values: mid-tone bodies (`#a9a79f`, tints around 65% lightness) drawn in the theme's hairline colour
+  (`--bl-line`), one shade off the page, so a part drawn as line alone, such as an antenna or a wheel, still shows.
 - **A seeded `tint` trait.** Dealt by name from `kit.tints` with the same stable pick as parts, so adding it moved no
   existing trait. `plain` has weight 0, so it is dealt only when pinned.
 - **`paint` at generation.** The `paint` prop, and a kit's own `paint`, override any role. Values must be colour tokens

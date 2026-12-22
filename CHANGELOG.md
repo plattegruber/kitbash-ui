@@ -9,6 +9,13 @@ before you pull.
 
 ### Upgrade notes
 
+- **The dark theme is warm graphite, and frames are drawn softer than text.** Dark `paper`, `surface`, `sunk`, `ink`,
+  `ink-2`, `ink-3` and `line` changed: a warm charcoal in place of the cold blue-black, with panels lifted a shade.
+  A new token, `edge` (`border-edge`, `var(--color-edge)`), draws frames: panels and their corner marks, menus,
+  dialogs, toasts, buttons, meter tracks, switch, checkbox and radio boxes, the frame bar, table headers. It is the ink
+  in light and a muted line in dark. `shadow-plate` now uses `--bl-plate`, near-black in dark rather than cream.
+  State keeps `border-ink` (focus, checked, selected, hover), so it still reads loudest. In your own components,
+  use `border-edge` for a frame and keep `border-ink` for state; nothing changes in light.
 - **`isoStation` `scanner`, `gate` and `dock` are a pad and a strip.** The part's own box is now the pad only (height
   0.22); the strip across it, the scanner's posts, bar and arch, the gate's rest, boom and post, and the dock's lamp are
   in its `apart` and sort separately. If you read a pad station's `height`, or look for its boom or arch inside the main

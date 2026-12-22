@@ -187,7 +187,7 @@ describe("agentCard figure", () => {
     const figure = root.querySelector("header > [data-critter]");
     expect(figure).not.toBeNull();
     expect(figure?.getAttribute("aria-hidden")).toBe("true");
-    expect(classes(figure)).toEqual(expect.arrayContaining(["size-8", "border-ink"]));
+    expect(classes(figure)).toEqual(expect.arrayContaining(["size-8", "border-edge"]));
     expect(figure?.getAttribute("data-status")).toBe("running");
     expect(root.querySelector('header [data-part="name"]')?.textContent).toBe("impl-01");
     // the status lamp and its word are unchanged
@@ -353,7 +353,7 @@ describe("toastList after sharing its drawing with callout", () => {
     const [saved, failed] = [...root().firstElementChild!.children];
     expect([...failed.children].map((c) => c.tagName.toLowerCase())).toEqual(["span", "svg", "div", "button"]);
     expect(failed.getAttribute("class")).toBe(
-      "pointer-events-auto relative flex animate-enter items-start gap-2.5 rounded-sm border border-ink bg-surface py-2.5 pr-2 pl-3.5 shadow-plate",
+      "pointer-events-auto relative flex animate-enter items-start gap-2.5 rounded-sm border border-edge bg-surface py-2.5 pr-2 pl-3.5 shadow-plate",
     );
     expect(failed.children[0].getAttribute("class")).toBe("absolute inset-y-0 left-0 w-1 bg-current text-fail");
     expect(failed.children[1].getAttribute("class")).toBe("mt-1 size-3 shrink-0 text-fail");
@@ -1129,7 +1129,7 @@ describe("identityPlate", () => {
     const small = String(identityPlate({ name: "a", size: "sm", class: "border-ink-3" }).attrs.class).split(" ");
     expect(small).toEqual(expect.arrayContaining(["size-3.5", "p-px", "border-ink-3"]));
     expect(small).not.toContain("size-8");
-    expect(small).not.toContain("border-ink");
+    expect(small).not.toContain("border-edge");
   });
 });
 

@@ -813,11 +813,11 @@ describe("DIALOG.root", () => {
     expect(root).not.toContain("m-auto");
     expect(root).not.toContain("h-dvh");
   });
-  it("every side keeps the modal look: ink edge, plate shadow, dimmed backdrop, the entering animation", () => {
+  it("every side keeps the modal look: a drawn edge, plate shadow, dimmed backdrop, the entering animation", () => {
     for (const side of ["center", "right", "bottom"] as const)
       expect(classes(DIALOG.root({ side }))).toEqual(
         expect.arrayContaining([
-          "border-ink",
+          "border-edge",
           "bg-surface",
           "shadow-plate",
           "backdrop:bg-ink/45",

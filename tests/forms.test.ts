@@ -91,7 +91,7 @@ describe("RADIO", () => {
   it("has the same parts as CHECKBOX: a hidden native input the frame answers to", () => {
     expect(RADIO.input).toBe(CHECKBOX.input);
     expect(tokens(RADIO.box)).toEqual(
-      expect.arrayContaining(["size-4", "rounded-xs", "border-ink", "peer-focus-visible:focus-ring"]),
+      expect.arrayContaining(["size-4", "rounded-xs", "border-edge", "peer-focus-visible:focus-ring"]),
     );
     expect(tokens(RADIO.root())).toContain("has-disabled:opacity-45");
     expect(tokens(RADIO.root("gap-3"))).toContain("gap-3");

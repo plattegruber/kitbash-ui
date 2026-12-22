@@ -25,7 +25,7 @@ export const DIALOG = {
   root: (options?: DialogOptions | string) => {
     const { side = "center", class: className } = typeof options === "string" ? { class: options } : (options ?? {});
     return cn(
-      "max-w-none flex-col overflow-hidden border-ink bg-surface p-0 text-ink shadow-plate backdrop:bg-ink/45 open:flex open:animate-enter",
+      "max-w-none flex-col overflow-hidden border-edge bg-surface p-0 text-ink shadow-plate backdrop:bg-ink/45 open:flex open:animate-enter",
       DIALOG_SIDE[side],
       className,
     );

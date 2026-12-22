@@ -40,9 +40,9 @@ export const PANEL = {
   /** Bottom edge for totals, a legend or the panel's own actions. */
   footer: "relative z-1 flex min-h-10 shrink-0 items-center gap-2 border-t border-line px-3.5 py-2",
   ticks: [
-    "pointer-events-none absolute size-2 border-ink -top-px -left-px border-t border-l",
-    "pointer-events-none absolute size-2 border-ink -top-px -right-px border-t border-r",
-    "pointer-events-none absolute size-2 border-ink -bottom-px -left-px border-b border-l",
-    "pointer-events-none absolute size-2 border-ink -right-px -bottom-px border-r border-b",
+    "pointer-events-none absolute size-2 border-edge -top-px -left-px border-t border-l",
+    "pointer-events-none absolute size-2 border-edge -top-px -right-px border-t border-r",
+    "pointer-events-none absolute size-2 border-edge -bottom-px -left-px border-b border-l",
+    "pointer-events-none absolute size-2 border-edge -right-px -bottom-px border-r border-b",
   ],
 };

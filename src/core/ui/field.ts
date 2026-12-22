@@ -111,7 +111,7 @@ export const CHECKBOX = {
   root: (className?: string) =>
     cn("group inline-flex cursor-default items-center gap-2 text-sm text-ink has-disabled:opacity-45", className),
   input: "peer sr-only",
-  box: "flex size-4 shrink-0 items-center justify-center rounded-xs border border-ink bg-surface text-surface transition-colors duration-150 peer-checked:bg-ink peer-focus-visible:focus-ring",
+  box: "flex size-4 shrink-0 items-center justify-center rounded-xs border border-edge bg-surface text-surface transition-colors duration-150 peer-checked:bg-ink peer-focus-visible:focus-ring",
   /** Path for the tick, in a 12×12 viewBox. */
   markPath: "M2.5 6.2 5 8.7 9.5 3.6",
 };

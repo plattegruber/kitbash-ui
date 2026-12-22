@@ -6,7 +6,7 @@ export const SWITCH = {
     cn("group inline-flex cursor-default items-center gap-2 text-sm text-ink has-disabled:opacity-45", className),
   input: "peer sr-only",
   track:
-    "tx-hatch relative h-5 w-9 shrink-0 rounded-xs border border-ink bg-sunk text-ink-3 transition-colors duration-150 peer-checked:bg-signal peer-checked:bg-none peer-focus-visible:focus-ring peer-checked:*:translate-x-4 group-active:*:scale-x-125",
+    "tx-hatch relative h-5 w-9 shrink-0 rounded-xs border border-edge bg-sunk text-ink-3 transition-colors duration-150 peer-checked:bg-signal peer-checked:bg-none peer-focus-visible:focus-ring peer-checked:*:translate-x-4 group-active:*:scale-x-125",
   handle:
-    "absolute top-0.5 left-0.5 size-3.5 rounded-xs border border-ink bg-surface transition-transform duration-200 ease-settle",
+    "absolute top-0.5 left-0.5 size-3.5 rounded-xs border border-edge bg-surface transition-transform duration-200 ease-settle",
 };

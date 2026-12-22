@@ -66,7 +66,7 @@ export function meter({
         "aria-valuemax": 100,
         "aria-valuenow": Math.round(v * 100),
         "aria-label": ariaLabel ?? label,
-        class: cn("relative rounded-xs border border-ink bg-sunk", size === "sm" ? "h-2" : "h-3", TONE_TEXT[tone]),
+        class: cn("relative rounded-xs border border-edge bg-sunk", size === "sm" ? "h-2" : "h-3", TONE_TEXT[tone]),
       },
       h(
         "div",

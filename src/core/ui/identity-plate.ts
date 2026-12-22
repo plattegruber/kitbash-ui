@@ -34,7 +34,7 @@ export function identityPlate({ name, active, size = "md", class: className }: I
       viewBox: "0 0 16 16",
       "aria-hidden": "true",
       class: cn(
-        "shrink-0 rounded-xs border border-ink bg-paper",
+        "shrink-0 rounded-xs border border-edge bg-paper",
         PLATE_SIZE[size] ?? PLATE_SIZE.md,
         active ? "text-signal" : "text-ink",
         className,

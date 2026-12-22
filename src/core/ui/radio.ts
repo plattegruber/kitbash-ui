@@ -13,7 +13,7 @@ export const RADIO = {
     ),
   input: "peer sr-only",
   /** The frame. It sits 2px down so it centres on the first line of a label that wraps. */
-  box: "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-xs border border-ink bg-surface peer-checked:*:scale-100 peer-focus-visible:focus-ring",
+  box: "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-xs border border-edge bg-surface peer-checked:*:scale-100 peer-focus-visible:focus-ring",
   /**
    * The mark inside `box`: an 8px ink square that lands when the radio is chosen. It is drawn with borders, not a
    * background, because a forced-colours mode repaints backgrounds and the mark is the only sign of the choice.

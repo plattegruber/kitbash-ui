@@ -63,7 +63,9 @@ Svelte 5 (runes). Charts and scenes are custom SVG drawn by the core: do not add
 ## Rules
 
 1. **Tokens only.** Use the semantic utilities: `bg-paper bg-surface bg-sunk`, `text-ink text-ink-2 text-ink-3`,
-   `border-line border-ink`, `signal info ok warn fail`, `series-1…4`. In SVG use `var(--color-*)`.
+   `border-line border-edge border-ink`, `signal info ok warn fail`, `series-1…4`. In SVG use `var(--color-*)`.
+   A drawn frame (a panel, a menu, a button, a track) is `border-edge`; `border-ink` is for state that must read
+   loudest (focus, checked, selected). They match in light; in dark the frame is softer than the text.
    Never write a hex value, `gray-500`, or an arbitrary colour outside `kitbash.css`.
 2. **One status vocabulary.** State is always a `Status`: `idle | queued | running | blocked | failed | done`
    (`src/core/status.ts`). Do not invent `"success"`, `"error"`, `"pending"` or boolean flags like `isFailed`.
