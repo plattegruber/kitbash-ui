@@ -1,3 +1,5 @@
+"use client";
+
 import { useSyncExternalStore } from "react";
 import type { Theme, ThemeState } from "../core/ui/theme";
 

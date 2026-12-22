@@ -1,3 +1,5 @@
+"use client";
+
 import { pipeline, type PipelineProps as CorePipelineProps } from "../core/ui/pipeline";
 import { render, type ReactProps } from "./view";
 

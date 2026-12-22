@@ -1,3 +1,5 @@
+"use client";
+
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { ChatAnswer } from "../core/chat/chat-model";
 import { chatQuestion, type ChatQuestionProps as CoreChatQuestionProps } from "../core/chat/chat-question";

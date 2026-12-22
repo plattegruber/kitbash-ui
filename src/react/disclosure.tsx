@@ -1,3 +1,5 @@
+"use client";
+
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { DISCLOSURE, isSummaryPress, type DisclosureOptions } from "../core/ui/disclosure";
 import { icon } from "../core/ui/icon";

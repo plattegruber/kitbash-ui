@@ -1,3 +1,5 @@
+"use client";
+
 import { type HTMLAttributes } from "react";
 import { type Tone } from "../core/status";
 import { textureClass, type TextureKind } from "../core/ui/texture";

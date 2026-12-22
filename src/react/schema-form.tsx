@@ -1,3 +1,5 @@
+"use client";
+
 import { useId } from "react";
 import { schemaForm, type SchemaFormProps as CoreSchemaFormProps } from "../core/ui/schema-form";
 import { render, type ReactProps } from "./view";

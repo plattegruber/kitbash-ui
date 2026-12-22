@@ -1,3 +1,5 @@
+"use client";
+
 import { type HTMLAttributes, type ReactNode } from "react";
 import { FRAME, type FrameSide } from "../core/ui/frame";
 

@@ -1,3 +1,5 @@
+"use client";
+
 import { type ComponentProps, type ReactNode } from "react";
 import { INPUT_GROUP, pressInputGroup, type InputGroupOptions } from "../core/ui/input-group";
 import { type ReactProps } from "./view";

@@ -1,3 +1,5 @@
+"use client";
+
 import { useId, useLayoutEffect, useRef } from "react";
 import { attachMotion } from "../core/iso/motion";
 import { isoScene, type IsoSceneProps as CoreIsoSceneProps } from "../core/iso/scene";

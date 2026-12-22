@@ -1,3 +1,5 @@
+"use client";
+
 import { type HTMLAttributes } from "react";
 import { cn } from "../core/cn";
 import { KBD_CLASS } from "../core/ui/kbd";

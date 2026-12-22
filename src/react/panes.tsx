@@ -1,3 +1,5 @@
+"use client";
+
 import { useLayoutEffect, useRef, type CSSProperties, type HTMLAttributes } from "react";
 import { attachPanes, PANES, type PaneOptions, type PanesOptions } from "../core/ui/panes";
 import { type ReactProps } from "./view";

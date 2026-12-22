@@ -1,3 +1,5 @@
+"use client";
+
 import { useSyncExternalStore } from "react";
 import { toastList, type Toaster as ToasterStore } from "../core/ui/toast";
 import { render } from "./view";

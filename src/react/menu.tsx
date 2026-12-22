@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef } from "react";
 import { attachMenu, menu, type MenuProps as CoreMenuProps } from "../core/ui/menu";
 import { render, type ReactProps } from "./view";

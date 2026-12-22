@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef } from "react";
 import { attachCopy, codeBlock, type CodeBlockProps as CoreCodeBlockProps } from "../core/ui/code-block";
 import { render, type ReactProps } from "./view";

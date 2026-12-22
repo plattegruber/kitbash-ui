@@ -18,7 +18,17 @@
   library files, no one-shot transition or animation longer than 700 ms (loops that show work are exempt).
 - **Checked by compiling** (`npm run registry:consumer`): fifteen registry items are resolved through their
   `registryDependencies` into an empty folder and type-checked there, so a missing dependency fails the build.
-  This does not run the shadcn CLI itself.
+  This does not run the shadcn CLI itself; the next check does.
+- **Checked by installing** (`npm run install:smoke`): three fresh apps are made with their own scaffolders from
+  npm (Vite + React, Next.js with the app router, SvelteKit), with Tailwind v4 and the stylesheet as the README says;
+  a button, a chart, the board, the chat, the factory floor, a scene with a station, a belt and a hall, and a critter
+  are installed into each with the shadcn CLI from this repository's registry, served locally. Each app is type-checked
+  and built by its own scripts and served. Next and SvelteKit must send every drawing in the server's HTML, the same on
+  every request. In Chromium, built and in development: no console error or warning (React's hydration mismatches
+  among them), no failed request, nothing the server drew thrown away on hydration, the primary button in signal
+  orange and the Plex typefaces in use, the loops of running work playing, and a crate gliding when its item moves on.
+  Svelte reports no hydration mismatch of an attribute or of text, so for Svelte only a page it had to draw again
+  would show.
 - **Checked in a browser** (`npm run a11y`): axe-core, WCAG 2.1 A and AA plus best practices, on the docs pages and every tab of the example app (each Control Room view, a
   question open and answered in its chat, its dialogs and a form showing a mistake), in both themes, with the menu, dialog, both sheets and a toast open, and the chat in four states (a form with its
   mistakes shown, a permission waiting, the Mode menu open, the session ended). Contrast is judged twice (as drawn,

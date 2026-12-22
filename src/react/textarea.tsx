@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import {
   attachCommands,

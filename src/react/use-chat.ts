@@ -1,3 +1,5 @@
+"use client";
+
 import { useMemo, useSyncExternalStore } from "react";
 import { chatFrames, type ChatSource } from "../core/chat/chat";
 import type { ChatState } from "../core/chat/chat-model";

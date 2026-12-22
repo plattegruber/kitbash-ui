@@ -1,3 +1,5 @@
+"use client";
+
 import { type ComponentProps } from "react";
 import { CALLOUT, calloutHead, calloutRole, type CalloutProps as CoreCalloutProps } from "../core/ui/callout";
 import { render, type ReactProps } from "./view";

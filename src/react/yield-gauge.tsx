@@ -1,3 +1,5 @@
+"use client";
+
 import { yieldGauge, type YieldGaugeProps as CoreYieldGaugeProps } from "../core/charts/yield-gauge";
 import { chartComponent, type WithClassName } from "./chart";
 

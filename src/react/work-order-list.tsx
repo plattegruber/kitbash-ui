@@ -1,3 +1,5 @@
+"use client";
+
 import { workOrderList, type WorkOrderListProps as CoreWorkOrderListProps } from "../core/ui/work-order-list";
 import { render, type ReactProps } from "./view";
 

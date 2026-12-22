@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef } from "react";
 import { attachFollow } from "../core/ui/follow";
 import { logStreamClass, logStreamLines, type LogStreamProps as CoreLogStreamProps } from "../core/ui/log-stream";

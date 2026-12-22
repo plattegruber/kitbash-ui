@@ -1,3 +1,5 @@
+"use client";
+
 import { type HTMLAttributes } from "react";
 import { textureTextClass, type TextureTextOptions } from "../core/ui/texture";
 import { type ReactProps } from "./view";

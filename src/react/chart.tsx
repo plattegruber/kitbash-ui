@@ -1,3 +1,5 @@
+"use client";
+
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { CHART_TIP_CLASS, type ChartFn } from "../core/charts/kit";
 import { cn } from "../core/cn";

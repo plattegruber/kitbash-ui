@@ -1,3 +1,5 @@
+"use client";
+
 import { statusLamp, type StatusLampProps as CoreStatusLampProps } from "../core/ui/status-lamp";
 import { render, type ReactProps } from "./view";
 

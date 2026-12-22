@@ -1,3 +1,5 @@
+"use client";
+
 import { cloneElement, useCallback, useRef, type ReactElement, type RefCallback } from "react";
 import { attachLinks, type LinkHandlers } from "../core/ui/external-link";
 import {

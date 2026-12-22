@@ -1,3 +1,5 @@
+"use client";
+
 import { type ReactNode } from "react";
 import { statClass, statHead, type StatOptions } from "../core/ui/stat";
 import { render, type ReactProps } from "./view";

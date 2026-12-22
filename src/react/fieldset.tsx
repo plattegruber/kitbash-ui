@@ -1,3 +1,5 @@
+"use client";
+
 import { useId, type ComponentProps } from "react";
 import { fieldIds, fieldNoteId, joinIds, requiredMark } from "../core/ui/field";
 import { FIELDSET, type FieldsetOptions } from "../core/ui/fieldset";

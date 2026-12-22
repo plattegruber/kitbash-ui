@@ -1,3 +1,5 @@
+"use client";
+
 import { type HTMLAttributes } from "react";
 import { STAT_ROW, type StatRowOptions } from "../core/ui/stat-row";
 import { type ReactProps } from "./view";

@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type Key, type ReactNode } from "react";
 import { focusRevealed, ITEM_GROUP, itemGroupFold, itemGroupIds, type ItemGroupOptions } from "../core/ui/item-group";
 import { type ReactProps } from "./view";

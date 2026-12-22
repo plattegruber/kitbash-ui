@@ -1,3 +1,5 @@
+"use client";
+
 import { keyValues, type KeyValuesProps as CoreKeyValuesProps } from "../core/ui/key-values";
 import { render, type ReactProps } from "./view";
 

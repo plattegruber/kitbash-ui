@@ -1,3 +1,5 @@
+"use client";
+
 import { usageList, type UsageListProps as CoreUsageListProps } from "../core/ui/usage-list";
 import { render, type ReactProps } from "./view";
 

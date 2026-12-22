@@ -1,3 +1,5 @@
+"use client";
+
 import { useLayoutEffect, useRef } from "react";
 import { taskGraph, type TaskGraphProps as CoreTaskGraphProps } from "../core/charts/task-graph";
 import { attachSelect, type SelectHandlers } from "../core/ui/selectable";

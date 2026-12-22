@@ -1,3 +1,5 @@
+"use client";
+
 import { meter, type MeterProps as CoreMeterProps } from "../core/ui/meter";
 import { render, type ReactProps } from "./view";
 

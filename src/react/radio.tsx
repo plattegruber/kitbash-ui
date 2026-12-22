@@ -1,3 +1,5 @@
+"use client";
+
 import { type ComponentProps } from "react";
 import { RADIO, type RadioGroupOptions } from "../core/ui/radio";
 import { Fieldset } from "./fieldset";

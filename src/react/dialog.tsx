@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { buttonClass } from "../core/ui/button";
 import { DIALOG, isBackdropClick, type DialogSide } from "../core/ui/dialog";

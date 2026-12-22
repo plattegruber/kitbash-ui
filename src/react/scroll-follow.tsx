@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, useEffect, useRef, type ComponentProps } from "react";
 import { attachFollow, followClass, type FollowOptions } from "../core/ui/follow";
 

@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { buttonClass } from "../core/ui/button";
 import {
