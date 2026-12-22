@@ -24,9 +24,11 @@
   a button, a chart, the board, the chat, the factory floor, a scene with a station, a belt and a hall, and a critter
   are installed into each with the shadcn CLI from this repository's registry, served locally. Each app is type-checked
   and built by its own scripts and served. Next and SvelteKit must send every drawing in the server's HTML, the same on
-  every request. In Chromium, built and in development: no console error or warning (React's hydration mismatches
+  every request; in Next, a critter, a chart and a display-only factory floor are rendered by the page itself, a server
+  component. In Chromium, built and in development: no console error or warning (React's hydration mismatches
   among them), no failed request, nothing the server drew thrown away on hydration, the primary button in signal
-  orange and the Plex typefaces in use, the loops of running work playing, and a crate gliding when its item moves on.
+  orange and the Plex typefaces in use, the loops of running work playing, and a crate gliding when its item moves on (its glides are held and stepped
+  through, so a slow machine's frame rate does not decide it).
   Svelte reports no hydration mismatch of an attribute or of text, so for Svelte only a page it had to draw again
   would show.
 - **Checked in a browser** (`npm run a11y`): axe-core, WCAG 2.1 A and AA plus best practices, on the docs pages and every tab of the example app (each Control Room view, a

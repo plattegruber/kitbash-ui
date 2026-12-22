@@ -86,8 +86,9 @@ are copied into your codebase and import each other with relative paths, so you 
 ```
 
 No `components.json` yet? Write this one rather than running `shadcn init`, which would add shadcn's own theme to
-your CSS. `aliases` are required by the CLI but Kitbash does not use them; `tailwind.css` is your stylesheet. In Next
-set `"rsc": true`.
+your CSS. `aliases` are required by the CLI but Kitbash does not use them; `tailwind.css` is your stylesheet. Kitbash
+files are copied as they are whatever `rsc` says (`true` in Next); outside a server-components app their
+`"use client"` line does nothing.
 
 ```json
 {

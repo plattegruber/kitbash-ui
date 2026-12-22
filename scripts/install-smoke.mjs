@@ -126,6 +126,14 @@ function run(cmd, argv, { cwd, log }) {
 
 /** Starts a server in its own process group and waits until `url` answers. Returns a function that stops it. */
 async function serve(cmd, argv, { cwd, log, url }) {
+  // a server already on the port (another run, a leftover) would answer for this one
+  if (
+    await fetch(url).then(
+      () => true,
+      () => false,
+    )
+  )
+    throw new Error(`${url} answers before the app has started`);
   writeFileSync(log, `$ ${cmd} ${argv.join(" ")}\n`, { flag: "a" });
   const child = spawn(cmd, argv, { cwd, env: ENV, stdio: ["ignore", "pipe", "pipe"], detached: true });
   let out = "";
@@ -154,7 +162,8 @@ async function serve(cmd, argv, { cwd, log, url }) {
   running.add(stop);
   const until = Date.now() + 120_000;
   for (;;) {
-    if (child.exitCode !== null) throw new Error(`${cmd} ${argv.join(" ")} stopped:\n${out.slice(-3000)}`);
+    if (child.exitCode !== null || child.signalCode !== null)
+      throw new Error(`${cmd} ${argv.join(" ")} stopped:\n${out.slice(-3000)}`);
     try {
       const res = await fetch(url);
       if (res.ok) return { stop, output: () => out };
@@ -235,6 +244,7 @@ const shadcnAdd = (dir, log, items) =>
 
 /** The server-rendered half of the React page: what needs no state, straight from a server component in Next. */
 const reactPage = (kitbash, smoke, name) => `import { Critter } from "${kitbash}/react/critter";
+import { FactoryFloor } from "${kitbash}/react/factory-floor";
 import { TrendChart } from "${kitbash}/react/trend-chart";
 import { Smoke } from "${smoke}";
 
@@ -249,6 +259,15 @@ export default function ${name}() {
           label="Builds per hour"
           series={[{ id: "builds", label: "Builds", data: [3, 5, 4, 8, 6, 9] }]}
           xLabels={["09", "10", "11", "12", "13", "14"]}
+        />
+      </section>
+      <section data-smoke="served">
+        <FactoryFloor
+          stations={[
+            { id: "build", label: "Build", status: "running", variant: "press" },
+            { id: "ship", label: "Ship", status: "idle", variant: "dock" },
+          ]}
+          items={[{ id: "WO-9", at: "build", status: "running" }]}
         />
       </section>
       <Smoke />
@@ -374,6 +393,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 const DRAWN = {
   critter: "svg",
   chart: "svg",
+  served: "svg",
   floor: "svg",
   scene: "svg",
   board: "li[data-card]",
@@ -431,6 +451,14 @@ async function inBrowser(browser, url, { ssr, glide, shot }) {
   // counts drawings removed from the page: hydration that gives up on the server's markup throws it away and draws
   // its own, which a production build does without a word
   await page.addInitScript(() => {
+    // every Web Animation made with element.animate(), which is how attachMotion glides
+    window.__smokeAnimations = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args);
+      window.__smokeAnimations.push(animation);
+      return animation;
+    };
     window.__smokeRemoved = [];
     new MutationObserver((records) => {
       for (const r of records)
@@ -454,6 +482,11 @@ async function inBrowser(browser, url, { ssr, glide, shot }) {
     // the chat's Send: the view's one primary button while the chat is idle
     const button = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Send");
     const style = button && getComputedStyle(button);
+    // the theme's signal colour, as the browser resolves it: what the primary button must be filled with
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.backgroundColor = "var(--color-signal)";
+    const signal = getComputedStyle(probe).backgroundColor;
+    probe.remove();
     const loops = (part) =>
       document
         .querySelector(`[data-smoke="${part}"]`)
@@ -462,6 +495,7 @@ async function inBrowser(browser, url, { ssr, glide, shot }) {
     return {
       removed: window.__smokeRemoved.slice(),
       background: style?.backgroundColor,
+      signal,
       font: style?.fontFamily,
       plex: document.fonts.check('600 12px "IBM Plex Sans Condensed"') && document.fonts.check('12px "IBM Plex Sans"'),
       loops: { scene: loops("scene"), floor: loops("floor"), critter: loops("critter") },
@@ -469,10 +503,10 @@ async function inBrowser(browser, url, { ssr, glide, shot }) {
   });
   if (ssr && look.removed.length)
     problems.push(`hydration threw away what the server drew: ${[...new Set(look.removed)].join(", ")}`);
-  // the primary button is signal orange (#f0501a): Tailwind found the classes in the installed kitbash folder
-  if (look.background !== "rgb(240, 80, 26)")
+  // the primary button is signal orange: kitbash.css is in, and Tailwind found the classes in the kitbash folder
+  if (!look.signal || look.signal === "rgba(0, 0, 0, 0)" || look.background !== look.signal)
     problems.push(
-      `the primary button (Send) is ${look.background}, not signal orange: Tailwind did not pick up Kitbash`,
+      `the primary button (Send) is ${look.background}, not signal orange (${look.signal}): Tailwind did not pick up Kitbash`,
     );
   if (!/IBM Plex/.test(look.font ?? "") || !look.plex)
     problems.push(`Kitbash's typefaces are not in use (Send's font-family: ${look.font}, Plex loaded: ${look.plex})`);
@@ -481,40 +515,58 @@ async function inBrowser(browser, url, { ssr, glide, shot }) {
 
   let note;
   if (glide) {
+    await page.evaluate(() => (window.__smokeAnimations.length = 0));
     await page.getByRole("button", { name: "Advance" }).click();
-    const moved = await page.evaluate(async () => {
-      const floor = document.querySelector('[data-smoke="floor"]');
-      const frame = () => new Promise((r) => requestAnimationFrame(r));
-      const glides = () =>
-        floor
-          .getAnimations({ subtree: true })
-          .filter(
-            (a) =>
-              a.playState === "running" &&
-              a.effect?.target instanceof SVGElement &&
-              Number.isFinite(a.effect.getComputedTiming().endTime) &&
-              a.effect.getKeyframes().some((k) => k.transform || k.translate),
+    // the glides attachMotion starts for the crate, kept as they are made: a slow machine may draw a frame or two
+    // after they have run, so they are looked for in what was made, not in what happens to be playing
+    const made = await page
+      .waitForFunction(
+        () => {
+          const floor = document.querySelector('[data-smoke="floor"]');
+          return window.__smokeAnimations.some(
+            (a) => a.effect?.target instanceof SVGElement && floor?.contains(a.effect.target),
           );
-      const start = performance.now();
-      let found = [];
-      while (!found.length && performance.now() - start < 1500) {
-        await frame();
-        found = glides();
-      }
-      if (!found.length) return { glides: 0, px: 0 };
-      // a crate is drawn once per lane it can show in, and its move is legs run one after another: follow every copy
-      // frame by frame until the glides end, and take the one that went furthest
+        },
+        null,
+        { timeout: 10_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    // all of a move's legs are started at once; give the renderer a moment for any that follow
+    if (made) await page.waitForTimeout(300);
+    const moved = await page.evaluate(() => {
+      const floor = document.querySelector('[data-smoke="floor"]');
+      const found = window.__smokeAnimations.filter(
+        (a) =>
+          a.playState !== "idle" &&
+          a.effect?.target instanceof SVGElement &&
+          floor.contains(a.effect.target) &&
+          Number.isFinite(a.effect.getComputedTiming().endTime) &&
+          a.effect.getKeyframes().some((k) => k.transform || k.translate),
+      );
+      if (!found.length) return { glides: 0, px: 0, places: 0 };
+      const now = document.timeline.currentTime;
+      const span = found.map((a) => ({ a, start: a.startTime ?? now, end: a.effect.getComputedTiming().endTime }));
+      const from = Math.min(...span.map((s) => s.start));
+      const to = Math.max(...span.map((s) => s.start + s.end));
+      // a crate is drawn once per lane it can show in, and its move is legs run one after another: hold every glide
+      // and step them together through the move, so the frame rate of the machine does not matter, then follow
+      // every copy and take the one that went furthest
       const targets = [...new Set(found.map((a) => a.effect.target))];
-      const end = Math.max(...found.map((a) => a.effect.getComputedTiming().endTime));
       const paths = targets.map(() => []);
-      const until = performance.now() + Math.min(end, 4000) + 100;
-      while (performance.now() < until) {
-        targets.forEach((el, i) => {
+      span.forEach(({ a }) => a.pause());
+      const steps = 20;
+      for (let i = 0; i <= steps; i++) {
+        const t = from + ((to - from) * i) / steps;
+        span.forEach(({ a, start, end }) => (a.currentTime = Math.min(Math.max(t - start, 0), end)));
+        targets.forEach((el, k) => {
           const r = el.getBoundingClientRect();
-          paths[i].push(`${r.x.toFixed(1)},${r.y.toFixed(1)}`);
+          paths[k].push(`${r.x.toFixed(1)},${r.y.toFixed(1)}`);
         });
-        await frame();
       }
+      span.forEach(({ a }) => a.finish());
       const furthest = paths
         .map((path) => {
           const [x0, y0] = path[0].split(",").map(Number);
@@ -522,13 +574,14 @@ async function inBrowser(browser, url, { ssr, glide, shot }) {
           return { px: Math.hypot(x1 - x0, y1 - y0), places: new Set(path).size };
         })
         .sort((a, b) => b.px - a.px)[0];
-      return { glides: found.length, ...furthest };
+      return { glides: found.length, ms: Math.round(to - from), ...furthest };
     });
     if (!moved.glides) problems.push("the crate did not glide when its item moved (no finite animation in the floor)");
     else if (moved.px < 1) problems.push(`the crate's glide does not take it anywhere (${moved.px.toFixed(2)} px)`);
     // a glide passes through places between: a jump is in two
-    else if (moved.places < 5) problems.push(`the crate jumps rather than glides (${moved.places} places on its way)`);
-    else note = `its crate glided ${Math.round(moved.px)} px through ${moved.places} places`;
+    else if (moved.places < 8)
+      problems.push(`the crate jumps rather than glides (${moved.places} places in 21 steps of its move)`);
+    else note = `its crate glided ${Math.round(moved.px)} px in ${moved.ms} ms, through ${moved.places} places`;
     await page.waitForTimeout(2500);
   }
   if (shot) await page.screenshot({ path: shot, fullPage: true });

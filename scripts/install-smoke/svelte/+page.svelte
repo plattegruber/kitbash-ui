@@ -58,6 +58,15 @@
       xLabels={["09", "10", "11", "12", "13", "14"]}
     />
   </section>
+  <section data-smoke="served">
+    <FactoryFloor
+      stations={[
+        { id: "build", label: "Build", status: "running", variant: "press" },
+        { id: "ship", label: "Ship", status: "idle", variant: "dock" },
+      ]}
+      items={[{ id: "WO-9", at: "build", status: "running" }]}
+    />
+  </section>
   <section data-smoke="floor">
     <FactoryFloor
       stations={[...STATIONS]}
