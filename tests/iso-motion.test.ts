@@ -499,6 +499,99 @@ describe("attachMotion", () => {
     root.remove();
   });
 
+  /**
+   * A crate changing rows, as a lane draws it, sent along x to the belt across, across, and along the other row (335,
+   * 134 and 201 px, shared as 30–360, 360–492 and 492–690 ms), then sent further along the other row at `ms`, where it
+   * stands at `where`. Returns the glides played for the second change, by leg, as [delay, duration] from then.
+   */
+  const redirect = async (ms: number, where: Record<string, string>) => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const { els, played } = crate([
+      { delay: 30, duration: 85 },
+      { delay: 115, duration: 115 },
+      { delay: 0, duration: 30 },
+    ]);
+    const [outer, middle, inner] = els;
+    for (const el of [outer, middle]) el.setAttribute("data-leg", "");
+    middle.style.setProperty("translate", "0px 0px");
+    middle.style.transition += ", translate 460ms cubic-bezier(0.45, 0, 0.55, 1) 230ms";
+    outer.style.visibility = "hidden";
+    outer.style.transition += ", visibility 1ms linear 115ms";
+    root.append(outer);
+    clock(1000);
+    const off = attachMotion(root);
+    outer.style.transform = "translate(300px, 150px)";
+    outer.style.visibility = "visible";
+    middle.style.transform = "translate(-120px, 60px)";
+    middle.style.setProperty("translate", "-180px -90px");
+    inner.style.transform = "translate(0px, -12px)";
+    await settle();
+    const first = played.length;
+    // `ms` on: each glide where its clock says, and the crate where the test puts it
+    clock(1000 + ms);
+    for (const { anim, timing } of played) {
+      anim.currentTime = ms;
+      if (ms >= Number(timing.delay) + Number(timing.duration)) anim.playState = "finished";
+    }
+    const real = window.getComputedStyle;
+    window.getComputedStyle = ((target: Element) => {
+      const name = target === outer ? "outer" : target === middle ? "middle" : target === inner ? "inner" : null;
+      if (!name) return real(target);
+      return {
+        getPropertyValue: (prop: string) =>
+          where[`${name} ${prop}`] ?? (target as HTMLElement).style.getPropertyValue(prop),
+      };
+    }) as typeof real;
+    middle.style.setProperty("translate", "-240px -120px");
+    await settle();
+    window.getComputedStyle = real;
+    const again = played.slice(first);
+    const leg = (el: Element, prop: string) => {
+      const p = again.find((p) => p.el === el && prop in p.frames[0]);
+      return p && [Math.round(Number(p.timing.delay)), Math.round(Number(p.timing.duration))];
+    };
+    off();
+    root.remove();
+    Reflect.deleteProperty(document, "timeline");
+    return {
+      xa: leg(outer, "transform"),
+      y: leg(middle, "transform"),
+      xb: leg(middle, "translate"),
+      shown: leg(outer, "visibility"),
+      lift: leg(inner, "transform"),
+    };
+  };
+
+  it("sent on in the first leg of a move changing rows, shares all of what is left again, and cuts no corner", async () => {
+    // half way along its row: 168 px left of it, 134 across, and now 268 along the other row, in the 660 ms of a move
+    const legs = await redirect(200, {
+      "outer transform": "matrix(1, 0, 0, 1, 150, 75)",
+      "outer visibility": "hidden",
+      "middle transform": "matrix(1, 0, 0, 1, 0, 0)",
+      "middle translate": "0px",
+    });
+    expect(legs.xa).toEqual([0, 194]);
+    expect(legs.y).toEqual([194, 155]);
+    expect(legs.xb).toEqual([349, 311]);
+    // it still shows as it sets off across, and its lift, long done, is not played again
+    expect(legs.shown).toEqual([194, 1]);
+    expect(legs.lift).toBeUndefined();
+  });
+
+  it("sent on in the second leg of a move changing rows, goes on across first, then along the other row", async () => {
+    // half way across: its leg along the first row is done, 67 px across are left, then 268 along the other row
+    const legs = await redirect(426, {
+      "middle transform": "matrix(1, 0, 0, 1, -60, 30)",
+      "middle translate": "0px",
+    });
+    expect(legs.xa).toBeUndefined();
+    expect(legs.y).toEqual([0, 115]);
+    expect(legs.xb).toEqual([115, 460]);
+    expect(legs.shown).toBeUndefined();
+  });
+
   it("leaves an unchanged element, a new one and a reader who asks for less motion alone", async () => {
     const root = document.createElement("div");
     document.body.append(root);

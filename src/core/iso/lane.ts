@@ -99,7 +99,8 @@ export interface IsoLaneCrate {
    * last on), instead of straight across between rows. Pass the same `x` for every crate. Default: no crossing.
    * Its moves along x and y are then marked as legs (`data-leg`): `attachMotion` shares the move's time between them by
    * how far each goes, so a long leg along a row is no streak and a short one no crawl (without it, as written: 85 ms
-   * along its row, 115 ms across, 460 ms along the other).
+   * along its row, 115 ms across, 460 ms along the other). Sent on while it moves, what is left of each leg is shared
+   * again, so it never cuts a corner.
    */
   cross?: { x: number; past: boolean };
   /** Shown by texture (hatch running, dots queued, cross failed) or a glyph on the lid, as well as colour. */
@@ -267,8 +268,10 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
         silhouette([-grow, -grow, 0], [SIZE + grow * 2, SIZE + grow * 2, SIZE + grow], unit);
       const sorted = [...crates].sort((a, b) => a.at[0] + a.at[1] + a.at[2] - (b.at[0] + b.at[1] + b.at[2]));
       // The pennant on a followed crate stands higher than the window its crate shows through, which is no taller than
-      // a crate needs (something passing behind the lane would show through any more): it is drawn in a copy of its
-      // crate's moves of its own, through a window that reaches as high as the pennant does.
+      // a crate needs (something passing behind the lane would show through any more). Inside that window it is drawn
+      // with its crate, so a crate nearer the reader covers it; above it, in a copy of its crate's moves of its own
+      // drawn over the lane's crates, through a window that reaches as high as the pennant does but leaves out the
+      // crates' own, where no crate of the lane is drawn to cover.
       const flagged = sorted.filter((c) => c.highlight);
       const flagClip = `${clip}-flag`;
       /** A crate's three nested moves, holding its box and marks, or (`flag`) only its pennant. */
@@ -370,7 +373,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
                   },
                   statusGlyph(status),
                 ),
-              flag &&
+              (flag || (c.highlight && !c.hidden)) &&
                 h(
                   "g",
                   { key: "pennant" },
@@ -420,7 +423,10 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
           h(
             "clipPath",
             { key: "flag-clip", id: flagClip },
-            h("polygon", { points: silhouette([x, y, z], [w, d, height + PENNANT / unit], unit) }),
+            h("path", {
+              d: `M${silhouette([x, y, z], [w, d, height + PENNANT / unit], unit)}Z M${outline}Z`,
+              "clip-rule": "evenodd",
+            }),
           ),
         // nearest last, so a crate further back in a queue never covers the one in front of it. In a flowing line the
         // order hardly changes (the front crate of one queue becomes the back crate of the next), which keeps the

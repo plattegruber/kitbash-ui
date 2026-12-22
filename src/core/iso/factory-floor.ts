@@ -951,13 +951,18 @@ export function factoryFloor({
   });
   const tracked = crates();
   // A lane's window reaches no higher than the crates it carries need (a pennant has a window of its own): anything
-  // taller would show a crate passing behind the lane, over what stands in front of it. Where crates rest, room for
-  // the focus ring round each (0.15 out, 2px wide); where they only pass, for the frame round the reader's choice.
+  // taller would show a crate passing behind the lane, over what stands in front of it. Where crates rest (a crate
+  // belongs to the lane its middle is over, which draws its focus ring), room for the ring round each, 0.15 out and
+  // 2px wide, and where the ring reaches past the lane's far side, as much again as it reaches: the window's top
+  // stands back with that side, and would cut the ring's top. Where crates only pass, room for the frame round the
+  // reader's choice.
   const resting = stations.flatMap((_, i) => Array.from({ length: room(i) }, (_, k) => restAt(i, k).at));
   laneSlots.forEach(({ slot, ...lane }) => {
     const { at, size } = lane;
-    const holds = resting.some((p) => [0, 1].every((a) => p[a] + C / 2 >= at[a] && p[a] + C / 2 < at[a] + size[a]));
-    const height = Math.max(BELT_H - at[2], 0) + C + (holds ? 0.15 + 2 / unit : 0.07 + 1.5 / unit);
+    const homes = resting.filter((p) => [0, 1].every((a) => p[a] + C / 2 >= at[a] && p[a] + C / 2 < at[a] + size[a]));
+    const past = Math.max(0, ...homes.flatMap((p) => [0, 1].map((a) => at[a] - (p[a] - 0.15))));
+    const above = homes.length ? 0.15 + past + 2 / unit : 0.07 + 1.5 / unit;
+    const height = Math.max(BELT_H - at[2], 0) + C + above;
     parts[slot] = isoLane({ ...lane, height, crates: tracked, selectable });
   });
 

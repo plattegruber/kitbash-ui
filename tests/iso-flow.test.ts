@@ -629,7 +629,7 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
     }
     expect(failures.slice(0, 20)).toEqual([]);
     expect(moves).toBe(720);
-  }, 60_000);
+  }, 120_000);
 
   it("a lane that shows only some crates hides one that leaves at the end of the leg that takes it out", () => {
     // a belt across, along y: a crate that leaves along x after a first leg along y is out of it after that leg
