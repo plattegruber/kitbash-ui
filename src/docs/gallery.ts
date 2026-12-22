@@ -262,14 +262,15 @@ export function partGallery({
       name: "isoZone",
       note: "Painted floor. dots = staging, hatch = provisional, cross = quarantine.",
       scene: {
-        extent: [4.4, 2.4, 0.4],
+        extent: [2.4, 4.4, 0.4],
         unit: 28,
         label: "Three floor zones",
+        // each title runs along its zone's near-left edge, 2 long: room for it at this unit
         parts: [
-          isoFloor({ size: [4.4, 2.4], grid: "none" }),
-          isoZone({ at: [0.2, 0.2, 0], size: [1.2, 2], fill: "dots", tone: "info", title: "STAGE" }),
-          isoZone({ at: [1.6, 0.2, 0], size: [1.2, 2], fill: "hatch", tone: "warn", title: "TRIAL" }),
-          isoZone({ at: [3, 0.2, 0], size: [1.2, 2], fill: "cross", tone: "fail", title: "SCRAP" }),
+          isoFloor({ size: [2.4, 4.4], grid: "none" }),
+          isoZone({ at: [0.2, 0.2, 0], size: [2, 1.2], fill: "dots", tone: "info", title: "STAGE" }),
+          isoZone({ at: [0.2, 1.6, 0], size: [2, 1.2], fill: "hatch", tone: "warn", title: "TRIAL" }),
+          isoZone({ at: [0.2, 3, 0], size: [2, 1.2], fill: "cross", tone: "fail", title: "SCRAP" }),
         ],
       },
     },

@@ -196,6 +196,50 @@ const POLE_LAYER = COUNT_LAYER / 2;
 /** How far apart labels keep on screen, in px, beyond the reach of their focus rings and shadows. */
 const LABEL_GAP = 2;
 
+/** A station's number on the floor: its place in the line, from 01. */
+const codeOf = (i: number) => String(i + 1).padStart(2, "0");
+
+/**
+ * Whether a station paints its code at this unit: a station leaves it out where it has no room for it. Every variant
+ * paints it on its own part (its base or its pad), not on the pieces that sort apart.
+ */
+function paints(station: IsoPart, code: string, unit: number): boolean {
+  const has = (n: VChild): boolean =>
+    typeof n === "object" && n !== null && ((n.tag === "text" && n.children[0] === code) || n.children.some(has));
+  return has(station.render({ unit, pid: "", offset: [0, 0, 0] }));
+}
+
+/**
+ * The top of a station's lamp, where its label's pole stands, for the stations whose pad or base leaves nothing at a
+ * corner to point at: an arm's (over its turret: 0.08 in from its pedestal's far corner, 0.26 over its top, isoArm's),
+ * a gate's (on its post) and a scanner's (on the near end of its arch), each 0.45 over what it is on, whose part
+ * reaches 0.6 over that (isoStation's); up by the lamp's radius (drawBeacon's), so the point sits on the ball. A press's
+ * stands on the left end of its crossbar instead: its lamp, on the right end, falls within a box's margin of a gate's
+ * across the aisle of a U, where neither label's pole could pass clear of the other's box.
+ */
+function lampTop(variant: FloorStation["variant"], station: IsoPart, id: string, unit: number): Vec3 | undefined {
+  const r = Math.round(Math.min(4.5, Math.max(2.5, unit * 0.14)) * 10) / 10 / unit;
+  const find = (k: string) => station.apart?.find((p) => p.key === `${id}-${k}`);
+  const on = (p: IsoPart | undefined, dx: number, dy: number): Vec3 | undefined =>
+    p && [p.at[0] + dx, p.at[1] + dy, p.at[2] + p.height! - 0.15 + r];
+  if (variant === "arm") {
+    const base = find("arm-base");
+    return base && [base.at[0] + 0.08, base.at[1] + 0.08, base.at[2] + base.height! + 0.26 + r];
+  }
+  if (variant === "gate") {
+    const post = find("post");
+    return on(post, post ? post.footprint[0] / 2 : 0, post ? post.footprint[1] / 2 : 0);
+  }
+  if (variant === "scanner") {
+    const arch = find("arch");
+    return on(arch, arch ? arch.footprint[0] / 2 : 0, arch ? arch.footprint[1] - 0.11 : 0);
+  }
+  // on the top of the left end of its crossbar, 0.6 under the top of its lamp
+  if (variant === "press")
+    return [station.at[0] + 0.2, station.at[1] + station.footprint[1] / 2, station.at[2] + station.height! - 0.6];
+  return undefined;
+}
+
 /**
  * Raise the poles of labels that would meet, so that no two of them overlap on screen and none covers another's pole
  * or point, or any of the boxes in `keep` (what must stay in sight under them). A label hangs to the right of its pole,
@@ -564,49 +608,54 @@ export function factoryFloor({
 
   let labelDepth = -Infinity;
   const labels: { slot: number; depth: number; props: IsoLabelProps }[] = [];
-  const built = stations.map((s, i) => {
-    const { row } = cell(i);
-    const next = stations[i + 1];
-    return isoStation(
-      {
-        key: s.id,
-        at: [pos(i)[0] + padIn(i), pos(i)[1], 0],
-        size: [W - 2 * padIn(i), D, 1.3],
-        variant: s.variant,
-        status: s.status,
-        load: s.load,
-        code: String(i + 1).padStart(2, "0"),
-        reverse: row === 1,
-      },
-      // an arm picks where the crates of the belt into it stop and places where those of the belt out of it start, so
-      // the crate it lifts is the one that came, and the one it sets down rides away (or stays, on a stopped belt). With
-      // tracked items the belts carry none, and it carries none either: a crate of its own would read as an item
-      // nobody counts. A pad's strip turns where the line does, and its rollers turn as fast as its crates ride.
-      kind(i) === "arm"
-        ? {
-            pick: i > 0 ? beltEnds(beltFrom(i - 1))[1] : undefined,
-            place: next ? beltEnds(beltFrom(i))[0] : undefined,
-            // its base stands clear of the line tracked items glide along across its pad: inside the turn, if it has one
-            turn: turnsOut(i) ? "out" : turnsInto(i) ? "in" : undefined,
-            empty: !carries[i],
-            stock: carries[i]
-              ? {
-                  // still crates are never signal: at the start of the line, work waiting to go in (a queued
-                  // item's tone); at its end, work done; on a stopped belt, the tone of that belt, as its crates are
-                  pick: i === 0 ? STATUS_META.queued.tone : undefined,
-                  place: !next
-                    ? STATUS_META.done.tone
-                    : STATUS_META[next.status].active
-                      ? undefined
-                      : STATUS_META[next.status].tone,
-                }
-              : undefined,
-          }
-        : kind(i) === "pad"
-          ? { turn: turnsOut(i) ? "out" : turnsInto(i) ? "in" : undefined, pace: runs[i]!.pace }
-          : undefined,
-    );
-  });
+  const build = (codes: boolean) =>
+    stations.map((s, i) => {
+      const { row } = cell(i);
+      const next = stations[i + 1];
+      return isoStation(
+        {
+          key: s.id,
+          at: [pos(i)[0] + padIn(i), pos(i)[1], 0],
+          size: [W - 2 * padIn(i), D, 1.3],
+          variant: s.variant,
+          status: s.status,
+          load: s.load,
+          code: codes ? codeOf(i) : undefined,
+          reverse: row === 1,
+        },
+        // an arm picks where the crates of the belt into it stop and places where those of the belt out of it start, so
+        // the crate it lifts is the one that came, and the one it sets down rides away (or stays, on a stopped belt). With
+        // tracked items the belts carry none, and it carries none either: a crate of its own would read as an item
+        // nobody counts. A pad's strip turns where the line does, and its rollers turn as fast as its crates ride.
+        kind(i) === "arm"
+          ? {
+              pick: i > 0 ? beltEnds(beltFrom(i - 1))[1] : undefined,
+              place: next ? beltEnds(beltFrom(i))[0] : undefined,
+              // its base stands clear of the line tracked items glide along across its pad: inside the turn, if it has one
+              turn: turnsOut(i) ? "out" : turnsInto(i) ? "in" : undefined,
+              empty: !carries[i],
+              stock: carries[i]
+                ? {
+                    // still crates are never signal: at the start of the line, work waiting to go in (a queued
+                    // item's tone); at its end, work done; on a stopped belt, the tone of that belt, as its crates are
+                    pick: i === 0 ? STATUS_META.queued.tone : undefined,
+                    place: !next
+                      ? STATUS_META.done.tone
+                      : STATUS_META[next.status].active
+                        ? undefined
+                        : STATUS_META[next.status].tone,
+                  }
+                : undefined,
+            }
+          : kind(i) === "pad"
+            ? { turn: turnsOut(i) ? "out" : turnsInto(i) ? "in" : undefined, pace: runs[i]!.pace }
+            : undefined,
+      );
+    });
+  // The stations' numbers are painted on all of them or on none: where one has no room for its number at this unit
+  // (a press's low base, a scanner's corner), a line numbered with gaps would read as stations missing.
+  const trial = build(true);
+  const built = trial.every((st, i) => paints(st, codeOf(i), unit)) ? trial : build(false);
   /** The crates riding the run into station `j` (see `runs`). */
   const riding = (j: number, key: string): IsoPart[] => {
     const run = runs[j];
@@ -668,14 +717,21 @@ export function factoryFloor({
       ...p,
       render: (ctx) => h("g", selectTarget(s.id), p.render(ctx)),
     });
-    // A front-row label stands in front of the station: over a gate, it clears the raised boom and the lamp; on a
-    // dock, behind the code painted at the pad's near edge.
+    // An arm's, a gate's or a scanner's label hangs from the top of its lamp, and a press's from its crossbar: their
+    // pads and bases leave nothing at a corner to point at, and a pole standing there crosses nothing. Over a gate, its flag
+    // clears the raised boom whatever its status, so the label stays put as the boom swings.
+    const lamp = lampTop(s.variant, station, s.id, unit);
+    // Any other front-row label stands in front of the station; on a dock, behind the code painted at the pad's near
+    // edge.
     const labelAt: Vec3 =
-      row === 0
+      lamp ??
+      (row === 0
         ? [x + 0.2, y + 0.2, hgt]
         : s.variant === "dock"
           ? [x + 0.2, y + D - Math.min(0.7, Math.max(0.2, 18 / unit)), hgt]
-          : [x + 0.2, y + D - 0.2, s.variant === "gate" ? gateTop : hgt];
+          : [x + 0.2, y + D - 0.2, hgt]);
+    const baseRise = row === 1 ? 18 : s.variant === "dock" ? 42 : 30;
+    const rise = s.variant === "gate" ? Math.max(baseRise, Math.ceil((gateTop - labelAt[2]) * unit) + 4) : baseRise;
     // The labels are the stations' stops for the keyboard, which meets them in the order they are drawn: in line
     // order, then. Each is drawn at its own depth, or just after the label before it where the line comes back toward
     // the reader (a U's front row), which no label there overlaps.
@@ -723,7 +779,7 @@ export function factoryFloor({
             : s.load !== undefined && Number.isFinite(s.load)
               ? `${formatPercent(s.load)} load`
               : STATUS_META[s.status].label),
-        rise: row === 1 ? 18 : s.variant === "dock" ? 42 : 30,
+        rise,
         select: selectable ? s.id : undefined,
         selected: chosen || undefined,
       },

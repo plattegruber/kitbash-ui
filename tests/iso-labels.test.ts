@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
 import { isoGroup, isoScene, type IsoPart } from "../src/core/iso/scene";
-import { ISO_COS, ISO_SIN } from "../src/core/iso/projection";
+import { ISO_COS, ISO_SIN, project } from "../src/core/iso/projection";
 import { toHtml, type VNode } from "../src/core/vnode";
 
 type Box = [x0: number, y0: number, x1: number, y1: number];
@@ -153,5 +153,51 @@ describe("FactoryFloor's labels", () => {
     const [dx, dy] = [-4 * ISO_COS * 32, 4 * ISO_SIN * 32];
     for (const [x, y] of grouped)
       expect(flat.some(([fx, fy]) => Math.hypot(fx + dx - x, fy + dy - y) < 1e-6)).toBe(true);
+  });
+
+  it("stand on something drawn: an arm's, a gate's and a scanner's on the top of its lamp, a press's on its crossbar", () => {
+    const stations: FloorStation[] = (["machine", "press", "arm", "scanner", "gate", "dock"] as const).map(
+      (variant, i) => ({
+        id: `s${i}`,
+        label: variant,
+        status: (["running", "blocked", "idle", "queued", "running", "done"] as const)[i],
+        variant,
+      }),
+    );
+    for (const layout of ["line", "u"] as const)
+      for (const unit of [16, 24, 40]) {
+        const flat = (p: IsoPart): IsoPart[] => [p, ...(p.apart ?? []).flatMap(flat)];
+        const parts = (factoryFloor({ stations, layout, unit }).parts.flat(9) as (IsoPart | null)[])
+          .filter((p): p is IsoPart => !!p)
+          .flatMap(flat);
+        // a press's on the top of its crossbar (isoStation's: the station's width, 0.36 deep across its middle, its
+        // top 0.6 under the top of the press's box, which its lamp reaches)
+        for (const s of stations.filter((s) => s.variant === "press")) {
+          const { at } = parts.find((p) => p.key === `${s.id}-label`)!;
+          const press = parts.find((p) => p.key === s.id)!;
+          const [x, y, z] = press.at;
+          const [w, d] = press.footprint;
+          const onBar =
+            at[0] >= x && at[0] <= x + w && Math.abs(at[1] - (y + d / 2)) <= 0.18 && at[2] === z + press.height! - 0.6;
+          expect(onBar, `press ${layout} ${unit}`).toBe(true);
+        }
+        for (const s of stations.filter((s) => ["arm", "scanner", "gate"].includes(s.variant!))) {
+          const label = parts.find((p) => p.key === `${s.id}-label`)!;
+          const [px, py] = project(label.at, unit);
+          // the station's lamps as drawn: the point stands on the top of one of them
+          const lamps: VNode[] = [];
+          const walk = (n: VNode) => {
+            if (n.tag === "circle" && n.key === "lamp") lamps.push(n);
+            for (const c of n.children) if (typeof c === "object" && c) walk(c);
+          };
+          for (const p of parts.filter((p) => p.key === s.id || p.key?.startsWith(`${s.id}-`)))
+            if (p.layer === 0) walk(p.render({ unit, pid: "f", offset: [0, 0, 0] }) as VNode);
+          const on = lamps.some((l) => {
+            const [cx, cy, r] = ["cx", "cy", "r"].map((k) => Number(l.attrs[k]));
+            return Math.abs(cx - px) < 0.1 && Math.abs(cy - r - py) < 0.1;
+          });
+          expect(on, `${s.variant} ${layout} ${unit}`).toBe(true);
+        }
+      }
   });
 });

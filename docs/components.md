@@ -54,7 +54,7 @@ const parts = [
     status: "running",
     carrying: "info",
   }),
-  isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }), // gantry; its load clears belts and low stacks under it
+  isoCrane({ at: [1, 4, 0], span: 4.5, status: "running", carrying: "info" }), // gantry; its load clears belts, low stacks, carts and workers under it
   isoRack({ at: [1, 6, 0], count: 7 }), // stored work: slots fill bottom up, empty ones read as capacity
   // walks from the rack and back
   isoAgent({

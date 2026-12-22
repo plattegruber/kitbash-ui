@@ -24,7 +24,7 @@ export interface IsoShedProps {
   /** Far-bottom corner of the walls. */
   at?: Vec3;
   /**
-   * [width, depth, wall height]. Default [3, 2, 0.9]. A sawtooth roof adds 0.45 of a bay's width, at most 0.42 (the
+   * [width, depth, wall height], at least [0.8, 0.8, 0.4]. Default [3, 2, 0.9]. A sawtooth roof adds 0.45 of a bay's width, at most 0.42 (the
    * default hall's roof tops out at 1.32); a flat one adds 0.26 with its fans. The chimney stands 0.75 over the roof.
    */
   size?: Vec3;
@@ -33,7 +33,7 @@ export interface IsoShedProps {
    * hall: fans on the roof spin while it runs. Default sawtooth.
    */
   roof?: "sawtooth" | "flat";
-  /** Roof teeth (or roof fans) along x. Default: one per world unit of width. */
+  /** Roof teeth (or roof fans) along x, at least 1. Default: one per world unit of width. */
   bays?: number;
   status?: Status;
   /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
@@ -62,6 +62,11 @@ export function isoShed({
 }: IsoShedProps = {}): IsoPart {
   const [x, y, z] = at;
   const [w, d, hgt] = size;
+  // room for a door, a roof tooth and the chimney's foot
+  if (!(w >= 0.8 && d >= 0.8 && hgt >= 0.4 && [w, d, hgt].every(Number.isFinite)))
+    throw new Error("isoShed: `size` must be finite and at least [0.8, 0.8, 0.4]");
+  // a count that is not whole is rounded; one that is not a number is the default
+  if (Number.isFinite(bays) && !(Math.round(bays!) >= 1)) throw new Error("isoShed: `bays` must be at least 1");
   const n = Math.max(1, Math.round(Number.isFinite(bays) ? bays! : w));
   const bw = w / n,
     flat = roofKind === "flat",
@@ -277,9 +282,9 @@ export function isoShed({
 export interface IsoTankProps {
   /** Far-bottom corner of the square it stands in, 2 × `radius` on a side. */
   at?: Vec3;
-  /** Default 0.8. */
+  /** More than 0. Default 0.8. */
   radius?: number;
-  /** From its foot to the top of its lid. Default 1.6. */
+  /** From its foot to the top of its lid, more than 0. Default 1.6. */
   height?: number;
   /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
   level?: number;
@@ -298,6 +303,10 @@ export function isoTank({
   depth,
   key,
 }: IsoTankProps = {}): IsoPart {
+  if (!(radius > 0 && Number.isFinite(radius)))
+    throw new Error("isoTank: `radius` must be a finite number more than 0");
+  if (!(height > 0 && Number.isFinite(height)))
+    throw new Error("isoTank: `height` must be a finite number more than 0");
   return {
     at,
     footprint: [radius * 2, radius * 2],
@@ -383,7 +392,7 @@ export interface IsoTowerProps {
   /** Far-bottom corner of the shaft. */
   at?: Vec3;
   /**
-   * [width, depth, height to the cab's roof]. Default [1.1, 1.1, 2.6]. The cab overhangs the shaft by 0.12 all round;
+   * [width, depth, height to the cab's roof], at least [0.4, 0.4, 0.8]. Default [1.1, 1.1, 2.6]. The cab overhangs the shaft by 0.12 all round;
    * the mast and its lamp stand 0.55 over the roof.
    */
   size?: Vec3;
@@ -411,20 +420,59 @@ export function isoTower({
 }: IsoTowerProps = {}): IsoPart {
   const [x, y, z] = at;
   const [w, d, hgt] = size;
+  // room for a shaft under its cab
+  if (!(w >= 0.4 && d >= 0.4 && hgt >= 0.8 && [w, d, hgt].every(Number.isFinite)))
+    throw new Error("isoTower: `size` must be finite and at least [0.4, 0.4, 0.8]");
+  const meta = STATUS_META[status];
+  const cab = 0.42,
+    shaft = hgt - cab;
+  // the cab overhangs the shaft by 0.12 all round: it sorts apart, in its own box, with the mast and lamp on top, so
+  // the shaft's box stays the shaft and something passing close by it at the foot is not taken to be under the cab
+  const cabPart: IsoPart = {
+    at: [x - 0.12, y - 0.12, z + shaft],
+    footprint: [w + 0.24, d + 0.24],
+    height: cab + 0.7,
+    layer: 0,
+    depth,
+    key: key && `${key}-cab`,
+    render: (ctx) => {
+      const { unit } = ctx;
+      const [ax, ay] = project(add(ctx.offset, [x + w / 2, y + d / 2, z + hgt]), unit);
+      return h(
+        "g",
+        null,
+        drawBox(ctx, {
+          at: [x - 0.12, y - 0.12, z + shaft],
+          size: [w + 0.24, d + 0.24, cab],
+          tone: meta.tone,
+          top: "paper",
+          left: status === "idle" ? "dots" : "tint",
+          right: "dense",
+        }),
+        h("line", { x1: ax, y1: ay, x2: ax, y2: ay - unit * 0.55, stroke: INK, "stroke-width": 1.25 }),
+        h("line", {
+          x1: ax - 4,
+          y1: ay - unit * 0.38,
+          x2: ax + 4,
+          y2: ay - unit * 0.38,
+          stroke: INK,
+          "stroke-width": 1.25,
+        }),
+        drawBeacon(ctx, { at: [x + w / 2, y + d / 2, z + hgt + 0.55], status, height: 0 }),
+      );
+    },
+  };
   return {
     at,
     footprint: [w, d],
-    // the cab overhangs the shaft a little; the mast and its lamp stand on top
-    height: hgt + 0.7,
+    height: shaft,
     layer: 0,
     depth,
     key,
+    apart: [cabPart],
     render: (ctx) => {
       const { unit } = ctx;
-      const meta = STATUS_META[status];
       const color = TONE_VAR[meta.tone];
-      const cab = 0.42,
-        shaft = hgt - cab;
       // a short or small tower shows fewer floors, never windows too small to read
       // the first floor starts under the code, when there is one
       const painted = codeText(code, w * unit - 4, shaft * unit);
@@ -454,7 +502,6 @@ export function isoTower({
           }
         return out;
       };
-      const [ax, ay] = project(add(ctx.offset, [x + w / 2, y + d / 2, z + hgt]), unit);
       return h(
         "g",
         null,
@@ -465,24 +512,6 @@ export function isoTower({
           right: "hatch",
           decals: { left: [painted, windows(w)], right: windows(d) },
         }),
-        drawBox(ctx, {
-          at: [x - 0.12, y - 0.12, z + shaft],
-          size: [w + 0.24, d + 0.24, cab],
-          tone: meta.tone,
-          top: "paper",
-          left: status === "idle" ? "dots" : "tint",
-          right: "dense",
-        }),
-        h("line", { x1: ax, y1: ay, x2: ax, y2: ay - unit * 0.55, stroke: INK, "stroke-width": 1.25 }),
-        h("line", {
-          x1: ax - 4,
-          y1: ay - unit * 0.38,
-          x2: ax + 4,
-          y2: ay - unit * 0.38,
-          stroke: INK,
-          "stroke-width": 1.25,
-        }),
-        drawBeacon(ctx, { at: [x + w / 2, y + d / 2, z + hgt + 0.55], status, height: 0 }),
       );
     },
   };

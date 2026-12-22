@@ -19,7 +19,7 @@ const part = (at: Vec3, footprint: [number, number], render: IsoPart["render"], 
 
 /**
  * How a face is filled.
- * paper = blank · tint = light wash of the tone · solid = full tone ·
+ * paper = blank · tint = light wash of the tone · solid = full tone (for neutral, a face in shade: dark in both themes) ·
  * hatch / dense = shading or "in progress" · cross = scrap · dots = waiting.
  */
 export type IsoFill = "paper" | "tint" | "solid" | "hatch" | "dense" | "cross" | "dots";
@@ -43,6 +43,12 @@ export interface IsoPlaneProps {
 }
 
 /**
+ * A solid face's colour: its tone's, or for `neutral` a face in shade, which is ink on paper and stays dark in the dark
+ * theme (where ink is the lightest colour, and an idle face would outshine a running one).
+ */
+const solidFill = (tone: Tone) => (tone === "neutral" ? "var(--color-shade)" : TONE_VAR[tone]);
+
+/**
  * Draw a single flat face. Anything in `decal` lies on that face. (A drawing helper: returns a VNode, not a part.)
  * Points are in the part's own space: it adds `ctx.offset`.
  */
@@ -57,7 +63,7 @@ export function drawPlane(
   return h(
     "g",
     { transform: planeMatrix(plane, project(add(ctx.offset, at), ctx.unit)) },
-    h("rect", { ...box, fill: fill === "solid" ? color : "var(--color-surface)" }),
+    h("rect", { ...box, fill: fill === "solid" ? solidFill(tone) : "var(--color-surface)" }),
     fill === "tint" && h("rect", { key: "tint", ...box, fill: color, opacity: 0.18 }),
     fill !== "paper" &&
       fill !== "solid" &&
@@ -91,7 +97,7 @@ export function drawPolygon(ctx: IsoCtx, { points, fill = "paper", tone = "neutr
   return h(
     "g",
     null,
-    h("polygon", { points: pts, fill: fill === "solid" ? color : "var(--color-surface)" }),
+    h("polygon", { points: pts, fill: fill === "solid" ? solidFill(tone) : "var(--color-surface)" }),
     fill === "tint" && h("polygon", { key: "tint", points: pts, fill: color, opacity: 0.18 }),
     fill !== "paper" &&
       fill !== "solid" &&
@@ -145,6 +151,8 @@ export function drawBox(
 
 /** The basic solid. Everything else in the kit is made of these. */
 export function isoBox(props: IsoBoxProps): IsoPart {
+  if (!(props.size?.length === 3 && props.size.every((v) => v >= 0 && Number.isFinite(v))))
+    throw new Error("isoBox: `size` must be three finite numbers, none less than 0");
   return part(props.at ?? [0, 0, 0], [props.size[0], props.size[1]], (ctx) => drawBox(ctx, props), {
     height: props.size[2],
     depth: props.depth,
@@ -154,6 +162,14 @@ export function isoBox(props: IsoBoxProps): IsoPart {
 
 /* ── Floor ───────────────────────────────────────────────────────────────── */
 
+/**
+ * Whether a title painted along a near-left edge `edge` px long, `inset` px in from its start and its side, fits: the
+ * label type runs to about `perLetter` px a letter. A title that does not fit is left out, as a station's code is.
+ */
+function fitsEdge(title: string | undefined, perLetter: number, inset: number, edge: number, side: number): boolean {
+  return !!title && inset + title.length * perLetter <= edge - 4 && side >= inset + 10;
+}
+
 export interface IsoFloorProps {
   at?: Vec3;
   /** [width along x, depth along y] in world units. */
@@ -162,7 +178,7 @@ export interface IsoFloorProps {
   grid?: "grid" | "dots" | "none";
   /** Slab thickness in world units. */
   thickness?: number;
-  /** Text painted along the near-left edge, e.g. a line or bay name. */
+  /** Text painted along the near-left edge, e.g. a line or bay name. Left out where it does not fit along it. */
   title?: string;
 }
 
@@ -193,7 +209,8 @@ export function isoFloor({ at = [0, 0, 0], size, grid = "grid", thickness = 0.18
             "g",
             { stroke: "var(--color-line)", "stroke-width": 1 },
             marks,
-            title && h("text", { x: 10, y: d * u - 10, stroke: "none", class: "label fill-ink-3 text-[11px]" }, title),
+            fitsEdge(title, 7, 10, w * u, d * u) &&
+              h("text", { x: 10, y: d * u - 10, stroke: "none", class: "label fill-ink-3 text-[11px]" }, title),
           ),
         },
       });
@@ -227,7 +244,10 @@ export interface IsoZoneProps {
    */
   fill?: "dots" | "hatch" | "cross";
   tone?: Tone;
-  /** Painted along its near-left edge, like a floor stencil. Decoration: say anything essential in a label. */
+  /**
+   * Painted along its near-left edge, like a floor stencil, and left out where it does not fit along it. Decoration:
+   * say anything essential in a label.
+   */
   title?: string;
   key?: string;
 }
@@ -262,7 +282,7 @@ export function isoZone({ at = [0, 0, 0], size, fill = "dots", tone = "neutral",
             "stroke-width": 2,
             "stroke-dasharray": "6 4",
           }),
-          title &&
+          fitsEdge(title, 6.4, 8, w * u, d * u) &&
             h(
               "text",
               {
@@ -291,7 +311,7 @@ const END = CRATE / 2 + 0.02;
 
 export interface IsoCrateProps {
   at?: Vec3;
-  /** Edge length in world units. Default 0.36. */
+  /** Edge length in world units, more than 0. Default 0.36. */
   size?: number;
   tone?: Tone;
   /** Fill of the lit faces. `tint` for normal work, `cross` for scrap, `hatch` for in-progress. */
@@ -306,6 +326,7 @@ const drawCrate = (ctx: IsoCtx, { at = [0, 0, 0], size = CRATE, tone = "signal",
 /** One unit of work: a ticket, a PR, a build artifact. */
 export function isoCrate(props: IsoCrateProps = {}): IsoPart {
   const s = props.size ?? CRATE;
+  if (!(s > 0 && Number.isFinite(s))) throw new Error("isoCrate: `size` must be a finite number more than 0");
   return part(props.at ?? [0, 0, 0], [s, s], (ctx) => drawCrate(ctx, props), {
     height: s,
     depth: props.depth,
@@ -752,12 +773,18 @@ export interface IsoBeaconProps {
   key?: string;
 }
 
-/** Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`. */
+/**
+ * Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`.
+ * The lamp is 4.5 px across its radius from a unit of 32 up, and smaller in a compact scene, down to 2.5.
+ */
 export function drawBeacon(ctx: IsoCtx, { at, status, height = 0.45 }: IsoBeaconProps): VNode {
   const meta = STATUS_META[status];
   const [bx, by] = project(add(ctx.offset, at), ctx.unit);
   const ty = by - height * ctx.unit;
   const color = TONE_VAR[meta.tone];
+  // the lamp follows the scale of the scene down to 2.5 px, so a compact one is not a field of balls bigger than its
+  // crates; from a unit of 32 up it is 4.5
+  const r = Math.round(Math.min(4.5, Math.max(2.5, ctx.unit * 0.14)) * 10) / 10;
   return h(
     "g",
     null,
@@ -767,7 +794,7 @@ export function drawBeacon(ctx: IsoCtx, { at, status, height = 0.45 }: IsoBeacon
         key: "ring",
         cx: bx,
         cy: ty,
-        r: 4.5,
+        r,
         fill: "none",
         stroke: color,
         "stroke-width": 1.5,
@@ -777,7 +804,7 @@ export function drawBeacon(ctx: IsoCtx, { at, status, height = 0.45 }: IsoBeacon
       key: "lamp",
       cx: bx,
       cy: ty,
-      r: 4.5,
+      r,
       fill: status === "idle" ? "var(--color-surface)" : color,
       stroke: INK,
       "stroke-width": 1.25,

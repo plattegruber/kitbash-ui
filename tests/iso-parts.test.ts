@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { toHtml, type VNode } from "../src/core/vnode";
 import { STATUS_META, STATUSES, type Status } from "../src/core/status";
 import { isoArm } from "../src/core/iso/arm";
-import { isoShed } from "../src/core/iso/buildings";
+import { isoShed, isoTower } from "../src/core/iso/buildings";
 import { isoMast, mastRings } from "../src/core/iso/mast";
 import { factoryFloor } from "../src/core/iso/factory-floor";
-import { isoConveyor, isoCrate, isoPipe, isoZone } from "../src/core/iso/parts";
+import { drawBeacon, isoConveyor, isoCrate, isoFloor, isoPipe, isoZone } from "../src/core/iso/parts";
 import { isoRack } from "../src/core/iso/rack";
 import { routeMotion } from "../src/core/iso/route";
 import { isoRover } from "../src/core/iso/rover";
@@ -291,6 +291,28 @@ describe("isoArm", () => {
     expect(order.indexOf("belt")).toBeLessThan(order.indexOf("a"));
   });
 
+  it("draws its lamp over its links, in every pose, as part of the swing", () => {
+    for (const arm of [
+      isoArm({
+        at: [1.6, 0.4, 0],
+        status: "running",
+        carrying: "signal",
+        pick: [1.2, 0.75, 0.4],
+        place: [1.75, 1.8, 0.4],
+      }),
+      isoArm({ at: [2, 2, 0], status: "running" }),
+      isoStation({ at: [1, 1, 0], variant: "arm", status: "running" }),
+    ]) {
+      const parts = ([arm] as IsoChild[]).flat(4) as IsoPart[];
+      const out = toHtml(isoScene({ extent: [8, 8, 3], label: "x", parts }, "s"));
+      // the lamp's ring and ball come after the last link's lit top (its tint, at 0.18)
+      expect(out.lastIndexOf("iso-ring")).toBeGreaterThan(out.lastIndexOf('opacity="0.18"'));
+      // and not from the pedestal, which the swing is always drawn over
+      const base = parts.find((p) => p.key?.endsWith("-base") || (p.at[2] === 0 && !p.loose && !p.travel));
+      if (base) expect(toHtml(base.render(ctx))).not.toMatch(/iso-ring/);
+    }
+  });
+
   it("moves only while running; a target out of reach or on its axis draws without NaN", () => {
     for (const status of STATUSES) {
       const out = html(isoArm({ at: [2, 2, 0], status, carrying: "info" }));
@@ -324,10 +346,12 @@ describe("isoRack", () => {
     for (const props of [
       { count: Number.NaN },
       { count: -3 },
-      { count: 2, bays: 0, levels: 0 },
+      { count: 2, bays: Number.NaN, levels: 2.4 },
       { count: 2.6, axis: "y" as const },
     ])
       expect(html([isoRack(props)])).not.toMatch(/NaN/);
+    // no bays or no shelves is no rack: it names the prop rather than drawing one of each
+    expect(() => isoRack({ count: 2, bays: 0, levels: 0 })).toThrow("isoRack: `bays` must be at least 1");
   });
 });
 
@@ -439,6 +463,45 @@ describe("isoZone", () => {
   });
 });
 
+describe("painted titles", () => {
+  // the label type's widest run of letters, measured in a browser: 6.4 px a letter at 10 px, 7 at 11 px
+  const drawn = (part: IsoPart, unit: number) => {
+    let out: string | undefined;
+    walk(part.render({ ...ctx, unit }), (n) => {
+      if (n.tag === "text") out = String(n.children[0]);
+    });
+    return out;
+  };
+  it("a zone paints its title only where it fits along its near-left edge, at any unit", () => {
+    for (const unit of [12, 16, 24, 32, 40, 48, 64])
+      for (const [w, d] of [
+        [2.6, 1.6],
+        [1.2, 1.2],
+        [1.2, 2],
+        [4, 0.4],
+      ])
+        for (const title of ["Quarantine bay", "Staging", "STAGE"]) {
+          const t = drawn(isoZone({ size: [w, d], title }), unit);
+          if (t) {
+            expect(8 + t.length * 6.4, `${title} on ${w} at ${unit}`).toBeLessThanOrEqual(w * unit - 4);
+            expect(d * unit).toBeGreaterThanOrEqual(18);
+          }
+        }
+    expect(drawn(isoZone({ size: [2.6, 1.6], title: "Quarantine bay" }), 12)).toBeUndefined();
+    expect(drawn(isoZone({ size: [2.6, 1.6], title: "Quarantine bay" }), 48)).toBe("Quarantine bay");
+    expect(drawn(isoZone({ size: [2, 1.2], title: "STAGE" }), 28)).toBe("STAGE");
+  });
+  it("a floor paints its title only where it fits along its near-left edge", () => {
+    for (const unit of [12, 16, 24, 32, 40])
+      for (const title of ["CELL BLOCKED", "Line A", "CELL B — MERGE"]) {
+        const t = drawn(isoFloor({ size: [3, 2], title }), unit);
+        if (t) expect(10 + t.length * 7, `${title} at ${unit}`).toBeLessThanOrEqual(3 * unit - 4);
+      }
+    expect(drawn(isoFloor({ size: [3, 2], title: "CELL BLOCKED" }), 24)).toBeUndefined();
+    expect(drawn(isoFloor({ size: [11, 7.4], title: "CELL B — MERGE" }), 30)).toBe("CELL B — MERGE");
+  });
+});
+
 describe("isoConveyor with points", () => {
   const path: [Vec3, Vec3, ...Vec3[]] = [
     [0, 0.5, 0],
@@ -519,6 +582,29 @@ describe("isoStation variants", () => {
         if (variant === "scanner") expect(out.includes("iso-press")).toBe(status === "running");
         if (variant === "arm") expect(out.includes("iso-arm")).toBe(status === "running");
       }
+  });
+  it("a machine draws only the vent slots that fit on its base's left face", () => {
+    for (const [size, unit] of [
+      [[1.4, 1.4, 1], 18],
+      [[2, 2, 1.25], 18],
+      [[2, 2, 1.25], 22],
+      [[1.2, 1.2, 0.6], 16],
+      [[2, 2, 1.25], 40],
+    ] as [Vec3, number][]) {
+      const w = size[0],
+        baseH = size[2] * 0.62;
+      const slots: VNode[] = [];
+      walk(isoStation({ size, variant: "machine", status: "idle" }).render({ ...ctx, unit }), (n) => {
+        if (n.tag === "line" && n.attrs.x2 === w * unit - 8) slots.push(n);
+      });
+      for (const s of slots) {
+        expect(Number(s.attrs.y1), `${size} at ${unit}`).toBeGreaterThanOrEqual(3);
+        expect(Number(s.attrs.x1), `${size} at ${unit}`).toBeGreaterThanOrEqual(4);
+        expect(Number(s.attrs.y1)).toBeLessThanOrEqual(baseH * unit);
+      }
+      // where all three fit, all three are drawn
+      if (baseH * unit - 18 >= 3 && w * unit >= 34) expect(slots.length).toBe(3);
+    }
   });
   it("an arm station's crate is drawn behind its pedestal where it stands behind it, in front where it stands in front", () => {
     for (const reverse of [false, true]) {
@@ -613,6 +699,65 @@ describe("factoryFloor crews", () => {
   });
 });
 
+describe("faces in shade", () => {
+  it("an idle part paints no face in ink: a neutral solid face is in shade, an idle pad's side hatched", async () => {
+    const { isoTank, isoTower } = await import("../src/core/iso/buildings");
+    const { isoCrane } = await import("../src/core/iso/crane");
+    const { isoStack, isoBox, drawPolygon } = await import("../src/core/iso/parts");
+    const idle: IsoChild[] = [
+      ...(["machine", "press", "scanner", "arm", "dock", "gate"] as const).map((variant) =>
+        isoStation({ variant, status: "idle", code: "01" }),
+      ),
+      isoShed({ status: "idle" }),
+      isoShed({ status: "idle", roof: "flat" }),
+      isoTank({ status: "idle" }),
+      isoTower({ status: "idle" }),
+      isoMast({ status: "idle" }),
+      isoRack({ count: 3 }),
+      isoRack({ count: 3, stacker: true, status: "idle" }),
+      isoCrane({ span: 3, status: "idle", carrying: "info" }),
+      isoArm({ status: "idle", carrying: "info" }),
+      isoStack({ count: 6 }),
+      isoCrate({ at: [0, 0, 0] }),
+      isoBox({ size: [1, 1, 1], right: "solid" }),
+    ];
+    for (const part of idle) {
+      const out = html([part]);
+      // a face is a rect or polygon filled whole; only small marks (an eye, a jaw, a hub) are filled with ink
+      for (const m of out.matchAll(/<(rect|polygon)([^>]*)fill="var\(--color-ink\)"/g)) {
+        const w = Number(/width="([\d.]+)"/.exec(m[2])?.[1] ?? 0),
+          hgt = Number(/height="([\d.]+)"/.exec(m[2])?.[1] ?? 0);
+        expect(m[1] === "rect" && w * hgt <= 40, `${m[0]}`).toBe(true);
+      }
+    }
+    expect(
+      toHtml(
+        drawPolygon(ctx, {
+          points: [
+            [0, 0, 0],
+            [1, 0, 0],
+            [1, 1, 0],
+          ],
+          fill: "solid",
+        }),
+      ),
+    ).toContain('fill="var(--color-shade)"');
+  });
+});
+
+describe("drawBeacon", () => {
+  it("sizes its lamp with the unit, from 2.5 at a compact 16 to 4.5 from 32 up", () => {
+    const radii = (unit: number) => {
+      const out = toHtml(drawBeacon({ ...ctx, unit }, { at: [0, 0, 0], status: "running" }));
+      return [...out.matchAll(/ r="([\d.]+)"/g)].map((m) => Number(m[1]));
+    };
+    expect(radii(16)).toEqual([2.5, 2.5]);
+    expect(radii(12)).toEqual([2.5, 2.5]);
+    expect(radii(24)).toEqual([3.4, 3.4]);
+    for (const unit of [32, 40, 64]) expect(radii(unit)).toEqual([4.5, 4.5]);
+  });
+});
+
 describe("buildings", () => {
   it("a flat roof spins its fans only while running", () => {
     for (const status of STATUSES) {
@@ -620,6 +765,17 @@ describe("buildings", () => {
       expect(out).not.toMatch(/NaN/);
       expect((out.match(/iso-spin/g) ?? []).length).toBe(status === "running" ? 3 : 0);
     }
+  });
+
+  it("a tower sorts its shaft and its overhanging cab in boxes that hold each", () => {
+    const tower = isoTower({ key: "t", at: [1, 1, 0], size: [1.1, 1.1, 2.6], status: "running" });
+    // the shaft's box is the shaft, so a cart passing close by its foot is beside it, not under the cab
+    expect([tower.at, tower.footprint, tower.height]).toEqual([[1, 1, 0], [1.1, 1.1], 2.6 - 0.42]);
+    // the cab overhangs it by 0.12 all round, with the mast and lamp 0.55 over its roof
+    const cab = tower.apart!.find((p) => p.key === "t-cab")!;
+    expect(cab.at.map((v) => +v.toFixed(6))).toEqual([0.88, 0.88, 2.18]);
+    expect(cab.footprint.map((v) => +v.toFixed(6))).toEqual([1.34, 1.34]);
+    expect(cab.at[2] + cab.height!).toBeGreaterThanOrEqual(2.6 + 0.55 + 0.1);
   });
 });
 

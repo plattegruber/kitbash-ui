@@ -656,6 +656,43 @@ describe("movers against movers", () => {
     expect(wrongOrders(parts, 30)).toEqual([]);
   });
 
+  it("a worker and a cart walk under a crane's moving load, drawn under it, their boxes clear of it", () => {
+    const crane = isoCrane({
+      key: "cr",
+      at: [1, 1.5, 0],
+      span: 4,
+      width: 1.6,
+      status: "running",
+      carrying: "info",
+      period: 5,
+    });
+    const trolley = crane.find((p) => p.key === "cr-trolley")!;
+    const movers = [
+      isoAgent({
+        key: "w",
+        route: [
+          [3, 0.3, 0],
+          [3, 4.5, 0],
+        ],
+        loop: "shuttle",
+        period: 5,
+      }),
+      isoRover({
+        key: "c",
+        route: [
+          [2.4, 0.3, 0],
+          [2.4, 4.5, 0],
+        ],
+        loop: "shuttle",
+        period: 5,
+      }),
+    ];
+    // a box that shares space with the load's leaves the scene no order to keep: the mover must stay wholly below it
+    for (const m of movers)
+      for (let f = 0; f < 1; f += 0.005) expect(boxAt(m, f).max[2]).toBeLessThan(boxOf(trolley).min[2]);
+    expect(wrongOrders([crane, ...movers], 10, 0.02)).toEqual([]);
+  });
+
   it("a bent belt keeps its crates on it, far enough apart, and in order however many are asked for", () => {
     const straight = isoConveyor({
       points: [

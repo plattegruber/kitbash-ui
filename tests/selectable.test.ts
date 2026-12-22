@@ -64,8 +64,12 @@ describe("without the new props, the drawings are exactly as before", () => {
       // from the belt, so what is set down on a belt's start is drawn over it); and when a straight belt's crates
       // began to stop and start 0.2 inside its ends (was 0.23), as a belt given by points does, where an arm picks
       // (and its rollers to turn at the new speed); and when a mover's copies whose places in the order agree wherever
-      // both say something began to join into one (here every mover draws as one copy, with no keyframes to show it)
-      "5a23f54f213ab4333d347733f57b4c0a5357aaf22114bfec6be3ca886eb67ad9",
+      // both say something began to join into one (here every mover draws as one copy, with no keyframes to show it);
+      // and when a scanner's, a gate's and an arm's label began to stand on
+      // the top of its lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be
+      // hatched and a neutral solid face to be in shade (--color-shade), the codes to be painted on every station or
+      // none, and a scanner's code to sit snug in its corner, clear of its arch's near post
+      "TBD",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
@@ -88,8 +92,12 @@ describe("without the new props, the drawings are exactly as before", () => {
       // crate changing rows marked its moves along x and y as legs (`data-leg`) that attachMotion paces by length; and
       // when the followed crate began to draw its pennant with it, inside its lane's window, and the pennant's own
       // window left that one out; and when a mover's copies whose places in the order agree wherever both say
-      // something began to join into one (here every mover draws as one copy)
-      "c7881ac4a45b32db80549c7962ffb19757875b86cd958d3ef7c0bf8b80e5e1af",
+      // something began to join into one (here every mover draws as one copy);
+      // and when a scanner's, a gate's and an arm's label began to stand on the top of its
+      // lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be hatched and a
+      // neutral solid face to be in shade (--color-shade), the codes to be painted on every station or none, and a
+      // scanner's code to sit snug in its corner, clear of its arch's near post
+      "TBD",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

@@ -15,8 +15,8 @@ export interface IsoCraneProps {
   /** Footprint across the span. Default 1.4. */
   width?: number;
   /**
-   * Height of the beam. Default 2.1. The load hangs with its bottom 0.85 over the floor, clear of a belt's crates and
-   * of a stack of up to 8; at least 1.55 leaves it a rope to hang from.
+   * Height of the beam, at least 1.55. Default 2.1. The load hangs with its bottom 0.9 or more over the floor, clear of a
+   * belt's crates, a stack of up to 8, a cart and a walking isoAgent.
    */
   height?: number;
   /** The trolley travels only while running. */
@@ -32,7 +32,7 @@ export interface IsoCraneProps {
 
 /**
  * A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, docks or
- * stacks of up to 8 crates: its load clears them. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under
+ * stacks of up to 8 crates, and let carts and workers drive and walk under it: its load clears them. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under
  * the beam), so whatever stands or drives underneath sorts between them.
  */
 export function isoCrane({
@@ -49,6 +49,9 @@ export function isoCrane({
 }: IsoCraneProps): IsoPart[] {
   // room for both frames and the trolley between them
   if (!(span >= 1.06)) throw new Error("isoCrane: `span` must be at least 1.06 world units");
+  // under 1.55 the load would hang into what passes under it, or above the beam
+  if (!(height >= 1.55 && Number.isFinite(height)))
+    throw new Error("isoCrane: `height` must be a finite number of world units, at least 1.55");
   if (!(period > 0 && Number.isFinite(period)))
     throw new Error("isoCrane: `period` must be a finite number of seconds, more than 0");
   const [x, y, z] = at;
@@ -61,8 +64,9 @@ export function isoCrane({
   const meta = STATUS_META[status];
   const BEAM = height + 0.14;
   const T = 0.44; // trolley length
-  // the rope: long enough to bring the load down to just over what stands under the crane, and no further
-  const CLEAR = 0.85;
+  // the rope: long enough to bring the load down to just over what stands or moves under the crane (a walking
+  // isoAgent, 0.88 with its antenna, is the tallest), and no further
+  const CLEAR = 0.92;
   const hang = Math.max(0.15, height - 0.12 - 0.38 - CLEAR);
   const low = height - 0.12 - hang - (carrying ? 0.38 : 0.12); // the bottom of the load, or of the hook
 
