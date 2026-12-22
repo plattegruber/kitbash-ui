@@ -9,7 +9,9 @@ import {
   isoBox,
   isoCrane,
   isoFloor,
+  isoGroup,
   isoStation,
+  isoTower,
   isoConveyor,
   isoRover,
   isoScene,
@@ -795,10 +797,103 @@ describe("movers against movers", () => {
     }
   });
 
+  it("two carts on different clocks keep their order when a drone and an arm elsewhere bring clocks of their own", () => {
+    // a 16 s cart rounds a 6 s one. Only movers that come into the space each other's route takes up share a clock:
+    // the drone, which flies over both and never into their space, and an arm far off took the carts' slots in the
+    // shared cycle, and the two were ordered by the space each sweeps over the whole of it (24 moments wrong in 48 s)
+    const parts = (arm: boolean) => [
+      isoFloor({ size: [18, 16] }),
+      isoRover({
+        key: "a",
+        route: [
+          [5.6, 10.8, 0],
+          [16, 10.8, 0],
+          [16, 0.4, 0],
+          [5.6, 0.4, 0],
+        ],
+        period: 16,
+        delay: 5.8,
+      }),
+      isoRover({
+        key: "b",
+        route: [
+          [11.4, 6.2, 0],
+          [16.6, 6.2, 0],
+          [16.6, 1, 0],
+          [11.4, 1, 0],
+        ],
+        period: 6,
+        delay: 3.7,
+      }),
+      isoRover({
+        key: "drone",
+        variant: "drone",
+        route: [
+          [1.6, 1.6, 0.3],
+          [1.6, 1.6, 4.2],
+          [6.8, 12, 4.2],
+          [6.8, 12, 0.3],
+        ],
+        loop: "shuttle",
+        period: 4,
+        delay: 0.7,
+      }),
+      arm &&
+        isoArm({
+          key: "arm",
+          at: [13.95, 13.15, 0],
+          pick: [13.7, 14.25, 0.4],
+          place: [14.9, 14.25, 0.4],
+          carrying: "signal",
+          period: 4,
+        }),
+    ];
+    for (const arm of [false, true]) expect(wrongOrders(parts(arm), 48, 0.02)).toEqual([]);
+  });
+
   it("the docs' scenes never draw two movers out of order", () => {
     expect(wrongOrders(docsFloor())).toEqual([]);
     expect(wrongOrders(worksScene({ run: "running", failing: true, stored: 5 }).parts)).toEqual([]);
     for (const blocked of [false, true])
       expect(wrongOrders(yardScene({ run: "running", blocked, load: 0.6, queue: 3 }).parts)).toEqual([]);
+  });
+});
+
+describe("movers in a group", () => {
+  const route: Vec3[] = [
+    [1.8, 1.8, 0],
+    [4, 1.8, 0],
+    [4, 4, 0],
+    [1.8, 4, 0],
+  ];
+  const cart = ([dx, dy]: Vec3) =>
+    isoRover({
+      key: "c",
+      route: route.map(([x, y, z]): Vec3 => [x + dx, y + dy, z]) as [Vec3, ...Vec3[]],
+      period: 8,
+      carrying: "signal",
+    });
+  const scene = (parts: IsoChild[]) => toHtml(isoScene({ extent: [7, 7, 3], label: "t", parts }, "s"));
+
+  it("a cart doing its rounds about a building in a group is drawn in front of it and behind it as outside one", () => {
+    const at: Vec3 = [1, 0.5, 0];
+    const tower = () => isoTower({ key: "t", at: [3.5, 3, 0] });
+    const grouped = [isoFloor({ size: [7, 7] }), tower(), isoGroup({ key: "g", at }, [cart([0, 0, 0])])];
+    const flat = [isoFloor({ size: [7, 7] }), tower(), cart(at)];
+    // the same drawing, but for the group's own (empty) element
+    expect(scene(grouped).replace("<g></g>", "")).toBe(scene(flat));
+    // its copies go behind the tower on the far legs and in front of it on the near ones, named for the group
+    const keys = drawOrder(grouped).map((p) => p.key);
+    const t = keys.indexOf("t");
+    expect(keys.some((k, n) => n < t && k?.startsWith("g/c-"))).toBe(true);
+    expect(keys.some((k, n) => n > t && k?.startsWith("g/c-"))).toBe(true);
+  });
+
+  it("a mover that enters its group's parts stays in the group, which grows to hold its route", () => {
+    // a belt's crates ride on the belt: they are drawn with it, the group is sorted by the box round both
+    const belt = isoConveyor({ at: [0, 0, 0], axis: "x", length: 3, items: 2, period: 4 });
+    const group = isoGroup({ key: "g", at: [1, 1, 0] }, [belt]);
+    expect(group.apart).toBeUndefined();
+    expect(group.height).toBeGreaterThan(belt.height!);
   });
 });

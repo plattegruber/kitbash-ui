@@ -63,8 +63,9 @@ describe("without the new props, the drawings are exactly as before", () => {
       // of the crews, from the floor's edge, and when a straight belt's crates became parts of their own (sorted apart
       // from the belt, so what is set down on a belt's start is drawn over it); and when a straight belt's crates
       // began to stop and start 0.2 inside its ends (was 0.23), as a belt given by points does, where an arm picks
-      // (and its rollers to turn at the new speed)
-      "1f7756b6aecfb301832c7b3cb85f9962fdc9e32e3d30116e65b55c42481a608e",
+      // (and its rollers to turn at the new speed); and when a mover's copies whose places in the order agree wherever
+      // both say something began to join into one (here every mover draws as one copy, with no keyframes to show it)
+      "5a23f54f213ab4333d347733f57b4c0a5357aaf22114bfec6be3ca886eb67ad9",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
@@ -86,8 +87,9 @@ describe("without the new props, the drawings are exactly as before", () => {
       // they rest, with room for a focus ring) and a pennant began to be drawn through a window of its own, and a
       // crate changing rows marked its moves along x and y as legs (`data-leg`) that attachMotion paces by length; and
       // when the followed crate began to draw its pennant with it, inside its lane's window, and the pennant's own
-      // window left that one out
-      "2554479e2d1354df27ceb28b32b8ae4255052e963e4043236b42cba17689d83a",
+      // window left that one out; and when a mover's copies whose places in the order agree wherever both say
+      // something began to join into one (here every mover draws as one copy)
+      "c7881ac4a45b32db80549c7962ffb19757875b86cd958d3ef7c0bf8b80e5e1af",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

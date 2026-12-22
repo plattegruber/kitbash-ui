@@ -228,6 +228,11 @@ interface Node {
    * `STRANGER` for a part that is not a partner.
    */
   beside?: Int8Array;
+  /** For a copy: the objects it is drawn before by its own moments, before those of other movers' copies are added. */
+  own?: number[];
+  /** For a copy joined from several places in its walk: which (see `followTravel`); and whether it was walked exactly. */
+  joined?: number;
+  exact?: boolean;
 }
 
 /** In a copy's `beside`: not a partner of its part. */
@@ -265,8 +270,8 @@ const SAMPLES = 360;
 /** How close to the moment it changes, as a fraction of the cycle, a stretch is cut: a cut is written to 1e-5. */
 const CUT = 2e-7;
 /** The most laps of its own a mover is followed over to keep time with one on another clock, and the most in all. */
-const MAX_LAPS = 8;
-const LAP_BUDGET = 24;
+const MAX_LAPS = 12;
+const LAP_BUDGET = 36;
 /** The most clocks among movers that meet that the scene tries to fit into one cycle (the busiest). */
 const MAX_CLOCKS = 8;
 
@@ -351,6 +356,40 @@ const poseInto = (pose: IsoPose, into: IsoBox): IsoBox => {
 };
 const scratch = (): IsoBox => ({ min: [0, 0, 0], max: [0, 0, 0] });
 
+/** How far apart two boxes are: the most any of their sides moves from one to the other. */
+const moveOf = (a: IsoBox, b: IsoBox) => {
+  let d = 0;
+  for (let k = 0; k < 3; k++) d = Math.max(d, Math.abs(b.min[k] - a.min[k]), Math.abs(b.max[k] - a.max[k]));
+  return d;
+};
+
+/**
+ * How far a travelling part moves between fractions `f0` and `f1` of its cycle, where it fills `a` and `b`: as far as
+ * from one to the other, unless it jumps (an arm lets go of a crate on one belt, and the next waits on the other).
+ * Then, halving the time, one half holds the jump and the other a small move: it moves only that far between them.
+ */
+function moveBetween(travel: IsoTravel, f0: number, f1: number, a: IsoBox, b: IsoBox): number {
+  const m = scratch();
+  let lo = a,
+    hi = b,
+    small = 0;
+  for (let k = 0; k < 40; k++) {
+    const d = moveOf(lo, hi),
+      mid = (f0 + f1) / 2;
+    const pose = travel.pose(mid);
+    if (pose.hidden) return Math.max(small, d);
+    poseInto(pose, m);
+    const before = moveOf(lo, m),
+      after = moveOf(m, hi);
+    // a move each side: it travels between them
+    if (before >= d / 4 && after >= d / 4) return Math.max(small, d);
+    const at = { min: [...m.min] as Vec3, max: [...m.max] as Vec3 };
+    if (before < after) [f0, lo, small] = [mid, at, Math.max(small, before)];
+    else [f1, hi, small] = [mid, at, Math.max(small, after)];
+  }
+  return small;
+}
+
 /** The boxes a travelling part fills at the samples of its cycle, joined, and the furthest it moves between two. */
 function sweepOf(travel: IsoTravel): { box: IsoBox | null; step: number } {
   let box: IsoBox | null = null,
@@ -365,9 +404,7 @@ function sweepOf(travel: IsoTravel): { box: IsoBox | null; step: number } {
       continue;
     }
     poseInto(pose, b);
-    if (had)
-      for (let k = 0; k < 3; k++)
-        step = Math.max(step, Math.abs(b.min[k] - prev.min[k]), Math.abs(b.max[k] - prev.max[k]));
+    if (had && moveOf(prev, b) > step) step = Math.max(step, moveBetween(travel, (n - 1) / GRID, n / GRID, prev, b));
     if (!box) box = { min: [...b.min], max: [...b.max] };
     else
       for (let k = 0; k < 3; k++) {
@@ -392,6 +429,22 @@ function routeSweep(travel: IsoTravel): IsoBox | null {
 /** Where a travelling part is drawn over its cycle, for framing: its boxes at the samples, joined. */
 const travelBox = (travel: IsoTravel): IsoBox | null => sweepOf(travel).box;
 
+/** Whether a travelling part fills some of a box's space at any moment of its cycle (its samples, widened by a step). */
+function entersBox(travel: IsoTravel, box: IsoBox): boolean {
+  const step = stepOf(travel);
+  const b = scratch();
+  for (let n = 0; n <= GRID; n++) {
+    const pose = travel.pose(n / GRID);
+    if (pose.hidden) continue;
+    poseInto(pose, b);
+    let inside = true;
+    for (let k = 0; k < 3 && inside; k++)
+      inside = b.min[k] - step < box.max[k] - EPS && box.min[k] < b.max[k] + step - EPS;
+    if (inside) return true;
+  }
+  return false;
+}
+
 const widen = (b: IsoBox, d: number): IsoBox => ({
   min: [b.min[0] - d, b.min[1] - d, b.min[2] - d],
   max: [b.max[0] + d, b.max[1] + d, b.max[2] + d],
@@ -404,9 +457,8 @@ function stepOf(travel: IsoTravel): number {
     b = scratch();
   for (let n = 0; n <= SAMPLES; n++) {
     poseInto(travel.pose(n / SAMPLES), b);
-    if (n)
-      for (let k = 0; k < 3; k++)
-        step = Math.max(step, Math.abs(b.min[k] - prev.min[k]), Math.abs(b.max[k] - prev.max[k]));
+    if (n && moveOf(prev, b) > step)
+      step = Math.max(step, moveBetween(travel, (n - 1) / SAMPLES, n / SAMPLES, prev, b));
     [prev, b] = [b, prev];
   }
   return step;
@@ -426,6 +478,12 @@ function sideCode(box: IsoBox, space: IsoBox): number {
   }
   return 7;
 }
+
+/** Whether two boxes share heights: neither wholly below the other. */
+const sharesZ = (p: IsoBox, q: IsoBox) => !(p.max[2] <= q.min[2] + EPS || q.max[2] <= p.min[2] + EPS);
+
+/** Which way a `sideCode` orders a box against a route: -1 wholly before it, 1 wholly beyond, 0 neither (or apart). */
+const sideOf = (code: number) => (code === 0 || code === 7 ? 0 : code % 2 ? -1 : 1);
 
 const sameCodes = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false;
@@ -457,6 +515,13 @@ function followTravel(
   own: { laps: number; jumps: boolean } = { laps: 1, jumps: false },
   /** The space it passes through in each stretch of its cycle (`chunksOf`), to leave out what it cannot meet there. */
   chunks: (IsoBox | null)[] | null = null,
+  /**
+   * Whether a copy drawn after the objects `after` and before the objects `before` (by index) has no place in their
+   * order: one of the latter is drawn, through the order the objects keep among themselves, before one of the former.
+   */
+  clash: (after: number[], before: number[]) => boolean = () => false,
+  /** Joined copies (by the `joined` they were returned with) to give as the copies they join. */
+  split: Set<number> | null = null,
 ): {
   show: IsoSpan[];
   look: string | undefined;
@@ -468,6 +533,8 @@ function followTravel(
   beside: Beside[];
   /** Not there then: no copy is drawn. */
   hidden: boolean;
+  /** For a copy joined from several places: which, to ask for it again in `split`. */
+  joined?: number;
 }[] {
   const none = partners.map((): Beside => 0);
   // the partners that jump back to their start, and where each is in its laps at moment 0
@@ -695,8 +762,75 @@ function followTravel(
       });
     }
   }
-  for (const g of groups) g.show = joinSpans(g.show);
-  return groups.map(({ s: _s, ...g }) => g);
+  // A place in the order is the objects it is drawn after and before; a moment it overlaps nothing on screen holds
+  // any place. So places that agree wherever both say something join into one copy, if there is a slot for both at
+  // once in the objects' order and the copy stays on the same side of every other mover's route: a drone over
+  // everything is one copy for each way it faces, not one for each roof it passes over. (Should a joined copy close a
+  // loop in the order with other movers' copies, the scene asks for it again in `split`, as the copies it joins.)
+  type Group = (typeof groups)[number];
+  const length = (g: Group) => g.show.reduce((n, [a, b]) => n + b - a, 0);
+  const joined: (Group & { from: Group[] })[] = [];
+  for (const g of [...groups].sort((a, b) => length(b) - length(a))) {
+    const into =
+      !g.hidden &&
+      joined.find((m) => {
+        if (m.hidden || (m.look ?? "") !== (g.look ?? "") || m.s.lap !== g.s.lap) return false;
+        if (!sameCodes(m.s.laps!, g.s.laps!) || !fit(m.beside, g.beside)) return false;
+        const [a, b] = [m.s.rel!, g.s.rel!];
+        for (let n = 0; n < a.length; n++) if (a[n] && b[n] && a[n] !== b[n]) return false;
+        const [p, q] = [m.s.sides!, g.s.sides!];
+        const swept = union(m.swept, g.swept);
+        for (let n = 0; n < p.length; n++) {
+          // inside the space another mover's route takes up, a copy is ordered against that mover's copies by the
+          // space it sweeps, which joining would widen
+          if (p[n] === 7 || q[n] === 7) return false;
+          if (p[n] === q[n]) continue;
+          const side = sideOf(p[n]) || sideOf(q[n]);
+          if (sideOf(p[n]) && sideOf(q[n]) && sideOf(p[n]) !== sideOf(q[n])) return false;
+          // joined, they must still lie wholly before (or beyond) that route
+          if (sideOf(sideCode(swept, others[n]!)) !== side) return false;
+        }
+        const after: number[] = [],
+          before: number[] = [];
+        for (let n = 0; n < a.length; n++) {
+          const r = a[n] || b[n];
+          if (!r) continue;
+          (r === 1 ? after : before).push(near[n]);
+          // an order against a loose part (an arm's links) holds where the two do not share heights: there it must
+          // hold still
+          const o = objects[near[n]];
+          if (o.p.loose && sharesZ(swept, o.box) && !(sharesZ(m.swept, o.box) && sharesZ(g.swept, o.box))) return false;
+        }
+        return !clash(after, before);
+      });
+    if (!into) {
+      joined.push({
+        ...g,
+        s: { ...g.s, rel: g.s.rel && [...g.s.rel], sides: g.s.sides && [...g.s.sides] } as Sample,
+        show: [...g.show],
+        beside: [...g.beside],
+        from: [g],
+      });
+      continue;
+    }
+    into.from.push(g);
+    into.show.push(...g.show);
+    into.beside = merge(into.beside, g.beside);
+    into.swept = union(into.swept, g.swept);
+    const rel = into.s.rel!,
+      sides = into.s.sides!;
+    g.s.rel!.forEach((v, n) => (rel[n] ||= v));
+    g.s.sides!.forEach((v, n) => (sides[n] = sides[n] === v ? v : sideCode(into.swept, others[n]!)));
+    into.after = near.filter((_, n) => rel[n] === 1);
+    into.before = near.filter((_, n) => rel[n] === -1);
+  }
+  const out = joined.flatMap(({ from, s: _s, ...g }, id) =>
+    from.length > 1 && !split?.has(id)
+      ? [{ ...g, joined: id }]
+      : from.map(({ s: _t, ...f }) => ({ ...f, joined: undefined as number | undefined })),
+  );
+  for (const g of out) g.show = joinSpans(g.show);
+  return out;
 }
 
 /**
@@ -739,10 +873,13 @@ function orderObjects(nodes: Node[]): Node[] {
   const next = nodes.map((): number[] => []);
   // the edges each node waits on that may give way, by the node they come from
   const softFrom = nodes.map((): number[] => []);
+  // and, after those, the orders between copies of two movers: read from their stretches, not from one moment
+  const copyFrom = nodes.map((): number[] => []);
   const edge = (first: number, second: number, soft = false) => {
     next[first].push(second);
     waits[second]++;
     if (soft) softFrom[second].push(first);
+    if (soft || (nodes[first].mover !== undefined && nodes[second].mover !== undefined)) copyFrom[second].push(first);
   };
   // an order read from a loose part's box along x or y (for a copy, from the space it sweeps)
   const loosely = (a: Node, b: Node) => {
@@ -784,6 +921,12 @@ function orderObjects(nodes: Node[]): Node[] {
       for (const k of left) {
         const soft = softFrom[k].filter((f) => left.has(f)).length;
         if (soft && waits[k] === soft && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
+      }
+    // then those between movers' copies: a copy keeps its order against the objects it overlaps
+    if (pick < 0)
+      for (const k of left) {
+        const weak = copyFrom[k].filter((f) => left.has(f)).length;
+        if (weak && waits[k] === weak && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
       }
     // a cycle (three objects each partly in front of the next) has no right answer: take the furthest
     if (pick < 0) for (const k of left) if (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0) pick = k;
@@ -848,6 +991,60 @@ function looped(copies: Node[], order: (a: Node, b: Node) => -1 | 0 | 1 | null):
   return done < n;
 }
 
+/**
+ * The copies (by index in `copies`) that lie on a loop of the order: the objects (`n` of them, ordered among
+ * themselves by `next`) and the copies, each drawn after its `after` and before its `before` (indices past `n` are
+ * copies). Found as the strongly connected parts of that order, by Tarjan's walk.
+ */
+function loopsOf(n: number, next: number[][], copies: Node[]): number[] {
+  const total = n + copies.length;
+  const out: number[][] = next.map((ks) => [...ks]);
+  for (let c = 0; c < copies.length; c++) out.push([...copies[c].before!]);
+  for (let c = 0; c < copies.length; c++) for (const k of copies[c].after!) out[k].push(n + c);
+  const index = new Int32Array(total).fill(-1),
+    low = new Int32Array(total),
+    onStack = new Uint8Array(total);
+  const stack: number[] = [],
+    found: number[] = [];
+  let count = 0;
+  for (let root = 0; root < total; root++) {
+    if (index[root] >= 0) continue;
+    // each frame: a node and how far through its edges the walk is
+    const walk: [number, number][] = [[root, 0]];
+    index[root] = low[root] = count++;
+    stack.push(root);
+    onStack[root] = 1;
+    while (walk.length) {
+      const top = walk[walk.length - 1];
+      const [v, e] = top;
+      if (e < out[v].length) {
+        top[1]++;
+        const w = out[v][e];
+        if (index[w] < 0) {
+          index[w] = low[w] = count++;
+          stack.push(w);
+          onStack[w] = 1;
+          walk.push([w, 0]);
+        } else if (onStack[w]) low[v] = Math.min(low[v], index[w]);
+        continue;
+      }
+      walk.pop();
+      if (walk.length) low[walk[walk.length - 1][0]] = Math.min(low[walk[walk.length - 1][0]], low[v]);
+      if (low[v] === index[v]) {
+        const part: number[] = [];
+        let w: number;
+        do {
+          w = stack.pop()!;
+          onStack[w] = 0;
+          part.push(w);
+        } while (w !== v);
+        if (part.length > 1) for (const k of part) if (k >= n) found.push(k - n);
+      }
+    }
+  }
+  return found;
+}
+
 /** Painter's algorithm: lower layers first; within the object layer, back to front. */
 function sortParts(parts: IsoChild[]): Node[] {
   const flat: Node[] = slotted(parts).map(({ p, slot }, i) => {
@@ -897,11 +1094,37 @@ function sortParts(parts: IsoChild[]): Node[] {
       const c = travels.get(m.i)!.clock;
       return !!c && c.seconds > 0 && c.held === undefined && !!sweeps.get(m.i);
     });
+    // Two movers need a shared clock only where each comes into the space the other's route takes up, neither wholly
+    // behind, in front of nor over all of it. A mover that stays on one side of another's route (a cart doing its
+    // rounds about a belt's crates, a part far off) is cut where it passes from one side to another and ordered so,
+    // whatever their clocks: it takes no shared clock from a pair that crosses.
+    const own = new Map(live.map((m) => [m.i, chunksOf(travels.get(m.i)!, SAMPLES, steps.get(m.i)!)]));
+    const into = new Map<string, boolean>();
+    const enters = (a: Node, b: Node): boolean => {
+      const id = `${a.i} ${b.i}`;
+      let known = into.get(id);
+      if (known !== undefined) return known;
+      known = false;
+      const [space, travel, step, chunks] = [sweeps.get(b.i)!, travels.get(a.i)!, steps.get(a.i)!, own.get(a.i)!];
+      const box = scratch();
+      for (let c = 0; c < chunks.length && !known; c++) {
+        // a stretch wholly on one side holds every moment of it on that side
+        if (!chunks[c] || sideCode(chunks[c]!, space) !== 7) continue;
+        for (let n = c * CHUNK; n <= (c + 1) * CHUNK && !known; n++) {
+          const pose = travel.pose(n / SAMPLES);
+          if (!pose.hidden) known = sideCode(widen(poseInto(pose, box), step), space) === 7;
+        }
+      }
+      into.set(id, known);
+      return known;
+    };
+    const tangled = (a: Node, b: Node) =>
+      overlapOnScreen(sweeps.get(a.i)!, sweeps.get(b.i)!) && enters(a, b) && enters(b, a);
     const root = new Map(live.map((m) => [m.i, m.i]));
     const find = (i: number): number => (root.get(i) === i ? i : find(root.get(i)!));
     live.forEach((a, k) =>
       live.slice(k + 1).forEach((b) => {
-        if (overlapOnScreen(sweeps.get(a.i)!, sweeps.get(b.i)!)) root.set(find(a.i), find(b.i));
+        if (tangled(a, b)) root.set(find(a.i), find(b.i));
       }),
     );
     const sets = new Map<number, Node[]>();
@@ -929,11 +1152,7 @@ function sortParts(parts: IsoChild[]): Node[] {
       }
       if (clocks.length > MAX_CLOCKS) clocks.sort((a, b) => b.length - a.length).splice(MAX_CLOCKS);
       const meet = clocks.map((a) =>
-        clocks.map((b) =>
-          a === b
-            ? 0
-            : a.reduce((n, x) => n + b.filter((y) => overlapOnScreen(sweeps.get(x.i)!, sweeps.get(y.i)!)).length, 0),
-        ),
+        clocks.map((b) => (a === b ? 0 : a.reduce((n, x) => n + b.filter((y) => tangled(x, y)).length, 0))),
       );
       let joined: Node[][] = [],
         best = 0,
@@ -953,7 +1172,7 @@ function sortParts(parts: IsoChild[]): Node[] {
       // Only the movers that meet one on another clock are followed over the long cycle, and those on their own clock
       // that meet them (a line of carts), so that they stay partners; the rest keep a cycle of their own.
       const classOf = new Map(joined.flatMap((c, k) => c.map((m) => [m.i, k] as const)));
-      const touch = (a: Node, b: Node) => overlapOnScreen(sweeps.get(a.i)!, sweeps.get(b.i)!);
+      const touch = tangled;
       const all = joined.flat();
       const needed = new Set(
         all.filter((a) => all.some((b) => classOf.get(b.i) !== classOf.get(a.i) && touch(a, b))).map((m) => m.i),
@@ -1044,12 +1263,39 @@ function sortParts(parts: IsoChild[]): Node[] {
       if (lineOf(a.i) !== lineOf(b.i) && partnersOf(a).includes(b) && meet(a, b)) line.set(lineOf(a.i), lineOf(b.i));
     }),
   );
+  // The order the objects keep among themselves, as `orderObjects` reads it, and what each is drawn before through
+  // the others (found when asked): a copy cannot be drawn after one object and before another drawn before it.
+  let ahead: number[][] | null = null;
+  const objectOrder = () => {
+    if (ahead) return ahead;
+    const next: number[][] = objects.map(() => []);
+    for (let a = 0; a < objects.length; a++)
+      for (let b = a + 1; b < objects.length; b++) {
+        const r = pairOrder(objects[a], objects[b]);
+        if (r === -1) next[a].push(b);
+        else if (r === 1) next[b].push(a);
+      }
+    return (ahead = next);
+  };
+  const reach = new Map<number, Uint8Array>();
+  const reachOf = (from: number) => {
+    let seen = reach.get(from);
+    if (seen) return seen;
+    const next = objectOrder();
+    seen = new Uint8Array(objects.length);
+    const todo = [from];
+    while (todo.length) for (const k of next[todo.pop()!]) if (!seen[k]) ((seen[k] = 1), todo.push(k));
+    reach.set(from, seen);
+    return seen;
+  };
+  const clash = (after: number[], before: number[]) =>
+    after.length > 0 && before.some((b) => after.some((a) => a === b || reachOf(b)[a] === 1));
   // the objects each mover can ever overlap on screen: it is never ordered against the rest
   const nearOf = (m: Node) => {
     const space = sweeps.get(m.i);
     return objects.flatMap((o, k) => (o.fixed || !space || overlapOnScreen(space, o.box) ? [k] : []));
   };
-  const copiesOf = (mover: Node, exact: boolean): Node[] => {
+  const copiesOf = (mover: Node, exact: boolean, split: Set<number> | null = null): Node[] => {
     const travel = travels.get(mover.i)!;
     const partners = partnersOf(mover);
     // a mover whose route never meets this one's on screen is never ordered against it: it is left out of the walk
@@ -1078,6 +1324,8 @@ function sortParts(parts: IsoChild[]): Node[] {
       nearOf(mover),
       { laps: laps.get(mover.i)!, jumps: jumps.get(mover.i)! },
       chunkOf(mover),
+      clash,
+      split,
     ).forEach((g, n, all) => {
       if (g.hidden) return;
       const show = all.length === 1 ? null : g.show;
@@ -1093,9 +1341,11 @@ function sortParts(parts: IsoChild[]): Node[] {
         name: `${mover.name}@${n}`,
         after: g.after,
         before: [...g.before],
+        own: g.before,
         mover: mover.i,
         swept: g.swept,
         show,
+        joined: g.joined,
         beside: partners.reduce(
           (b, o) => ((b[o.i] = place.has(o.i) ? g.beside[place.get(o.i)!] : 0), b),
           new Int8Array(flat.length).fill(STRANGER),
@@ -1127,20 +1377,55 @@ function sortParts(parts: IsoChild[]): Node[] {
     if (theirs) theirs.push(m);
     else groups.push([m]);
   }
-  for (const members of groups) {
-    let mine = members.flatMap((m) => copiesOf(m, false));
-    if (members.length > 1 && looped(mine, order)) mine = members.flatMap((m) => copiesOf(m, true));
-    copies.push(...mine);
-  }
-  for (let a = 0; a < copies.length; a++)
-    for (let b = a + 1; b < copies.length; b++) {
-      const A = copies[a],
-        B = copies[b];
-      if (A.mover === B.mover) continue;
-      const r = order(A, B);
-      if (r === -1) A.before!.push(objects.length + b);
-      else if (r === 1) B.before!.push(objects.length + a);
+  // the joined copies to give as the copies they join, by mover and by whether it is followed exactly
+  const splits = new Map<string, Set<number>>();
+  const splitOf = (m: Node, exact: boolean) => splits.get(`${m.i} ${exact}`) ?? null;
+  // (a mover's copies, kept until it is asked for others)
+  const walked = new Map<string, Node[]>();
+  const copiesFor = (m: Node, exact: boolean) => {
+    const split = splitOf(m, exact);
+    const id = `${m.i} ${exact} ${split ? [...split].join(",") : ""}`;
+    let mine = walked.get(id);
+    if (!mine) walked.set(id, (mine = copiesOf(m, exact, split)));
+    if (exact) for (const c of mine) c.exact = true;
+    return mine;
+  };
+  const copiesOfGroup = (members: Node[]) => {
+    const mine = members.flatMap((m) => copiesFor(m, false));
+    return members.length > 1 && looped(mine, order) ? members.flatMap((m) => copiesFor(m, true)) : mine;
+  };
+  const made = groups.map(copiesOfGroup);
+  // A joined copy is drawn after the objects any of its moments is drawn after, and before those any is drawn before:
+  // through the other movers' copies, those orders can close a loop that its moments apart would not. Each joined
+  // copy in such a loop is given as the copies it joins, until none is.
+  for (let round = 0; ; round++) {
+    copies.splice(0, copies.length, ...made.flat());
+    for (const c of copies) c.before = [...c.own!];
+    for (let a = 0; a < copies.length; a++)
+      for (let b = a + 1; b < copies.length; b++) {
+        const A = copies[a],
+          B = copies[b];
+        if (A.mover === B.mover) continue;
+        const r = order(A, B);
+        if (r === -1) A.before!.push(objects.length + b);
+        else if (r === 1) B.before!.push(objects.length + a);
+      }
+    if (!copies.some((c) => c.joined !== undefined)) break;
+    const looping = loopsOf(objects.length, objectOrder(), copies).filter((k) => copies[k].joined !== undefined);
+    if (!looping.length) break;
+    const again = new Set<number>();
+    for (const k of looping) {
+      const c = copies[k],
+        mover = byMover.get(c.mover!)!;
+      const id = `${mover.i} ${!!c.exact}`;
+      if (!splits.has(id)) splits.set(id, new Set());
+      // after a few rounds, every joined copy of a mover still in a loop
+      if (round < 3) splits.get(id)!.add(c.joined!);
+      else for (const d of copies) if (d.mover === mover.i && d.joined !== undefined) splits.get(id)!.add(d.joined);
+      again.add(groups.findIndex((g) => g.includes(mover)));
     }
+    for (const g of again) made[g] = copiesOfGroup(groups[g]);
+  }
   return [...below, ...orderObjects([...objects, ...copies]), ...above];
 }
 
@@ -1181,23 +1466,51 @@ export interface IsoGroupProps {
 export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupProps, parts: IsoChild[]): IsoPart {
   const all = flatten(parts).filter((p): p is IsoPart => !!p);
   const shift = (ctx: IsoCtx): IsoCtx => ({ ...ctx, offset: add(ctx.offset, at) });
-  // flatten has already brought each child's own `apart` parts into the list
-  const objects = all.filter((p) => p.layer === 0).map((p) => (p.apart ? { ...p, apart: undefined } : p));
-  const layered = all
-    .filter((p) => p.layer !== 0)
-    .map((p): IsoPart => ({
-      ...p,
-      // drawn beside the group's siblings now, so a key of its own is made the group's: two of one machine in a
-      // scene would otherwise give two labels one key
-      key: p.key === undefined ? undefined : `${key ?? at.join(",")}/${p.key}`,
-      at: add(p.at, at),
-      render: (ctx) => p.render(shift(ctx)),
-      screen: p.screen && ((ctx) => p.screen!(shift(ctx))),
-    }));
+  // a part drawn beside the group's siblings, moved with it (flatten has already brought each child's own `apart`
+  // parts into the list, so it keeps none). A key of its own is made the group's: two of one machine in a scene would
+  // otherwise give two labels one key
+  const moved = (p: IsoPart, own = true): IsoPart => ({
+    ...p,
+    key: !own || p.key === undefined ? p.key : `${key ?? at.join(",")}/${p.key}`,
+    at: add(p.at, at),
+    render: (ctx) => p.render(shift(ctx)),
+    screen: p.screen && ((ctx) => p.screen!(shift(ctx))),
+    apart: undefined,
+  });
+  const travels = (p: IsoPart) => p.layer === 0 && !!p.travel && p.depth === undefined;
+  const objects = all
+    .filter((p) => p.layer === 0 && !travels(p))
+    .map((p) => (p.apart ? { ...p, apart: undefined } : p));
   // what the group is sorted by: what it was given, or the box round its parts
-  const round = objects
+  let round = objects
     .map((p) => boxOf(p.at, p.footprint, p.height))
     .reduce<IsoBox | null>((b, p) => (b ? union(b, p) : p), null);
+  // A part that travels and never enters that box (a cart doing its rounds about a machine) is sorted by the scene
+  // with the group's siblings, as a mover: it goes in front of a building and behind it as it would outside a group.
+  // One that does (a belt's crates, an arm's load) stays in the group, and the group's box grows to hold its route.
+  const roamers: IsoPart[] = [];
+  const still = round;
+  for (const p of all.filter(travels)) {
+    if (!still || !entersBox(p.travel!, still)) {
+      const t = p.travel!;
+      roamers.push({
+        ...moved(p),
+        travel: {
+          ...t,
+          pose: (f) => {
+            const pose = t.pose(f);
+            return { ...pose, at: add(pose.at, at) };
+          },
+          copy: (show, look, copyKey, laps) => moved(t.copy(show, look, copyKey, laps), false),
+        },
+      });
+      continue;
+    }
+    objects.push(p.apart ? { ...p, apart: undefined } : p);
+    const swept = travelBox(p.travel!);
+    if (swept) round = union(round!, swept);
+  }
+  const layered = [...all.filter((p) => p.layer !== 0).map((p) => moved(p)), ...roamers];
   const top = height ?? (round && Number.isFinite(round.max[2]) ? round.max[2] : undefined);
   const corner: Vec3 = size || !round ? at : add(at, round.min);
   return {
