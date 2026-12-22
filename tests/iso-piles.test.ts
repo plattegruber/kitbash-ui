@@ -1,6 +1,7 @@
-// What stands near a station's pile and over a turned pad's strip: a pile's count over every lane, near its pile and clear
-// of every label, pole and pennant (labels making way only where it finds no such place), and labels raised clear of
-// the work riding the strip.
+// What stands near a station's pile and over a turned pad's strip: a pile's count, which never moves or raises a label
+// (the labels stand where they would with no tracked work) but takes the first of a few places by its pile clear of
+// every label's box, the pennant and the other counts, drawn over the labels' poles on a halo; and labels raised clear
+// of the work riding the strip.
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FactoryFloorProps, type FloorItem, type FloorStation } from "../src/core/iso/factory-floor";
 import { COUNT_LAYER, isoLane, moreBox } from "../src/core/iso/lane";
@@ -10,6 +11,7 @@ import type { VChild, VNode } from "../src/core/vnode";
 
 type Box = [x0: number, y0: number, x1: number, y1: number];
 const meet = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+const grow = ([x0, y0, x1, y1]: Box, by: number): Box => [x0 - by, y0 - by, x1 + by, y1 + by];
 const kids = (n: VNode) => n.children.filter((c): c is VNode => typeof c === "object" && c !== null);
 const CTX = (unit: number) => ({ unit, pid: "f", offset: [0, 0, 0] as Vec3 });
 
@@ -62,17 +64,30 @@ const countsOf = (parts: IsoPart[], unit: number) =>
       kids(p.render(CTX(unit)) as VNode).map((node) => ({ id: String(node.key).slice(5), node, part: p })),
     );
 
-/** Each label's box and pole, read back from its markup. */
+/**
+ * Each label's box (its focus ring or shadow included when it is a button) and pole, read back from its markup. With
+ * tracked items a label's pole and point are drawn by a part of its own (in its `apart`), under the counts.
+ */
 function labels(parts: IsoPart[], unit: number) {
   return parts
     .filter((p) => p.layer === 1)
     .map((p) => {
       const node = p.render(CTX(unit)) as VNode;
-      const rect = kids(node).find((c) => c.key === "box")!;
-      const line = kids(node).find((c) => c.key === "leader")!;
+      const own = kids(node);
+      const poles = (p.apart ?? []).flatMap((q) => kids(q.render(CTX(unit)) as VNode));
+      const rect = own.find((c) => c.key === "box")!;
+      const line = [...own, ...poles].find((c) => c.key === "leader")!;
+      const ring = own.some((c) => c.key === "press" || c.key === "shadow") ? 3 : 0;
       const [x, y, w, hgt] = ["x", "y", "width", "height"].map((k) => Number(rect.attrs[k]));
       const [x1, y1, y2] = ["x1", "y1", "y2"].map((k) => Number(line.attrs[k]));
-      return { key: p.key ?? "", box: [x, y, x + w, y + hgt] as Box, pole: [x1 - 0.5, y2, x1 + 0.5, y1] as Box };
+      return {
+        key: p.key ?? "",
+        part: p,
+        at: p.at,
+        rise: y1 - y2,
+        box: grow([x, y, x + w, y + hgt], ring),
+        pole: [x1 - 0.5, y2, x1 + 0.5, y1] as Box,
+      };
     });
 }
 
@@ -82,8 +97,22 @@ const LINES: string[][] = [
   ["machine", "dock", "dock", "machine"],
   ["dock", "machine", "arm", "gate", "press", "scanner", "dock"],
   ["machine", "scanner", "gate", "machine", "dock", "machine"],
+  // a U turning into a gate, then a scanner, before a dock in its front row: where round 12 stacked its labels
+  ["machine", "machine", "gate", "dock"],
+  ["machine", "machine", "scanner", "dock"],
 ];
 const STATUSES: FloorStation["status"][] = ["running", "queued", "blocked", "running", "done", "failed", "idle"];
+const stationsOf = (kinds: string[]): FloorStation[] =>
+  kinds.map((variant, i) => ({
+    id: `s${i}`,
+    label: `Stage ${i + 1}`,
+    status: STATUSES[i % STATUSES.length],
+    variant: variant as FloorStation["variant"],
+  }));
+const itemsOf = (stations: FloorStation[], per: number): FloorItem[] =>
+  stations.flatMap((s, i) =>
+    Array.from({ length: per }, (_, k) => ({ id: `${s.id}-w${k}`, at: s.id, status: STATUSES[(i + k) % 7] })),
+  );
 const floorOf = (
   kinds: string[],
   per: number,
@@ -91,22 +120,15 @@ const floorOf = (
   unit: number,
   extra: Partial<FactoryFloorProps> = {},
 ) => {
-  const stations = kinds.map((variant, i) => ({
-    id: `s${i}`,
-    label: `Stage ${i + 1}`,
-    status: STATUSES[i % STATUSES.length],
-    variant: variant as FloorStation["variant"],
-  }));
-  const items: FloorItem[] = stations.flatMap((s, i) =>
-    Array.from({ length: per }, (_, k) => ({ id: `${s.id}-w${k}`, at: s.id, status: STATUSES[(i + k) % 7] })),
-  );
-  return factoryFloor({ stations, items, layout, unit, ...extra });
+  const stations = stationsOf(kinds);
+  return factoryFloor({ stations, items: itemsOf(stations, per), layout, unit, ...extra });
 };
-const UNITS = [14, 16, 18, 20, 22, 24, 28, 32, 40, 48, 64];
-/** The tallest of a floor's poles. */
-const tallest = (props: { parts: unknown[] }, unit: number) =>
-  Math.max(...labels(allParts(props), unit).map(({ pole }) => pole[3] - pole[1]));
-const grow = ([x0, y0, x1, y1]: Box, by: number): Box => [x0 - by, y0 - by, x1 + by, y1 + by];
+const UNITS = [12, 14, 16, 18, 20, 22, 24, 28, 32, 40, 48, 64];
+/** Two figures, three and five: "+2", "+11", "+117", "+1197". */
+const PER = [6, 14, 120, 1200];
+/** Whether the line turns into a dock: tracked work rests on its strip, which the labels near it keep clear. */
+const turnsOnDock = (kinds: string[], layout: "u" | "line") =>
+  layout === "u" && kinds.length > 1 && kinds[Math.ceil(kinds.length / 2)] === "dock";
 
 describe("a pile's count", () => {
   const lane = (moreSide?: "left" | "right", moreShift?: [number, number]) =>
@@ -141,11 +163,22 @@ describe("a pile's count", () => {
       }
   });
 
-  it("is drawn by a part of its own over every object, under the labels: no lane drawing its pile again covers it", () => {
-    // A pile's top crate is drawn by every lane it overlaps, and a lane later in the order drew it over the count its
-    // own lane drew: here the count on the pile at the second station, whose top crate the next lane draws again.
-    for (const extra of [{}, { selectable: true }, { selectable: true, selected: "s1-w2", highlight: "s1-w1" }]) {
-      const props = floorOf(["machine", "dock", "dock", "machine"], 7, "u", 48, extra);
+  it("is drawn after every crate and every label's pole, before the labels' boxes, on a halo, hidden from readers", () => {
+    // A pile's top crate is drawn by every lane it overlaps: its count, by a part of its own, comes after all of them.
+    // A pole that passes behind a count is broken by its halo, so it never reads as part of the figures ("+3|").
+    const floors = [
+      floorOf(["machine", "dock", "dock", "machine"], 7, "u", 48),
+      floorOf(["machine", "dock", "dock", "machine"], 7, "u", 48, { selectable: true }),
+      floorOf(["machine", "dock", "dock", "machine"], 7, "u", 48, {
+        selectable: true,
+        selected: "s1-w2",
+        highlight: "s1-w1",
+      }),
+      floorOf(["machine", "machine", "gate", "dock"], 6, "u", 16, { selectable: true, selected: "s2-w0" }),
+      floorOf(["machine", "machine", "scanner", "dock"], 6, "u", 16, { selectable: true, highlight: "s3-w1" }),
+      floorOf(LINES[0], 120, "line", 24, { selectable: true }),
+    ];
+    for (const props of floors) {
       const svg = isoScene(props, "f");
       // every element, in the order it is drawn
       const order: VNode[] = [];
@@ -155,14 +188,32 @@ describe("a pile's count", () => {
         n.children.forEach(walk);
       };
       walk(svg);
+      const at = (n: VNode) => order.indexOf(n);
       const counts = order.filter((n) => n.tag === "text" && String(n.key).startsWith("more-"));
-      expect(counts.map((n) => n.children[0])).toEqual(["+3", "+3", "+3", "+4"]);
+      expect(counts.length).toBeGreaterThan(0);
       const crates = order.filter((n) => n.tag === "g" && /^s\d-w\d+$/.test(String(n.key)));
-      const firstLabel = order.findIndex((n) => n.tag === "g" && kids(n).some((c) => c.key === "leader"));
+      const poles = order.filter((n) => n.key === "leader" || n.key === "point");
+      const boxes = order.filter((n) => n.tag === "rect" && (n.key === "box" || n.key === "shadow"));
+      expect(poles.length).toBe(boxes.filter((b) => b.key === "box").length * 2);
       for (const count of counts) {
-        expect(order.indexOf(count)).toBeGreaterThan(Math.max(...crates.map((c) => order.indexOf(c))));
-        expect(order.indexOf(count)).toBeLessThan(firstLabel);
+        expect(at(count)).toBeGreaterThan(Math.max(...crates.map(at), ...poles.map(at)));
+        expect(at(count)).toBeLessThan(Math.min(...boxes.map(at)));
+        expect(count.attrs).toMatchObject({
+          stroke: "var(--color-surface)",
+          "paint-order": "stroke",
+          "aria-hidden": "true",
+        });
+        expect(Number(count.attrs["stroke-width"])).toBeGreaterThanOrEqual(3);
       }
+    }
+  });
+
+  it("is said in its crate's name instead", () => {
+    const parts = allParts(floorOf(["machine", "machine", "gate", "dock"], 6, "u", 16, { selectable: true }));
+    const lanes = parts.filter((p) => /-lane$/.test(p.key ?? "")).map((p) => JSON.stringify(p.render(CTX(16))));
+    for (const { id, node } of countsOf(parts, 16)) {
+      const more = String(node.children[0]).slice(1);
+      expect(lanes.some((l) => l.includes(`"aria-label":"${id}, `) && l.includes(`, and ${more} more"`))).toBe(true);
     }
   });
 
@@ -181,7 +232,34 @@ describe("a pile's count", () => {
         }
   });
 
-  it("stands clear of the pennant, and on its pile's open side unless a label, a pole or the pennant is there", () => {
+  it("stands clear of every label's box, the pennant and the other counts, at any unit, in either layout", () => {
+    // Clear places exist in every one of these floors: none falls back to covering the least.
+    for (const per of PER)
+      for (const kinds of LINES)
+        for (const layout of ["u", "line"] as const)
+          // (five figures at a few units: a floor of thousands of items takes a while to lay out)
+          for (const unit of per > 1000 ? [12, 16, 24, 40, 64] : UNITS)
+            for (const extra of [{ selectable: true }, { selectable: true, highlight: "s1-w1", selected: "s0-w2" }]) {
+              const parts = allParts(floorOf(kinds, per, layout, unit, extra));
+              // every lane draws every crate: the first draws the pennant too
+              const lane = parts.find((p) => /-lane$/.test(p.key ?? ""))!;
+              const pennants =
+                "highlight" in extra ? [...readLane(lane.render(CTX(unit)) as VNode).pennants.values()] : [];
+              if ("highlight" in extra) expect(pennants).toHaveLength(1);
+              const boxes = labels(parts, unit).map((l) => [l.key, l.box] as const);
+              const counts = countsOf(parts, unit).map(({ id, node }) => [id, countBox(node)] as const);
+              expect(counts).toHaveLength(per > 4 ? kinds.length : 0);
+              const name = `${kinds} ${layout} at ${unit}, ${per} a station, ${JSON.stringify(extra)}`;
+              for (const [id, count] of counts) {
+                for (const [key, box] of boxes) expect(meet(count, box), `${name}: ${key} over ${id}`).toBe(false);
+                for (const p of pennants) expect(meet(count, p), `${name}: the pennant over ${id}`).toBe(false);
+                for (const [other, box] of counts)
+                  if (other !== id) expect(meet(count, box), `${name}: ${other} over ${id}`).toBe(false);
+              }
+            }
+  }, 120_000);
+
+  it("stands on its pile's open side unless a label's box, the pennant or another count is there", () => {
     for (const kinds of LINES)
       for (const layout of ["u", "line"] as const)
         for (const unit of UNITS) {
@@ -189,124 +267,98 @@ describe("a pile's count", () => {
           for (const top of tops) {
             // the crate next to the pile: the last place in the row, followed (every lane draws every crate)
             const next = `${top.split("-w")[0]}-w${Number(top.split("-w")[1]) - 1}`;
-            const parts = allParts(floorOf(kinds, 14, layout, unit, { highlight: next }));
+            const parts = allParts(floorOf(kinds, 14, layout, unit, { highlight: next, selectable: true }));
             const read = parts
               .filter((p) => /-lane$/.test(p.key ?? ""))
               .map((p) => readLane(p.render(CTX(unit)) as VNode));
             const [pile, row] = [read[0].crates.get(top)!, read[0].crates.get(next)!];
             const pennant = read.find((r) => r.pennants.has(next))!.pennants.get(next)!;
-            const count = countsOf(parts, unit).find((c) => c.id === top)!;
-            const name = `${kinds} ${layout} at ${unit}: the pile under ${top}`;
-            expect(meet(countBox(count.node), pennant), `${name} under the pennant`).toBe(false);
+            const counts = countsOf(parts, unit);
+            const count = counts.find((c) => c.id === top)!;
             // its own place: on the open side, away from the crate next to it
             const open = pile[0] < row[0] ? "left" : "right";
             const own = moreBox(Number(String(count.node.children[0]).slice(1)), open, unit);
             const ownBox: Box = [own[0] + pile[0], own[1] + pile[1], own[2] + pile[0], own[3] + pile[1]];
             // (the crate's moves are each rounded to 0.1px)
-            if (count.node.attrs["text-anchor"] === (open === "left" ? "end" : "start")) {
-              const drawn = countBox(count.node);
-              if (drawn.every((v, k) => Math.abs(v - ownBox[k]) < 0.5)) continue;
-            }
-            // moved: something stands in its own place (a label's box with its focus ring, a pole or its point, the
-            // pennant), 2px clear
-            const there = labels(parts, unit).some(
-              ({ box, pole }) =>
-                meet(grow(box, 5), ownBox) ||
-                meet(grow(pole, 2), ownBox) ||
-                meet(grow([pole[0], pole[3], pole[2], pole[3]], 4.5), ownBox),
+            const drawn = countBox(count.node);
+            if (drawn.every((v, k) => Math.abs(v - ownBox[k]) < 0.5)) continue;
+            // moved: something stands in its own place, 1px clear
+            const there = [
+              ...labels(parts, unit).map((l) => l.box),
+              pennant,
+              ...counts.filter((c) => c !== count).map((c) => countBox(c.node)),
+            ].some((b) => meet(grow(b, 1.5), ownBox));
+            expect(there, `${kinds} ${layout} at ${unit}: the count on the pile under ${top} moved for nothing`).toBe(
+              true,
             );
-            expect(there || meet(grow(pennant, 2), ownBox), `${name} moved for nothing`).toBe(true);
           }
         }
   }, 60_000);
 
-  it("is never crossed by a label's pole, from unit 16, in either layout, with two figures or three", () => {
-    // At 14 a crowded U stacks its labels on poles that reach across the floor, and the edge a pole may move along is
-    // too short to take it past every count those poles pass: there a pole may still cross a count.
-    for (const per of [14, 120])
-      for (const kinds of LINES)
-        for (const layout of ["u", "line"] as const)
-          for (const unit of UNITS.filter((u) => u >= 16)) {
-            const parts = allParts(floorOf(kinds, per, layout, unit));
-            const counts = countsOf(parts, unit);
-            expect(counts.length).toBeGreaterThan(0);
-            for (const { key, pole } of labels(parts, unit))
-              for (const { id, node } of counts)
-                expect(meet(pole, countBox(node)), `${kinds} ${layout} at ${unit}: ${key} through ${id}`).toBe(false);
+  it("stays legible where a label's pole passes behind it", () => {
+    // poles are drawn under every count (and every count under every label's box), so the count's halo breaks them
+    let crossed = 0;
+    for (const kinds of LINES)
+      for (const layout of ["u", "line"] as const)
+        for (const unit of UNITS) {
+          const parts = allParts(floorOf(kinds, 14, layout, unit, { selectable: true }));
+          const counts = countsOf(parts, unit);
+          for (const label of labels(parts, unit)) {
+            const pole = label.part.apart!.find((p) => p.key === `${label.key}-pole`)!;
+            expect(pole.layer).toBeLessThan(COUNT_LAYER);
+            for (const { part, node } of counts)
+              if (meet(label.pole, countBox(node))) {
+                crossed++;
+                expect(part.layer).toBeGreaterThan(pole.layer);
+                expect(part.layer).toBeLessThan(label.part.layer);
+                expect(node.attrs.stroke).toBe("var(--color-surface)");
+                expect(node.attrs["paint-order"]).toBe("stroke");
+              }
           }
+        }
+    // poles do pass behind counts in these floors
+    expect(crossed).toBeGreaterThan(0);
   });
 });
 
 describe("a label", () => {
-  it("never covers a pile's count, at any unit, in either layout, with two figures or three", () => {
-    for (const per of [14, 120])
-      for (const kinds of LINES)
-        for (const layout of ["u", "line"] as const)
-          for (const unit of UNITS) {
-            const parts = allParts(floorOf(kinds, per, layout, unit, { selectable: true }));
-            // a button's focus ring reaches 3px past its box
-            for (const { key, box } of labels(parts, unit))
-              for (const { id, node } of countsOf(parts, unit))
-                expect(meet(grow(box, 3), countBox(node)), `${kinds} ${layout} at ${unit}: ${key} over ${id}`).toBe(
-                  false,
-                );
-          }
-  });
-
-  it("stands where it does without tracked items while no pile stands near it", () => {
-    // idle, nothing rides a strip; with `items: []` there is no pile either, and nothing for a label to make way for
+  it("stands where it does without tracked items while no work rests near it", () => {
+    // idle, nothing rides a strip; with `items: []` there is nothing for a label to keep clear of either
     for (const kinds of LINES)
       for (const layout of ["u", "line"] as const)
         for (const unit of UNITS) {
-          const stations = kinds.map((variant, i) => ({
-            id: `s${i}`,
-            label: `Stage ${i + 1}`,
-            status: "idle" as const,
-            variant: variant as FloorStation["variant"],
-          }));
+          const stations = stationsOf(kinds).map((s) => ({ ...s, status: "idle" as const }));
           // where each label stands on its station, and how high
           const at = (items?: FloorItem[]) => {
             const parts = allParts(factoryFloor({ stations, layout, unit, items }));
-            const rises = labels(parts, unit).map(({ pole }) => pole[3] - pole[1]);
-            return parts
-              .filter((p) => p.layer === 1)
-              .map((p, i) => {
-                const station = parts.find((q) => q.key === `s${i}`)!;
-                return [...p.at.map((n, k) => +(n - station.at[k]).toFixed(6)), rises[i]];
-              });
+            return labels(parts, unit).map(({ at, rise }, i) => {
+              const station = parts.find((q) => q.key === `s${i}`)!;
+              return [...at.map((n, k) => +(n - station.at[k]).toFixed(6)), rise];
+            });
           };
           expect(at([]), `${kinds} ${layout} at ${unit}`).toEqual(at());
         }
   });
 
-  it("with piles, keeps to its station's edge and rises little more than it does without them", () => {
-    // Most counts find a place of their own near their pile; where none is clear, the labels over it rise to clear it.
+  it("stands exactly where it does with items: [], however many items and piles there are", () => {
+    // A count never moves or raises a label. Only where the line turns into a dock does tracked work resting on its
+    // strip raise the labels over it, however much rests there: there the same floor with one item a station (no pile
+    // anywhere) is the measure.
+    const place = (props: { parts: unknown[] }, unit: number) =>
+      labels(allParts(props), unit).map(({ key, at, rise, box }) => ({ key, at, rise, box }));
     for (const kinds of LINES)
       for (const layout of ["u", "line"] as const)
-        for (const unit of UNITS)
-          for (const per of [14, 120]) {
-            const name = `${kinds} ${layout} at ${unit}, ${per} a station`;
-            // the same floor without tracked items; where a U turns into a dock, with two a station (no pile anywhere),
-            // whose labels rise clear of the work resting on the dock's strip
-            const turnsOnDock = layout === "u" && kinds[Math.ceil(kinds.length / 2)] === "dock";
-            const without = turnsOnDock
-              ? floorOf(kinds, 2, layout, unit)
-              : floorOf(kinds, 0, layout, unit, { items: undefined });
-            const piled = floorOf(kinds, per, layout, unit);
-            expect(tallest(piled, unit), name).toBeLessThanOrEqual(tallest(without, unit) + 24);
-            const parts = allParts(piled);
-            const before = allParts(without).filter((p) => p.layer === 1);
-            parts
-              .filter((p) => p.layer === 1)
-              .forEach((p, i) => {
-                const station = parts.find((q) => q.key === `s${i}`)!;
-                const x = p.at[0] - station.at[0];
-                expect(x, name).toBeGreaterThanOrEqual(before[i].at[0] - station.at[0] - 1e-6);
-                expect(x, name).toBeLessThanOrEqual(1.8);
-                expect(p.at.slice(1), name).toEqual(before[i].at.slice(1));
-              });
-          }
-  });
+        for (const unit of UNITS) {
+          const without = place(floorOf(kinds, 0, layout, unit, { selectable: true }), unit);
+          const one = place(floorOf(kinds, 1, layout, unit, { selectable: true }), unit);
+          if (!turnsOnDock(kinds, layout)) expect(one, `${kinds} ${layout} at ${unit}`).toEqual(without);
+          for (const per of [2, ...PER])
+            for (const extra of [{}, { highlight: "s1-w1", selected: "s2-w5" }]) {
+              const piled = place(floorOf(kinds, per, layout, unit, { selectable: true, ...extra }), unit);
+              expect(piled, `${kinds} ${layout} at ${unit}, ${per} a station`).toEqual(one);
+            }
+        }
+  }, 120_000);
 });
 
 describe("a label near a pad the line turns into", () => {
@@ -345,5 +397,28 @@ describe("a label near a pad the line turns into", () => {
         for (const { key, box } of labels(parts, unit))
           for (const b of boxes) expect(meet(box, b), `${kinds} at ${unit}: ${key} over the strip`).toBe(false);
       }
+  });
+});
+
+describe("a floor with piles", () => {
+  it("is laid out in little more time than the same floor with items: []", () => {
+    // Round 12 searched up to a thousand places for each count, laying out the labels again for each: 24 stations took
+    // 20–28 ms, 5–30 times as long. Now each count tries a handful of places against labels already laid out, and what
+    // is left is the work of tracking the items (here 1.2–1.6 times as long; the bound leaves room for a busy machine).
+    const kinds = Array.from({ length: 24 }, (_, i) => ["machine", "press", "scanner", "arm", "gate", "dock"][i % 6]);
+    const stations = stationsOf(kinds);
+    const piled = itemsOf(stations, 6);
+    const lay = (items: FloorItem[]) =>
+      factoryFloor({ stations, items, unit: 16, selectable: true, highlight: "s1-w1" });
+    // warmed up, the best of many rounds, taken in turns
+    for (let i = 0; i < 100; i++) [[], piled].forEach(lay);
+    const best = [Infinity, Infinity];
+    for (let round = 0; round < 40; round++)
+      [[], piled].forEach((items, k) => {
+        const start = performance.now();
+        for (let i = 0; i < 10; i++) lay(items);
+        best[k] = Math.min(best[k], (performance.now() - start) / 10);
+      });
+    expect(best[1] / best[0]).toBeLessThan(2);
   });
 });
