@@ -108,18 +108,19 @@ const tokenName = (name: string) => (name.startsWith("--") ? name : `--bl-${name
  */
 export function checkTheme(tokens: Record<string, string>): ThemeCheck {
   const raw = new Map(Object.entries(tokens).map(([k, v]) => [tokenName(k), String(v ?? "").trim()]));
-  const resolve = (name: string, seen = new Set<string>()): string => {
-    const value = raw.get(name) ?? "";
-    const ref = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.*))?\)$/.exec(value);
-    if (!ref || seen.has(name)) return ref ? "" : value;
-    seen.add(name);
-    return resolve(ref[1], seen) || (ref[2] ?? "").trim();
+  // a value that names another token is followed, and so is its fallback; a loop resolves to nothing
+  const resolve = (value: string, seen: ReadonlySet<string>): string => {
+    const ref = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.*))?\)$/s.exec(value);
+    if (!ref) return value;
+    const [, name, fallback = ""] = ref;
+    const found = seen.has(name) ? "" : resolve(raw.get(name) ?? "", new Set([...seen, name]));
+    return found || resolve(fallback.trim(), seen);
   };
   const missing: string[] = [];
   const unreadable: string[] = [];
   const colours = new Map<string, Rgb>();
   for (const name of THEME_TOKENS) {
-    const rgb = parseColour(resolve(name));
+    const rgb = parseColour(resolve(raw.get(name) ?? "", new Set([name])));
     if (!raw.get(name)) missing.push(name);
     else if (!rgb) unreadable.push(name);
     else colours.set(name, rgb);
@@ -176,7 +177,8 @@ export function checkTheme(tokens: Record<string, string>): ThemeCheck {
 
 /**
  * The custom properties declared in the first rule for `selector` in a stylesheet's text, values as written (your
- * own `--brand-*` too, so a token that names one can be followed). Comments are ignored; nested rules are not read.
+ * own `--brand-*` too, so a token that names one can be followed). Comments and `!important` are ignored; nested
+ * rules are not read.
  * For a theme that overrides only some tokens of another, spread both:
  * `{ ...themeFromCss(css), ...themeFromCss(css, '[data-theme="dark"]') }`.
  */
@@ -188,5 +190,6 @@ export function themeFromCss(css: string, selector = ":root"): Record<string, st
   const from = start.index + start[0].length;
   const end = text.indexOf("}", from);
   const body = text.slice(from, end === -1 ? undefined : end);
-  return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)].map((m) => [m[1], m[2].trim()]));
+  const value = (text: string) => text.trim().replace(/\s*!important$/i, "");
+  return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)].map((m) => [m[1], value(m[2])]));
 }

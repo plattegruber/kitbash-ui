@@ -24,7 +24,7 @@ To restyle, override the raw values after the import, in the same two selectors:
 @import "./kitbash/styles/kitbash.css";
 
 :root {
-  --bl-signal: #e0440e;
+  --bl-signal: #f25a1f;
   --bl-signal-ink: #a8320a;
 }
 [data-theme="dark"] {
@@ -33,14 +33,17 @@ To restyle, override the raw values after the import, in the same two selectors:
 }
 ```
 
-Or edit `kitbash.css` itself: you own the copy. Three things to keep:
+Or edit `kitbash.css` itself: you own the copy. Four things to keep:
 
+- **Set a token in both blocks, or in neither.** `:root` and `[data-theme="dark"]` weigh the same, so the later rule
+  wins: a token you set in `:root` after the import replaces the dark value too. Setting only `--bl-paper: #fff` in
+  `:root` gives the dark theme a white page.
 - **Set a theme on `<html>`**, where `createTheme()` puts `data-theme`. Tailwind declares the `--color-*` names on
   `:root`, and a custom property that names another is worked out where it is declared. So a `--bl-ink` set on an
   inner element recolours `text-ink` there but not the SVG that reads `var(--color-ink)`.
 - **A dark theme is `data-theme="dark"`.** The `dark:` variant and the paper grain (`tx-grain`) key on that value. A
-  third name works for colours (set the attribute yourself; `createTheme()` knows `light` and `dark`), but gets the
-  light variant and grain, so keep it light, or define it as the dark block.
+  third name works for colours (set the attribute yourself; `createTheme()` knows `light` and `dark`), but it gets the
+  light variant and grain, so make a third theme a light one.
 - **Set `color-scheme`** beside the values (`light` or `dark`), so native controls and scrollbars match.
 
 ## The tokens
@@ -69,11 +72,13 @@ Every token below is required, in both themes. `THEME_TOKENS` lists them in code
 | `--bl-signal-ink` | Signal for small text (`text-signal-ink`).                                                        |
 | `--bl-on-signal`  | Text on a signal fill (the primary button's label).                                               |
 | `--bl-info`       | The `queued` tone.                                                                                |
-| `--bl-ok`         | The `done` tone. Also a fill under `--bl-surface` text (a solid `Badge` in the ok tone).          |
+| `--bl-ok`         | The `done` tone.                                                                                  |
 | `--bl-warn`       | The `blocked` tone.                                                                               |
 | `--bl-fail`       | The `failed` tone.                                                                                |
 
 `running` uses `--bl-signal`; `idle` uses the ink. The status vocabulary and its tones are in `src/core/status.ts`.
+`info`, `ok`, `warn` and `fail` are also fills under `--bl-surface` text (a solid `Badge`); a contrast ratio is the
+same either way round, so the tone's own pass on `--bl-surface` covers it.
 
 ### Series
 
@@ -145,43 +150,56 @@ type ThemeCheck = {
 ```ts
 import { THEME_TOKENS, checkTheme } from "@/kitbash/core";
 
+const root = document.documentElement;
+const before = root.dataset.theme;
 for (const name of ["light", "dark"]) {
-  document.documentElement.dataset.theme = name;
-  const style = getComputedStyle(document.documentElement);
+  root.dataset.theme = name;
+  const style = getComputedStyle(root);
   const result = checkTheme(Object.fromEntries(THEME_TOKENS.map((t) => [t, style.getPropertyValue(t)])));
   for (const c of result.contrast.filter((c) => !c.ok))
     console.warn(`${name}: ${c.fg} on ${c.bg} is ${c.ratio.toFixed(2)}:1, needs ${c.min}:1 (${c.rule})`);
   if (result.missing.length || result.unreadable.length) console.warn(name, result.missing, result.unreadable);
 }
+if (before === undefined) delete root.dataset.theme;
+else root.dataset.theme = before;
 ```
 
 **In a test**, parse your stylesheet with `themeFromCss(css, selector)`. It reads the custom properties of the first
-rule for that selector, follows `var(--bl-…)` and your own `var(--brand-…)` between them, and ignores comments:
+rule for that selector, follows `var(--bl-…)` and your own `var(--brand-…)` between them, and ignores comments.
+Spread the blocks in the order the cascade applies them, Kitbash's under yours, so a theme that overrides a few
+tokens is checked with the rest it inherits:
 
 ```ts
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkTheme, themeFromCss } from "../src/kitbash/core/ui/theme-check";
 
-const css = readFileSync(new URL("../src/theme.css", import.meta.url), "utf8");
-it.each([":root", '[data-theme="dark"]'])("%s meets the Kitbash contract", (selector) => {
-  const result = checkTheme({ ...themeFromCss(css, ":root"), ...themeFromCss(css, selector) });
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const [kit, app] = [read("../src/kitbash/styles/kitbash.css"), read("../src/theme.css")];
+const dark = '[data-theme="dark"]';
+const light = { ...themeFromCss(kit), ...themeFromCss(app) };
+const darkTheme = { ...light, ...themeFromCss(kit, dark), ...themeFromCss(app), ...themeFromCss(app, dark) };
+it.each([
+  ["light", light],
+  ["dark", darkTheme],
+])("%s meets the Kitbash contract", (_, tokens) => {
+  const result = checkTheme(tokens);
   expect(result.contrast.filter((c) => !c.ok)).toEqual([]);
   expect(result).toMatchObject({ ok: true, missing: [], unreadable: [] });
 });
 ```
 
-Spreading `:root` under the dark block is right when your dark block overrides only some tokens, as the cascade
-does; leave it out to require the dark block to define everything. Keys may be written short (`paper` for
-`--bl-paper`), and `contrastRatio(a, b)` gives the ratio of any two colours. `tests/tokens.test.ts` runs exactly this
-on Kitbash's own themes and on a sample high-contrast theme.
+This order assumes your stylesheet comes after the import; with your own blocks only (no `kit`), it requires your
+theme to define every token. Keys may be written short (`paper` for `--bl-paper`), and `contrastRatio(a, b)` gives
+the ratio of any two colours. `tests/tokens.test.ts` runs `checkTheme` on Kitbash's own themes and on a sample
+high-contrast theme.
 
 ## Limits
 
 - **Colour formats:** hex (`#rgb`, `#rrggbb`, and the alpha forms when fully opaque) and `rgb()` / `rgba()` (commas or
   spaces, numbers or percentages). A value in `oklch()`, `hsl()`, a named colour or with transparency is reported in
-  `unreadable`; convert it to hex to check it. In a browser, `getPropertyValue` returns a custom property as written,
-  so this holds there too.
+  `unreadable`; convert it to hex to check it. In a browser, `getPropertyValue` returns a custom property as written
+  (with any `var()` worked out), not converted to `rgb()`, so this holds there too.
 - **WCAG 2 ratios only.** The check does not use APCA, and does not judge the series for colour-vision separation.
 - **Hairlines, plate, shade and eye** have no contrast floor. They are checked only for being defined and readable.
 - **It checks tokens, not pages.** Run `npm run a11y` (axe in a real browser) on the pages that use your theme as

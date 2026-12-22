@@ -109,6 +109,12 @@ describe("checkTheme on an app's theme", () => {
     });
     expect(result.unreadable).toEqual(["--bl-critter-line", "--bl-critter-shade"]);
     expect(result.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-paper")?.ok).toBe(true);
+    // a fallback may itself name a token
+    const nested = checkTheme({ ...highContrast, edge: "var(--bl-nope, var(--bl-ink-3))" });
+    expect(nested.unreadable).toEqual([]);
+    expect(nested.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-surface")?.ratio).toBeCloseTo(
+      contrastRatio("#333333", "#ffffff")!,
+    );
   });
 
   it("reads a stylesheet's own custom properties, so a token may name a brand colour", () => {
@@ -118,6 +124,10 @@ describe("checkTheme on an app's theme", () => {
     expect(tokens).toEqual({ "--brand-ink": "#101010", "--bl-ink": "var(--brand-ink)", "--bl-paper": "#fff" });
     expect(checkTheme(tokens).contrast.find((c) => c.fg === "--bl-ink" && c.bg === "--bl-paper")?.ok).toBe(true);
     expect(themeFromCss(sheet, ".missing")).toEqual({});
+    expect(themeFromCss(":root{--bl-ink:#000 !important;--bl-paper:#fff}")).toEqual({
+      "--bl-ink": "#000",
+      "--bl-paper": "#fff",
+    });
   });
 
   it("lists every token kitbash.css declares, and nothing it does not", () => {
