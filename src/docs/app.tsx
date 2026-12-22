@@ -706,7 +706,7 @@ export function App() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-5">
-            <Panel code="I-19" title="Compose your own cell" flush className="lg:col-span-3">
+            <Panel code="I-19" title="Compose your own cell" flush fill className="lg:col-span-3">
               <div className="relative flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
                 <IsoScene
                   {...cellScene({
@@ -716,11 +716,11 @@ export function App() {
                     testLoad: sim.stations[3].load,
                     testQueue: sim.stations[3].queue,
                   })}
-                  className="shrink-0"
+                  fit
                 />
               </div>
             </Panel>
-            <Panel code="I-20" title="Source" flush className="lg:col-span-2">
+            <Panel code="I-20" title="Source" flush fill className="lg:col-span-2">
               <Code>{CELL_SOURCE}</Code>
             </Panel>
           </div>
