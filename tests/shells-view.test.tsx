@@ -468,6 +468,17 @@ describe.each(SHELLS)("%s renderer: native form controls", (shell) => {
 
 /* ── details ───────────────────────────────────────────────────────────────── */
 
+describe.each(SHELLS)("%s renderer: table cells", (shell) => {
+  it("spans columns and rows under the names the DOM knows (an empty DataTable's one cell)", () => {
+    const { q } = show(
+      shell,
+      h("table", {}, h("tbody", {}, h("tr", {}, h("td", { colspan: 3, rowspan: 2 }, "No runs yet.")))),
+    );
+    const cell = q<HTMLTableCellElement>("td");
+    expect([cell.colSpan, cell.rowSpan]).toEqual([3, 2]);
+  });
+});
+
 describe.each(SHELLS)("%s renderer: `open` on details is a request, never a state", (shell) => {
   const tool = (open?: boolean, body = "output") =>
     h("div", null, disclosure({ summary: "Run tests", open }, h("p", null, body)));

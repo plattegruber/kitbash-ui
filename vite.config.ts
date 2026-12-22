@@ -7,7 +7,8 @@ import { configDefaults } from "vitest/config";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
 // Two docs apps over one core, index.html (React) and svelte.html (Svelte), and example.html, an example app: one
-// simulated software factory seen as a control room, a chat, a review queue, projects and settings.
+// simulated software factory seen as a control room, a chat, a review queue, projects and settings. live.html draws
+// a real repository's GitHub Actions as a factory, from GitHub's public API.
 // `--mode single` / `--mode single-svelte` / `--mode single-example` emit one self-contained HTML file each (handy for sharing).
 export default defineConfig(({ mode }) => {
   const single = mode.startsWith("single");
@@ -21,7 +22,7 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: single ? `dist-${mode}` : "dist",
       rollupOptions: {
-        input: single ? page : ["index.html", "svelte.html", "example.html"],
+        input: single ? page : ["index.html", "svelte.html", "example.html", "live.html"],
       },
     },
   };

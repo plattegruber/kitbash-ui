@@ -20,6 +20,8 @@ const RENAME: Record<string, string> = {
   inputmode: "inputMode",
   enterkeyhint: "enterKeyHint",
   autocomplete: "autoComplete",
+  colspan: "colSpan",
+  rowspan: "rowSpan",
 };
 // The core writes a true boolean attribute as "" (as HTML does); React wants `true` for these.
 const BOOLEAN = new Set([
