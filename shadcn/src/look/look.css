@@ -1,0 +1,112 @@
+/*
+ * The Kitbash look: an optional layer over shadcn/ui. It sets the theme variables every shadcn component reads, then
+ * restyles the ones with a shape of their own, so your Buttons and Cards change together with the Kitbash ones.
+ * Import it once, after your own stylesheet. Remove that line and the app is stock again.
+ */
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+
+/* tokens */
+
+/* ── type ── */
+body {
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+}
+.font-mono,
+.kb-num {
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+.kb-label,
+[data-slot="card-title"],
+[data-slot="badge"],
+[data-slot="tabs-trigger"] {
+  font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-slot="card-title"] {
+  font-size: 0.75rem;
+}
+[data-slot="badge"],
+[data-slot="tabs-trigger"] {
+  font-size: 0.6875rem;
+}
+
+/* ── drawn, not floated: hairlines, square corners, and a hard shadow under what you press ── */
+[data-slot="card"],
+[data-slot="agent-tool"],
+[data-slot="agent-plan"],
+[data-slot="chart-tooltip"] {
+  border-color: var(--kb-edge);
+  border-radius: 2px;
+  box-shadow: none;
+}
+[data-slot="badge"],
+[data-slot="message-avatar"],
+[data-slot="bubble-content"] {
+  border-radius: 2px;
+}
+[data-slot="button"]:is([data-variant="default"], [data-variant="outline"], [data-variant="secondary"]) {
+  border: 1px solid var(--kb-edge);
+  box-shadow: 2px 2px 0 0 var(--kb-plate);
+  transition-property: transform, box-shadow, background-color;
+  transition-duration: 100ms;
+}
+[data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]) {
+  background: var(--card);
+}
+[data-slot="button"]:is([data-variant="default"], [data-variant="outline"], [data-variant="secondary"]):active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+[data-slot="agent-question"][role="group"] {
+  border-color: var(--status-blocked);
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 0 var(--kb-plate);
+}
+[data-slot="input-group"],
+[data-slot="input"] {
+  border-color: var(--kb-edge);
+  border-radius: 2px;
+  background: var(--card);
+  box-shadow: none;
+}
+[data-slot="message-avatar"] {
+  background: var(--card);
+  border: 1px solid var(--kb-edge);
+}
+/* orange is for the one action that moves work on: what the reader said is ink on paper */
+[data-slot="bubble"][data-variant="default"] > [data-slot="bubble-content"] {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--kb-edge);
+}
+
+/* ── texture: a moving belt under the call that is running ── */
+[data-slot="agent-tool"][data-status="running"] {
+  position: relative;
+}
+[data-slot="agent-tool"][data-status="running"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  color: var(--status-running);
+  background: repeating-linear-gradient(-45deg, currentColor 0 2px, transparent 2px 8px) 0 0 / 11.314px 100%;
+  animation: kb-belt 0.9s linear infinite;
+}
+@keyframes kb-belt {
+  to {
+    background-position: 11.314px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="agent-tool"][data-status="running"]::after {
+    animation: none;
+  }
+}

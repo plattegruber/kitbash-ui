@@ -1,0 +1,1387 @@
+{
+  "about": "One scripted Agent Client Protocol session, as the messages cross the wire (protocol v1). `turn` is what the agent sends for the first prompt, `reply` for any later one. A step is a notification (`method`, `params`), a request the agent waits on (`session/request_permission`, `elicitation/create`: its answer is kept under `as`), or the response to the prompt (`session/prompt` with `result`), which ends the turn. `after` is the agent's pause before the step, in milliseconds. A step with `when` is sent only if every answer it names is one of those listed: an option's id, or the action of an elicitation. The form is the one Claude's adapter builds for AskUserQuestion, with one required field (`attempts`) added.",
+  "initialize": {
+    "protocolVersion": 1,
+    "agentInfo": { "name": "build-agent", "title": "Build agent", "version": "0.1.0" },
+    "agentCapabilities": { "promptCapabilities": { "image": true, "embeddedContext": true } }
+  },
+  "session": {
+    "sessionId": "sess_wo1099",
+    "modes": {
+      "currentModeId": "default",
+      "availableModes": [
+        { "id": "default", "name": "Manual", "description": "Asks before every edit and command" },
+        { "id": "acceptEdits", "name": "Accept edits", "description": "Edits files without asking" },
+        { "id": "plan", "name": "Plan", "description": "Reads and plans, changes nothing" }
+      ]
+    },
+    "configOptions": [
+      {
+        "id": "mode",
+        "name": "Mode",
+        "category": "mode",
+        "type": "select",
+        "currentValue": "default",
+        "options": [
+          { "value": "default", "name": "Manual", "description": "Asks before every edit and command" },
+          { "value": "acceptEdits", "name": "Accept edits", "description": "Edits files without asking" },
+          { "value": "plan", "name": "Plan", "description": "Reads and plans, changes nothing" }
+        ]
+      },
+      {
+        "id": "model",
+        "name": "Model",
+        "category": "model",
+        "type": "select",
+        "currentValue": "sonnet",
+        "options": [
+          { "value": "opus", "name": "Opus" },
+          { "value": "sonnet", "name": "Sonnet" },
+          { "value": "haiku", "name": "Haiku" }
+        ]
+      }
+    ]
+  },
+  "prompt": {
+    "method": "session/prompt",
+    "params": {
+      "sessionId": "sess_wo1099",
+      "prompt": [
+        { "type": "text", "text": "Webhook deliveries are retried at once and fail together. Retry them with backoff." }
+      ]
+    }
+  },
+  "turn": [
+    {
+      "after": 150,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "session_info_update", "title": "Retry webhooks with backoff" }
+      }
+    },
+    {
+      "after": 60,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "usage_update", "used": 18200, "size": 200000 }
+      }
+    },
+    {
+      "after": 60,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "available_commands_update",
+          "availableCommands": [
+            { "name": "compact", "description": "Summarise the conversation so far", "input": null },
+            {
+              "name": "review",
+              "description": "Review the changes on this branch",
+              "input": { "hint": "what to look at" }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_thought_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "The sender retries three " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_thought_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "times with no pause " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_thought_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "between attempts. I should " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_thought_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "read how a delivery " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_thought_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "is made before I " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_thought_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "change it." }
+        }
+      }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "I'll read the sender " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "first, then change how " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_01",
+          "content": { "type": "text", "text": "it retries." }
+        }
+      }
+    },
+    {
+      "after": 260,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "plan",
+          "entries": [
+            { "content": "Reading the webhook sender", "priority": "medium", "status": "in_progress" },
+            { "content": "Decide how to back off", "priority": "medium", "status": "pending" },
+            { "content": "Change the retry loop", "priority": "medium", "status": "pending" },
+            { "content": "Run the webhook tests", "priority": "medium", "status": "pending" }
+          ]
+        }
+      }
+    },
+    {
+      "after": 240,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "toolu_01",
+          "title": "Read src/webhooks/send.ts",
+          "kind": "read",
+          "status": "pending",
+          "rawInput": {},
+          "locations": [{ "path": "/work/hooks/src/webhooks/send.ts", "line": 1 }],
+          "_meta": { "claudeCode": { "toolName": "Read" } }
+        }
+      }
+    },
+    {
+      "after": 280,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_01",
+          "status": "in_progress",
+          "rawInput": { "file_path": "/work/hooks/src/webhooks/send.ts" }
+        }
+      }
+    },
+    {
+      "after": 720,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_01",
+          "status": "completed",
+          "content": [
+            {
+              "type": "content",
+              "content": {
+                "type": "text",
+                "text": "```\n41\tfor (let attempt = 0; attempt < 3; attempt++) {\n42\t  const res = await post(hook.url, body);\n43\t  if (res.ok) return res;\n44\t}\n45\tthrow new DeliveryError(hook.id);\n```"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after": 200,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "plan",
+          "entries": [
+            { "content": "Read the webhook sender", "priority": "medium", "status": "completed" },
+            { "content": "Deciding how to back off", "priority": "medium", "status": "in_progress" },
+            { "content": "Change the retry loop", "priority": "medium", "status": "pending" },
+            { "content": "Run the webhook tests", "priority": "medium", "status": "pending" }
+          ]
+        }
+      }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_02",
+          "content": { "type": "text", "text": "`deliver()` tries three times " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_02",
+          "content": { "type": "text", "text": "in a row, so " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_02",
+          "content": { "type": "text", "text": "a receiver that is " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_02",
+          "content": { "type": "text", "text": "down for one second " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_02",
+          "content": { "type": "text", "text": "fails all three. Two " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_02",
+          "content": { "type": "text", "text": "questions before I change " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_02",
+          "content": { "type": "text", "text": "it." }
+        }
+      }
+    },
+    {
+      "after": 300,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "toolu_02",
+          "title": "Asking for your input",
+          "kind": "other",
+          "status": "pending",
+          "rawInput": {
+            "questions": [
+              {
+                "question": "How should a failed delivery be retried?",
+                "header": "Backoff",
+                "multiSelect": false,
+                "options": [
+                  {
+                    "label": "Exponential with jitter",
+                    "description": "1 s, 2 s, 4 s and so on up to 5 min, each wait shortened at random."
+                  },
+                  { "label": "Fixed 30 s", "description": "The same wait before every attempt." },
+                  {
+                    "label": "Retry-After only",
+                    "description": "Wait only as long as the receiver asks, and give up when it does not say."
+                  }
+                ]
+              },
+              {
+                "question": "Which events should be retried?",
+                "header": "Events",
+                "multiSelect": true,
+                "options": [{ "label": "order.created" }, { "label": "order.shipped" }, { "label": "run.failed" }]
+              }
+            ]
+          },
+          "content": [
+            { "type": "content", "content": { "type": "text", "text": "How should a failed delivery be retried?" } },
+            { "type": "content", "content": { "type": "text", "text": "Which events should be retried?" } }
+          ],
+          "_meta": { "claudeCode": { "toolName": "AskUserQuestion" } }
+        }
+      }
+    },
+    {
+      "after": 200,
+      "method": "elicitation/create",
+      "as": "ask",
+      "params": {
+        "mode": "form",
+        "sessionId": "sess_wo1099",
+        "toolCallId": "toolu_02",
+        "message": "Please answer the following questions.",
+        "requestedSchema": {
+          "type": "object",
+          "properties": {
+            "question_0": {
+              "type": "string",
+              "title": "Backoff",
+              "description": "How should a failed delivery be retried?",
+              "oneOf": [
+                {
+                  "const": "Exponential with jitter",
+                  "title": "Exponential with jitter",
+                  "description": "1 s, 2 s, 4 s and so on up to 5 min, each wait shortened at random."
+                },
+                { "const": "Fixed 30 s", "title": "Fixed 30 s", "description": "The same wait before every attempt." },
+                {
+                  "const": "Retry-After only",
+                  "title": "Retry-After only",
+                  "description": "Wait only as long as the receiver asks, and give up when it does not say."
+                }
+              ]
+            },
+            "question_0_custom": {
+              "type": "string",
+              "title": "Other",
+              "description": "Type your own answer, or add a note to the option you chose above (optional)."
+            },
+            "question_1": {
+              "type": "array",
+              "title": "Events",
+              "description": "Which events should be retried?",
+              "items": {
+                "anyOf": [
+                  { "const": "order.created", "title": "order.created" },
+                  { "const": "order.shipped", "title": "order.shipped" },
+                  { "const": "run.failed", "title": "run.failed" }
+                ]
+              }
+            },
+            "question_1_custom": {
+              "type": "string",
+              "title": "Other",
+              "description": "Type your own answer to add to your selection above (optional)."
+            },
+            "attempts": {
+              "type": "integer",
+              "title": "Attempts",
+              "description": "How many times a delivery is tried before it is given up.",
+              "minimum": 1,
+              "maximum": 10
+            }
+          },
+          "required": ["attempts"]
+        }
+      }
+    },
+    {
+      "after": 260,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_02",
+          "status": "completed",
+          "content": [{ "type": "content", "content": { "type": "text", "text": "The user answered the questions." } }]
+        }
+      },
+      "when": { "ask": ["accept"] }
+    },
+    {
+      "after": 260,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_02",
+          "status": "completed",
+          "content": [{ "type": "content", "content": { "type": "text", "text": "The user skipped the questions." } }]
+        }
+      },
+      "when": { "ask": ["decline"] }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_03",
+          "content": { "type": "text", "text": "Thanks. I'll retry on " }
+        }
+      },
+      "when": { "ask": ["accept"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_03",
+          "content": { "type": "text", "text": "that schedule and stop " }
+        }
+      },
+      "when": { "ask": ["accept"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_03",
+          "content": { "type": "text", "text": "after the attempts you " }
+        }
+      },
+      "when": { "ask": ["accept"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_03",
+          "content": { "type": "text", "text": "set." }
+        }
+      },
+      "when": { "ask": ["accept"] }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_03",
+          "content": { "type": "text", "text": "No answer, so I'll " }
+        }
+      },
+      "when": { "ask": ["decline"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_03",
+          "content": { "type": "text", "text": "use exponential backoff with " }
+        }
+      },
+      "when": { "ask": ["decline"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_03",
+          "content": { "type": "text", "text": "jitter and five attempts, " }
+        }
+      },
+      "when": { "ask": ["decline"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_03",
+          "content": { "type": "text", "text": "for every event." }
+        }
+      },
+      "when": { "ask": ["decline"] }
+    },
+    {
+      "after": 220,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "plan",
+          "entries": [
+            { "content": "Read the webhook sender", "priority": "medium", "status": "completed" },
+            { "content": "Decide how to back off", "priority": "medium", "status": "completed" },
+            { "content": "Changing the retry loop", "priority": "medium", "status": "in_progress" },
+            { "content": "Run the webhook tests", "priority": "medium", "status": "pending" }
+          ]
+        }
+      }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "toolu_03",
+          "title": "Edit src/webhooks/send.ts",
+          "kind": "edit",
+          "status": "pending",
+          "rawInput": {
+            "file_path": "/work/hooks/src/webhooks/send.ts",
+            "old_string": "for (let attempt = 0; attempt < 3; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n}\nthrow new DeliveryError(hook.id);",
+            "new_string": "for (let attempt = 0; attempt < policy.attempts; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n  await sleep(backoff(attempt, policy));\n}\nthrow new DeliveryError(hook.id);"
+          },
+          "content": [
+            {
+              "type": "diff",
+              "path": "/work/hooks/src/webhooks/send.ts",
+              "oldText": "for (let attempt = 0; attempt < 3; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n}\nthrow new DeliveryError(hook.id);",
+              "newText": "for (let attempt = 0; attempt < policy.attempts; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n  await sleep(backoff(attempt, policy));\n}\nthrow new DeliveryError(hook.id);"
+            }
+          ],
+          "locations": [{ "path": "/work/hooks/src/webhooks/send.ts", "line": 41 }],
+          "_meta": { "claudeCode": { "toolName": "Edit" } }
+        }
+      }
+    },
+    {
+      "after": 180,
+      "method": "session/request_permission",
+      "as": "edit",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "toolCall": {
+          "toolCallId": "toolu_03",
+          "title": "Edit src/webhooks/send.ts",
+          "kind": "edit",
+          "status": "pending",
+          "rawInput": {
+            "file_path": "/work/hooks/src/webhooks/send.ts",
+            "old_string": "for (let attempt = 0; attempt < 3; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n}\nthrow new DeliveryError(hook.id);",
+            "new_string": "for (let attempt = 0; attempt < policy.attempts; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n  await sleep(backoff(attempt, policy));\n}\nthrow new DeliveryError(hook.id);"
+          },
+          "content": [
+            {
+              "type": "diff",
+              "path": "/work/hooks/src/webhooks/send.ts",
+              "oldText": "for (let attempt = 0; attempt < 3; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n}\nthrow new DeliveryError(hook.id);",
+              "newText": "for (let attempt = 0; attempt < policy.attempts; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n  await sleep(backoff(attempt, policy));\n}\nthrow new DeliveryError(hook.id);"
+            }
+          ],
+          "locations": [{ "path": "/work/hooks/src/webhooks/send.ts", "line": 41 }]
+        },
+        "options": [
+          { "optionId": "allow-once", "name": "Yes", "kind": "allow_once" },
+          {
+            "optionId": "allow-with-updates",
+            "name": "Yes, allow all edits during this session",
+            "kind": "allow_always"
+          },
+          { "optionId": "reject", "name": "No", "kind": "reject_once" }
+        ]
+      }
+    },
+    {
+      "after": 120,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "current_mode_update", "currentModeId": "acceptEdits" }
+      },
+      "when": { "edit": ["allow-with-updates"] }
+    },
+    {
+      "after": 240,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_03",
+          "status": "failed",
+          "content": [
+            { "type": "content", "content": { "type": "text", "text": "```\nThe user rejected this edit.\n```" } }
+          ]
+        }
+      },
+      "when": { "edit": ["reject"] }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_04",
+          "content": { "type": "text", "text": "Understood: `send.ts` stays as " }
+        }
+      },
+      "when": { "edit": ["reject"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_04",
+          "content": { "type": "text", "text": "it is. Tell me " }
+        }
+      },
+      "when": { "edit": ["reject"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_04",
+          "content": { "type": "text", "text": "what you would like " }
+        }
+      },
+      "when": { "edit": ["reject"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_04",
+          "content": { "type": "text", "text": "changed instead." }
+        }
+      },
+      "when": { "edit": ["reject"] }
+    },
+    {
+      "after": 200,
+      "method": "session/prompt",
+      "result": { "stopReason": "end_turn" },
+      "when": { "edit": ["reject"] }
+    },
+    {
+      "after": 240,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "tool_call_update", "toolCallId": "toolu_03", "status": "in_progress" }
+      }
+    },
+    {
+      "after": 640,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_03",
+          "status": "completed",
+          "content": [
+            {
+              "type": "diff",
+              "path": "/work/hooks/src/webhooks/send.ts",
+              "oldText": "for (let attempt = 0; attempt < 3; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n}\nthrow new DeliveryError(hook.id);",
+              "newText": "for (let attempt = 0; attempt < policy.attempts; attempt++) {\n  const res = await post(hook.url, body);\n  if (res.ok) return res;\n  await sleep(backoff(attempt, policy));\n}\nthrow new DeliveryError(hook.id);"
+            }
+          ],
+          "locations": [{ "path": "/work/hooks/src/webhooks/send.ts", "line": 41 }]
+        }
+      }
+    },
+    {
+      "after": 200,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "plan",
+          "entries": [
+            { "content": "Read the webhook sender", "priority": "medium", "status": "completed" },
+            { "content": "Decide how to back off", "priority": "medium", "status": "completed" },
+            { "content": "Change the retry loop", "priority": "medium", "status": "completed" },
+            { "content": "Running the webhook tests", "priority": "medium", "status": "in_progress" }
+          ]
+        }
+      }
+    },
+    {
+      "after": 300,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "toolu_04",
+          "title": "npm test -- webhooks",
+          "kind": "execute",
+          "status": "pending",
+          "rawInput": { "command": "npm test -- webhooks", "description": "Run the webhook tests" },
+          "content": [{ "type": "content", "content": { "type": "text", "text": "Run the webhook tests" } }],
+          "_meta": { "claudeCode": { "toolName": "Bash" } }
+        }
+      }
+    },
+    {
+      "after": 260,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "tool_call_update", "toolCallId": "toolu_04", "status": "in_progress" }
+      }
+    },
+    {
+      "after": 1300,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_04",
+          "status": "failed",
+          "content": [
+            {
+              "type": "content",
+              "content": {
+                "type": "text",
+                "text": "```console\n FAIL  tests/webhooks/send.test.ts\n   ✓ delivers on the first attempt\n   ✓ gives up after the last attempt\n   ✗ retries three times within 100 ms\n       expected 3 attempts, received 1\n\n Tests  1 failed | 2 passed (3)\n```"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after": 180,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "plan",
+          "entries": [
+            { "content": "Read the webhook sender", "priority": "medium", "status": "completed" },
+            { "content": "Decide how to back off", "priority": "medium", "status": "completed" },
+            { "content": "Change the retry loop", "priority": "medium", "status": "completed" },
+            { "content": "Run the webhook tests", "priority": "medium", "status": "completed" }
+          ]
+        }
+      }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "One test fails: it " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "still expects three attempts " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "within 100 ms, which " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "is what we just " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "removed. Before I say " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "the test is wrong, " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "I want to see " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "what the receiver logged " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "for the last failed " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_05",
+          "content": { "type": "text", "text": "delivery." }
+        }
+      }
+    },
+    {
+      "after": 260,
+      "method": "elicitation/create",
+      "as": "page",
+      "params": {
+        "mode": "url",
+        "sessionId": "sess_wo1099",
+        "elicitationId": "elic_7f3a",
+        "url": "https://example.com/oauth/authorize?client_id=kitbash-docs&state=wo-1099",
+        "message": "Sign in to the delivery log to continue."
+      }
+    },
+    {
+      "after": 2400,
+      "method": "elicitation/complete",
+      "params": { "elicitationId": "elic_7f3a" },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 300,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "toolu_05",
+          "title": "deliveries: last_failed",
+          "kind": "other",
+          "status": "pending",
+          "rawInput": { "hook": "wh_orders" },
+          "_meta": { "claudeCode": { "toolName": "mcp__deliveries__last_failed" } }
+        }
+      },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 700,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_05",
+          "status": "completed",
+          "content": [
+            {
+              "type": "content",
+              "content": {
+                "type": "text",
+                "text": "```\n09:14:02.110  POST /hooks/orders  503\n09:14:02.131  POST /hooks/orders  503\n09:14:02.149  POST /hooks/orders  503\n09:14:03.920  receiver healthy\n```"
+              }
+            }
+          ]
+        }
+      },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "The receiver was down " }
+        }
+      },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "for 1.8 s and " }
+        }
+      },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "all three attempts fell " }
+        }
+      },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "inside that. With the " }
+        }
+      },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "new schedule the second " }
+        }
+      },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "attempt gets through." }
+        }
+      },
+      "when": { "page": ["accept"] }
+    },
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "Without the log I'll " }
+        }
+      },
+      "when": { "page": ["decline"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "go by the code " }
+        }
+      },
+      "when": { "page": ["decline"] }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_06",
+          "content": { "type": "text", "text": "alone." }
+        }
+      },
+      "when": { "page": ["decline"] }
+    },
+    {
+      "after": 420,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "Where this stands:\n\n- " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "`deliver()` now waits between " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "attempts and stops after " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "the number you set.\n" }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "- `send.test.ts` has one " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "test that asserts the " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "old timing. I left " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "it failing rather than " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "change what it checks.\n\n" }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "Shall I rewrite that " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "test for the new " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "messageId": "msg_07",
+          "content": { "type": "text", "text": "schedule?" }
+        }
+      }
+    },
+    {
+      "after": 160,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "usage_update",
+          "used": 31400,
+          "size": 200000,
+          "cost": { "amount": 0.42, "currency": "USD" }
+        }
+      }
+    },
+    { "after": 200, "method": "session/prompt", "result": { "stopReason": "end_turn" } }
+  ],
+  "reply": [
+    {
+      "after": 320,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "This agent is a " } }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "content": { "type": "text", "text": "script: the session above " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "is all it knows, " } }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "so it cannot act " } }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "content": { "type": "text", "text": "on that. Press Replay " }
+        }
+      }
+    },
+    {
+      "after": 70,
+      "method": "session/update",
+      "params": {
+        "sessionId": "sess_wo1099",
+        "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "to run it again." } }
+      }
+    },
+    { "after": 200, "method": "session/prompt", "result": { "stopReason": "end_turn" } }
+  ]
+}

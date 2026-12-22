@@ -1,0 +1,1139 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "kitbash",
+  "homepage": "https://github.com/plattegruber/kitbash-ui",
+  "items": [
+    {
+      "name": "status-icon",
+      "type": "registry:ui",
+      "title": "Status Icon",
+      "description": "Six states of work (idle, queued, running, blocked, failed, done), each its own shape and colour.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "cssVars": {
+        "theme": {
+          "color-status-queued": "var(--status-queued)",
+          "color-status-running": "var(--status-running)",
+          "color-status-blocked": "var(--status-blocked)",
+          "color-status-done": "var(--status-done)"
+        },
+        "light": {
+          "status-queued": "oklch(0.552 0.016 285.938)",
+          "status-running": "oklch(0.546 0.245 262.881)",
+          "status-blocked": "oklch(0.555 0.163 48.998)",
+          "status-done": "oklch(0.527 0.154 150.069)"
+        },
+        "dark": {
+          "status-queued": "oklch(0.705 0.015 286.067)",
+          "status-running": "oklch(0.707 0.165 254.624)",
+          "status-blocked": "oklch(0.828 0.189 84.429)",
+          "status-done": "oklch(0.792 0.209 151.711)"
+        }
+      },
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/status-icon.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/render.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/vnode.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/status-lamp.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "critter",
+      "type": "registry:ui",
+      "title": "Critter",
+      "description": "A small worker drawn from its name, posed by what it is doing.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "cssVars": {
+        "theme": {
+          "color-status-queued": "var(--status-queued)",
+          "color-status-running": "var(--status-running)",
+          "color-status-blocked": "var(--status-blocked)",
+          "color-status-done": "var(--status-done)"
+        },
+        "light": {
+          "status-queued": "oklch(0.552 0.016 285.938)",
+          "status-running": "oklch(0.546 0.245 262.881)",
+          "status-blocked": "oklch(0.555 0.163 48.998)",
+          "status-done": "oklch(0.527 0.154 150.069)",
+          "critter-line": "oklch(0.274 0.006 286.033)",
+          "critter-face": "oklch(1 0 0)",
+          "critter-shade": "oklch(0.92 0.004 286.32)",
+          "critter-detail": "oklch(0.552 0.016 285.938)",
+          "critter-eye": "oklch(1 0 0)",
+          "critter-1": "oklch(0.882 0.059 254.128)",
+          "critter-2": "oklch(0.901 0.076 70.697)",
+          "critter-3": "oklch(0.905 0.093 164.15)",
+          "critter-4": "oklch(0.894 0.057 293.283)",
+          "critter-5": "oklch(0.924 0.12 95.746)",
+          "critter-6": "oklch(0.892 0.058 10.001)"
+        },
+        "dark": {
+          "status-queued": "oklch(0.705 0.015 286.067)",
+          "status-running": "oklch(0.707 0.165 254.624)",
+          "status-blocked": "oklch(0.828 0.189 84.429)",
+          "status-done": "oklch(0.792 0.209 151.711)",
+          "critter-line": "oklch(0.21 0.006 285.885)",
+          "critter-face": "oklch(0.871 0.006 286.286)",
+          "critter-shade": "oklch(0.552 0.016 285.938)",
+          "critter-detail": "oklch(0.442 0.017 285.786)",
+          "critter-eye": "oklch(0.985 0 0)",
+          "critter-1": "oklch(0.707 0.165 254.624)",
+          "critter-2": "oklch(0.75 0.183 55.934)",
+          "critter-3": "oklch(0.765 0.177 163.223)",
+          "critter-4": "oklch(0.702 0.183 293.541)",
+          "critter-5": "oklch(0.852 0.199 91.936)",
+          "critter-6": "oklch(0.712 0.194 13.428)"
+        }
+      },
+      "css": {
+        "@layer base": {
+          "@keyframes critter-bob": {
+            "0%, 100%": {
+              "transform": "translateY(0)"
+            },
+            "50%": {
+              "transform": "translateY(calc(-1 * var(--cr-a, 1px)))"
+            }
+          },
+          "@keyframes critter-nod": {
+            "0%, 100%": {
+              "transform": "rotate(0deg)"
+            },
+            "50%": {
+              "transform": "rotate(var(--cr-a, 5deg))"
+            }
+          },
+          "@keyframes critter-tap": {
+            "0%, 50%, 100%": {
+              "transform": "rotate(0deg)"
+            },
+            "25%": {
+              "transform": "rotate(var(--cr-a, 14deg))"
+            }
+          },
+          "@keyframes critter-swing": {
+            "0%, 100%": {
+              "transform": "rotate(0deg)"
+            },
+            "25%": {
+              "transform": "rotate(var(--cr-a, 10deg))"
+            },
+            "75%": {
+              "transform": "rotate(calc(-1 * var(--cr-a, 10deg)))"
+            }
+          },
+          "@keyframes critter-scan": {
+            "0%, 100%": {
+              "transform": "translateX(0)"
+            },
+            "25%": {
+              "transform": "translateX(var(--cr-a, 1px))"
+            },
+            "75%": {
+              "transform": "translateX(calc(-1 * var(--cr-a, 1px)))"
+            }
+          },
+          "@keyframes critter-spin": {
+            "from": {
+              "transform": "rotate(0deg)"
+            },
+            "to": {
+              "transform": "rotate(360deg)"
+            }
+          },
+          "@keyframes critter-talk": {
+            "0%, 100%": {
+              "transform": "scaleY(1)"
+            },
+            "50%": {
+              "transform": "scaleY(var(--cr-a, 0.4))"
+            }
+          },
+          "@keyframes critter-type": {
+            "0%, 50%, 100%": {
+              "transform": "translateY(0)"
+            },
+            "25%": {
+              "transform": "translateY(var(--cr-a, 1px))"
+            }
+          },
+          "@keyframes critter-beat": {
+            "0%, 100%": {
+              "opacity": "1"
+            },
+            "50%": {
+              "opacity": "0.25"
+            }
+          },
+          "[data-critter] g": {
+            "transform-origin": "0 0"
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            "[data-critter] *": {
+              "animation-duration": "0.001ms !important",
+              "animation-iteration-count": "1 !important",
+              "transition-duration": "0.001ms !important"
+            }
+          }
+        }
+      },
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/critter.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/status-lamp.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/vnode.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-default.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-kit.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-parts.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-parts-body.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-parts-face.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-parts-limbs.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-parts-extra.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-plans.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-poses.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-things.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/critter/critter-genome.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/render.tsx",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "factory-floor",
+      "type": "registry:ui",
+      "title": "Factory Floor",
+      "description": "An isometric production line drawn from data: work rides the belts between stations.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "cssVars": {
+        "theme": {
+          "color-status-queued": "var(--status-queued)",
+          "color-status-running": "var(--status-running)",
+          "color-status-blocked": "var(--status-blocked)",
+          "color-status-done": "var(--status-done)"
+        },
+        "light": {
+          "status-queued": "oklch(0.552 0.016 285.938)",
+          "status-running": "oklch(0.546 0.245 262.881)",
+          "status-blocked": "oklch(0.555 0.163 48.998)",
+          "status-done": "oklch(0.527 0.154 150.069)"
+        },
+        "dark": {
+          "status-queued": "oklch(0.705 0.015 286.067)",
+          "status-running": "oklch(0.707 0.165 254.624)",
+          "status-blocked": "oklch(0.828 0.189 84.429)",
+          "status-done": "oklch(0.792 0.209 151.711)"
+        }
+      },
+      "css": {
+        "@layer base": {
+          "@keyframes iso-travel": {
+            "from": {
+              "transform": "translate(0px, 0px)"
+            },
+            "to": {
+              "transform": "translate(var(--iso-dx), var(--iso-dy))"
+            }
+          },
+          "@keyframes iso-press": {
+            "0%, 100%": {
+              "transform": "translateY(0)"
+            },
+            "45%, 55%": {
+              "transform": "translateY(var(--iso-stroke, 8px))"
+            }
+          },
+          "@keyframes iso-hover": {
+            "0%, 100%": {
+              "transform": "translateY(0)"
+            },
+            "50%": {
+              "transform": "translateY(-3px)"
+            }
+          },
+          "@keyframes iso-flow": {
+            "to": {
+              "stroke-dashoffset": "-16"
+            }
+          },
+          "@keyframes iso-ring": {
+            "0%": {
+              "transform": "scale(0.6)",
+              "opacity": "0.9"
+            },
+            "100%": {
+              "transform": "scale(2.4)",
+              "opacity": "0"
+            }
+          },
+          "@keyframes iso-wave": {
+            "0%": {
+              "transform": "scale(0.6)",
+              "opacity": "0"
+            },
+            "12%": {
+              "opacity": "1"
+            },
+            "65%": {
+              "opacity": "0.85"
+            },
+            "100%": {
+              "transform": "scale(2.4)",
+              "opacity": "0"
+            }
+          },
+          "@keyframes iso-shake": {
+            "0%, 100%": {
+              "transform": "translateX(0)"
+            },
+            "25%": {
+              "transform": "translateX(-1.2px)"
+            },
+            "75%": {
+              "transform": "translateX(1.2px)"
+            }
+          },
+          "@keyframes iso-route": {
+            "from": {
+              "offset-distance": "0%"
+            },
+            "to": {
+              "offset-distance": "100%"
+            }
+          },
+          "@keyframes iso-arm": {
+            "0%, 12%": {
+              "transform": "rotate(var(--iso-a))",
+              "animation-timing-function": "cubic-bezier(0.6, 0, 0.35, 1)"
+            },
+            "42%, 62%": {
+              "transform": "rotate(var(--iso-b))",
+              "animation-timing-function": "cubic-bezier(0.6, 0, 0.35, 1)"
+            },
+            "92%, 100%": {
+              "transform": "rotate(var(--iso-a))"
+            }
+          },
+          "@keyframes iso-quill": {
+            "0%, 12%, 42%, 54%, 100%": {
+              "transform": "translateY(0)",
+              "animation-timing-function": "ease-in"
+            },
+            "6%": {
+              "transform": "translateY(var(--iso-drop-a))",
+              "animation-timing-function": "ease-out"
+            },
+            "48%": {
+              "transform": "translateY(var(--iso-drop-b))",
+              "animation-timing-function": "ease-out"
+            }
+          },
+          "@keyframes iso-grip": {
+            "0%": {
+              "opacity": "0"
+            },
+            "6%": {
+              "opacity": "1"
+            },
+            "48%": {
+              "opacity": "0"
+            }
+          },
+          "@keyframes iso-wait": {
+            "0%": {
+              "opacity": "1"
+            },
+            "6%": {
+              "opacity": "0"
+            },
+            "48%": {
+              "opacity": "1"
+            }
+          },
+          "@keyframes iso-stack": {
+            "0%, 12%": {
+              "transform": "translate(0px, 0px)",
+              "animation-timing-function": "cubic-bezier(0.6, 0, 0.35, 1)"
+            },
+            "42%, 62%": {
+              "transform": "translate(var(--iso-dx), var(--iso-dy))",
+              "animation-timing-function": "cubic-bezier(0.6, 0, 0.35, 1)"
+            },
+            "92%, 100%": {
+              "transform": "translate(0px, 0px)"
+            }
+          },
+          "@keyframes iso-lift": {
+            "0%, 12%": {
+              "transform": "translateY(0px)",
+              "animation-timing-function": "cubic-bezier(0.6, 0, 0.35, 1)"
+            },
+            "42%, 62%": {
+              "transform": "translateY(var(--iso-lift))",
+              "animation-timing-function": "cubic-bezier(0.6, 0, 0.35, 1)"
+            },
+            "92%, 100%": {
+              "transform": "translateY(0px)"
+            }
+          },
+          "@keyframes iso-spin": {
+            "to": {
+              "transform": "rotate(360deg)"
+            }
+          },
+          "@keyframes iso-puff": {
+            "0%": {
+              "transform": "translateY(0) scale(0.6)",
+              "opacity": "0"
+            },
+            "20%": {
+              "opacity": "0.9"
+            },
+            "100%": {
+              "transform": "translateY(-16px) scale(1.5)",
+              "opacity": "0"
+            }
+          },
+          ".iso-ring": {
+            "transform-box": "fill-box",
+            "transform-origin": "center",
+            "animation": "iso-ring 1.8s ease-out infinite"
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            "[data-slot=\"factory-floor\"] *": {
+              "animation-duration": "0.001ms !important",
+              "animation-iteration-count": "1 !important",
+              "transition-duration": "0.001ms !important"
+            }
+          }
+        }
+      },
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/factory-floor.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/factory-floor.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/format.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/selectable.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/vnode.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/lane.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/status-lamp.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/parts.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/projection.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/route.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/scene.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/rover.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/station.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/arm.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/iso/motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/render.tsx",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "run-tape",
+      "type": "registry:ui",
+      "title": "Run Tape",
+      "description": "Recent runs, one bar each: height is duration, texture is the outcome.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "cssVars": {
+        "theme": {
+          "color-status-queued": "var(--status-queued)",
+          "color-status-running": "var(--status-running)",
+          "color-status-blocked": "var(--status-blocked)",
+          "color-status-done": "var(--status-done)"
+        },
+        "light": {
+          "status-queued": "oklch(0.552 0.016 285.938)",
+          "status-running": "oklch(0.546 0.245 262.881)",
+          "status-blocked": "oklch(0.555 0.163 48.998)",
+          "status-done": "oklch(0.527 0.154 150.069)"
+        },
+        "dark": {
+          "status-queued": "oklch(0.705 0.015 286.067)",
+          "status-running": "oklch(0.707 0.165 254.624)",
+          "status-blocked": "oklch(0.828 0.189 84.429)",
+          "status-done": "oklch(0.792 0.209 151.711)"
+        }
+      },
+      "css": {
+        "@layer base": {
+          "@keyframes kb-draw": {
+            "from": {
+              "stroke-dashoffset": "var(--kb-draw-len, 1)"
+            },
+            "to": {
+              "stroke-dashoffset": "0"
+            }
+          },
+          "@keyframes kb-grow": {
+            "from": {
+              "transform": "scaleY(0)"
+            }
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            "[data-slot=\"run-tape\"] *": {
+              "animation-duration": "0.001ms !important",
+              "animation-iteration-count": "1 !important",
+              "transition-duration": "0.001ms !important"
+            }
+          }
+        }
+      },
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/run-tape.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chart-host.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/charts/kit.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/vnode.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/render.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/charts/run-tape.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/format.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "flow-ribbon",
+      "type": "registry:ui",
+      "title": "Flow Ribbon",
+      "description": "Where work survives from stage to stage, and where it falls out.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "cssVars": {
+        "theme": {
+          "color-status-queued": "var(--status-queued)",
+          "color-status-running": "var(--status-running)",
+          "color-status-blocked": "var(--status-blocked)",
+          "color-status-done": "var(--status-done)"
+        },
+        "light": {
+          "status-queued": "oklch(0.552 0.016 285.938)",
+          "status-running": "oklch(0.546 0.245 262.881)",
+          "status-blocked": "oklch(0.555 0.163 48.998)",
+          "status-done": "oklch(0.527 0.154 150.069)"
+        },
+        "dark": {
+          "status-queued": "oklch(0.705 0.015 286.067)",
+          "status-running": "oklch(0.707 0.165 254.624)",
+          "status-blocked": "oklch(0.828 0.189 84.429)",
+          "status-done": "oklch(0.792 0.209 151.711)"
+        }
+      },
+      "css": {
+        "@layer base": {
+          "@keyframes kb-draw": {
+            "from": {
+              "stroke-dashoffset": "var(--kb-draw-len, 1)"
+            },
+            "to": {
+              "stroke-dashoffset": "0"
+            }
+          },
+          "@keyframes kb-grow": {
+            "from": {
+              "transform": "scaleY(0)"
+            }
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            "[data-slot=\"flow-ribbon\"] *": {
+              "animation-duration": "0.001ms !important",
+              "animation-iteration-count": "1 !important",
+              "transition-duration": "0.001ms !important"
+            }
+          }
+        }
+      },
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/flow-ribbon.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chart-host.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/charts/kit.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/vnode.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/render.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/charts/flow-ribbon.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/format.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "cycle-strip",
+      "type": "registry:ui",
+      "title": "Cycle Strip",
+      "description": "How long each unit of work took, with p50, p95 and a limit.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "cssVars": {
+        "theme": {
+          "color-status-queued": "var(--status-queued)",
+          "color-status-running": "var(--status-running)",
+          "color-status-blocked": "var(--status-blocked)",
+          "color-status-done": "var(--status-done)"
+        },
+        "light": {
+          "status-queued": "oklch(0.552 0.016 285.938)",
+          "status-running": "oklch(0.546 0.245 262.881)",
+          "status-blocked": "oklch(0.555 0.163 48.998)",
+          "status-done": "oklch(0.527 0.154 150.069)"
+        },
+        "dark": {
+          "status-queued": "oklch(0.705 0.015 286.067)",
+          "status-running": "oklch(0.707 0.165 254.624)",
+          "status-blocked": "oklch(0.828 0.189 84.429)",
+          "status-done": "oklch(0.792 0.209 151.711)"
+        }
+      },
+      "css": {
+        "@layer base": {
+          "@keyframes kb-draw": {
+            "from": {
+              "stroke-dashoffset": "var(--kb-draw-len, 1)"
+            },
+            "to": {
+              "stroke-dashoffset": "0"
+            }
+          },
+          "@keyframes kb-grow": {
+            "from": {
+              "transform": "scaleY(0)"
+            }
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            "[data-slot=\"cycle-strip\"] *": {
+              "animation-duration": "0.001ms !important",
+              "animation-iteration-count": "1 !important",
+              "transition-duration": "0.001ms !important"
+            }
+          }
+        }
+      },
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/cycle-strip.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chart-host.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/charts/kit.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/vnode.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/render.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/charts/cycle-strip.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/format.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "task-graph",
+      "type": "registry:ui",
+      "title": "Task Graph",
+      "description": "Tasks and what they wait for.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "cssVars": {
+        "theme": {
+          "color-status-queued": "var(--status-queued)",
+          "color-status-running": "var(--status-running)",
+          "color-status-blocked": "var(--status-blocked)",
+          "color-status-done": "var(--status-done)"
+        },
+        "light": {
+          "status-queued": "oklch(0.552 0.016 285.938)",
+          "status-running": "oklch(0.546 0.245 262.881)",
+          "status-blocked": "oklch(0.555 0.163 48.998)",
+          "status-done": "oklch(0.527 0.154 150.069)"
+        },
+        "dark": {
+          "status-queued": "oklch(0.705 0.015 286.067)",
+          "status-running": "oklch(0.707 0.165 254.624)",
+          "status-blocked": "oklch(0.828 0.189 84.429)",
+          "status-done": "oklch(0.792 0.209 151.711)"
+        }
+      },
+      "css": {
+        "@layer base": {
+          "@keyframes kb-draw": {
+            "from": {
+              "stroke-dashoffset": "var(--kb-draw-len, 1)"
+            },
+            "to": {
+              "stroke-dashoffset": "0"
+            }
+          },
+          "@keyframes kb-grow": {
+            "from": {
+              "transform": "scaleY(0)"
+            }
+          },
+          "@keyframes iso-flow": {
+            "to": {
+              "stroke-dashoffset": "-16"
+            }
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            "[data-slot=\"task-graph\"] *": {
+              "animation-duration": "0.001ms !important",
+              "animation-iteration-count": "1 !important",
+              "transition-duration": "0.001ms !important"
+            }
+          }
+        }
+      },
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/task-graph.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chart-host.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/charts/kit.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/vnode.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/render.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/charts/task-graph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/selectable.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/status-lamp.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "agent-markdown",
+      "type": "registry:ui",
+      "title": "Agent Markdown",
+      "description": "Markdown an agent wrote, safe while it is still arriving.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/agent-markdown.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/markdown.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "agent-tool",
+      "type": "registry:ui",
+      "title": "Agent Tool",
+      "description": "One tool call: a row that opens to its output and diffs.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "collapsible",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/agent-markdown.json",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/status-icon.json"
+      ],
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/agent-tool.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-model.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/schema-fields.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/diff.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/marks.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "agent-plan",
+      "type": "registry:ui",
+      "title": "Agent Plan",
+      "description": "What the agent means to do, as one row that opens to the list.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "collapsible",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/status-icon.json"
+      ],
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/agent-plan.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-model.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/schema-fields.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-plan.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/marks.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "agent-question",
+      "type": "registry:ui",
+      "title": "Agent Question",
+      "description": "A permission, a form or a page to open, answered exactly once.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "checkbox",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/status-icon.json",
+        "input",
+        "label",
+        "radio-group",
+        "switch"
+      ],
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/agent-question.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-model.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/schema-fields.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-question.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/icon.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/marks.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "agent-chat",
+      "type": "registry:ui",
+      "title": "Agent Chat",
+      "description": "A whole session with a coding agent, over the Agent Client Protocol or your own backend.",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "bubble",
+        "collapsible",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/agent-markdown.json",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/agent-plan.json",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/agent-question.json",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/agent-tool.json",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/critter.json",
+        "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/shadcn/r/status-icon.json",
+        "input-group",
+        "message",
+        "message-scroller"
+      ],
+      "files": [
+        {
+          "path": "registry/kitbash/components/ui/agent-chat.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-model.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/status.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/schema-fields.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-summary.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/format.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/ui/marks.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-plan.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-activity.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-tool.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/acp-chat.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/chat-store.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/kitbash/lib/kitbash/chat/acp.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "look",
+      "type": "registry:item",
+      "title": "Kitbash Look",
+      "description": "Optional: restyles your shadcn components and the Kitbash ones together. Drafting paper, ink and orange.",
+      "dependencies": [
+        "@fontsource/ibm-plex-mono",
+        "@fontsource/ibm-plex-sans",
+        "@fontsource/ibm-plex-sans-condensed"
+      ],
+      "registryDependencies": [],
+      "docs": "Add this line where you import your global stylesheet, after it: import \"@/lib/kitbash/look.css\"",
+      "files": [
+        {
+          "path": "registry/kitbash/lib/kitbash/look.css",
+          "type": "registry:lib"
+        }
+      ]
+    }
+  ]
+}

@@ -8,3 +8,6 @@ package-lock.json
 # whitespace between rendered nodes is significant here
 src/svelte/View.svelte
 .claude/
+# generated, or copied from shadcn/ui
+shadcn/r/
+shadcn/demo/

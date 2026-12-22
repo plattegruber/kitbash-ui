@@ -48,6 +48,9 @@ src/core/               framework-free TypeScript: ALL drawing, geometry, logic,
 src/react/              React 19 shell, one file per component: renders core output, wires events and children
 src/svelte/             Svelte 5 shell: the same component names and props
 r/                      generated shadcn registry: one item per component (do not edit by hand)
+shadcn/                 the same drawings and chat logic as components in shadcn/ui's own look, plus an optional stylesheet
+                        with this one: generated from src/core by `npm run shadcn`. See shadcn/README.md; the rules on
+                        tokens and shells below are for src/, not for shadcn/src
 src/docs/               React showcase (index.html) and the shared simulation; chat-sim.ts and chat-sim.json are the
                         scripted ACP agent both docs pages and `npm run e2e` talk to
 src/docs-svelte/        Svelte showcase (svelte.html)

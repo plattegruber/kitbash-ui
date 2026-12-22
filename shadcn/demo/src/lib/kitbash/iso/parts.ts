@@ -1,0 +1,1085 @@
+import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
+import { selectArea, selectButton } from "../ui/selectable";
+import { statusGlyph } from "../ui/status-lamp";
+import { h, type VInput, type VNode } from "../vnode";
+import { add, planeMatrix, project, type IsoPlaneName, type Vec3 } from "./projection";
+import { routeMotion, type IsoRouteProps } from "./route";
+import type { IsoCtx, IsoPart, IsoSpan } from "./scene";
+
+const INK = "var(--foreground)";
+const part = (at: Vec3, footprint: [number, number], render: IsoPart["render"], extra?: Partial<IsoPart>): IsoPart => ({
+  at,
+  footprint,
+  layer: 0,
+  render,
+  ...extra,
+});
+
+/* ── Box and plane ───────────────────────────────────────────────────────── */
+
+/**
+ * How a face is filled.
+ * paper = blank · tint = light wash of the tone · solid = full tone ·
+ * hatch / dense = shading or "in progress" · cross = scrap · dots = waiting.
+ */
+export type IsoFill = "paper" | "tint" | "solid" | "hatch" | "dense" | "cross" | "dots";
+
+export interface IsoPlaneProps {
+  plane: IsoPlaneName;
+  /**
+   * World position of the plane's local origin.
+   * top: the far corner (min x, min y). left: the top-left corner of a face looking toward +y.
+   * right: the top-near corner of a face looking toward +x.
+   */
+  at: Vec3;
+  /** Size in world units: [along, across] for top, [along, down] for left/right. */
+  size: [number, number];
+  fill?: IsoFill;
+  tone?: Tone;
+  /** Draw the outline. Default true. */
+  outline?: boolean;
+  /** Drawn in the plane's flat pixel space: 0,0 is the origin, x runs along the face, y runs across/down. */
+  decal?: VInput;
+}
+
+/**
+ * Draw a single flat face. Anything in `decal` lies on that face. (A drawing helper: returns a VNode, not a part.)
+ * Points are in the part's own space: it adds `ctx.offset`.
+ */
+export function drawPlane(
+  ctx: IsoCtx,
+  { plane, at, size, fill = "paper", tone = "neutral", outline = true, decal }: IsoPlaneProps,
+): VNode {
+  const w = size[0] * ctx.unit,
+    hgt = size[1] * ctx.unit;
+  const color = TONE_VAR[tone];
+  const box = { width: w, height: hgt };
+  return h(
+    "g",
+    { transform: planeMatrix(plane, project(add(ctx.offset, at), ctx.unit)) },
+    h("rect", { ...box, fill: fill === "solid" ? color : "var(--card)" }),
+    fill === "tint" && h("rect", { key: "tint", ...box, fill: color, opacity: 0.18 }),
+    fill !== "paper" &&
+      fill !== "solid" &&
+      fill !== "tint" &&
+      h("rect", { key: "tx", ...box, fill: `url(#${ctx.pid}-${fill}-${tone})` }),
+    decal ? h("g", { key: "decal" }, decal) : null,
+    outline && h("rect", { key: "line", ...box, fill: "none", stroke: INK, "stroke-width": 1.25 }),
+  );
+}
+
+export interface IsoBoxProps {
+  /** World position of the far-bottom corner (min x, min y, min z). */
+  at?: Vec3;
+  /** [width along x, depth along y, height along z] in world units. */
+  size: Vec3;
+  /** Colour role for tinted, solid and textured faces: neutral, signal, info, ok, warn or fail. */
+  tone?: Tone;
+  /** Face fills. Defaults: light comes from the top-left, so the right face is hatched. */
+  top?: IsoFill;
+  left?: IsoFill;
+  right?: IsoFill;
+  /** Extra drawing on a face, in that face's flat pixel space (see IsoPlaneProps.decal). */
+  decals?: { top?: VInput; left?: VInput; right?: VInput };
+  depth?: number;
+  key?: string;
+}
+
+/** Draw a box. (A drawing helper for building parts: returns a VNode.) `at` is in the part's own space: it adds `ctx.offset`. */
+export function drawBox(
+  ctx: IsoCtx,
+  { at = [0, 0, 0], size, tone = "neutral", top = "paper", left = "paper", right = "hatch", decals }: IsoBoxProps,
+): VNode {
+  const [x, y, z] = at;
+  const [w, d, hgt] = size;
+  return h(
+    "g",
+    null,
+    hgt > 0 &&
+      drawPlane(ctx, { plane: "left", at: [x, y + d, z + hgt], size: [w, hgt], fill: left, tone, decal: decals?.left }),
+    hgt > 0 &&
+      drawPlane(ctx, {
+        plane: "right",
+        at: [x + w, y + d, z + hgt],
+        size: [d, hgt],
+        fill: right,
+        tone,
+        decal: decals?.right,
+      }),
+    drawPlane(ctx, { plane: "top", at: [x, y, z + hgt], size: [w, d], fill: top, tone, decal: decals?.top }),
+  );
+}
+
+/* ── Floor ───────────────────────────────────────────────────────────────── */
+
+export interface IsoFloorProps {
+  at?: Vec3;
+  /** [width along x, depth along y] in world units. */
+  size: [number, number];
+  /** Surface marking. `grid` = one line per world unit, `dots` = one dot per unit. */
+  grid?: "grid" | "dots" | "none";
+  /** Slab thickness in world units. */
+  thickness?: number;
+  /** Text painted along the near-left edge, e.g. a line or bay name. */
+  title?: string;
+}
+
+/** The ground slab. Always drawn first. The grid is the same one you position parts on. */
+export function isoFloor({ at = [0, 0, 0], size, grid = "grid", thickness = 0.18, title }: IsoFloorProps): IsoPart {
+  const [w, d] = size;
+  return part(
+    at,
+    size,
+    (ctx) => {
+      const u = ctx.unit;
+      const marks: VNode[] = [];
+      if (grid === "grid") {
+        for (let i = 1; i < w; i++) marks.push(h("line", { x1: i * u, x2: i * u, y1: 0, y2: d * u }));
+        for (let j = 1; j < d; j++) marks.push(h("line", { y1: j * u, y2: j * u, x1: 0, x2: w * u }));
+      } else if (grid === "dots") {
+        for (let i = 1; i < w; i++)
+          for (let j = 1; j < d; j++)
+            marks.push(h("circle", { cx: i * u, cy: j * u, r: 1, fill: "var(--muted-foreground)", stroke: "none" }));
+      }
+      return drawBox(ctx, {
+        at: [at[0], at[1], at[2] - thickness],
+        size: [w, d, thickness],
+        left: "dense",
+        right: "cross",
+        decals: {
+          top: h(
+            "g",
+            { stroke: "var(--border)", "stroke-width": 1 },
+            marks,
+            title && h("text", { x: 10, y: d * u - 10, stroke: "none", class: "kb-label font-medium fill-muted-foreground text-[11px]" }, title),
+          ),
+        },
+      });
+    },
+    {
+      layer: -2,
+      // the slab hangs below the ground the scene frames: tell it how far, so its near edge is not cut off
+      screen: (ctx) => {
+        const o = add(ctx.offset, at);
+        const corners = [0, w].flatMap((dx) =>
+          [0, d].map((dy) => project([o[0] + dx, o[1] + dy, o[2] - thickness], ctx.unit)),
+        );
+        const xs = corners.map((c) => c[0]),
+          ys = corners.map((c) => c[1]);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      },
+    },
+  );
+}
+
+/* ── Zone ────────────────────────────────────────────────────────────────── */
+
+export interface IsoZoneProps {
+  /** Far corner, on the floor. */
+  at?: Vec3;
+  /** [width along x, depth along y]. */
+  size: [number, number];
+  /**
+   * What the area is for, by its texture. dots = a place where work waits (staging, a buffer). hatch = work in
+   * progress, provisional (a trial line). cross = scrap, quarantine, keep out. Default dots.
+   */
+  fill?: "dots" | "hatch" | "cross";
+  tone?: Tone;
+  /** Painted along its near-left edge, like a floor stencil. Decoration: say anything essential in a label. */
+  title?: string;
+  key?: string;
+}
+
+/** A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor. */
+export function isoZone({ at = [0, 0, 0], size, fill = "dots", tone = "neutral", title, key }: IsoZoneProps): IsoPart {
+  const [w, d] = size ?? [];
+  if (!(w > 0 && d > 0)) throw new Error("isoZone: `size` must be two numbers more than 0 [w, d]");
+  return part(
+    at,
+    size,
+    (ctx) => {
+      const u = ctx.unit;
+      const color = TONE_VAR[tone];
+      return drawPlane(ctx, {
+        plane: "top",
+        at,
+        size,
+        outline: false,
+        fill: "paper",
+        decal: [
+          h("rect", { key: "wash", width: w * u, height: d * u, fill: color, opacity: tone === "neutral" ? 0 : 0.08 }),
+          h("rect", { key: "tx", width: w * u, height: d * u, fill: `url(#${ctx.pid}-${fill}-${tone})`, opacity: 0.8 }),
+          h("rect", {
+            key: "edge",
+            x: 1,
+            y: 1,
+            width: w * u - 2,
+            height: d * u - 2,
+            fill: "none",
+            stroke: color,
+            "stroke-width": 2,
+            "stroke-dasharray": "6 4",
+          }),
+          title &&
+            h(
+              "text",
+              {
+                key: "title",
+                x: 8,
+                y: d * u - 8,
+                stroke: "var(--card)",
+                "stroke-width": 3,
+                "paint-order": "stroke",
+                class: "kb-label font-medium fill-muted-foreground text-[10px]",
+              },
+              title,
+            ),
+        ],
+      });
+    },
+    { layer: -1.5, key },
+  );
+}
+
+/* ── Crate and stack ─────────────────────────────────────────────────────── */
+
+const CRATE = 0.36;
+/** How far inside each end of a belt its crates' middles stop and start: a crate stands just on it. */
+const END = CRATE / 2 + 0.02;
+
+export interface IsoCrateProps {
+  at?: Vec3;
+  /** Edge length in world units. Default 0.36. */
+  size?: number;
+  tone?: Tone;
+  /** Fill of the lit faces. `tint` for normal work, `cross` for scrap, `hatch` for in-progress. */
+  fill?: IsoFill;
+  depth?: number;
+  key?: string;
+}
+
+const drawCrate = (ctx: IsoCtx, { at = [0, 0, 0], size = CRATE, tone = "signal", fill = "tint" }: IsoCrateProps) =>
+  drawBox(ctx, { at, size: [size, size, size], tone, top: fill, left: fill, right: "solid" });
+
+/** One unit of work: a ticket, a PR, a build artifact. */
+export function isoCrate(props: IsoCrateProps = {}): IsoPart {
+  const s = props.size ?? CRATE;
+  return part(props.at ?? [0, 0, 0], [s, s], (ctx) => drawCrate(ctx, props), {
+    height: s,
+    depth: props.depth,
+    key: props.key,
+  });
+}
+
+export interface IsoStackProps {
+  at?: Vec3;
+  /** How many crates are waiting. */
+  count: number;
+  /** Crates drawn before the top layer switches to a dense fill meaning "and more". Default 12. */
+  max?: number;
+  tone?: Tone;
+  depth?: number;
+  key?: string;
+}
+
+/** A pile of waiting work on a pallet: queue depth you can see from across the room. */
+export function isoStack({ at = [0, 0, 0], count, max = 12, tone = "info", depth, key }: IsoStackProps): IsoPart {
+  return part(
+    at,
+    [0.92, 0.92],
+    (ctx) => {
+      const [x, y, z] = at;
+      const gap = 0.06;
+      const shown = Math.min(count, max);
+      const crates: VNode[] = [];
+      for (let i = 0; i < shown; i++) {
+        const layer = Math.floor(i / 4),
+          slot = i % 4;
+        const cx = slot % 2,
+          cy = Math.floor(slot / 2);
+        crates.push(
+          drawCrate(ctx, {
+            at: [x + 0.07 + cx * (CRATE + gap), y + 0.07 + cy * (CRATE + gap), z + 0.08 + layer * CRATE],
+            tone,
+            fill: count > max && i >= shown - 4 ? "dense" : "tint",
+          }),
+        );
+      }
+      return h(
+        "g",
+        null,
+        drawBox(ctx, { at, size: [0.92, 0.92, 0.08], right: "solid", left: "dots", top: "dots" }),
+        crates,
+      );
+    },
+    { height: 0.08 + Math.ceil(Math.min(Math.max(0, count), max) / 4) * CRATE, depth, key },
+  );
+}
+
+/* ── Conveyor ────────────────────────────────────────────────────────────── */
+
+export interface IsoConveyorProps {
+  /** World position of the belt's far-bottom corner. Its z lifts the belt off the floor, for one others pass under. */
+  at?: Vec3;
+  /** Axis of travel. */
+  axis?: "x" | "y";
+  /** Belt length in world units. */
+  length: number;
+  /** Across the belt. Default 0.7. */
+  width?: number;
+  /**
+   * The belt's thickness: its top, where crates ride, is this far over `at`'s z (put an arm's `pick` or a lane's `at`
+   * there). It is solid down to that z, so raise a belt with `at`'s z (or the z of `points`), not with this. Default 0.4.
+   */
+  height?: number;
+  /** Travel toward the origin instead of away from it (−x or −y). */
+  reverse?: boolean;
+  /** Is work moving? A stopped belt keeps its crates but freezes them. Default true. */
+  running?: boolean;
+  /**
+   * Crates on the belt (work in transit). Default 3. A belt carries at most as many as fit about two crate lengths
+   * apart, so they never overlap.
+   */
+  items?: number;
+  /** Seconds for a crate to travel the belt. Lower = higher throughput. Default 4. */
+  period?: number;
+  /** Crate colour role and fill. */
+  tone?: Tone;
+  crateFill?: IsoFill;
+  depth?: number;
+  key?: string;
+}
+
+export interface IsoConveyorPathProps extends Omit<
+  IsoConveyorProps,
+  "at" | "axis" | "length" | "reverse" | "depth" | "items" | "period"
+> {
+  /**
+   * Crates riding the path, from just inside its start to just inside its end, at least 0.75 apart so they never
+   * cover each other: more than fit are left out. Default: one per 1.3 world units of it.
+   */
+  items?: number;
+  /** Seconds for a crate to ride the whole path. Default 1.1 per world unit of it, at least 2. */
+  period?: number;
+  /**
+   * The belt's centre line, in order of travel: each leg runs along x or along y, and the belt turns on a turntable at
+   * each corner. Crates ride the whole path and go round the corners. All on one level: their z is the belt's
+   * underside, 0 on the floor, higher for a belt others pass under.
+   */
+  points: [Vec3, Vec3, ...Vec3[]];
+}
+
+/**
+ * A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by
+ * `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its
+ * turntables and its crates as separate parts, so whatever stands in the bend sorts correctly. Lifted off the floor
+ * (`at` or `points` above z 0), it stands on a pair of stilts under each end and evenly between, no more than 2
+ * apart, each sorted on its own: route a cart under it between them.
+ */
+export function isoConveyor(props: IsoConveyorPathProps): IsoPart[];
+export function isoConveyor(props: IsoConveyorProps): IsoPart;
+export function isoConveyor(props: IsoConveyorProps | IsoConveyorPathProps): IsoPart | IsoPart[] {
+  return "points" in props ? conveyorPath(props) : straightConveyor(props);
+}
+
+/** A path with `d` cut off each end, along its legs; null when it is not longer than 2 × `d`. */
+function trimEnds(points: Vec3[], d: number): [Vec3, ...Vec3[]] | null {
+  const cut = (pts: Vec3[]): Vec3[] | null => {
+    let left = d;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b] = [pts[i], pts[i + 1]];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      if (len > left + 1e-9) {
+        const t = left / len;
+        return [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], ...pts.slice(i + 1)];
+      }
+      left -= len;
+    }
+    return null;
+  };
+  const total = points
+    .slice(1)
+    .reduce((s, b, i) => s + Math.hypot(...([0, 1, 2].map((k) => b[k] - points[i][k]) as Vec3)), 0);
+  if (total <= 2 * d + 1e-9) return null;
+  const front = cut(points);
+  const both = front && cut([...front].reverse());
+  return both ? ([...both].reverse() as [Vec3, ...Vec3[]]) : null;
+}
+
+function conveyorPath({
+  points,
+  width = 0.7,
+  height = 0.4,
+  running = true,
+  items,
+  period,
+  tone = "signal",
+  crateFill = "tint",
+  key,
+}: IsoConveyorPathProps): IsoPart[] {
+  if (!points || points.length < 2) throw new Error("isoConveyor: `points` needs at least two points");
+  const legs = points.slice(1).map((b, i) => {
+    const a = points[i];
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1];
+    if (Math.abs(dx) > 1e-9 === Math.abs(dy) > 1e-9 || Math.abs(b[2] - a[2]) > 1e-9)
+      throw new Error(
+        `isoConveyor: each leg of \`points\` must run along x or along y on one level (leg ${i + 1} does not)`,
+      );
+    return { a, b, axis: Math.abs(dx) > 1e-9 ? ("x" as const) : ("y" as const), reverse: dx + dy < 0 };
+  });
+  const half = width / 2;
+  const total = legs.reduce((sum, l) => sum + Math.abs(l.b[0] - l.a[0]) + Math.abs(l.b[1] - l.a[1]), 0);
+  const seconds = period ?? Math.max(2, total * 1.1);
+  if (!(seconds > 0)) throw new Error("isoConveyor: `period` must be more than 0");
+  // the crates, each riding the centre line round the corners, from just inside the belt's start to just inside its
+  // end: on the belt all the way, as on a straight one
+  const centre = points.map((p): Vec3 => [p[0], p[1], p[2] + height]);
+  const route = trimEnds(centre, END);
+  const travel = route ? total - 2 * END : 0;
+  const n = route
+    ? Math.max(
+        0,
+        Math.min(Math.round(items ?? Math.max(1, Math.round(total / 1.3))), Math.max(1, Math.floor(travel / 0.75))),
+      )
+    : 0;
+  const parts: IsoPart[] = [];
+  legs.forEach(({ a, b, axis, reverse }, i) => {
+    const k = axis === "x" ? 0 : 1;
+    // trim each end that is a corner by half the belt: the turntable fills it
+    const lo = Math.min(a[k], b[k]) + ((reverse ? i < legs.length - 1 : i > 0) ? half : 0);
+    const hi = Math.max(a[k], b[k]) - ((reverse ? i > 0 : i < legs.length - 1) ? half : 0);
+    if (hi - lo < 0.05) return;
+    const at: Vec3 = axis === "x" ? [lo, a[1] - half, a[2]] : [a[0] - half, lo, a[2]];
+    const leg = Math.abs(hi - lo);
+    parts.push(
+      straightConveyor(
+        { at, axis, length: leg, width, height, reverse, running, items: 0, key: key && `${key}-leg${i}` },
+        // the rollers turn at the speed the crates travel
+        Math.max(travel, 0.01) / seconds,
+      ),
+    );
+  });
+  // a turntable at each corner
+  points.slice(1, -1).forEach((p, i) => {
+    const at: Vec3 = [p[0] - half, p[1] - half, p[2]];
+    parts.push(
+      part(
+        at,
+        [width, width],
+        (ctx) =>
+          drawBox(ctx, {
+            at,
+            size: [width, width, height],
+            left: "dots",
+            right: "hatch",
+            decals: {
+              top: h("circle", {
+                cx: half * ctx.unit,
+                cy: half * ctx.unit,
+                r: half * ctx.unit - 4,
+                fill: "none",
+                stroke: "var(--muted-foreground)",
+                "stroke-width": 1,
+              }),
+            },
+          }),
+        { height, key: key && `${key}-turn${i}` },
+      ),
+    );
+  });
+  parts.push(...beltCrates({ route: route!, n, seconds, running, tone, crateFill, key }));
+  return parts;
+}
+
+/**
+ * A belt's crates, each a part that travels its route once a cycle and starts again: crate c of n has ridden
+ * (c + 0.5) / n of it at the page's time 0, so on every belt a crate reaches the end, and the next starts, half a
+ * beat (`seconds` ÷ n) after it. A stopped belt holds its crates where they are.
+ */
+function beltCrates({
+  route,
+  n,
+  seconds,
+  running,
+  tone,
+  crateFill,
+  key,
+}: {
+  route: [Vec3, ...Vec3[]];
+  n: number;
+  seconds: number;
+  running: boolean;
+  tone: Tone;
+  crateFill: IsoFill;
+  key?: string;
+}): IsoPart[] {
+  const parts: IsoPart[] = [];
+  for (let c = 0; c < n; c++) {
+    const motion = routeMotion(
+      {
+        route,
+        loop: "once",
+        status: "running",
+        period: seconds,
+        delay: ((c + 0.5) / n) * seconds,
+        progress: (c + 0.5) / n,
+      },
+      "isoConveyor",
+      // the crates of one belt stop together, at a moment the scene cannot know: they keep time with each other alone
+      { held: running ? undefined : route },
+    );
+    const crate = (show: IsoSpan[] | null, copyKey: string | undefined, laps = 1): IsoPart => {
+      const p = motion.point(motion.still).p;
+      return part(
+        [p[0] - CRATE / 2, p[1] - CRATE / 2, p[2]],
+        [CRATE, CRATE],
+        (ctx) =>
+          motion.carrier(
+            ctx,
+            show,
+            [drawCrate({ ...ctx, offset: [0, 0, 0] }, { at: [-CRATE / 2, -CRATE / 2, 0], tone, fill: crateFill })],
+            undefined,
+            laps,
+          ),
+        { height: CRATE, key: copyKey },
+      );
+    };
+    const still = crate(null, key && `${key}-crate${c}`);
+    if (!motion.active) {
+      parts.push(still);
+      continue;
+    }
+    parts.push({
+      ...still,
+      travel: {
+        pose: (f) => {
+          const p = motion.point(f).p;
+          return { at: [p[0] - CRATE / 2, p[1] - CRATE / 2, p[2]], size: [CRATE, CRATE, CRATE] };
+        },
+        copy: (show, _look, copyKey, laps) => crate(show, copyKey, laps),
+        clock: motion.clock,
+        lapped: true,
+      },
+    });
+  }
+  return parts;
+}
+
+/** `pace`: how fast the rollers' surface moves, in world units a second; by default that of the crates. */
+function straightConveyor(
+  {
+    at = [0, 0, 0],
+    axis = "x",
+    length,
+    width = 0.7,
+    height = 0.4,
+    reverse,
+    running = true,
+    items = 3,
+    period = 4,
+    tone = "signal",
+    crateFill = "tint",
+    depth,
+    key,
+  }: IsoConveyorProps,
+  pace?: number,
+): IsoPart {
+  if (!(length > 0) || !(period > 0 && Number.isFinite(period)))
+    throw new Error(`isoConveyor: \`${length > 0 ? "period" : "length"}\` must be more than 0`);
+  const alongX = axis === "x";
+  // the run a crate rides, from 0.2 inside its start to 0.2 inside its end, as on a belt given by `points` (where an
+  // arm picks and places); a belt too short to carry one carries none. Crates ride far enough apart never to overlap
+  // on screen, so the order they are drawn in cannot matter, whichever way the belt runs.
+  const travel = Math.max(0, length - 2 * END);
+  const crates =
+    pace === undefined && travel > 0
+      ? Math.max(0, Math.min(Math.round(items), Math.max(1, Math.floor(travel / 0.7)))) || 0
+      : 0;
+  const speed = pace ?? (travel || length) / period;
+  const size: Vec3 = alongX ? [length, width, height] : [width, length, height];
+  // the line its crates' middles ride along, from just inside its start to just inside its end
+  const [x0, y0, z0] = at;
+  const first: Vec3 = alongX ? [x0 + END, y0 + width / 2, z0 + height] : [x0 + width / 2, y0 + END, z0 + height];
+  const last: Vec3 = alongX ? [first[0] + travel, first[1], first[2]] : [first[0], first[1] + travel, first[2]];
+  // its crates sort as parts of their own, as on a belt that turns corners: whatever stands on the belt (an arm's
+  // crate set down on its start) is drawn over it, and over the crates that have ridden past
+  const riding = crates
+    ? beltCrates({
+        route: reverse ? [last, first] : [first, last],
+        n: crates,
+        seconds: period,
+        running,
+        tone,
+        crateFill,
+        key,
+      })
+    : [];
+  const belt = part(
+    at,
+    [size[0], size[1]],
+    (ctx) => {
+      const { unit, offset } = ctx;
+      const step = unit * 0.3;
+      const W = size[0] * unit,
+        D = size[1] * unit;
+      const dir = reverse ? -1 : 1;
+      const play = running ? "running" : "paused";
+      const clip = `${ctx.pid}-belt-${add(offset, at).join("_")}-${axis}`.replace(/\./g, "p");
+
+      const rollers: VNode[] = [];
+      for (let p = -step; p < length * unit + step; p += step) {
+        rollers.push(
+          alongX ? h("line", { x1: p, x2: p, y1: 3, y2: D - 3 }) : h("line", { y1: p, y2: p, x1: 3, x2: W - 3 }),
+        );
+      }
+      return h(
+        "g",
+        null,
+        drawBox(ctx, {
+          at,
+          size,
+          left: alongX ? "dots" : "paper",
+          right: alongX ? "hatch" : "dots",
+          decals: {
+            top: [
+              h("clipPath", { id: clip }, h("rect", { width: W, height: D })),
+              h(
+                "g",
+                { "clip-path": `url(#${clip})`, stroke: "var(--muted-foreground)", "stroke-width": 1 },
+                h(
+                  "g",
+                  {
+                    style: {
+                      "--iso-dx": alongX ? `${step * dir}px` : "0px",
+                      "--iso-dy": alongX ? "0px" : `${step * dir}px`,
+                      animation: `iso-travel ${(0.3 / speed).toFixed(3)}s linear infinite ${play}`,
+                    },
+                  },
+                  rollers,
+                ),
+              ),
+            ],
+          },
+        }),
+      );
+    },
+    { height, depth, key },
+  );
+  const apart = [...riding, ...(at[2] > 0 ? beltStilts(at, size, alongX, key) : [])];
+  return apart.length ? { ...belt, apart } : belt;
+}
+
+/** A stilt's side, and the most a lifted belt (or an overhead pipe) spans between two of its supports. */
+const STILT = 0.1,
+  LEG_SPAN = 2;
+
+/**
+ * The stilts of a belt lifted off the floor: a pair across it under each end and evenly between, no more than
+ * `LEG_SPAN` apart, each its own part so that a cart drives under the belt between them.
+ */
+function beltStilts(at: Vec3, size: Vec3, alongX: boolean, key: string | undefined): IsoPart[] {
+  const [x, y, z] = at;
+  const [length, width] = alongX ? [size[0], size[1]] : [size[1], size[0]];
+  const lo = 0.12,
+    hi = length - 0.12 - STILT;
+  const gaps = Math.ceil((hi - lo) / LEG_SPAN);
+  const along =
+    hi > lo ? Array.from({ length: gaps + 1 }, (_, k) => lo + ((hi - lo) * k) / gaps) : [(length - STILT) / 2];
+  const across = [0.08, width - 0.08 - STILT];
+  return along.flatMap((a, i) =>
+    across.map((c, j): IsoPart => {
+      const foot: Vec3 = alongX ? [x + a, y + c, 0] : [x + c, y + a, 0];
+      return part(foot, [STILT, STILT], (ctx) => drawBox(ctx, { at: foot, size: [STILT, STILT, z], right: "dense" }), {
+        height: z,
+        key: key && `${key}-stilt${i}${"ab"[j]}`,
+      });
+    }),
+  );
+}
+
+/* ── Beacon, label, pipe ─────────────────────────────────────────────────── */
+
+export interface IsoBeaconProps {
+  /** World position of the base of the pole. */
+  at: Vec3;
+  status: Status;
+  /** Pole height in world units. */
+  height?: number;
+  depth?: number;
+  key?: string;
+}
+
+/** Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`. */
+export function drawBeacon(ctx: IsoCtx, { at, status, height = 0.45 }: IsoBeaconProps): VNode {
+  const meta = STATUS_META[status];
+  const [bx, by] = project(add(ctx.offset, at), ctx.unit);
+  const ty = by - height * ctx.unit;
+  const color = TONE_VAR[meta.tone];
+  return h(
+    "g",
+    null,
+    h("line", { x1: bx, y1: by, x2: bx, y2: ty, stroke: INK, "stroke-width": 1.25 }),
+    meta.active &&
+      h("circle", {
+        key: "ring",
+        cx: bx,
+        cy: ty,
+        r: 4.5,
+        fill: "none",
+        stroke: color,
+        "stroke-width": 1.5,
+        class: "iso-ring",
+      }),
+    h("circle", {
+      key: "lamp",
+      cx: bx,
+      cy: ty,
+      r: 4.5,
+      fill: status === "idle" ? "var(--card)" : color,
+      stroke: INK,
+      "stroke-width": 1.25,
+      class: status === "failed" ? "animate-pulse" : undefined,
+    }),
+  );
+}
+
+export interface IsoLabelProps {
+  /** World point the label refers to. */
+  at: Vec3;
+  title: string;
+  /** Second line in mono: a count, a rate, a duration. */
+  detail?: string;
+  /** Adds the status glyph and colour. */
+  status?: Status;
+  /** Leader line length in px. */
+  rise?: number;
+  /** Which side of the leader the flag sits on. */
+  side?: "left" | "right";
+  /** Id this label selects: it becomes the button for it, named with its title, status and detail (see `attachSelect`). */
+  select?: string;
+  /** Raised on a hard shadow, with a heavier border: the chosen one. */
+  selected?: boolean;
+  key?: string;
+}
+
+/** A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are. */
+export function isoLabel({
+  at,
+  title,
+  detail,
+  status,
+  rise = 26,
+  side = "right",
+  select,
+  selected,
+  key,
+}: IsoLabelProps): IsoPart {
+  const glyph = status ? 14 : 0;
+  const w = Math.max(title.length * 6.9, (detail?.length ?? 0) * 6.1) + 14 + glyph;
+  const hgt = detail ? 31 : 19;
+  const said = status && STATUS_META[status].label.toLowerCase();
+  const name = [title, said, detail && detail.toLowerCase() !== said ? detail : undefined].filter(Boolean).join(", ");
+  // the focus ring and the shadow reach this far past the box
+  const reach = select !== undefined || selected ? 3 : 0;
+  /** Where the label's point and box are on screen: a fixed size in pixels, whatever the unit. */
+  const place = (ctx: IsoCtx) => {
+    const [ax, ay] = project(add(ctx.offset, at), ctx.unit);
+    return { ax, ay, bx: side === "right" ? ax : ax - w, by: ay - rise - hgt };
+  };
+  return part(
+    at,
+    [0, 0],
+    (ctx) => {
+      const { ax, ay, bx, by } = place(ctx);
+      const tone: Tone = status ? STATUS_META[status].tone : "neutral";
+      // a label to press: its words are part of the button's name, so they are not read twice
+      const shown = select !== undefined ? "true" : undefined;
+      return h(
+        "g",
+        null,
+        h("line", { key: "leader", x1: ax, y1: ay, x2: ax, y2: ay - rise, stroke: INK, "stroke-width": 1 }),
+        h("circle", { key: "point", cx: ax, cy: ay, r: 2, fill: INK }),
+        selected && h("rect", { key: "shadow", x: bx + 2, y: by + 2, width: w, height: hgt, fill: INK }),
+        h("rect", {
+          key: "box",
+          x: bx,
+          y: by,
+          width: w,
+          height: hgt,
+          fill: "var(--card)",
+          stroke: INK,
+          "stroke-width": selected ? 2 : 1,
+        }),
+        h("rect", {
+          key: "bar",
+          x: side === "right" ? bx : bx + w - 3,
+          y: by,
+          width: 3,
+          height: hgt,
+          fill: TONE_VAR[tone],
+        }),
+        status &&
+          h(
+            "g",
+            {
+              key: "glyph",
+              transform: `translate(${bx + 9} ${by + 4.5}) scale(0.85)`,
+              "aria-hidden": shown,
+              style: { color: TONE_VAR[tone] },
+            },
+            statusGlyph(status),
+          ),
+        h(
+          "text",
+          { key: "title", x: bx + 9 + glyph, y: by + 13, "aria-hidden": shown, class: "kb-label font-medium fill-foreground text-[11px]" },
+          title,
+        ),
+        detail &&
+          h(
+            "text",
+            { key: "detail", x: bx + 9 + glyph, y: by + 25, "aria-hidden": shown, class: "kb-num tabular-nums fill-muted-foreground text-[10px]" },
+            detail,
+          ),
+        select !== undefined &&
+          h("g", { key: "press", ...selectButton(select, name, selected) }, selectArea(bx, by, w, hgt)),
+      );
+    },
+    {
+      layer: 1,
+      key,
+      screen: (ctx) => {
+        const { ay, bx, by } = place(ctx);
+        return [bx - reach, by - reach, bx + w + reach, ay + 2];
+      },
+    },
+  );
+}
+
+export interface IsoPipeProps {
+  /** World points the line passes through, in order of flow. At least two. */
+  points: [Vec3, Vec3, ...Vec3[]];
+  tone?: Tone;
+  /** Animate dashes along the line in the direction of flow. */
+  flow?: boolean;
+  /** Dashed even when not flowing (a planned or inactive route). */
+  dashed?: boolean;
+  key?: string;
+}
+
+/**
+ * A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead. Give points
+ * above the floor (z > 0) for a pipe overhead between buildings: a tube at that height, on legs down to the floor
+ * where it runs more than 2 units or turns in the air, sorted among the machines so a cart drives under it. Start and
+ * end it at a building's face, not inside it.
+ */
+export function isoPipe(props: IsoPipeProps): IsoPart {
+  const { points, tone = "neutral", flow, dashed, key } = props;
+  if (!points || points.length < 2) throw new Error("isoPipe: `points` needs at least two points");
+  if (!points.every((p) => p.length === 3 && p.every(Number.isFinite)))
+    throw new Error("isoPipe: every point in `points` must be three finite numbers [x, y, z]");
+  if (points.some((p) => p[2] > 0)) return overheadPipe(props);
+  // the line through the points on screen, and its arrowhead at the end: a fixed size whatever the unit
+  const line = (ctx: IsoCtx) => {
+    const pts = points.map((p) => project(add(ctx.offset, p), ctx.unit));
+    const [ex, ey] = pts[pts.length - 1];
+    const [px, py] = pts[pts.length - 2];
+    return { pts, ex, ey, turn: Math.atan2(ey - py, ex - px) };
+  };
+  return part(
+    points[0],
+    [0, 0],
+    (ctx) => {
+      const { pts, ex, ey, turn } = line(ctx);
+      const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+      const color = TONE_VAR[tone];
+      return h(
+        "g",
+        null,
+        h("path", {
+          d,
+          fill: "none",
+          stroke: color,
+          "stroke-width": 1.5,
+          "stroke-dasharray": flow || dashed ? "5 3" : undefined,
+          style: flow ? { animation: "iso-flow 0.8s linear infinite" } : undefined,
+        }),
+        h("path", {
+          d: "M0 0-7-3.5V3.5Z",
+          fill: color,
+          transform: `translate(${ex.toFixed(1)} ${ey.toFixed(1)}) rotate(${((turn * 180) / Math.PI).toFixed(1)})`,
+        }),
+      );
+    },
+    {
+      layer: -1,
+      key,
+      // the whole line, not the point it starts at: every point (the scene's padding holds the stroke and the
+      // arrowhead's wings, so a pipe inside the extent leaves the frame as it was)
+      screen: (ctx) => {
+        const { pts } = line(ctx);
+        const xs = pts.map(([x]) => x),
+          ys = pts.map(([, y]) => y);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      },
+    },
+  );
+}
+
+/** An overhead pipe: half its thickness, in world units, and the side of a leg under it. */
+const PIPE = 0.07,
+  PIPE_LEG = 0.06;
+
+/**
+ * A pipe in the air: each straight run its own part (so a cart passes under one and a hall stands in front of
+ * another), and legs down to the floor.
+ */
+function overheadPipe({ points, tone = "neutral", flow, dashed, key }: IsoPipeProps): IsoPart {
+  const color = TONE_VAR[tone];
+  const runs = points.slice(1).flatMap((b, i): { a: Vec3; b: Vec3; i: number }[] => {
+    const a = points[i];
+    return a.some((v, k) => Math.abs(v - b[k]) > 1e-9) ? [{ a, b, i }] : [];
+  });
+  if (!runs.length) throw new Error("isoPipe: `points` must not all be the same point");
+  const last = runs[runs.length - 1];
+  const pipes = runs.map(({ a, b, i }): IsoPart => {
+    // its box: along the run end to end (so it meets a building's face, not enters it), and the tube's thickness across
+    const lo = [0, 1, 2].map((k) => Math.min(a[k], b[k]) - (Math.abs(a[k] - b[k]) > 1e-9 ? 0 : PIPE));
+    const hi = [0, 1, 2].map((k) => Math.max(a[k], b[k]) + (Math.abs(a[k] - b[k]) > 1e-9 ? 0 : PIPE));
+    lo[2] = Math.max(0, lo[2]);
+    return part(
+      lo as Vec3,
+      [hi[0] - lo[0], hi[1] - lo[1]],
+      (ctx) => {
+        const [ax, ay] = project(add(ctx.offset, a), ctx.unit);
+        const [bx, by] = project(add(ctx.offset, b), ctx.unit);
+        const d = `M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`;
+        const tube = Math.max(3, 2 * PIPE * ctx.unit);
+        return h(
+          "g",
+          { fill: "none" },
+          h("path", { d, stroke: INK, "stroke-width": +(tube + 2.5).toFixed(1) }),
+          h("path", { d, stroke: "var(--card)", "stroke-width": +tube.toFixed(1) }),
+          h("path", {
+            d,
+            stroke: color,
+            "stroke-width": 1.5,
+            "stroke-dasharray": flow || dashed ? "5 3" : undefined,
+            style: flow ? { animation: "iso-flow 0.8s linear infinite" } : undefined,
+          }),
+          i === last.i &&
+            h("path", {
+              key: "head",
+              d: "M0 0-7-3.5V3.5Z",
+              fill: color,
+              transform: `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${((Math.atan2(by - ay, bx - ax) * 180) / Math.PI).toFixed(1)})`,
+            }),
+        );
+      },
+      { height: hi[2] - lo[2], key: key && (i === runs[0].i ? key : `${key}-${i}`) },
+    );
+  });
+  // legs: under a level run in the air, evenly no more than 2 apart (none for a short hop between two buildings,
+  // which hold it), and under each turn it makes in the air, unless it goes straight down from there
+  const down = (p: Vec3, q: Vec3) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9 && q[2] < p[2];
+  const feet: Vec3[] = [];
+  runs.forEach(({ a, b }, n) => {
+    if (a[2] === b[2] && a[2] > PIPE) {
+      const m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / LEG_SPAN - 1e-9);
+      for (let k = 1; k < m; k++) feet.push([a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m, a[2]]);
+    }
+    const next = runs[n + 1];
+    if (next && b[2] > PIPE && !down(b, a) && !down(b, next.b)) feet.push(b);
+  });
+  const legs = feet.map((f, n): IsoPart => {
+    const at: Vec3 = [f[0] - PIPE_LEG / 2, f[1] - PIPE_LEG / 2, 0];
+    return part(at, [PIPE_LEG, PIPE_LEG], (ctx) => drawBox(ctx, { at, size: [PIPE_LEG, PIPE_LEG, f[2] - PIPE] }), {
+      height: f[2] - PIPE,
+      key: key && `${key}-leg${n}`,
+    });
+  });
+  return { ...pipes[0], apart: [...pipes.slice(1), ...legs] };
+}
+
+/* ── Agent ───────────────────────────────────────────────────────────────── */
+
+export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
+  /** Far corner of where it stands. With a `route`, it walks that instead and `at` is not used. */
+  at?: Vec3;
+  status?: Status;
+  depth?: number;
+  key?: string;
+}
+
+const AGENT = 0.38;
+
+/** One drawing of an agent with its far corner at `at`. */
+function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
+  const { unit, offset } = ctx;
+  const s = AGENT;
+  const meta = STATUS_META[status];
+  const [x, y, z] = at;
+  const lift = meta.active ? 0.2 : 0;
+  const [gx, gy] = project(add(offset, [x + s / 2, y + s / 2, z]), unit);
+  const [tx, ty] = project(add(offset, [x + s / 2, y + s / 2, z + lift + s]), unit);
+  const eye = unit * s;
+  return h(
+    "g",
+    null,
+    h("ellipse", { cx: gx, cy: gy, rx: unit * 0.26, ry: unit * 0.13, fill: INK, opacity: 0.16 }),
+    h(
+      "g",
+      { style: meta.active ? { animation: "iso-hover 1.6s ease-in-out infinite" } : undefined },
+      drawBox(ctx, {
+        at: [x, y, z + lift],
+        size: [s, s, s],
+        tone: meta.tone,
+        top: status === "idle" ? "paper" : "solid",
+        right: "dense",
+        decals: {
+          left: [
+            h("rect", { x: eye * 0.2, y: eye * 0.3, width: eye * 0.18, height: eye * 0.22, fill: INK }),
+            h("rect", { x: eye * 0.6, y: eye * 0.3, width: eye * 0.18, height: eye * 0.22, fill: INK }),
+          ],
+        },
+      }),
+      h("line", { x1: tx, y1: ty, x2: tx, y2: ty - 6, stroke: INK, "stroke-width": 1.25 }),
+      h("circle", { cx: tx, cy: ty - 7, r: 1.8, fill: TONE_VAR[meta.tone], stroke: INK, "stroke-width": 1 }),
+    ),
+  );
+}
+
+/**
+ * A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a
+ * `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes
+ * behind and in front of things as a rover does.
+ */
+export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...walk }: IsoAgentProps = {}): IsoPart {
+  const s = AGENT;
+  const height = s + 0.2 + 0.3; // hovering, with its antenna
+  if (!walk.route) return part(at, [s, s], (ctx) => drawAgent(ctx, at, status), { height, depth, key });
+  // walking: drawn around its centre, which the route moves
+  const motion = routeMotion({ ...walk, route: walk.route, status }, "isoAgent");
+  const centred: Vec3 = [-s / 2, -s / 2, 0];
+  const here = motion.point(motion.still).p;
+  const copy = (show: IsoSpan[] | null, copyKey: string | undefined, laps = 1): IsoPart =>
+    part(
+      [here[0] - s / 2, here[1] - s / 2, here[2]],
+      [s, s],
+      (ctx) => motion.carrier(ctx, show, [drawAgent({ ...ctx, offset: [0, 0, 0] }, centred, status)], undefined, laps),
+      { height, depth, key: copyKey },
+    );
+  if (depth !== undefined || !motion.active) return copy(null, key);
+  return {
+    ...copy(null, key),
+    travel: {
+      pose: (f) => {
+        const p = motion.point(f).p;
+        return { at: [p[0] - s / 2, p[1] - s / 2, p[2]], size: [s, s, height] };
+      },
+      copy: (show, _look, copyKey, laps) => copy(show, copyKey, laps),
+      clock: motion.clock,
+      lapped: true,
+    },
+  };
+}

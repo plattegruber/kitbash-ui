@@ -5,6 +5,13 @@ are by date and by the commit on `main` they end at. Each change names the feedb
 notes written while building Works. **Upgrade notes** list what can change an app that already uses Kitbash; read them
 before you pull.
 
+## Unreleased: Kitbash for shadcn/ui (prototype)
+
+- **Components for an app that already uses shadcn/ui.** `shadcn/` holds `factory-floor`, `critter`, four charts,
+  `status-icon` and a full `agent-chat` drawn in shadcn's own theme variables, so they match the app they join. The
+  optional `look` item is one stylesheet that puts Kitbash's style on the whole app. Nothing here changes the library.
+  See [`shadcn/README.md`](./shadcn/README.md).
+
 ## Unreleased: the isometric kit
 
 ### Upgrade notes
