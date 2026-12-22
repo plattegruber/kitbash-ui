@@ -1,8 +1,9 @@
 // FactoryFloor lays out its stations' labels: they never overlap each other, whatever the unit, the layout or the words.
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
-import { isoScene, type IsoPart } from "../src/core/iso/scene";
-import type { VNode } from "../src/core/vnode";
+import { isoGroup, isoScene, type IsoPart } from "../src/core/iso/scene";
+import { ISO_COS, ISO_SIN } from "../src/core/iso/projection";
+import { toHtml, type VNode } from "../src/core/vnode";
 
 type Box = [x0: number, y0: number, x1: number, y1: number];
 interface Drawn {
@@ -135,5 +136,22 @@ describe("FactoryFloor's labels", () => {
     const parts = (props.parts.flat(9) as (IsoPart | null)[]).filter((p): p is IsoPart => !!p && p.layer === 1);
     const rises = labels(parts, 48).map(({ box, pole }) => pole[3] - 2 - box[3]);
     expect(rises).toEqual([42, 30, 30, 30]);
+  });
+
+  it("move with a group they are put in, one pole each, when the floor carries work", () => {
+    // items give each label a pole of its own, drawn under the crates: in a group it moves with the label
+    const ff = factoryFloor({ stations: floor(3, false, true), items: [{ id: "x", at: "s1" }] });
+    const points = (parts: IsoPart[]) =>
+      [...toHtml(isoScene({ ...ff, parts }, "f")).matchAll(/<circle cx="([-\d.e]+)" cy="([-\d.e]+)" r="2"/g)].map(
+        (m) => [Number(m[1]), Number(m[2])],
+      );
+    const flat = points(ff.parts as IsoPart[]);
+    const grouped = points([isoGroup({ at: [0, 4, 0], key: "line" }, ff.parts)]);
+    expect(flat).toHaveLength(3);
+    expect(grouped).toHaveLength(3);
+    // each 4 along y: down and to the left on screen
+    const [dx, dy] = [-4 * ISO_COS * 32, 4 * ISO_SIN * 32];
+    for (const [x, y] of grouped)
+      expect(flat.some(([fx, fy]) => Math.hypot(fx + dx - x, fy + dy - y) < 1e-6)).toBe(true);
   });
 });
