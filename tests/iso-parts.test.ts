@@ -5,7 +5,7 @@ import { isoArm } from "../src/core/iso/arm";
 import { isoShed, isoTower } from "../src/core/iso/buildings";
 import { isoMast, mastRings } from "../src/core/iso/mast";
 import { factoryFloor } from "../src/core/iso/factory-floor";
-import { drawBeacon, isoConveyor, isoCrate, isoFloor, isoPipe, isoZone } from "../src/core/iso/parts";
+import { drawBeacon, isoConveyor, isoCrate, isoFloor, isoPipe, isoZone, labelWidth } from "../src/core/iso/parts";
 import { isoRack } from "../src/core/iso/rack";
 import { routeMotion } from "../src/core/iso/route";
 import { isoRover } from "../src/core/iso/rover";
@@ -464,7 +464,6 @@ describe("isoZone", () => {
 });
 
 describe("painted titles", () => {
-  // the label type's widest run of letters, measured in a browser: 6.4 px a letter at 10 px, 7 at 11 px
   const drawn = (part: IsoPart, unit: number) => {
     let out: string | undefined;
     walk(part.render({ ...ctx, unit }), (n) => {
@@ -483,7 +482,7 @@ describe("painted titles", () => {
         for (const title of ["Quarantine bay", "Staging", "STAGE"]) {
           const t = drawn(isoZone({ size: [w, d], title }), unit);
           if (t) {
-            expect(8 + t.length * 6.4, `${title} on ${w} at ${unit}`).toBeLessThanOrEqual(w * unit - 4);
+            expect(8 + labelWidth(t, 10), `${title} on ${w} at ${unit}`).toBeLessThanOrEqual(w * unit - 4);
             expect(d * unit).toBeGreaterThanOrEqual(18);
           }
         }
@@ -495,10 +494,40 @@ describe("painted titles", () => {
     for (const unit of [12, 16, 24, 32, 40])
       for (const title of ["CELL BLOCKED", "Line A", "CELL B — MERGE"]) {
         const t = drawn(isoFloor({ size: [3, 2], title }), unit);
-        if (t) expect(10 + t.length * 7, `${title} at ${unit}`).toBeLessThanOrEqual(3 * unit - 4);
+        if (t) expect(10 + labelWidth(t, 11), `${title} at ${unit}`).toBeLessThanOrEqual(3 * unit - 4);
       }
     expect(drawn(isoFloor({ size: [3, 2], title: "CELL BLOCKED" }), 24)).toBeUndefined();
     expect(drawn(isoFloor({ size: [11, 7.4], title: "CELL B — MERGE" }), 30)).toBe("CELL B — MERGE");
+  });
+  it("counts wide letters wide and narrow ones narrow, at no less than the type runs", () => {
+    // widths of the label type at 10 px, measured in a browser with getBBox (IBM Plex Sans Condensed 600, tracked)
+    const measured: [string, number][] = [
+      ["WWW WWW", 59.47],
+      ["MMMMMMMM", 65.38],
+      ["QUARANTINE BAY", 88.52],
+      ["CELL BLOCKED", 72.86],
+      ["IIII", 18.69],
+      ["1111", 24.81],
+      ["CELL B — MERGE", 81.92],
+    ];
+    for (const [text, px] of measured) {
+      expect(labelWidth(text, 10), text).toBeGreaterThanOrEqual(px);
+      expect(labelWidth(text, 10), text).toBeLessThanOrEqual(px * 1.12);
+    }
+    // set in capitals, as the type shows it; a letter beyond the table counts a whole em
+    expect(labelWidth("quarantine bay", 10)).toBe(labelWidth("QUARANTINE BAY", 10));
+    expect(labelWidth("区", 10)).toBe(10);
+    expect(labelWidth("WW", 11)).toBeCloseTo((labelWidth("WW", 10) * 11) / 10);
+  });
+  it("leaves out a title of wide letters that would run past its edge, and keeps the words that fit", () => {
+    // the overflows a browser found: "WWW WWW" ran to 67.5 px on a 57.6 px zone edge, "MMMMMMMM" to 81.9 on 72
+    expect(drawn(isoZone({ size: [1.2, 1.2], title: "WWW WWW" }), 48)).toBeUndefined();
+    expect(drawn(isoFloor({ size: [3, 2], title: "MMMMMMMM" }), 24)).toBeUndefined();
+    expect(drawn(isoZone({ size: [1.2, 1.2], title: "IIII III" }), 48)).toBe("IIII III");
+    expect(drawn(isoZone({ size: [3.2, 2.3], title: "QUARANTINE" }), 30)).toBe("QUARANTINE");
+    expect(drawn(isoZone({ size: [3.4, 1.1], title: "staging" }), 24)).toBe("staging");
+    expect(drawn(isoFloor({ size: [3, 2], title: "CELL BLOCKED" }), 40)).toBe("CELL BLOCKED");
+    expect(drawn(isoFloor({ size: [11.2, 6.4], title: "YARD" }), 22)).toBe("YARD");
   });
 });
 

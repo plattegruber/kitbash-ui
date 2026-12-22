@@ -3,7 +3,17 @@ import { STATUS_META, type Status, type Tone } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h, type VChild, type VNode } from "../vnode";
 import { COUNT_LAYER, isoLane, moreBox, pennantBox, type IsoLaneCrate } from "./lane";
-import { isoAgent, isoConveyor, isoCrate, isoFloor, isoLabel, isoPipe, isoStack, type IsoLabelProps } from "./parts";
+import {
+  isoAgent,
+  isoConveyor,
+  isoCrate,
+  isoFloor,
+  isoLabel,
+  isoPipe,
+  isoStack,
+  labelWidth,
+  type IsoLabelProps,
+} from "./parts";
 import { add, ISO_COS, project, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
 import { isoStation, type IsoStationProps } from "./station";
@@ -1040,7 +1050,7 @@ export function factoryFloor({
   // In a line the aisle runs along the floor's near edge, where its title is painted (11px type, 10px in from the
   // corner): the carts start past it, far enough along that the nearest lane's cart (0.62 long, 0.46 wide, centred
   // on its lane) stands clear of it on screen.
-  const titleEnd = title && !u ? (10 + title.length * 6.9) / unit : 0;
+  const titleEnd = title && !u ? (10 + labelWidth(title, 11)) / unit : 0;
   const pastTitle = titleEnd && titleEnd + LANE0 + (lanes - 1) * LANE + 0.6 - (floorD - MARGIN - D) + 22 / unit;
   const start = Math.min(Math.max(MARGIN + 0.3, pastTitle), end - 1);
   for (let r = 0; r < lanes; r++) {

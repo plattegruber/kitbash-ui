@@ -163,11 +163,38 @@ export function isoBox(props: IsoBoxProps): IsoPart {
 /* ── Floor ───────────────────────────────────────────────────────────────── */
 
 /**
- * Whether a title painted along a near-left edge `edge` px long, `inset` px in from its start and its side, fits: the
- * label type runs to about `perLetter` px a letter. A title that does not fit is left out, as a station's code is.
+ * How wide the label type runs, in hundredths of an em with its 0.08em tracking, at most: IBM Plex Sans Condensed
+ * 600, measured in a browser. A to Z one by one, then the rest by group (the first that holds a sign counts). A sign
+ * beyond them may come from another font, so it counts a whole em.
  */
-function fitsEdge(title: string | undefined, perLetter: number, inset: number, edge: number, side: number): boolean {
-  return !!title && inset + title.length * perLetter <= edge - 4 && side >= inset + 10;
+const LABEL_CAPS = [
+  70, 69, 67, 71, 63, 61, 73, 74, 47, 58, 70, 56, 82, 74, 73, 67, 73, 69, 63, 62, 71, 67, 95, 68, 65, 63,
+];
+const LABEL_REST: [RegExp, number][] = [
+  [/ /, 30],
+  [/[!'(),.:;[\]{}|·]/, 43],
+  [/[%@]/, 95],
+  [/—/, 79],
+  [/[#&]/, 73],
+  [/[!-~–]/, 63],
+];
+
+/** How wide `text` set in the label type at `px` runs, at most. It is set in capitals, as the type shows it. */
+export function labelWidth(text: string, px: number): number {
+  let em = 0;
+  for (const c of text.toUpperCase()) {
+    const cap = c.charCodeAt(0) - 65;
+    em += cap >= 0 && cap < 26 ? LABEL_CAPS[cap] : (LABEL_REST.find(([re]) => re.test(c))?.[1] ?? 100);
+  }
+  return (em / 100) * px;
+}
+
+/**
+ * Whether a title in `px` label type painted along a near-left edge `edge` px long, `inset` px in from its start and
+ * its side, fits. A title that does not fit is left out, as a station's code is.
+ */
+function fitsEdge(title: string | undefined, px: number, inset: number, edge: number, side: number): boolean {
+  return !!title && inset + labelWidth(title, px) <= edge - 4 && side >= inset + 10;
 }
 
 export interface IsoFloorProps {
@@ -209,7 +236,7 @@ export function isoFloor({ at = [0, 0, 0], size, grid = "grid", thickness = 0.18
             "g",
             { stroke: "var(--color-line)", "stroke-width": 1 },
             marks,
-            fitsEdge(title, 7, 10, w * u, d * u) &&
+            fitsEdge(title, 11, 10, w * u, d * u) &&
               h("text", { x: 10, y: d * u - 10, stroke: "none", class: "label fill-ink-3 text-[11px]" }, title),
           ),
         },
@@ -282,7 +309,7 @@ export function isoZone({ at = [0, 0, 0], size, fill = "dots", tone = "neutral",
             "stroke-width": 2,
             "stroke-dasharray": "6 4",
           }),
-          fitsEdge(title, 6.4, 8, w * u, d * u) &&
+          fitsEdge(title, 10, 8, w * u, d * u) &&
             h(
               "text",
               {
