@@ -2206,7 +2206,8 @@ export interface FactoryFloorProps {
   /**
    * Tracked work items. Each is a crate waiting on the belt into its station (on the pad, for a dock; on the floor
    * before it, for a first station that is not a dock); change an item's `at` and it travels there, along the line: in
-   * a U it changes rows only on the belt across where the line turns. Its status shows in its texture or glyph as well
+   * a U it changes rows only on the belt across where the line turns, at one pace along each leg of the way (as the
+   * shells play it, with `attachMotion`). Its status shows in its texture or glyph as well
    * as its colour. Replaces the anonymous belt crates and queue stacks.
    */
   items?: FloorItem[];
@@ -2270,6 +2271,10 @@ export interface IsoLaneCrate {
    * that belt along the line (`past`) or before it. A crate that comes to rest on the other side then rides along its
    * row to the belt, across on it and on along the other row (in the first leg along its row, the next across, the
    * last on), instead of straight across between rows. Pass the same `x` for every crate. Default: no crossing.
+   * Its moves along x and y are then marked as legs (`data-leg`): `attachMotion` shares the move's time between them by
+   * how far each goes, so a long leg along a row is no streak and a short one no crawl (without it, as written: 85 ms
+   * along its row, 115 ms across, 460 ms along the other). Sent on while it moves, what is left of each leg is shared
+   * again, so it never cuts a corner.
    */
   cross?: { x: number; past: boolean };
   /** Shown by texture (hatch running, dots queued, cross failed) or a glyph on the lid, as well as colour. */
@@ -2308,7 +2313,11 @@ export interface IsoLaneProps {
   at: Vec3;
   /** Footprint [w, d] of that surface. */
   size: [number, number];
-  /** How far above the surface crates are visible. Default 1.3. */
+  /**
+   * How far above the surface crates are visible. Default 1.3. Keep it to what the crates need (their height above the
+   * surface, and a focus ring's 0.15 where they rest): anything above that also shows a crate passing just behind the
+   * lane, over what stands in front of it. A pennant shows 15px higher, through a window of its own.
+   */
   height?: number;
   /** Every tracked crate on the floor, not only the ones resting here. Pass the same list to each lane. */
   crates: IsoLaneCrate[];
@@ -2359,7 +2368,17 @@ export interface IsoMastProps {
 
 ## src/core/iso/motion.ts
 
+- `shareLegs` — Share the time a move's legs take between them by how far each goes, so a move turning corners keeps one pace on every leg: from the start of the first to the end of the last as written, each in turn. Legs written to run at the same time go together, as far as the furthest of them. Also returns `warp`, which takes a moment of the move as written to its moment in the shared one, for what is timed by the legs: an end of a leg to the same end (a crate showing as it turns a corner), any other moment as far from the nearer end of its leg as it was (a quick lift as the move starts, a set-down as it ends), within that leg. A move of one leg, or of none that goes anywhere, is kept as written.
 - `attachMotion` — Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and its glides smooth however the renderer updates them. Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
+
+```ts
+export interface MotionLeg {
+  delay: number;
+  duration: number;
+  /** How far the leg goes, in any unit, the same for every leg. */
+  length: number;
+}
+```
 
 ## src/core/iso/parts.ts
 

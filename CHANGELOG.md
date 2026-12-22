@@ -9,6 +9,12 @@ before you pull.
 
 ### Upgrade notes
 
+- **`FactoryFloor` lane markup.** Each lane's window is only as tall as its crates need (taller where a resting
+  crate's focus ring reaches past the lane's far side), so it no longer shows crates passing just behind it; give
+  `isoLane` a `height` no taller than its crates need for the same. The followed crate's pennant is drawn inside its
+  crate in the lane's `crates` group, and a copy in a new `<g key="flags">` after it, clipped by a single even-odd
+  path (`…-flag`) to above the lane's window: CSS or tests that select the pennant find two copies. Every crate in a U
+  carries `data-leg` on its moves along x and y. Pinned snapshots of floors with tracked items change.
 - **`FactoryFloor` with `items`: pile counts no longer move labels.** Labels stand where they would with no tracked
   items, so floors whose labels rose for counts have lower poles. Each label's pole and point are drawn by a part of
   their own (`<label key>-pole`, under the counts), and a pile's count is a part of its own (`<lane key>-counts`) in
@@ -130,6 +136,16 @@ before you pull.
 
 ### Fixed
 
+- **Tracked work is no longer painted over the station where a U turns out.** A crate passing behind or through a
+  machine, press, scanner or gate at the turn used to show over it for a moment; the followed item's pennant still
+  shows, and is covered by a crate nearer the reader.
+- **Work changing rows in a U moves at one pace along each leg** (along its row, across on the belt where the line
+  turns, along the other row), where it was an 85 ms streak along its row. `attachMotion` shares a move's time between
+  the translations marked `data-leg` by how far each goes (new `shareLegs(legs)`), and a crate sent somewhere else
+  mid-move shares the rest of its way again from where it stands, so it never cuts a corner, and turns back on its
+  leg when sent back the way it came. Its showing in a lane, its lift and its set-down move with the legs.
+- **A keyboard focus ring on a crate is never cut at its top** (for example on a dock's strips in a U).
+- **A pile's count that every place by its pile would put under a label moves just past that label.**
 - **A pile's `+N` count is never hidden or crossed.** It takes the first of a few places near its pile clear of every
   label, the `highlight` pennant and the other counts, and is drawn over the labels' poles on a surface halo, so a pole
   behind it no longer reads as part of the number. Floors with piles lay out about as fast as without.
