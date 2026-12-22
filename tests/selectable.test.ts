@@ -82,8 +82,12 @@ describe("without the new props, the drawings are exactly as before", () => {
       // stopped moving labels (they stand as they would with no tracked items), and with tracked items each label's
       // pole and point began to be drawn by a part of their own, under the counts; and when a tracked crate in a U
       // began to change rows only on the belt across where the line turns (the rest of its x past that belt a move of
-      // its own, in its y move's `translate`)
-      "fd2a67e0f8a4be8d7344752ce2bbeab89e4b7e0516167615ff7c5f830898189d",
+      // its own, in its y move's `translate`); and when a lane's window came down to the height its crates need (where
+      // they rest, with room for a focus ring) and a pennant began to be drawn through a window of its own, and a
+      // crate changing rows marked its moves along x and y as legs (`data-leg`) that attachMotion paces by length; and
+      // when the followed crate began to draw its pennant with it, inside its lane's window, and the pennant's own
+      // window left that one out
+      "2554479e2d1354df27ceb28b32b8ae4255052e963e4043236b42cba17689d83a",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

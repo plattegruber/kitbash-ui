@@ -44,8 +44,10 @@ function readLane(node: VNode) {
     if (typeof n === "string") return;
     const [dx, dy] = shift(n);
     const here: [number, number] = [at[0] + dx, at[1] + dy];
-    // a crate's group is the first keyed one inside the lane's crates; its box is drawn where its moves add up to
-    const own = id ?? (n.tag === "g" && typeof n.key === "string" && n.key !== "crates" ? n.key : undefined);
+    // a crate's group is the first keyed one inside the lane's crates (or its flags, where a pennant is drawn in a copy
+    // of its crate's moves); its box is drawn where its moves add up to
+    const own =
+      id ?? (n.tag === "g" && typeof n.key === "string" && n.key !== "crates" && n.key !== "flags" ? n.key : undefined);
     if (n.key === "box" && own) crates.set(own, here);
     if (n.key === "pennant" && own) {
       const line = kids(n).find((c) => c.tag === "line")!;
@@ -296,6 +298,30 @@ describe("a pile's count", () => {
           }
         }
   }, 60_000);
+
+  it("stands clear of the labels even where every place by its pile is under one", () => {
+    // a tall front-row label over a back-row pile: all seven places by the pile meet a label's box (round 13 left
+    // "+246" with its foot under one)
+    const cases: [string[], number[], number, Partial<FactoryFloorProps>][] = [
+      [["arm", "arm", "scanner", "dock", "dock", "gate"], [250, 3, 7, 0, 5, 5], 16, {}],
+      [["arm", "arm", "scanner", "dock", "dock", "gate"], [250, 3, 7, 0, 5, 5], 16, { selectable: true }],
+    ];
+    for (const [kinds, per, unit, extra] of cases) {
+      const stations = stationsOf(kinds);
+      const items = stations.flatMap((s, i) =>
+        Array.from({ length: per[i] }, (_, k) => ({ id: `${s.id}-w${k}`, at: s.id, status: STATUSES[(i + k) % 7] })),
+      );
+      const parts = allParts(factoryFloor({ stations, items, layout: "u", unit, ...extra }));
+      const boxes = labels(parts, unit).map((l) => [l.key, l.box] as const);
+      const counts = countsOf(parts, unit);
+      expect(counts.length).toBeGreaterThan(0);
+      for (const { id, node } of counts)
+        for (const [key, box] of boxes)
+          expect(meet(countBox(node), box), `${kinds} at ${unit} ${JSON.stringify(extra)}: ${key} over ${id}`).toBe(
+            false,
+          );
+    }
+  });
 
   it("stays legible where a label's pole passes behind it", () => {
     // poles are drawn under every count (and every count under every label's box), so the count's halo breaks them

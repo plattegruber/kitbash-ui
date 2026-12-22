@@ -8,6 +8,7 @@ import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
 import { isoLane, type IsoLaneCrate } from "../src/core/iso/lane";
 import { toHtml } from "../src/core/vnode";
 import { drawOrder, relate, type IsoPart } from "../src/core/iso/scene";
+import { shareLegs } from "../src/core/iso/motion";
 import { ISO_COS, silhouette, type Vec3 } from "../src/core/iso/projection";
 import type { VNode } from "../src/core/vnode";
 
@@ -320,6 +321,7 @@ describe("FactoryFloor's arm stations and tracked items", () => {
  * that rounding, and is too thin to hide a gap of a whole pixel (the floors here pass with none at all).
  */
 const EDGE = 0.15;
+const OVERPAINT = Number(process.env.OVERPAINT ?? 1);
 
 /**
  * A tracked item's glide from one station to another, frame by frame, as the lanes draw it: the nested moves (one per
@@ -449,6 +451,31 @@ function glide(
   // the item moves alike in every lane: only whether it shows there differs
   const { a, b } = pairs[0];
   const tms = b.groups.map(timing);
+  // As attachMotion plays it: where its line changes rows, the legs it moves along share the move's time by how far
+  // each goes, and what is timed by them (its height, its showing in a lane) keeps its place in them (see shareLegs).
+  let warp = (t: number) => t;
+  const legs = (
+    [
+      [0, "transform"],
+      [1, "transform"],
+      [1, "translate"],
+    ] as const
+  ).filter(([k, prop]) => tms[k].has(prop) && shift(a.groups[k], prop).join() !== shift(b.groups[k], prop).join());
+  if (b.groups[0].attrs["data-leg"] !== undefined && legs.length > 1) {
+    const share = shareLegs(
+      legs.map(([k, prop]) => {
+        const [s0, s1] = [shift(a.groups[k], prop), shift(b.groups[k], prop)];
+        const tm = tms[k].get(prop)!;
+        return { delay: tm.delay, duration: tm.dur, length: Math.hypot(s1[0] - s0[0], s1[1] - s0[1]) };
+      }),
+    );
+    legs.forEach(([k, prop], n) =>
+      tms[k].set(prop, { ...tms[k].get(prop)!, delay: share.legs[n].delay, dur: share.legs[n].duration }),
+    );
+    warp = share.warp;
+    for (const [prop, tm] of tms[2])
+      tms[2].set(prop, { ...tm, delay: warp(tm.delay), dur: warp(tm.delay + tm.dur) - warp(tm.delay) });
+  }
   const vis = (g: VNode) => g.style!.visibility !== "hidden";
   // What stands in front of the item or paints over it, besides the lanes: every part on the object layer but the
   // floor and an arm's links (`loose`: their box is the space they sweep, not what is drawn), by its box. Each lane and
@@ -470,13 +497,11 @@ function glide(
     };
   };
   const solids = all
-    .filter((p) => p.layer === 0 && p.key && !/-lane$/.test(p.key) && !p.loose && (p.height ?? 0) > 0)
-    .map((p) => ({
-      p,
-      box: boxOf(p),
-      rank: order.get(p.key!)!,
-      at: region(points(silhouette(p.at, [...p.footprint, p.height!], unit))),
-    }));
+    .filter((p) => p.layer === 0 && p.key && !/-lane$/.test(p.key) && !p.loose && !p.travel && (p.height ?? 0) > 0)
+    .map((p) => {
+      const poly = points(silhouette(p.at, [...p.footprint, p.height!], unit));
+      return { p, box: boxOf(p), rank: order.get(p.key!)!, poly, at: region(poly) };
+    });
   const windows = new Map(pairs.map(({ key, b }) => [key, { rank: order.get(key)!, at: region(points(b.clip)) }]));
   const meets = (r: number[], s: number[]) => r[0] <= s[2] && s[0] <= r[2] && r[1] <= s[3] && s[1] <= r[3];
   for (let t = 0; t <= 700; t += 5) {
@@ -504,7 +529,8 @@ function glide(
       // a change of visibility over 1ms: visible all through the change, whichever way it goes
       const [shown0, shown1] = [vis(a.groups[0]), vis(b.groups[0])];
       const flip = timing(b.groups[0]).get("visibility");
-      const shown = shown0 === shown1 ? shown0 : shown1 ? t > flip!.delay : t < flip!.delay + flip!.dur;
+      const [on, off] = flip ? [warp(flip.delay), warp(flip.delay + flip.dur)] : [0, 0];
+      const shown = shown0 === shown1 ? shown0 : shown1 ? t > on : t < off;
       if (!shown) continue;
       showing.push(key);
       const seen = clipTo(outline, points(b.clip));
@@ -513,6 +539,15 @@ function glide(
       for (const { p, box, outline } of under)
         if (relate(crate, box) === null && at[2] < box.max[2] - 0.01 && area(clipTo(seen, outline)) >= 1)
           note(`${move}: in ${key}, cut by ${p.key}`, frame);
+      // Overpaint: painted after a part it stands wholly behind (a machine's body, a scanner's arch or post, a gate's
+      // boom, a belt), over that part. (A lane's window lets through what passes just behind its far faces too, as a
+      // crate coming out of a machine shows a moment before it is through the machine's face: inside the part, where
+      // the reader sees the crate come out of it, not over it.)
+      for (const s of solids) {
+        if (s.rank > order.get(key)! || /-arm-base$/.test(s.p.key!) || relate(crate, s.box) !== -1) continue;
+        const over = area(clipTo(seen, s.poly));
+        if (over >= OVERPAINT) note(`${move}: in ${key}, over ${s.p.key}`, `${frame} ${over.toFixed(0)}px²`);
+      }
       // painted after a pedestal while behind it, or inside it
       for (const { p, box, outline } of beside) {
         const rel = relate(crate, box);
@@ -594,7 +629,7 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
     }
     expect(failures.slice(0, 20)).toEqual([]);
     expect(moves).toBe(720);
-  }, 60_000);
+  }, 120_000);
 
   it("a lane that shows only some crates hides one that leaves at the end of the leg that takes it out", () => {
     // a belt across, along y: a crate that leaves along x after a first leg along y is out of it after that leg
@@ -659,6 +694,58 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
     expect(groups({ id: "w", at: [1, 6, 0.4] }).middle.translate).toBeUndefined();
   });
 
+  it("between rows, shares the move's time between its legs by how far each goes, as attachMotion plays it", () => {
+    const stations: FloorStation[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `s${i}`,
+      label: `S${i}`,
+      status: "running",
+    }));
+    /** The item's moves along x up to the belt across, along y, and along x past it, in a lane, resting at `st`. */
+    const moves = (st: string) => {
+      const floor = factoryFloor({ stations, layout: "u", items: [{ id: "w", at: st }] });
+      const lane = flat(floor.parts).find((p) => p.key === "s0-belt-lane")!;
+      const root = lane.render({ unit: 32, pid: "s", offset: [0, 0, 0] });
+      const outer = (root.children[1] as VNode).children.find((c) => (c as VNode).key === "w") as VNode;
+      const middle = outer.children[0] as VNode;
+      const px = (v: unknown) => (String(v).match(/-?[\d.]+/g) ?? []).map(Number);
+      const legs = [
+        [outer, "transform"],
+        [middle, "transform"],
+        [middle, "translate"],
+      ] as const;
+      return legs.map(([g, prop]) => {
+        const t = String(g.style!.transition)
+          .split(/,\s*(?=[a-z])/)
+          .find((e) => e.startsWith(`${prop} `))!;
+        const [dur, delay] = (t.match(/\d+ms/g) ?? []).map(parseFloat);
+        return { at: px(g.style![prop]), delay, duration: dur, leg: g.attrs["data-leg"] !== undefined };
+      });
+    };
+    // the first station's queue (x 2, on the floor) to the second of the front row (x 7.5): along the back row to the
+    // belt across (x 12.9), across, then back along the front row
+    const [from, to] = [moves("s0"), moves("s4")];
+    expect(to.every((m) => m.leg)).toBe(true);
+    const share = shareLegs(
+      to.map((m, k) => ({ ...m, length: Math.hypot(m.at[0] - from[k].at[0], (m.at[1] ?? 0) - (from[k].at[1] ?? 0)) })),
+    );
+    const lengths = to.map((m, k) => Math.hypot(m.at[0] - from[k].at[0], (m.at[1] ?? 0) - (from[k].at[1] ?? 0)));
+    // as written, the leg along the back row takes 85 ms however long it is; shared, it takes its part of the move
+    expect(to[0].duration).toBe(85);
+    expect(share.legs[0].duration).toBeGreaterThan(250);
+    // one after another from 30 ms (once it is off the floor) to 690 ms, at one pace
+    expect(share.legs[0].delay).toBe(30);
+    for (let k = 1; k < 3; k++)
+      expect(share.legs[k].delay).toBeCloseTo(share.legs[k - 1].delay + share.legs[k - 1].duration);
+    expect(share.legs[2].delay + share.legs[2].duration).toBeCloseTo(690);
+    const pace = lengths.map((l, k) => l / share.legs[k].duration);
+    for (const p of pace) expect(p).toBeCloseTo(pace[0], 6);
+    // a move along one row (only the x before the belt changes) is kept as written: it sets off after 230 ms
+    const along = moves("s1");
+    const changed = along.filter((m, k) => m.at.join() !== from[k].at.join());
+    expect(changed).toHaveLength(1);
+    expect(shareLegs(changed.map((m) => ({ ...m, length: 1 }))).legs).toEqual([{ delay: 230, duration: 460 }]);
+  });
+
   it("rises off the floor before the first station clear of what it rides on, and comes down onto it so, however far", () => {
     const failures: string[] = [];
     for (const [layout, n] of [
@@ -681,4 +768,45 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
       }
     expect(failures.slice(0, 20)).toEqual([]);
   }, 60_000);
+});
+
+describe("FactoryFloor's tracked items changing rows where a U turns out of a station", () => {
+  const configs: (Variant | undefined)[][] = [
+    ["machine", "machine", "machine", "machine", "machine", "machine"],
+    ["arm", "arm", "press", "machine", "arm", "scanner", "arm"],
+    ["arm", "dock", "scanner", "dock", "scanner"],
+    ["machine", "gate", "press"],
+    ["press", "scanner", "gate", "machine", "dock", "arm"],
+    ["dock", "press", "press", "dock"],
+    [undefined, "scanner", "scanner", "gate"],
+    ["gate", "gate", "gate", "gate"],
+    ["arm", "machine", "dock", "scanner"],
+    ["scanner", "dock", "dock", "press", "gate"],
+  ];
+
+  it("is never drawn over the station it passes behind or through, nor missing, forward or back", () => {
+    const failures: string[] = [];
+    for (const kinds of configs) {
+      const stations: FloorStation[] = kinds.map((variant, i) => ({
+        id: `s${i}`,
+        label: `S${i}`,
+        status: "running",
+        variant,
+      }));
+      for (const a of stations)
+        for (const b of stations)
+          for (const [ahead, unit] of [
+            [0, 32],
+            [2, 32],
+            [1, 16],
+          ])
+            if (a !== b)
+              failures.push(
+                ...glide(stations, "u", a.id, b.id, ahead, unit).map(
+                  (f) => `${kinds.map((k) => k ?? "machine")} at ${unit}: ${f}`,
+                ),
+              );
+    }
+    expect(failures.slice(0, 30)).toEqual([]);
+  }, 120_000);
 });
