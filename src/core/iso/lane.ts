@@ -46,6 +46,8 @@ const morePlace = (side: IsoLaneCrate["moreSide"]) =>
       ? { x: 5.5, anchor: "start" as const }
       : { x: 0, anchor: "middle" as const };
 const MORE_LIFT = 5;
+/** px: how far a pennant reaches above its crate's lid, its stroke included. */
+const PENNANT = 15;
 /**
  * The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels'
  * boxes. FactoryFloor draws its labels' poles under it, so a pole passing behind a count is broken by its halo.
@@ -95,6 +97,9 @@ export interface IsoLaneCrate {
    * that belt along the line (`past`) or before it. A crate that comes to rest on the other side then rides along its
    * row to the belt, across on it and on along the other row (in the first leg along its row, the next across, the
    * last on), instead of straight across between rows. Pass the same `x` for every crate. Default: no crossing.
+   * Its moves along x and y are then marked as legs (`data-leg`): `attachMotion` shares the move's time between them by
+   * how far each goes, so a long leg along a row is no streak and a short one no crawl (without it, as written: 85 ms
+   * along its row, 115 ms across, 460 ms along the other).
    */
   cross?: { x: number; past: boolean };
   /** Shown by texture (hatch running, dots queued, cross failed) or a glyph on the lid, as well as colour. */
@@ -133,7 +138,11 @@ export interface IsoLaneProps {
   at: Vec3;
   /** Footprint [w, d] of that surface. */
   size: [number, number];
-  /** How far above the surface crates are visible. Default 1.3. */
+  /**
+   * How far above the surface crates are visible. Default 1.3. Keep it to what the crates need (their height above the
+   * surface, and a focus ring's 0.15 where they rest): anything above that also shows a crate passing just behind the
+   * lane, over what stands in front of it. A pennant shows 15px higher, through a window of its own.
+   */
   height?: number;
   /** Every tracked crate on the floor, not only the ones resting here. Pass the same list to each lane. */
   crates: IsoLaneCrate[];
@@ -257,150 +266,176 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
       const frame = (grow: number) =>
         silhouette([-grow, -grow, 0], [SIZE + grow * 2, SIZE + grow * 2, SIZE + grow], unit);
       const sorted = [...crates].sort((a, b) => a.at[0] + a.at[1] + a.at[2] - (b.at[0] + b.at[1] + b.at[2]));
+      // The pennant on a followed crate stands higher than the window its crate shows through, which is no taller than
+      // a crate needs (something passing behind the lane would show through any more): it is drawn in a copy of its
+      // crate's moves of its own, through a window that reaches as high as the pennant does.
+      const flagged = sorted.filter((c) => c.highlight);
+      const flagClip = `${clip}-flag`;
+      /** A crate's three nested moves, holding its box and marks, or (`flag`) only its pennant. */
+      const crate = (c: IsoLaneCrate, flag: boolean) => {
+        const [cx, cy, cz] = add(offset, c.at);
+        const alongX = (c.arrive ?? "x") === "x";
+        // Its x in two parts where its line changes rows: up to the belt across (`xa`), and on past it (`xb`), so
+        // that a move to the other row runs along its own to the belt, across, and along the other. In the row
+        // before the belt, xa is the whole of it; past the belt, xa stands at the belt. The part that changes
+        // only when it changes rows moves first, then it goes across, then along the row it comes to rest in.
+        const via = c.cross && c.cross.x + offset[0];
+        const [xa, xb] = via !== undefined && c.cross!.past ? [via, cx - via] : [cx, 0];
+        const lead = !!c.cross && alongX;
+        const status = c.status ?? "queued";
+        const meta = STATUS_META[status];
+        const look = CRATE_LOOK[status];
+        // both sides: in a row along x the next crate hides the right one, along y the left one
+        const side: IsoFill = c.highlight && look.glyph ? "solid" : look.side;
+        const button = !flag && selectable && !c.hidden && home([cx, cy, cz]);
+        const name = c.label ?? `${c.id}, ${meta.label.toLowerCase()}${c.more ? `, and ${c.more} more` : ""}`;
+        // shown here or not (see `only`): it turns visible after the first leg of a move, and hidden at the end of
+        // the leg that takes it out of the lane. The first leg runs along the other axis to the one it arrives by,
+        // to where it comes to rest on that axis: if the lane's footprint does not reach there, the crate has left
+        // it by then; otherwise it leaves on the last leg.
+        const shown = !only || only.includes(c.id);
+        const [a, lo, span] = alongX ? [cy, y, d] : [cx, x, w];
+        const hide = a + SIZE <= lo || a >= lo + span ? STEP : STEP * 3;
+        // along x last, it goes across first (after a leg along the other row to the belt across, where it
+        // changes rows, once it has risen off the floor); along y last, along x first
+        const [slideA, slideB] = !alongX
+          ? [move(0, STEP), move(0, STEP, "translate")]
+          : !lead
+            ? [move(STEP, STEP * 2), move(STEP, STEP * 2, "translate")]
+            : c.cross!.past
+              ? [move(LIFT, HALF - LIFT), move(STEP, STEP * 2, "translate")]
+              : [move(STEP, STEP * 2), move(LIFT, HALF - LIFT, "translate")];
+        const slideY = !alongX ? move(STEP, STEP * 2) : lead ? move(HALF, HALF) : move(0, STEP);
+        const show = lead ? HALF : STEP;
+        // Three nested moves, one per world axis (and where its line changes rows, a second move along x, in the
+        // middle one's `translate`), so a crate turns corners instead of cutting across.
+        return h(
+          "g",
+          {
+            key: c.id,
+            ...(!flag && selectable && !c.hidden
+              ? button
+                ? selectButton(c.id, name, c.selected)
+                : selectTarget(c.id)
+              : {}),
+            // where its line changes rows, its moves along x and y are legs run one after another (see `attachMotion`),
+            // which share the move's time by how far each goes
+            "data-leg": via !== undefined || undefined,
+            style: {
+              transform: shift(project([xa, 0, 0], unit)),
+              transition: only ? `${slideA}, visibility 1ms linear ${shown ? show : hide}ms` : slideA,
+              visibility: only && (shown ? "visible" : "hidden"),
+            },
+          },
+          h(
+            "g",
+            {
+              "data-leg": via !== undefined || undefined,
+              // past the belt across, where its line changes rows, the rest of its x: a move of its own
+              style:
+                via === undefined
+                  ? { transform: shift(project([0, cy, 0], unit)), transition: slideY }
+                  : {
+                      transform: shift(project([0, cy, 0], unit)),
+                      translate: project([xb, 0, 0], unit)
+                        .map((v) => `${v.toFixed(1)}px`)
+                        .join(" "),
+                      transition: `${slideY}, ${slideB}`,
+                    },
+            },
+            h(
+              "g",
+              { style: { transform: shift(project([0, 0, cz], unit)), transition: lift(cz, alongX && !lead) } },
+              !flag &&
+                !c.hidden && {
+                  ...drawBox(local, {
+                    size: [SIZE, SIZE, SIZE],
+                    tone: c.highlight ? "signal" : meta.tone,
+                    top: c.highlight ? "solid" : look.lid,
+                    left: side,
+                    right: side,
+                  }),
+                  key: "box",
+                },
+              // the glyph lies flat on the lid, facing the reader: in ink on the followed item's solid lid
+              !flag &&
+                !c.hidden &&
+                look.glyph &&
+                h(
+                  "g",
+                  {
+                    key: "glyph",
+                    transform: `translate(${(tx - 6 * glyph).toFixed(1)} ${(ty - 6 * glyph).toFixed(1)}) scale(${glyph.toFixed(2)})`,
+                    style: { color: c.highlight ? "var(--color-ink)" : TONE_VAR[meta.tone] },
+                  },
+                  statusGlyph(status),
+                ),
+              flag &&
+                h(
+                  "g",
+                  { key: "pennant" },
+                  h("line", {
+                    x1: tx,
+                    y1: ty,
+                    x2: tx,
+                    y2: ty - 13,
+                    stroke: "var(--color-ink)",
+                    "stroke-width": 1.25,
+                  }),
+                  h("path", {
+                    d: `M${tx} ${ty - 13}l8 3.5-8 3.5Z`,
+                    fill: "var(--color-signal)",
+                    stroke: "var(--color-ink)",
+                    "stroke-width": 1,
+                  }),
+                ),
+              !flag &&
+                !c.hidden &&
+                c.selected &&
+                h("polygon", {
+                  key: "selected",
+                  points: frame(0.07),
+                  fill: "none",
+                  stroke: "var(--color-ink)",
+                  "stroke-width": 1.5,
+                }),
+              button &&
+                h("polygon", {
+                  key: "ring",
+                  points: frame(0.15),
+                  fill: "none",
+                  stroke: "var(--color-info)",
+                  "stroke-width": 2,
+                  class: SELECT_RING_CLASS,
+                }),
+            ),
+          ),
+        );
+      };
       return h(
         "g",
         null,
         h("clipPath", { id: clip }, h("polygon", { points: outline })),
+        flagged.length > 0 &&
+          h(
+            "clipPath",
+            { key: "flag-clip", id: flagClip },
+            h("polygon", { points: silhouette([x, y, z], [w, d, height + PENNANT / unit], unit) }),
+          ),
+        // nearest last, so a crate further back in a queue never covers the one in front of it. In a flowing line the
+        // order hardly changes (the front crate of one queue becomes the back crate of the next), which keeps the
+        // elements in place, and so their glides.
         h(
           "g",
           { key: "crates", "clip-path": `url(#${clip})` },
-          // nearest last, so a crate further back in a queue never covers the one in front of it. In a flowing line
-          // the order hardly changes (the front crate of one queue becomes the back crate of the next), which keeps
-          // the elements in place, and so their glides.
-          sorted.map((c) => {
-            const [cx, cy, cz] = add(offset, c.at);
-            const alongX = (c.arrive ?? "x") === "x";
-            // Its x in two parts where its line changes rows: up to the belt across (`xa`), and on past it (`xb`), so
-            // that a move to the other row runs along its own to the belt, across, and along the other. In the row
-            // before the belt, xa is the whole of it; past the belt, xa stands at the belt. The part that changes
-            // only when it changes rows moves first, then it goes across, then along the row it comes to rest in.
-            const via = c.cross && c.cross.x + offset[0];
-            const [xa, xb] = via !== undefined && c.cross!.past ? [via, cx - via] : [cx, 0];
-            const lead = !!c.cross && alongX;
-            const status = c.status ?? "queued";
-            const meta = STATUS_META[status];
-            const look = CRATE_LOOK[status];
-            // both sides: in a row along x the next crate hides the right one, along y the left one
-            const side: IsoFill = c.highlight && look.glyph ? "solid" : look.side;
-            const button = selectable && !c.hidden && home([cx, cy, cz]);
-            const name = c.label ?? `${c.id}, ${meta.label.toLowerCase()}${c.more ? `, and ${c.more} more` : ""}`;
-            // shown here or not (see `only`): it turns visible after the first leg of a move, and hidden at the end of
-            // the leg that takes it out of the lane. The first leg runs along the other axis to the one it arrives by,
-            // to where it comes to rest on that axis: if the lane's footprint does not reach there, the crate has left
-            // it by then; otherwise it leaves on the last leg.
-            const shown = !only || only.includes(c.id);
-            const [a, lo, span] = alongX ? [cy, y, d] : [cx, x, w];
-            const hide = a + SIZE <= lo || a >= lo + span ? STEP : STEP * 3;
-            // along x last, it goes across first (after a leg along the other row to the belt across, where it
-            // changes rows, once it has risen off the floor); along y last, along x first
-            const [slideA, slideB] = !alongX
-              ? [move(0, STEP), move(0, STEP, "translate")]
-              : !lead
-                ? [move(STEP, STEP * 2), move(STEP, STEP * 2, "translate")]
-                : c.cross!.past
-                  ? [move(LIFT, HALF - LIFT), move(STEP, STEP * 2, "translate")]
-                  : [move(STEP, STEP * 2), move(LIFT, HALF - LIFT, "translate")];
-            const slideY = !alongX ? move(STEP, STEP * 2) : lead ? move(HALF, HALF) : move(0, STEP);
-            const show = lead ? HALF : STEP;
-            // Three nested moves, one per world axis (and where its line changes rows, a second move along x, in the
-            // middle one's `translate`), so a crate turns corners instead of cutting across.
-            return h(
-              "g",
-              {
-                key: c.id,
-                ...(selectable && !c.hidden
-                  ? button
-                    ? selectButton(c.id, name, c.selected)
-                    : selectTarget(c.id)
-                  : {}),
-                style: {
-                  transform: shift(project([xa, 0, 0], unit)),
-                  transition: only ? `${slideA}, visibility 1ms linear ${shown ? show : hide}ms` : slideA,
-                  visibility: only && (shown ? "visible" : "hidden"),
-                },
-              },
-              h(
-                "g",
-                {
-                  // past the belt across, where its line changes rows, the rest of its x: a move of its own
-                  style:
-                    via === undefined
-                      ? { transform: shift(project([0, cy, 0], unit)), transition: slideY }
-                      : {
-                          transform: shift(project([0, cy, 0], unit)),
-                          translate: project([xb, 0, 0], unit)
-                            .map((v) => `${v.toFixed(1)}px`)
-                            .join(" "),
-                          transition: `${slideY}, ${slideB}`,
-                        },
-                },
-                h(
-                  "g",
-                  { style: { transform: shift(project([0, 0, cz], unit)), transition: lift(cz, alongX && !lead) } },
-                  !c.hidden && {
-                    ...drawBox(local, {
-                      size: [SIZE, SIZE, SIZE],
-                      tone: c.highlight ? "signal" : meta.tone,
-                      top: c.highlight ? "solid" : look.lid,
-                      left: side,
-                      right: side,
-                    }),
-                    key: "box",
-                  },
-                  // the glyph lies flat on the lid, facing the reader: in ink on the followed item's solid lid
-                  !c.hidden &&
-                    look.glyph &&
-                    h(
-                      "g",
-                      {
-                        key: "glyph",
-                        transform: `translate(${(tx - 6 * glyph).toFixed(1)} ${(ty - 6 * glyph).toFixed(1)}) scale(${glyph.toFixed(2)})`,
-                        style: { color: c.highlight ? "var(--color-ink)" : TONE_VAR[meta.tone] },
-                      },
-                      statusGlyph(status),
-                    ),
-                  c.highlight &&
-                    h(
-                      "g",
-                      { key: "pennant" },
-                      h("line", {
-                        x1: tx,
-                        y1: ty,
-                        x2: tx,
-                        y2: ty - 13,
-                        stroke: "var(--color-ink)",
-                        "stroke-width": 1.25,
-                      }),
-                      h("path", {
-                        d: `M${tx} ${ty - 13}l8 3.5-8 3.5Z`,
-                        fill: "var(--color-signal)",
-                        stroke: "var(--color-ink)",
-                        "stroke-width": 1,
-                      }),
-                    ),
-                  !c.hidden &&
-                    c.selected &&
-                    h("polygon", {
-                      key: "selected",
-                      points: frame(0.07),
-                      fill: "none",
-                      stroke: "var(--color-ink)",
-                      "stroke-width": 1.5,
-                    }),
-                  button &&
-                    h("polygon", {
-                      key: "ring",
-                      points: frame(0.15),
-                      fill: "none",
-                      stroke: "var(--color-info)",
-                      "stroke-width": 2,
-                      class: SELECT_RING_CLASS,
-                    }),
-                ),
-              ),
-            );
-          }),
+          sorted.map((c) => crate(c, false)),
         ),
+        flagged.length > 0 &&
+          h(
+            "g",
+            { key: "flags", "clip-path": `url(#${flagClip})` },
+            flagged.map((c) => crate(c, true)),
+          ),
       );
     },
   };

@@ -45,7 +45,8 @@ export interface FactoryFloorProps {
   /**
    * Tracked work items. Each is a crate waiting on the belt into its station (on the pad, for a dock; on the floor
    * before it, for a first station that is not a dock); change an item's `at` and it travels there, along the line: in
-   * a U it changes rows only on the belt across where the line turns. Its status shows in its texture or glyph as well
+   * a U it changes rows only on the belt across where the line turns, at one pace along each leg of the way (as the
+   * shells play it, with `attachMotion`). Its status shows in its texture or glyph as well
    * as its colour. Replaces the anonymous belt crates and queue stacks.
    */
   items?: FloorItem[];
@@ -871,9 +872,11 @@ export function factoryFloor({
   // Each pile's count takes the first of a few places by its pile that is clear of every label's box (its focus ring
   // included), the pennant on the followed item and the counts placed before it: on the pile's open side, centred over
   // it, on its other side (over the crate next to it), on its open side a little higher, then down beside the pile on
-  // its open side, level with the middle of the top crate's side, with its foot, and below it. Where none is clear, the
-  // one that covers least. It is drawn over the labels' poles on a halo (see `COUNT_LAYER`), so a pole passing behind
-  // it is broken there and its figures stay readable.
+  // its open side, level with the middle of the top crate's side, with its foot, and below it. Where none is clear (a
+  // tall label hangs over the pile), the nearest clear place just past what covers one of those, above it, below it or
+  // to a side (and past what that one meets in turn); failing that, the one that covers least. It is drawn over the
+  // labels' poles on a halo (see `COUNT_LAYER`), so a pole passing behind it is broken there and its figures stay
+  // readable.
   const covers = (a: ScreenBox, b: ScreenBox) =>
     Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   const half = C * ISO_COS * unit;
@@ -895,13 +898,36 @@ export function factoryFloor({
       beside(1),
       beside(2),
     ];
+    const grown = (place: CountPlace): ScreenBox => {
+      const [x0, y0, x1, y1] = countBox(pile, place);
+      return [x0 - COUNT_GAP, y0 - COUNT_GAP, x1 + COUNT_GAP, y1 + COUNT_GAP];
+    };
+    const cover = (place: CountPlace) => [...hung.boxes, ...taken].reduce((sum, b) => sum + covers(grown(place), b), 0);
     let best = { place: places[0], cover: Infinity };
     for (const place of places) {
-      const [x0, y0, x1, y1] = countBox(pile, place);
-      const box: ScreenBox = [x0 - COUNT_GAP, y0 - COUNT_GAP, x1 + COUNT_GAP, y1 + COUNT_GAP];
-      const cover = [...hung.boxes, ...taken].reduce((sum, b) => sum + covers(box, b), 0);
-      if (cover < best.cover) best = { place, cover };
-      if (!cover) break;
+      const c = cover(place);
+      if (c < best.cover) best = { place, cover: c };
+      if (!c) break;
+    }
+    // past what covers each place, by the least it takes, twice over: the nearest clear one
+    for (let round = 0, from = places; best.cover > 0 && round < 2; round++) {
+      const next: { place: CountPlace; by: number }[] = [];
+      for (const place of from) {
+        const box = grown(place);
+        const [sx, sy] = place.shift ?? [0, 0];
+        for (const b of [...hung.boxes, ...taken].filter((b) => covers(box, b) > 0))
+          for (const [dx, dy] of [
+            [0, b[1] - box[3]],
+            [0, b[3] - box[1]],
+            [b[0] - box[2], 0],
+            [b[2] - box[0], 0],
+          ])
+            next.push({ place: { side: place.side, shift: [sx + dx, sy + dy] }, by: Math.hypot(dx, dy) });
+      }
+      next.sort((a, b) => a.by - b.by);
+      const clear = next.find(({ place }) => !cover(place));
+      if (clear) best = { place: clear.place, cover: 0 };
+      from = next.map((n) => n.place);
     }
     countAt.set(pile.id, best.place);
     taken.push(countBox(pile, best.place));
@@ -924,7 +950,16 @@ export function factoryFloor({
     };
   });
   const tracked = crates();
-  laneSlots.forEach(({ slot, ...lane }) => (parts[slot] = isoLane({ ...lane, crates: tracked, selectable })));
+  // A lane's window reaches no higher than the crates it carries need (a pennant has a window of its own): anything
+  // taller would show a crate passing behind the lane, over what stands in front of it. Where crates rest, room for
+  // the focus ring round each (0.15 out, 2px wide); where they only pass, for the frame round the reader's choice.
+  const resting = stations.flatMap((_, i) => Array.from({ length: room(i) }, (_, k) => restAt(i, k).at));
+  laneSlots.forEach(({ slot, ...lane }) => {
+    const { at, size } = lane;
+    const holds = resting.some((p) => [0, 1].every((a) => p[a] + C / 2 >= at[a] && p[a] + C / 2 < at[a] + size[a]));
+    const height = Math.max(BELT_H - at[2], 0) + C + (holds ? 0.15 + 2 / unit : 0.07 + 1.5 / unit);
+    parts[slot] = isoLane({ ...lane, height, crates: tracked, selectable });
+  });
 
   const working = stations.some((s) => STATUS_META[s.status].active);
   // The aisle, in front of the piles and the crews (which reach 1.04 in front of the stations). Each rover shuttles a

@@ -69,6 +69,66 @@ function carry(el: Element, prop: string, running: Animation, from: string, to: 
   return `cubic-bezier(${x.toFixed(3)}, ${Math.min(1, x * slope).toFixed(3)}, ${end ? `${+end[1]}, ${+end[2]}` : "0.58, 1"})`;
 }
 
+/** One leg of a move made of legs run one after another: its glide's timing, and how far it goes. */
+export interface MotionLeg {
+  delay: number;
+  duration: number;
+  /** How far the leg goes, in any unit, the same for every leg. */
+  length: number;
+}
+
+/**
+ * Share the time a move's legs take between them by how far each goes, so a move turning corners keeps one pace on
+ * every leg: from the start of the first to the end of the last as written, each in turn. Legs written to run at the
+ * same time go together, as far as the furthest of them. Also returns `warp`, which takes a moment of the move as
+ * written to its moment in the shared one, for what is timed by the legs: an end of a leg to the same end (a crate
+ * showing as it turns a corner), any other moment as far from the nearer end of its leg as it was (a quick lift as
+ * the move starts, a set-down as it ends), within that leg. A move of one leg, or of none that goes anywhere, is kept
+ * as written.
+ */
+export function shareLegs(legs: MotionLeg[]): {
+  legs: { delay: number; duration: number }[];
+  warp: (t: number) => number;
+} {
+  const same = { legs: legs.map(({ delay, duration }) => ({ delay, duration })), warp: (t: number) => t };
+  // the stretches of time the legs are written to take, in order, each as far as its furthest leg
+  const spans: { from: number; to: number; length: number }[] = [];
+  for (const { delay, duration, length } of [...legs].sort((a, b) => a.delay - b.delay)) {
+    const span = spans.find((s) => s.from === delay && s.to === delay + duration);
+    if (span) span.length = Math.max(span.length, length);
+    else spans.push({ from: delay, to: delay + duration, length });
+  }
+  const total = spans.reduce((sum, s) => sum + s.length, 0);
+  if (spans.length < 2 || !(total > 0) || spans.some((s, k) => k > 0 && s.from < spans[k - 1].to - 1e-6)) return same;
+  const start = spans[0].from,
+    time = spans[spans.length - 1].to - start;
+  let at = start;
+  const shared = spans.map((s) => {
+    const span = { from: at, to: at + (time * s.length) / total };
+    at = span.to;
+    return span;
+  });
+  shared[shared.length - 1].to = start + time;
+  const warp = (t: number) => {
+    if (t <= start) return t;
+    for (let k = 0; k < spans.length; k++) {
+      const [w, n] = [spans[k], shared[k]];
+      if (t > w.to) continue;
+      if (t < w.from) return n.from;
+      const room = n.to - n.from;
+      return t - w.from <= w.to - t ? n.from + Math.min(t - w.from, room) : n.to - Math.min(w.to - t, room);
+    }
+    return t;
+  };
+  return {
+    legs: legs.map(({ delay, duration }) => {
+      const k = spans.findIndex((s) => s.from === delay && s.to === delay + duration);
+      return { delay: shared[k].from, duration: shared[k].to - shared[k].from };
+    }),
+    warp,
+  };
+}
+
 /**
  * Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and its
  * glides smooth however the renderer updates them. Shells call it from an effect; without a shell, call it once on the
@@ -122,6 +182,35 @@ export function attachMotion(root: Element): () => void {
       }
     }
     if (!changes.length) return;
+    // where each change glides from: part way along a glide still playing, else where it rested
+    const froms = changes.map(({ el, prop, was }) => {
+      const running = playing.get(el)?.get(prop);
+      return running && running.playState === "running" ? getComputedStyle(el).getPropertyValue(prop) || was : was;
+    });
+    // A mover whose translations are marked `data-leg` (a lane's crate turning corners) runs them one after another,
+    // and shares their time by how far each goes from where it is: the rest of its move (a crate showing in a lane as
+    // it turns, setting down) keeps its place in the legs.
+    const leg = changes.map(
+      ({ el, prop }, k) =>
+        el.hasAttribute("data-leg") && (prop === "transform" || prop === "translate") && offset(froms[k]) !== null,
+    );
+    if (leg.filter(Boolean).length > 1) {
+      const lengths = changes.map(({ to }, k) => {
+        const [a, b] = [offset(froms[k]), offset(to)];
+        return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
+      });
+      const share = shareLegs(
+        changes.flatMap((c, k) => (leg[k] ? [{ delay: c.g.delay, duration: c.g.duration, length: lengths[k] }] : [])),
+      );
+      let n = 0;
+      changes.forEach((c, k) => {
+        if (leg[k]) c.g = { ...c.g, ...share.legs[n++] };
+        else {
+          const delay = share.warp(c.g.delay);
+          c.g = { ...c.g, delay, duration: Math.max(share.warp(c.g.delay + c.g.duration) - delay, 0) };
+        }
+      });
+    }
     const live = els.flatMap((el) =>
       [...(playing.get(el) ?? [])].filter(([, a]) => a.playState === "running").map(([prop, a]) => ({ el, prop, a })),
     );
@@ -133,13 +222,11 @@ export function attachMotion(root: Element): () => void {
       .map(({ el, prop }) => changes.find((c) => c.el === el && c.prop === prop)?.g.delay ?? elapsed);
     const into = legs.length ? Math.min(...legs) : elapsed;
     began.set(mover, t - into);
-    for (const { el, prop, g, was, to } of changes) {
+    changes.forEach(({ el, prop, g, to }, k) => {
       const mine = playing.get(el) ?? new Map<string, Animation>();
       playing.set(el, mine);
       const running = mine.get(prop);
-      // from where it is now: part way along a glide still playing, else where it rested
-      const from =
-        running && running.playState === "running" ? getComputedStyle(el).getPropertyValue(prop) || was : was;
+      const from = froms[k];
       const timing = moving(running)
         ? { ...g, delay: 0, easing: carry(el, prop, running, from, to, g) }
         : { ...g, delay: Math.max(0, g.delay - into) };
@@ -152,7 +239,7 @@ export function attachMotion(root: Element): () => void {
       // it starts at the moment `from` was read, not a frame later, so a carried-on glide does not hold for a frame
       if (root.ownerDocument.timeline) anim.startTime = t;
       mine.set(prop, anim);
-    }
+    });
   };
   const glide = () => {
     const movers = new Map<Element, Glider[]>();

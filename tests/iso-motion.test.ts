@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { attachMotion } from "../src/core/iso/motion";
+import { attachMotion, shareLegs } from "../src/core/iso/motion";
 
 /** A stand-in for a CSS animation: what attachMotion reads and writes. */
 const fake = (playState: string, iterations: number, startTime: number | null) => ({
@@ -416,6 +416,87 @@ describe("attachMotion", () => {
     off();
     root.remove();
     Reflect.deleteProperty(document, "timeline");
+  });
+
+  it("shares the time of a move's legs by how far each goes, one after another, and keeps the rest in their place", () => {
+    // along a row, across, along the other: 10, 4 and 6 long, written as 85, 115 and 460 ms from 30 ms
+    const legs = [
+      { delay: 30, duration: 85, length: 10 },
+      { delay: 115, duration: 115, length: 4 },
+      { delay: 230, duration: 460, length: 6 },
+    ];
+    const { legs: shared, warp } = shareLegs(legs);
+    expect(shared).toEqual([
+      { delay: 30, duration: 330 },
+      { delay: 360, duration: 132 },
+      { delay: 492, duration: 198 },
+    ]);
+    // the ends of the legs move with them; a moment inside one keeps its distance from the nearer end of its leg
+    expect([0, 30, 115, 230, 690].map(warp)).toEqual([0, 30, 360, 492, 690]);
+    expect([60, 200, 660].map(warp)).toEqual([60, 462, 660]);
+    // legs written to run at once go together, as far as the furthest; one leg, or none that goes anywhere, as written
+    expect(
+      shareLegs([
+        { delay: 0, duration: 230, length: 0 },
+        { delay: 0, duration: 230, length: 3 },
+        { delay: 230, duration: 460, length: 1 },
+      ]).legs,
+    ).toEqual([
+      { delay: 0, duration: 517.5 },
+      { delay: 0, duration: 517.5 },
+      { delay: 517.5, duration: 172.5 },
+    ]);
+    expect(shareLegs([{ delay: 230, duration: 460, length: 5 }]).legs).toEqual([{ delay: 230, duration: 460 }]);
+    expect(shareLegs(legs.map((l) => ({ ...l, length: 0 }))).legs).toEqual(
+      legs.map(({ delay, duration }) => ({ delay, duration })),
+    );
+  });
+
+  it("plays the legs of a crate changing rows at one pace, and its showing in a lane and its lift in their place", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    // along x to the belt across, across (and along the other row, in its `translate`), and up: as a lane draws it
+    const { els, played } = crate([
+      { delay: 30, duration: 85 },
+      { delay: 115, duration: 115 },
+      { delay: 0, duration: 30 },
+    ]);
+    const [outer, middle, inner] = els;
+    for (const el of [outer, middle]) el.setAttribute("data-leg", "");
+    middle.style.setProperty("translate", "0px 0px");
+    middle.style.transition += ", translate 460ms cubic-bezier(0.45, 0, 0.55, 1) 230ms";
+    outer.style.visibility = "hidden";
+    outer.style.transition += ", visibility 1ms linear 115ms";
+    root.append(outer);
+    const off = attachMotion(root);
+    // 335, 134 and 201 px: a half, a fifth and three tenths of the way
+    outer.style.transform = "translate(300px, 150px)";
+    outer.style.visibility = "visible";
+    middle.style.transform = "translate(-120px, 60px)";
+    middle.style.setProperty("translate", "-180px -90px");
+    inner.style.transform = "translate(0px, -12px)";
+    await settle();
+    const timing = (el: Element, prop: string) => {
+      const p = played.find((p) => p.el === el && prop in p.frames[0])!;
+      return [Math.round(Number(p.timing.delay)), Math.round(Number(p.timing.duration))];
+    };
+    expect(timing(outer, "transform")).toEqual([30, 330]);
+    expect(timing(middle, "transform")).toEqual([360, 132]);
+    expect(timing(middle, "translate")).toEqual([492, 198]);
+    // shown as it sets off across, and up off the floor before it sets off at all
+    expect(timing(outer, "visibility")).toEqual([360, 1]);
+    expect(timing(inner, "transform")).toEqual([0, 30]);
+    // unmarked, the same move plays as written
+    for (const p of played) p.anim.playState = "finished";
+    for (const el of [outer, middle]) el.removeAttribute("data-leg");
+    outer.style.transform = "translate(0px, 0px)";
+    middle.style.transform = "translate(0px, 0px)";
+    await settle();
+    expect(played.at(-2)!.timing).toMatchObject({ delay: 30, duration: 85 });
+    expect(played.at(-1)!.timing).toMatchObject({ delay: 115, duration: 115 });
+    off();
+    root.remove();
   });
 
   it("leaves an unchanged element, a new one and a reader who asks for less motion alone", async () => {
