@@ -293,6 +293,8 @@ try {
       // the foreman opens with a question; it is answered first, so Send is the one primary
       const question = page.locator("[data-question]:not([data-outcome])");
       await question.waitFor();
+      // a press sooner than ANSWER_GUARD_MS (450 ms) after a question appears is taken for an accident and dropped
+      await page.waitForTimeout(600);
       await question.getByRole("button", { name: "Tonight" }).click();
       await page.locator("[data-question][data-outcome]").waitFor();
       await page.locator("textarea").fill("Add a dark mode to the blog");
