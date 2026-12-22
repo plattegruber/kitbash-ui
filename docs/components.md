@@ -32,6 +32,9 @@ Drag with a mouse, press and hold on a touch screen, or focus a card and press `
 
 ## More floor parts
 
+New to the isometric kit? [Build your first factory](first-factory.md) walks from a `FactoryFloor` to a yard and a
+part of your own, step by step.
+
 One floor that uses each of them, laid out so that nothing shares space (the rules for that follow):
 
 ```tsx

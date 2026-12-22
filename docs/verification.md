@@ -7,7 +7,9 @@
   and non-finite data; the DOM controllers (menu and board keyboard behaviour, drag cleanup); the colour tokens'
   contrast in both themes; the rule checker and registry generator themselves; and a small set of **mounted React
   and Svelte components** (a pending submit button, checkbox and switch inside a form, tabs with disabled and
-  removed tabs, tooltip descriptions, element keys). For the chat: the state model and store; the ACP edge, against
+  removed tabs, tooltip descriptions, element keys). Every code block in
+  [Build your first factory](first-factory.md) is compared with the file it comes from, and those files are
+  type-checked and mounted. For the chat: the state model and store; the ACP edge, against
   messages written out by hand and against the real SDK at both ends (`tests/acp-sdk.test.ts`); the schema form;
   the views and their DOM controllers; both shells mounted through a whole session; both shells mounted and wired as
   in [Chat over ACP](acp-chat.md) to an agent built with the real SDK, the reader acting through the page and the agent's side

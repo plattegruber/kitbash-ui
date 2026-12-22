@@ -5,6 +5,7 @@ Built for agent fleets, pipelines, work queues, and the control rooms around the
 pin.
 
 [Live example](https://plattegruber.github.io/kitbash-ui/) ·
+[**Build your first factory**](./docs/first-factory.md) ·
 [Component docs (React)](https://plattegruber.github.io/kitbash-ui/docs.html) ·
 [(Svelte)](https://plattegruber.github.io/kitbash-ui/svelte.html) · [`llms.txt`](./llms.txt) ·
 [`AGENTS.md`](./AGENTS.md) · [Changelog](./CHANGELOG.md)
@@ -240,6 +241,9 @@ component merges `className` / `class` last and exposes `data-part` hooks:
 
 Contracts, edge cases and integration patterns live outside this file:
 
+- **[Build your first factory](./docs/first-factory.md)**: a fifteen-minute walk from nothing to a working factory:
+  a `FactoryFloor` from your data, a yard of buildings around it in an `IsoScene`, a part of your own (`render`,
+  `apart`, `travel`) and how to test it, and the rules for motion and access.
 - **[Chat over ACP and polling](./docs/acp-chat.md)**: wiring `@agentclientprotocol/sdk` (`createAcpChat`,
   `connectAcpChat`), how each permission and elicitation ends, `SchemaForm` conventions, a chat fed by polling
   (`upsertMessages`), and what the chat does not cover.
