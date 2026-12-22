@@ -338,8 +338,9 @@ function AgentChat({
                 size="icon-sm"
                 variant="default"
                 aria-label="Send"
-                disabled={!draft.trim()}
-                className="ml-auto"
+                // not `disabled`: some shadcn styles fade the whole group for that
+                aria-disabled={!draft.trim()}
+                className="ml-auto aria-disabled:opacity-50"
               >
                 <ArrowUpIcon />
               </InputGroupButton>

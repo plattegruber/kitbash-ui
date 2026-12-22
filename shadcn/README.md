@@ -4,8 +4,8 @@ Components for software factory UIs that shadcn/ui does not have, in shadcn/ui's
 variables you already set (`--card`, `--border`, `--muted-foreground` …), so they match your app, light and dark. If
 you like Kitbash's drafting-table style, one more file puts it on your whole app.
 
-**This is a prototype.** React only, checked against shadcn's `new-york-v4` components. The addresses below work once
-this folder is on `main`.
+**This is a prototype.** React only. Checked with shadcn's `base-nova` style (a new app's default, on Base UI) and
+`new-york-v4` (Radix). The addresses below work once this folder is on `main`.
 
 ## Add a component
 

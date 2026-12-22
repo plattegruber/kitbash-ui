@@ -142,7 +142,7 @@ body {
 [data-slot="agent-tool"],
 [data-slot="agent-plan"],
 [data-slot="chart-tooltip"] {
-  border-color: var(--kb-edge);
+  border: 1px solid var(--kb-edge);
   border-radius: 2px;
   box-shadow: none;
 }
@@ -151,16 +151,17 @@ body {
 [data-slot="bubble-content"] {
   border-radius: 2px;
 }
-[data-slot="button"]:is([data-variant="default"], [data-variant="outline"], [data-variant="secondary"]) {
+/* a filled button, found by its fill: not every shadcn style writes the variant on it */
+[data-slot="button"]:is(.bg-primary, .bg-background, .bg-secondary) {
   border: 1px solid var(--kb-edge);
   box-shadow: 2px 2px 0 0 var(--kb-plate);
   transition-property: transform, box-shadow, background-color;
   transition-duration: 100ms;
 }
-[data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]) {
+[data-slot="button"]:is(.bg-background, .bg-secondary) {
   background: var(--card);
 }
-[data-slot="button"]:is([data-variant="default"], [data-variant="outline"], [data-variant="secondary"]):active {
+[data-slot="button"]:is(.bg-primary, .bg-background, .bg-secondary):active {
   transform: translate(2px, 2px);
   box-shadow: none;
 }
@@ -175,6 +176,16 @@ body {
   border-radius: 2px;
   background: var(--card);
   box-shadow: none;
+}
+/* shadcn draws focus and mistakes with the border and shadow taken over above, so they are drawn again */
+:is([data-slot="button"], [data-slot="input"]):focus-visible,
+[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+[data-slot="input"][aria-invalid="true"],
+[data-slot="input-group"]:has([aria-invalid="true"]) {
+  border-color: var(--destructive);
 }
 [data-slot="message-avatar"] {
   background: var(--card);
