@@ -22,6 +22,8 @@
   /* a drawn frame (panels, menus, buttons, tracks): the ink on paper, softer than text in the dark */
   --bl-edge: var(--bl-ink);
   --bl-plate: var(--bl-ink); /* the hard offset shadow under a plate */
+  /* a face in shade on an isometric part (its neutral solid side): the darkest fill, ink on paper, never lit in the dark */
+  --bl-shade: var(--bl-ink);
   --bl-signal: #f0501a; /* the one loud colour: "this is moving". A fill, not a text colour */
   --bl-signal-ink: #b83a0c; /* signal for small text: readable on paper */
   --bl-on-signal: #15171c;
@@ -60,6 +62,7 @@
   --bl-line: #38362f;
   --bl-edge: #7d786d;
   --bl-plate: #0a0a09;
+  --bl-shade: #0e0d0c;
   --bl-signal: #f26430;
   --bl-signal-ink: #f26430;
   --bl-on-signal: #1a1917;
@@ -96,6 +99,7 @@
   --color-ink-3: var(--bl-ink-3);
   --color-line: var(--bl-line);
   --color-edge: var(--bl-edge);
+  --color-shade: var(--bl-shade);
   --color-signal: var(--bl-signal);
   --color-signal-ink: var(--bl-signal-ink);
   --color-on-signal: var(--bl-on-signal);

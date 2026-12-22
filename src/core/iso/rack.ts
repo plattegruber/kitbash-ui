@@ -9,9 +9,11 @@ export interface IsoRackProps {
   at?: Vec3;
   /** Which way its long side runs. Default "x". */
   axis?: "x" | "y";
-  /** Slots along its length, 0.5 each: the rack is `bays` × 0.5 + 0.08 long. Default 3. */
+  /** Slots along its length, 0.5 each, at least 1: the rack is `bays` × 0.5 + 0.08 long. Default 3. */
   bays?: number;
-  /** Shelves, 0.5 apart: the rack is `levels` × 0.5 + 0.05 high, its beacon 0.45 over its near end. Default 3. */
+  /**
+   * Shelves, 0.5 apart, at least 1: the rack is `levels` × 0.5 + 0.05 high, its beacon 0.45 over its near end. Default 3.
+   */
   levels?: number;
   /** How many slots hold a crate, filled from the bottom shelf up. More than fit: the top row turns dense ("and more"). */
   count: number;
@@ -66,7 +68,13 @@ export function isoRack({
 }: IsoRackProps): IsoPart {
   if (stacker && !(period > 0 && Number.isFinite(period)))
     throw new Error("isoRack: `period` must be a finite number of seconds, more than 0");
-  // a bay or level count that is not a number falls back to the default, as one missing would
+  // a bay or level count that is not a number falls back to the default, as one missing would; one that is not whole
+  // is rounded; one that rounds to none cannot be drawn
+  for (const [name, v] of [
+    ["bays", bays],
+    ["levels", levels],
+  ] as const)
+    if (Number.isFinite(v) && !(Math.round(v) >= 1)) throw new Error(`isoRack: \`${name}\` must be at least 1`);
   const nb = Number.isFinite(bays) ? Math.max(1, Math.round(bays)) : 3,
     nl = Number.isFinite(levels) ? Math.max(1, Math.round(levels)) : 3;
   const [x, y, z] = at;

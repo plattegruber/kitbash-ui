@@ -59,6 +59,10 @@ describe.each([
     for (const g of grounds) expect(contrast(t.edge, t[g]), `edge on ${g}`).toBeGreaterThanOrEqual(3);
     expect(contrast(t.edge, t.surface)).toBeLessThanOrEqual(contrast(t.ink, t.surface));
   });
+  it("a face in shade (an iso part's neutral solid face) is the darkest fill: ink on paper, darker than paper in the dark", () => {
+    for (const g of grounds) expect(luminance(t.shade), `shade vs ${g}`).toBeLessThan(luminance(t[g]));
+    expect(contrast(t.shade, t.surface)).toBeGreaterThan(1);
+  });
   it("text on the signal fill and inverted text are readable", () => {
     expect(contrast(t["on-signal"], t.signal)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.paper, t.ink)).toBeGreaterThanOrEqual(4.5);

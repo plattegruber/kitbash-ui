@@ -71,12 +71,14 @@ function padCode(
   room: [number, number],
   /** Set it in a right-hand corner instead, ending this many px along the edge: the near one, or the far one. */
   right?: { end: number; far?: boolean },
+  /** In the near left corner, set it 1.5 px further into the corner (2.5 from the left edge, its baseline 4 from the near). */
+  snug?: boolean,
 ): VNode | null {
   if (!code || code.length * 6.7 + 8 > room[0] * unit || room[1] * unit < 12) return null;
   const cls = "num fill-ink text-[11px] font-medium";
   return right
     ? h("text", { x: right.end - 4, y: right.far ? 14 : depth * unit - 5, "text-anchor": "end", class: cls }, code)
-    : h("text", { x: 4, y: depth * unit - 5, class: cls }, code);
+    : h("text", { x: snug ? 2.5 : 4, y: depth * unit - (snug ? 4 : 5), class: cls }, code);
 }
 
 /**
@@ -316,18 +318,22 @@ export function isoStation(
           decals: {
             left: [
               codeDecal(baseH, w * unit - 28),
-              h(
-                "g",
-                { stroke: INK, "stroke-width": 1.25 },
-                [0, 1, 2].map((i) =>
-                  h("line", {
-                    x1: w * unit - 26,
-                    x2: w * unit - 8,
-                    y1: baseH * unit - 8 - i * 5,
-                    y2: baseH * unit - 8 - i * 5,
-                  }),
+              // three vent slots at the near end of the face, as many as fit under its top edge, none on a narrow one
+              w * unit >= 34 &&
+                h(
+                  "g",
+                  { stroke: INK, "stroke-width": 1.25 },
+                  [0, 1, 2]
+                    .filter((i) => baseH * unit - 8 - i * 5 >= 3)
+                    .map((i) =>
+                      h("line", {
+                        x1: w * unit - 26,
+                        x2: w * unit - 8,
+                        y1: baseH * unit - 8 - i * 5,
+                        y2: baseH * unit - 8 - i * 5,
+                      }),
+                    ),
                 ),
-              ),
             ],
             right:
               load !== undefined &&
@@ -585,7 +591,11 @@ function padStation(
   // the free corner of the pad for its code (see padCode): in front of the strip, or, where the line turns, in the
   // band the turn leaves clear (behind the strip when it turns toward the near edge), right of the machine
   const band = (d - width) / 2;
-  let codeAt: { room: [number, number]; right?: { end: (unit: number) => number; far?: boolean } };
+  let codeAt: {
+    room: [number, number] | ((unit: number) => [number, number]);
+    right?: { end: (unit: number) => number; far?: boolean };
+    snug?: boolean;
+  };
 
   if (variant === "dock") {
     // the lamp in the far corner, sorted on its own: crates on the bed pass in front of it
@@ -695,8 +705,10 @@ function padStation(
         ? { room: [clear, band], right: { end: (unit) => w * unit, far: true } }
         : turn === "in"
           ? { room: [clear, band], right: { end: (unit) => w * unit } }
-          : // in the corner in front of the strip, left of the arch
-            { room: [ax - x, d / 2 - 0.4] };
+          : // in the corner in front of the strip, left of the arch, set snug into it. The near post rises over the pad
+            // 0.15 in from the near edge, so on screen its edge leans over the code's end: the code ends where that edge
+            // stands at the code's top (its figures 7.75 px tall over a baseline 4 px in from the near edge)
+            { room: (unit) => [ax - x + 0.15 - 6 / unit, d / 2 - 0.4], snug: true };
   } else {
     const g = gateGeometry(at, size, mid);
     const open = status === "running" || status === "done";
@@ -747,7 +759,14 @@ function padStation(
             { room: [hx - g.THICK / 2 - 0.06 - x - 0.04, d / 2 - 0.4] };
   }
   const topDecal = (unit: number) =>
-    padCode(code, unit, d, codeAt.room, codeAt.right && { end: codeAt.right.end(unit), far: codeAt.right.far });
+    padCode(
+      code,
+      unit,
+      d,
+      typeof codeAt.room === "function" ? codeAt.room(unit) : codeAt.room,
+      codeAt.right && { end: codeAt.right.end(unit), far: codeAt.right.far },
+      codeAt.snug,
+    );
   return {
     at,
     footprint: [w, d],
@@ -763,7 +782,8 @@ function padStation(
         tone,
         top: status === "idle" ? "dots" : "tint",
         left: "hatch",
-        right: "solid",
+        // the side carries the status's colour; an idle pad's is shaded, as an idle machine's base is
+        right: status === "idle" ? "hatch" : "solid",
         decals: { top: topDecal(ctx.unit) },
       }),
     apart,

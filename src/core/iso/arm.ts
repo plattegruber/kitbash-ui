@@ -66,6 +66,8 @@ const L1 = 0.62,
   L2 = 0.55;
 const LINK_W = 0.2,
   LINK_T = 0.12;
+/** How far the lamp's ball stands over the turret: just over link 2's top. */
+const LAMP = 0.26;
 /** The crate it carries: a belt's crate. */
 const CRATE = 0.36;
 /** Where in its cycle (iso-grip) it closes its gripper at the pick and opens it at the place. */
@@ -460,7 +462,6 @@ function armDrawing({ at = [0, 0, 0], pick, place, status = "running", carrying,
           size: [0.34, 0.34, 0.06],
           right: "solid",
         }),
-        drawBeacon(ctx, { at: [x + 0.2, y + 0.2, z + ped], status, height: 0.32 }),
       );
     },
     // everything that turns, above the pedestal: sorted as one box over all it reaches across
@@ -490,12 +491,18 @@ function armDrawing({ at = [0, 0, 0], pick, place, status = "running", carrying,
           "jaw",
         ),
       );
+      // the lamp stands on the turret's back corner, its ball over the links: the pole is drawn under them and the
+      // ball after them, so a link swinging past never hides the arm's status
+      const lamp: Vec3 = [x + 0.2, y + 0.2, z + ped + 0.06];
+      const [px, py] = project(add(ctx.offset, lamp), unit);
       return h(
         "g",
         null,
+        h("line", { key: "pole", x1: px, y1: py, x2: px, y2: py - LAMP * unit, stroke: INK, "stroke-width": 1.25 }),
         slab(z1 - LINK_T, z1, false, link(L1), "l1"),
         quill,
         slab(z2 - LINK_T + 0.01, z2, true, link(L2), "l2"),
+        drawBeacon(ctx, { at: [lamp[0], lamp[1], lamp[2] + LAMP], status, height: 0 }),
       );
     },
   };

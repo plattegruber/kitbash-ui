@@ -304,6 +304,36 @@ describe("sizes a part cannot draw", () => {
     expect(() => isoStation({ variant: "scanner", size: [2, 2, 0.6] })).toThrow('for variant "scanner"');
   });
 
+  it("a building, a rack, a crane, a crate or a box it cannot draw throws, naming the part and the prop", () => {
+    const cases: [() => unknown, string][] = [
+      [() => isoTank({ height: -1 }), "isoTank: `height`"],
+      [() => isoTank({ height: NaN }), "isoTank: `height`"],
+      [() => isoTank({ radius: 0 }), "isoTank: `radius`"],
+      [() => isoTower({ size: [0, 0, 0] }), "isoTower: `size`"],
+      [() => isoTower({ size: [1.1, 1.1, 0.5] }), "isoTower: `size`"],
+      [() => isoShed({ bays: 0 }), "isoShed: `bays`"],
+      [() => isoShed({ size: [0.3, 0.3, 0.2] }), "isoShed: `size`"],
+      [() => isoRack({ count: 2, bays: 0 }), "isoRack: `bays`"],
+      [() => isoRack({ count: 2, levels: -1 }), "isoRack: `levels`"],
+      [() => isoCrane({ span: 3, height: 0.5 }), "isoCrane: `height`"],
+      [() => isoCrate({ size: 0 }), "isoCrate: `size`"],
+      [() => isoBox({ size: [-1, 1, 1] }), "isoBox: `size`"],
+      [() => isoBox({ size: [1, NaN, 1] }), "isoBox: `size`"],
+    ];
+    for (const [make, message] of cases) expect(make, message).toThrow(message);
+    // the smallest of each still draws; a count that is not whole is rounded, and one that is not a number is the default
+    for (const make of [
+      () => isoTank({ radius: 0.2, height: 0.2 }),
+      () => isoTower({ size: [0.4, 0.4, 0.8] }),
+      () => isoShed({ size: [0.8, 0.8, 0.4] }),
+      () => isoShed({ bays: 2.5 }),
+      () => isoRack({ count: 2, levels: 2.5, bays: NaN }),
+      () => isoCrane({ span: 3, height: 1.55 }),
+      () => isoBox({ size: [1, 1, 0] }),
+    ])
+      expect(html([make() as IsoChild])).not.toMatch(/NaN|Infinity/);
+  });
+
   it("a scanner's lamps and code stay on their faces, at any unit", () => {
     for (const unit of [12, 24, 40, 80]) {
       const out = html(
@@ -349,6 +379,71 @@ describe("station codes", () => {
     expect(y).toBeLessThanOrEqual(1.3 * 0.3 * 32 - 3 + 1e-9);
     // too small a face: left out
     expect(one("press", 20)).not.toContain(">B-01</text>");
+  });
+});
+
+describe("FactoryFloor's codes", () => {
+  it("are painted on every station or on none: a numbered line never shows gaps", () => {
+    const stations: FloorStation[] = (["machine", "press", "arm", "scanner", "gate", "dock"] as const).map(
+      (variant, i) => ({ id: `s${i}`, label: variant, status: "running", variant }),
+    );
+    const codes = (unit: number, layout: "u" | "line") => {
+      const out = toHtml(isoScene(factoryFloor({ stations, unit, layout }), "s"));
+      return [...out.matchAll(/>(0\d)<\/text>/g)].map((m) => m[1]).sort();
+    };
+    const seen = new Set<number>();
+    for (const layout of ["u", "line"] as const)
+      for (const unit of [16, 20, 24, 26, 28, 30, 32, 36, 40, 48]) {
+        const n = codes(unit, layout).length;
+        expect([0, 6], `${layout} at ${unit}`).toContain(n);
+        seen.add(n);
+      }
+    // and all of them at the default unit
+    expect(codes(32, "u")).toEqual(["01", "02", "03", "04", "05", "06"]);
+    expect(seen).toEqual(new Set([0, 6]));
+  });
+});
+
+describe("a scanner's code", () => {
+  it("stands clear of its arch's near post at every unit, and shows at FactoryFloor's default", () => {
+    // the figures' ink, measured in a browser: 6.5 px a figure, 7.75 px over the baseline, 0.5 in from the start
+    const covered = (size: Vec3, code: string, unit: number) => {
+      const station = isoStation({ key: "s", at: [0, 0, 0], size, variant: "scanner", status: "running", code });
+      let text: VNode | undefined;
+      const walk = (n: VNode) => {
+        if (n.tag === "text") text = n;
+        for (const c of n.children) if (typeof c !== "string") walk(c);
+      };
+      walk(station.render({ unit, offset: [0, 0, 0], pid: "p" } as never));
+      if (!text) return null;
+      const post = station.apart!.find((p) => p.key === "s-post-near")!;
+      const [ax, py] = post.at,
+        [pw, pd] = post.footprint;
+      const tx = Number(text.attrs.x),
+        ty = Number(text.attrs.y);
+      // a point on the pad's top is under the post where the line of sight (1, 1, 1) from it runs through the post
+      const under = (u: number, v: number) => {
+        const [X, Y] = [u / unit, v / unit];
+        const lo = Math.max(ax - X, py - Y, 0),
+          hi = Math.min(ax + pw - X, py + pd - Y);
+        return lo < hi - 0.2 / unit;
+      };
+      const right = tx + code.length * 6.5 - 0.25;
+      return [
+        [tx + 0.5, ty - 7.75],
+        [right, ty - 7.75],
+        [right, ty],
+      ].some(([u, v]) => under(u, v));
+    };
+    for (const size of [
+      [2, 2, 1.3],
+      [1.6, 1.6, 1.1],
+      [2.4, 2, 1.3],
+    ] as Vec3[])
+      for (const code of ["QA", "04", "QA-7"])
+        for (let unit = 20; unit <= 64; unit += 1)
+          expect(covered(size, code, unit), `${size} ${code} ${unit}`).not.toBe(true);
+    expect(covered([2, 2, 1.3], "04", 32)).toBe(false);
   });
 });
 
