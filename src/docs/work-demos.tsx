@@ -11,10 +11,12 @@ import {
   ExternalLink,
   Field,
   Input,
+  Meter,
   Pane,
   Panel,
   Panes,
   ScrollFollow,
+  Sparkline,
   Stat,
   StatRow,
   StatusLamp,
@@ -30,6 +32,7 @@ import {
   PANES_TEXT,
   STAT_ROW_SAMPLES,
   STAT_ROW_TEXT,
+  STAT_SIX_SAMPLES,
   SUGGEST_TEXT,
   TODO_ITEMS,
   TODO_TEXT,
@@ -221,7 +224,7 @@ export function WorkspaceCardDemo() {
   );
 }
 
-/** Components: five stats in rows of three, the short last row left open. */
+/** Components: five stats in rows of three, the short last row left open; then six across, each saying how it is counted. */
 export function StatRowDemo() {
   return (
     <>
@@ -231,6 +234,15 @@ export function StatRowDemo() {
         ))}
       </StatRow>
       <p className="border-t border-line px-3.5 py-3 text-sm leading-6 text-ink-2">{STAT_ROW_TEXT.note}</p>
+      <StatRow columns={6} className="border-t border-line">
+        {STAT_SIX_SAMPLES.map(({ spark, meter, ...s }) => (
+          <Stat key={s.label} {...s}>
+            {spark && <Sparkline height={18} {...spark} />}
+            {meter && <Meter size="sm" hideLabel {...meter} />}
+          </Stat>
+        ))}
+      </StatRow>
+      <p className="border-t border-line px-3.5 py-3 text-sm leading-6 text-ink-2">{STAT_ROW_TEXT.six}</p>
     </>
   );
 }

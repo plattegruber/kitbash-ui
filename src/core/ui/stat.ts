@@ -1,4 +1,5 @@
 import { cn } from "../cn";
+import { buttonClass } from "./button";
 import { numberTicker } from "./number-ticker";
 import { h, type VNode } from "../vnode";
 
@@ -11,19 +12,33 @@ export interface StatOptions {
   delta?: number;
   /** Set when a *decrease* is the good direction (cycle time, cost, failures). */
   lowerIsBetter?: boolean;
+  /** A short line under the figure, in its type: the window it covers or a second figure ("last 30 · p95 4h 04m"). */
+  note?: string;
+  /** How the figure is counted. The shells put an info button beside the label that shows it in a `Tooltip`. */
+  how?: string;
   class?: string;
 }
 
-/** The label, rolling value, unit and direction-of-travel row of a Stat. Shells append a slot (e.g. a sparkline) after it. */
-export function statHead({ label, value, unit, delta, lowerIsBetter }: StatOptions): VNode[] {
+/** The pieces of a Stat's head, for a shell that puts something of its own beside the label (the `how` button). */
+export interface StatParts {
+  /** The label, `data-part="label"`. */
+  label: VNode;
+  /** The rolling value, its unit and the direction of travel, in one row: `data-part="figure"`. */
+  figure: VNode;
+  /** The note under the figure, `data-part="note"`, when there is one. */
+  note?: VNode;
+}
+
+/** The label, the figure row and the note of a Stat, apart. `statHead` is the same three in order. */
+export function statParts({ label, value, unit, delta, lowerIsBetter, note }: StatOptions): StatParts {
   const good = delta === undefined || delta === 0 ? null : delta > 0 !== !!lowerIsBetter;
   const figure = numberTicker({ value, class: "text-3xl leading-9 font-medium text-ink" });
   figure.attrs["data-part"] = "value";
-  return [
-    h("div", { "data-part": "label", class: "label text-ink-3" }, label),
-    h(
+  return {
+    label: h("div", { "data-part": "label", class: "label min-w-0 text-ink-3" }, label),
+    figure: h(
       "div",
-      { class: "flex items-baseline gap-1.5" },
+      { "data-part": "figure", class: "flex flex-wrap items-baseline gap-x-1.5" },
       figure,
       unit && h("span", { "data-part": "unit", class: "label text-ink-3" }, unit),
       delta !== undefined &&
@@ -50,6 +65,32 @@ export function statHead({ label, value, unit, delta, lowerIsBetter }: StatOptio
           h("span", { class: "sr-only" }, delta > 0 ? "increase" : delta < 0 ? "decrease" : "no change"),
         ),
     ),
-  ];
+    note: note
+      ? h("div", { "data-part": "note", class: "num -mt-0.5 truncate text-xs leading-4 text-ink-3" }, note)
+      : undefined,
+  };
 }
+
+/**
+ * The label, rolling value, unit, direction-of-travel row and note of a Stat. Shells append a slot (e.g. a sparkline)
+ * after it. With `how`, the shells draw the label themselves, from `statParts`, so the info button stands beside it.
+ */
+export function statHead(options: StatOptions): VNode[] {
+  const { label, figure, note } = statParts(options);
+  return note ? [label, figure, note] : [label, figure];
+}
+
 export const statClass = (className?: string) => cn("flex min-w-0 flex-col gap-1", className);
+
+/**
+ * The label row of a Stat that says how it is counted: the label, then a small info button that opens a `Tooltip`
+ * with `how`. The button is 24px square and takes no more height than the label's own line.
+ */
+export const STAT_HOW = {
+  /** The row: the label, then the button. */
+  row: "flex min-w-0 items-center gap-1",
+  /** The info button: ghost, icon-only, in the label's colour. */
+  button: buttonClass({ variant: "ghost", size: "icon-sm", class: "-my-1 size-6 text-ink-3 hover:text-ink" }),
+  /** The button's accessible name: what it explains. */
+  name: (label: string) => `How ${label} is counted`,
+};

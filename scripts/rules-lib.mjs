@@ -37,7 +37,19 @@ function unanchoredScrollers(line) {
     .map((text) => text.match(SCROLLER)[0]);
 }
 
-/** [name, which files, pattern or a function from a line to what it found, why] */
+/**
+ * Whether the example app is held to stock components (AGENTS.md, `src/example/`): no restyling of a component from
+ * outside, no arbitrary type sizes or colours. `node scripts/check-rules.mjs --example-stock` checks it regardless.
+ */
+export const EXAMPLE_STOCK = false; // turned on when the example adopts stock components
+const inExample = (f, { exampleStock = EXAMPLE_STOCK } = {}) => exampleStock && f.startsWith("src/example/");
+/** A class that reaches into a component by its parts: `[&_[data-part=value]]:text-2xl`, `*:data-[part=label]:…`. */
+const PART_RESTYLE = /[^\s"'`]*(?:\[&[^\s"'`]*\[data-part=|data-\[part=)[^\s"'`]*/g;
+/** An arbitrary type size, colour or shadow: `text-[11px]`, `bg-[var(--x)]`, `shadow-[inset_…]`, `border-(--x)`. */
+const ARBITRARY_LOOK =
+  /(?<![\w-])(?:[^\s"'`]*:)?(?:text|bg|shadow|border(?:-[trblxyse])?|fill|stroke|ring|outline|leading|tracking)-(?:\[[^\]\s]+\]|\([^)\s]+\))/g;
+
+/** [name, which files (path, options), pattern or a function from a line to what it found, why] */
 export const RULES = [
   ["raw-colour", (f) => !f.endsWith("kitbash.css"), rawColours, "Rule 1: colours live in kitbash.css; use a token"],
   [
@@ -101,6 +113,18 @@ export const RULES = [
     "A scroller is positioned (`relative`), or the visually hidden text inside it is placed outside it and the page scrolls",
   ],
   [
+    "example-restyle",
+    inExample,
+    PART_RESTYLE,
+    "The example uses components as they ship: no restyling them by `data-part`. If it needs a look the kit lacks, add it to the kit",
+  ],
+  [
+    "example-arbitrary",
+    inExample,
+    ARBITRARY_LOOK,
+    "The example uses the kit's type and colour: no arbitrary sizes, colours or shadows. Layout values (grid-cols-[…], max-h-[…]) are fine",
+  ],
+  [
     "shell-geometry",
     (f) => /\/(react|svelte)\//.test(f),
     /\bMath\.(?:sin|cos|atan2|hypot)\b/g,
@@ -128,12 +152,15 @@ export function slowMotion(line) {
   return found;
 }
 
-/** Every violation on one line of one file. `rel` is the path from the repo root, with forward slashes. */
-export function checkLine(rel, line) {
+/**
+ * Every violation on one line of one file. `rel` is the path from the repo root, with forward slashes.
+ * `options.exampleStock` overrides `EXAMPLE_STOCK`.
+ */
+export function checkLine(rel, line, options = {}) {
   if (line.includes("rules-ignore") || /^\s*(?:\*|\/\/|\/\*)/.test(line)) return []; // comments are prose
   const out = [];
   for (const [name, applies, pattern, why] of RULES) {
-    if (!applies(rel)) continue;
+    if (!applies(rel, options)) continue;
     const found = typeof pattern === "function" ? pattern(line) : [...line.matchAll(pattern)].map((m) => m[0]);
     for (const match of found) out.push({ name, match, why });
   }

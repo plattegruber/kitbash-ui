@@ -51,7 +51,7 @@ export function workOrderList({ items, selectable, selectedId, class: className 
           h("span", {
             "aria-hidden": "true",
             class: cn(
-              "absolute inset-y-0 left-0 w-0.5 origin-left bg-signal transition-transform duration-150 ease-snap",
+              "absolute inset-y-0 left-0 w-0.5 origin-left bg-ink transition-transform duration-150 ease-snap",
               selected ? "scale-x-100" : "scale-x-0",
               selectable && "group-hover:scale-x-100",
             ),
