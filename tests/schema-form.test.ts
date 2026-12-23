@@ -605,10 +605,10 @@ describe("schemaForm: a single choice", () => {
     const options = [{ value: "a", label: "Rebase", detail: "Replay your commits on top" }, ...choices(1)];
     const { block } = mount([select({ options })]);
     const cards = [...block().querySelectorAll("label")];
-    const description = cards[1].querySelector('[data-part="description"]')!;
-    expect(description.textContent).toBe("Replay your commits on top");
-    expect(tokens(description)).toEqual(CHOICE.description.split(" "));
-    expect(cards[2].querySelector('[data-part="description"]')).toBeNull();
+    const detail = cards[1].querySelector('[data-part="detail"]')!;
+    expect(detail.textContent).toBe("Replay your commits on top");
+    expect(tokens(detail)).toEqual(CHOICE.detail.split(" "));
+    expect(cards[2].querySelector('[data-part="detail"]')).toBeNull();
   });
 
   it("gives an optional group a first 'No answer' radio, chosen until something else is", () => {
@@ -766,7 +766,7 @@ describe("schemaForm: 'Other' with free text", () => {
       true,
     ]);
     expect(radio.required).toBe(false);
-    expect(card.querySelector('[data-part="description"]')?.textContent).toBe("Type your own answer");
+    expect(card.querySelector('[data-part="detail"]')?.textContent).toBe("Type your own answer");
     const box = otherText();
     expect(card.nextElementSibling).toBe(box);
     expect(box.parentElement).toBe(card.parentElement);
@@ -799,7 +799,7 @@ describe("schemaForm: 'Other' with free text", () => {
     const renamed = mount([select({ other: { key: "s_custom", label: "Something else" } })]);
     expect(titles(renamed.block()).at(-1)).toBe("Something else");
     expect(renamed.otherText().getAttribute("aria-label")).toBe("Something else: Branch");
-    expect(renamed.controls().at(-1)!.closest("label")!.querySelector('[data-part="description"]')).toBeNull();
+    expect(renamed.controls().at(-1)!.closest("label")!.querySelector('[data-part="detail"]')).toBeNull();
   });
 
   it("sends only the typed answer when Other is the single choice", () => {

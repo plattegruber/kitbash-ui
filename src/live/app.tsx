@@ -387,7 +387,7 @@ function RunPanel({ run, state, chosen }: { run: GhRun; state: LiveState; chosen
             {stages.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 py-0.5">
                 <span className="flex min-w-0 items-center gap-2 text-xs text-ink">
-                  <StatusLamp size="sm" status={s.status} showLabel={false} />
+                  <StatusLamp size="sm" status={s.status} hideLabel />
                   <span className="truncate">{s.label}</span>
                 </span>
                 <span className="num shrink-0 text-xs text-ink-3">{s.detail}</span>

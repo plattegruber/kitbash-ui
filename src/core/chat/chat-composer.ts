@@ -87,7 +87,7 @@ export const CHAT_COMPOSER = {
    */
   group: "min-w-0 flex-1 flex-wrap items-end pointer-coarse:min-h-11 pointer-coarse:[--group-row:--spacing(10.5)]",
   /** For the `<textarea>`: bare, one line tall, growing with its text, and never narrower than 10 rem while there is room. */
-  control: inputGroupControlClass({ multiline: true, class: "min-w-[min(10rem,100%)] pointer-coarse:py-2.75" }),
+  control: inputGroupControlClass({ autosize: true, class: "min-w-[min(10rem,100%)] pointer-coarse:py-2.75" }),
   /**
    * For the one button, from `composerState(…).variant`. The same element sends and stops, so focus stays on it; it
    * is as wide for "Stop" as for "Send", so the box beside it does not move when the word changes.

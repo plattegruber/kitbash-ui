@@ -41,4 +41,6 @@ export interface RadioGroupOptions extends FieldsetOptions {
   /** The chosen value. Leave it out and the group keeps its own state, starting from `defaultValue`. */
   value?: string;
   defaultValue?: string;
+  /** Called with the value of the radio the reader chose. */
+  onChange?: (value: string) => void;
 }

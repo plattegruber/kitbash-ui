@@ -107,6 +107,7 @@ export interface TagInputHandlers {
   values: readonly string[];
   /** The list the reader asked for. */
   onChange: (values: string[]) => void;
+  /** Called for each value before it joins the list, as `TagInputOptions.check`: a sentence refuses it. */
   check?: TagCheck;
   /** Why a value was refused, to show under the field; null once it is corrected or changed. */
   onProblem?: (problem: string | null) => void;

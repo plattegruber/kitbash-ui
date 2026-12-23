@@ -411,15 +411,15 @@ describe.each(SHELLS)("%s Choice", (shell) => {
       shell === "react"
         ? react(() => (
             <form>
-              <Choice name="plan" value="solo" title="Solo" description="One agent at a time" defaultChecked />
-              <Choice name="plan" value="crew" title="Crew" description="Up to eight in parallel" className="w-64" />
+              <Choice name="plan" value="solo" title="Solo" detail="One agent at a time" defaultChecked />
+              <Choice name="plan" value="crew" title="Crew" detail="Up to eight in parallel" className="w-64" />
               <Choice name="plan" value="fleet" title="Fleet" disabled />
               <Choice
                 type="checkbox"
                 name="extras"
                 value="review"
                 title="Review"
-                description="A second agent reads the diff"
+                detail="A second agent reads the diff"
               />
               <Choice
                 type="checkbox"
@@ -459,7 +459,7 @@ describe.each(SHELLS)("%s Choice", (shell) => {
     expect(input("deploy").required).toBe(true);
     expect(input("deploy").getAttribute("aria-describedby")).toBe("why");
   });
-  it("the whole card is the label; title and description are parts, and the mark matches the type", () => {
+  it("the whole card is the label; title and detail are parts, and the mark matches the type", () => {
     const { input } = setup();
     const card = input("solo").closest("label")!;
     expect(tokens(card)).toContain("has-checked:border-ink");
@@ -468,8 +468,8 @@ describe.each(SHELLS)("%s Choice", (shell) => {
     expect(input("review").className).toBe(CHOICE.input);
     expect(tokens(input("crew").closest("label"))).toEqual(expect.arrayContaining(["w-64", "has-checked:border-ink"]));
     expect(card.querySelector("[data-part=title]")?.textContent).toBe("Solo");
-    expect(card.querySelector("[data-part=description]")?.textContent).toBe("One agent at a time");
-    expect(input("fleet").closest("label")!.querySelector("[data-part=description]")).toBeNull();
+    expect(card.querySelector("[data-part=detail]")?.textContent).toBe("One agent at a time");
+    expect(input("fleet").closest("label")!.querySelector("[data-part=detail]")).toBeNull();
     // a radio card draws the square, a checkbox card the tick
     expect(input("solo").nextElementSibling!.querySelector("svg")).toBeNull();
     expect(tokens(input("solo").nextElementSibling)).toContain("peer-checked:*:scale-100");

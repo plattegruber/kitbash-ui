@@ -7,11 +7,8 @@
   import Fieldset from "./Fieldset.svelte";
   import Radio from "./Radio.svelte";
 
-  interface Props
-    extends RadioGroupOptions, Omit<HTMLFieldsetAttributes, "class" | "name" | "disabled" | "onchange" | "children"> {
-    /** Called with the value of the radio the reader chose. */
-    onChange?: (value: string) => void;
-  }
+  type Props = RadioGroupOptions &
+    Omit<HTMLFieldsetAttributes, "class" | "name" | "disabled" | "onchange" | "children">;
   let { name, options, value = $bindable(), defaultValue, onChange, required, ...rest }: Props = $props();
   const current = $derived(value ?? defaultValue);
 </script>

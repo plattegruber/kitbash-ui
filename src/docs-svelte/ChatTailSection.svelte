@@ -63,7 +63,7 @@
           composerHint={dictationHint(dictation, seconds)}
         >
           {#snippet composerEnd()}
-            {#if dictation === "recording"}<StatusLamp status="running" label="Recording" showLabel={false} />{/if}
+            {#if dictation === "recording"}<StatusLamp status="running" label="Recording" hideLabel />{/if}
             <Button
               size="sm"
               variant="ghost"

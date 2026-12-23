@@ -48,7 +48,7 @@ export function attentionTitle({ status, title }: Pick<AttentionCardOptions, "st
   return h(
     "span",
     { class: "flex min-w-0 items-start gap-2" },
-    statusLamp({ status, showLabel: false, size: "sm", class: "mt-[5px] shrink-0" }),
+    statusLamp({ status, hideLabel: true, size: "sm", class: "mt-[5px] shrink-0" }),
     h("span", { class: "min-w-0" }, showMarks(title)),
   );
 }

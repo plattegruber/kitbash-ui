@@ -13,11 +13,7 @@
     type SegmentedOptions,
   } from "../core/ui/segmented";
 
-  interface Props
-    extends SegmentedOptions, Omit<HTMLFieldsetAttributes, "class" | "name" | "disabled" | "onchange" | "children"> {
-    /** Called with the value of the cell the reader chose. */
-    onChange?: (value: string) => void;
-  }
+  type Props = SegmentedOptions & Omit<HTMLFieldsetAttributes, "class" | "name" | "disabled" | "onchange" | "children">;
   let {
     label,
     name,

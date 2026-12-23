@@ -7,7 +7,7 @@
   //     <input class={inputGroupControlClass()} type="search" aria-label="Search runs" />
   //   </InputGroup>
   //
-  // For a composer pass inputGroupControlClass({ multiline: true }) to a <textarea rows="1"> and add class="items-end"
+  // For a composer pass inputGroupControlClass({ autosize: true }) to a <textarea rows="1"> and add class="items-end"
   // so the button stays on the last line. A press on the frame or on a plain addon puts the caret in the control.
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";

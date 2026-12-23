@@ -51,10 +51,10 @@ describe("status vocabulary", () => {
 describe("statusLamp", () => {
   it("says the same words whether they are shown or only read: your label, else the status's name", () => {
     expect(toHtml(statusLamp({ status: "blocked", label: "Needs you" }))).toContain(">Needs you</span>");
-    const hidden = toHtml(statusLamp({ status: "blocked", label: "Needs you", showLabel: false }));
+    const hidden = toHtml(statusLamp({ status: "blocked", label: "Needs you", hideLabel: true }));
     expect(hidden).toContain('<span class="sr-only">Needs you</span>');
     expect(hidden).not.toContain("Blocked");
-    expect(toHtml(statusLamp({ status: "blocked", showLabel: false }))).toContain(
+    expect(toHtml(statusLamp({ status: "blocked", hideLabel: true }))).toContain(
       '<span class="sr-only">Blocked</span>',
     );
   });
@@ -134,16 +134,16 @@ describe("createToaster", () => {
     const t = createToaster({ max: 2 });
     const seen = vi.fn();
     t.subscribe(seen);
-    t.push({ title: "a", timeout: 0 });
-    t.push({ title: "b", timeout: 0 });
-    t.push({ title: "c", timeout: 0 });
+    t.push({ title: "a", duration: 0 });
+    t.push({ title: "b", duration: 0 });
+    t.push({ title: "c", duration: 0 });
     expect(t.get().map((x) => x.title)).toEqual(["b", "c"]);
     expect(seen).toHaveBeenCalledTimes(3);
   });
   it("dismissing something that is not showing changes nothing and notifies nobody", () => {
     const t = createToaster({ max: 1 });
-    const evicted = t.push({ title: "a", timeout: 0 });
-    t.push({ title: "b", timeout: 0 });
+    const evicted = t.push({ title: "a", duration: 0 });
+    t.push({ title: "b", duration: 0 });
     const seen = vi.fn();
     t.subscribe(seen);
     const before = t.get();
@@ -156,7 +156,7 @@ describe("createToaster", () => {
     const t = createToaster();
     const seen = vi.fn();
     t.subscribe(seen)();
-    t.push({ title: "a", timeout: 0 });
+    t.push({ title: "a", duration: 0 });
     expect(seen).not.toHaveBeenCalled();
   });
   it("times out ordinary toasts but keeps failures", () => {
@@ -168,13 +168,28 @@ describe("createToaster", () => {
     expect(t.get().map((x) => x.title)).toEqual(["bad"]);
     vi.useRealTimers();
   });
+  it("counts a duration in seconds, and keeps a toast whose duration is 0 or Infinity", () => {
+    vi.useFakeTimers();
+    const t = createToaster();
+    t.push({ title: "two seconds", duration: 2 });
+    t.push({ title: "zero", duration: 0 });
+    t.push({ title: "forever", duration: Infinity });
+    vi.advanceTimersByTime(1999);
+    expect(t.get().map((x) => x.title)).toEqual(["two seconds", "zero", "forever"]);
+    vi.advanceTimersByTime(1);
+    expect(t.get().map((x) => x.title)).toEqual(["zero", "forever"]);
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(t.get().map((x) => x.title)).toEqual(["zero", "forever"]);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
   it("a toast that was dismissed or pushed out does not notify again when its time would have come", () => {
     vi.useFakeTimers();
     const t = createToaster({ max: 1 });
     const first = t.push({ title: "dismissed by hand" });
     t.dismiss(first);
     t.push({ title: "pushed out" });
-    t.push({ title: "stays", timeout: 0 });
+    t.push({ title: "stays", duration: 0 });
     const seen = vi.fn();
     t.subscribe(seen);
     const snapshot = t.get();
@@ -187,8 +202,8 @@ describe("createToaster", () => {
   it("always shows at least one toast, whatever max is given", () => {
     for (const max of [0, -3, NaN, 0.4]) {
       const t = createToaster({ max });
-      t.push({ title: "a", timeout: 0 });
-      t.push({ title: "b", timeout: 0 });
+      t.push({ title: "a", duration: 0 });
+      t.push({ title: "b", duration: 0 });
       expect(t.get().map((x) => x.title)).toEqual(["b"]);
     }
   });

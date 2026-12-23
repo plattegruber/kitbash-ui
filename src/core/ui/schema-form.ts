@@ -236,14 +236,14 @@ interface CardProps {
   key: string;
   type: "radio" | "checkbox";
   title: string;
-  description?: string;
+  detail?: string;
   class?: string;
   /** For the native input: id, name, value, checked … */
   input: Record<string, string | boolean | undefined>;
 }
 
 /** The markup of a Choice: a bordered row around a native radio or checkbox. */
-function card({ key, type, title, description, class: className, input }: CardProps): VNode {
+function card({ key, type, title, detail, class: className, input }: CardProps): VNode {
   return h(
     "label",
     { key, class: CHOICE.root(className) },
@@ -263,12 +263,7 @@ function card({ key, type, title, description, class: className, input }: CardPr
       "span",
       { key: "body", class: CHOICE.body },
       h("span", { key: "title", "data-part": "title", class: CHOICE.title }, showMarks(title)),
-      !!description &&
-        h(
-          "span",
-          { key: "description", "data-part": "description", class: CHOICE.description },
-          showMarks(description),
-        ),
+      !!detail && h("span", { key: "detail", "data-part": "detail", class: CHOICE.detail }, showMarks(detail)),
     ),
   );
 }
@@ -284,7 +279,7 @@ function otherCards(type: "radio" | "checkbox", required: boolean, other: Schema
       key: "other",
       type,
       title: other.label,
-      description: other.detail,
+      detail: other.detail,
       class: SCHEMA_FORM.otherCard,
       input: {
         id: `${place.id}-other`,
@@ -382,7 +377,7 @@ function selectBlock(field: SelectField, place: Place): VNode {
         key: keys[n],
         type: "radio",
         title: o.label,
-        description: o.detail,
+        detail: o.detail,
         input: { id: `${place.id}-${n}`, ...shared, value: o.value, checked: o.value === field.default },
       }),
     ),
@@ -398,7 +393,7 @@ function multiselectBlock(field: MultiselectField, place: Place): VNode {
         key: keys[n],
         type: "checkbox",
         title: o.label,
-        description: o.detail,
+        detail: o.detail,
         input: {
           id: `${place.id}-${n}`,
           name: place.name,

@@ -1,6 +1,6 @@
 // What every tab is given: the factory's state and a way to change it. Tabs keep only where the reader is
 // (what is selected, which view is showing); everything else comes from here.
-import type { ChatState, Toaster } from "@/core";
+import type { ChatState, ToasterStore } from "@/core";
 import type { Foreman } from "../foreman";
 import type { FactoryState } from "../sim";
 import type { Action } from "../state";
@@ -24,7 +24,7 @@ export interface TabProps {
   decide: (n: number, verdict: "pass" | "rework", note?: string) => void;
   /** What follows the tab in the address (`#review/418` gives "418"). */
   arg?: string;
-  toaster: Toaster;
+  toaster: ToasterStore;
   foreman: Foreman;
   chat: ChatState;
 }

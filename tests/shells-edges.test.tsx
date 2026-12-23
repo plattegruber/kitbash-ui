@@ -262,13 +262,10 @@ describe.each(SHELLS)("%s Meter", (shell) => {
     expect(el.querySelector('[data-part="label"]')).toBeNull();
     expect(el.querySelector('[data-part="value"]')?.textContent).toBe("12 / 50");
   });
-  it("label alone is shown and names the meter; ariaLabel, the old spelling, still names it", () => {
+  it("label alone is shown and names the meter", () => {
     const el = draw({ label: "Build" });
     expect(el.querySelector('[data-part="label"]')?.textContent).toBe("Build");
     expect(meter(el).getAttribute("aria-label")).toBe("Build");
-    const old = draw({ ariaLabel: "Context used" });
-    expect(meter(old).getAttribute("aria-label")).toBe("Context used");
-    expect(old.textContent).toBe("");
   });
 });
 

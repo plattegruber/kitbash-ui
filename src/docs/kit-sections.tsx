@@ -227,7 +227,7 @@ function CardsDemo() {
             name={`${id}-workspace`}
             value={c.value}
             title={c.title}
-            description={c.description}
+            detail={c.detail}
             defaultChecked={c.checked}
             disabled={c.disabled}
           />
@@ -241,7 +241,7 @@ function CardsDemo() {
             name={`${id}-gate`}
             value={c.value}
             title={c.title}
-            description={c.description}
+            detail={c.detail}
             defaultChecked={c.checked}
             disabled={c.disabled}
           />
@@ -337,7 +337,7 @@ function GroupsDemo() {
           <textarea
             ref={composer}
             rows={1}
-            className={inputGroupControlClass({ multiline: true })}
+            className={inputGroupControlClass({ autosize: true })}
             placeholder={GROUP_TEXT.composer.placeholder}
             value={message}
             onChange={(e) => setMessage(e.target.value)}

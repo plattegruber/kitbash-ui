@@ -1,10 +1,9 @@
 <script lang="ts">
   // Renders a toaster's notifications in the corner. Mount it once, near the root.
-  import { toastList, type Toast, type Toaster } from "../core/ui/toast";
+  import { toastList, type Toast, type ToasterOptions } from "../core/ui/toast";
   import View from "./View.svelte";
 
-  /** `toaster` is the store from the core's `createToaster()`. */
-  let { toaster, class: className }: { toaster: Toaster; class?: string } = $props();
+  let { toaster, class: className }: ToasterOptions = $props();
   let toasts = $state.raw<Toast[]>([]);
   $effect(() => {
     toasts = toaster.get();

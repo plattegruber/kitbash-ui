@@ -18,6 +18,7 @@ export function badgeClass({ tone = "neutral", variant = "outline", class: class
     className,
   );
 }
+/** Classes for the text inside a badge: its padding, and ink that reads on the badge's `variant` (surface on solid). */
 export function badgeTextClass(variant: BadgeOptions["variant"] = "outline") {
   return cn("inline-flex items-center gap-1 px-1.5", variant === "solid" ? "text-surface" : "text-ink");
 }

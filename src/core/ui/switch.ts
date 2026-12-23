@@ -1,5 +1,13 @@
 import { cn } from "../cn";
 
+/** What the shells' `Switch` takes besides a native checkbox's own attributes. */
+export interface SwitchOptions {
+  /** On. Leave it out and the switch keeps its own state, starting from `defaultChecked`. */
+  checked?: boolean;
+  /** Called with whether the switch is now on, each time the reader flips it. */
+  onChange?: (checked: boolean) => void;
+}
+
 /** Classes for a breaker switch built on `<label><input type="checkbox" role="switch">`. */
 export const SWITCH = {
   root: (className?: string) =>

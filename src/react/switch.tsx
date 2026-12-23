@@ -1,12 +1,9 @@
 "use client";
 
 import { type ComponentProps } from "react";
-import { SWITCH } from "../core/ui/switch";
+import { SWITCH, type SwitchOptions } from "../core/ui/switch";
 
-export interface SwitchProps extends Omit<ComponentProps<"input">, "type" | "onChange" | "checked"> {
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
-}
+export type SwitchProps = Omit<ComponentProps<"input">, "type" | "onChange" | "checked"> & SwitchOptions;
 export function Switch({ className, children, onChange, ...props }: SwitchProps) {
   return (
     <label className={SWITCH.root(className)}>

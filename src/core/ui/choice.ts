@@ -6,8 +6,8 @@ export interface ChoiceOptions {
   /** `radio` (default): one of the cards sharing a `name`. `checkbox`: any number of them. */
   type?: "radio" | "checkbox";
   title: string;
-  /** A line under the title saying what choosing this means. */
-  description?: string;
+  /** A second, quieter line under the title: what choosing this means. */
+  detail?: string;
   class?: string;
 }
 
@@ -29,5 +29,5 @@ export const CHOICE = {
     cn(type === "radio" ? RADIO.box : CHECKBOX.box, "mt-0.5 peer-focus-visible:outline-none!"),
   body: "flex min-w-0 flex-1 flex-col",
   title: "text-sm leading-5 font-medium text-ink",
-  description: "text-xs leading-5 text-ink-2",
+  detail: "text-xs leading-5 text-ink-2",
 };

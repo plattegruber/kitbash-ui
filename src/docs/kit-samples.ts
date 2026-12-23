@@ -102,7 +102,7 @@ export const RANGE_DEFAULT = "24h";
 export interface ChoiceSample {
   value: string;
   title: string;
-  description: string;
+  detail: string;
   /** Chosen when the page loads. */
   checked?: boolean;
   disabled?: boolean;
@@ -112,18 +112,18 @@ export const WORKSPACE_CHOICES: ChoiceSample[] = [
   {
     value: "worktree",
     title: "Git worktree",
-    description: "A separate checkout per order. Starts in seconds and shares the object store.",
+    detail: "A separate checkout per order. Starts in seconds and shares the object store.",
     checked: true,
   },
   {
     value: "container",
     title: "Container",
-    description: "A clean image per run. Slower to start; nothing leaks from one run to the next.",
+    detail: "A clean image per run. Slower to start; nothing leaks from one run to the next.",
   },
   {
     value: "remote",
     title: "Remote runner",
-    description: "Runs on the pool you pick. Needed for staging access.",
+    detail: "Runs on the pool you pick. Needed for staging access.",
   },
 ];
 
@@ -132,24 +132,24 @@ export const GATE_CHOICES: ChoiceSample[] = [
   {
     value: "tests",
     title: "Tests must pass",
-    description: "A failing suite sends the order back to Build.",
+    detail: "A failing suite sends the order back to Build.",
     checked: true,
   },
   {
     value: "review",
     title: "Require review",
-    description: "A reviewer agent reads the diff before it can merge.",
+    detail: "A reviewer agent reads the diff before it can merge.",
     checked: true,
   },
   {
     value: "budget",
     title: "Stop at budget",
-    description: "The run is blocked when it reaches its token budget.",
+    detail: "The run is blocked when it reaches its token budget.",
   },
   {
     value: "deploy",
     title: "Deploy after merge",
-    description: "Not available: this line has no deploy station.",
+    detail: "Not available: this line has no deploy station.",
     disabled: true,
   },
 ];
