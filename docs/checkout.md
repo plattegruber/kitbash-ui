@@ -4,8 +4,7 @@
 
 To follow Kitbash as it changes instead of copying it, point your app at a checkout (a sibling folder or a git
 submodule). This is what it takes, and all of it; it was tried in a fresh Vite app for each shell (types, build, and
-the page in Chromium), not inside Electron or Tauri, whose renderers are Vite apps like it. To stay on a release
-rather than `main`, check out its tag in the checkout or submodule (`git checkout v1.0.0`).
+the page in Chromium), not inside Electron or Tauri, whose renderers are Vite apps like it.
 
 ```ts
 // vite.config.ts (React; for Svelte use svelte() and dedupe ["svelte"])

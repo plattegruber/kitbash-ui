@@ -87,9 +87,7 @@ are copied into your codebase and import each other with relative paths, so you 
 }
 ```
 
-`main` is the latest. To stay on a release, put its tag in place of `main`
-(`https://raw.githubusercontent.com/plattegruber/kitbash-ui/v1.0.0/r/{name}.json`): every item, and what it pulls
-in, then comes from that release. The [changelog](./CHANGELOG.md) says what changes between releases.
+`main` is the latest. The [changelog](./CHANGELOG.md) says what changes between releases.
 
 No `components.json` yet? Write this one rather than running `shadcn init`, which would add shadcn's own theme to
 your CSS. `aliases` are required by the CLI but Kitbash does not use them; `tailwind.css` is your stylesheet. Kitbash
