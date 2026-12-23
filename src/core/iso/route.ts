@@ -68,6 +68,7 @@ export function routeMotion(
   /**
    * Hold it where it is in its cycle (a stopped belt's crates): its animations pause, and its clock says it is held by
    * this object, so the scene keeps time between it and only the movers held by the same one (they paused together).
+   * Until `attachMotion` has seen it run, it stands where `progress` puts it; one that stops stays where it stood.
    */
   { held }: { held?: object } = {},
 ): IsoRouteMotion {
@@ -89,6 +90,8 @@ export function routeMotion(
           : [...route, ...route.slice(0, -1).reverse()];
   const total = (loop === "shuttle" ? 2 : 1) * period;
   const still = ratio(progress) * (loop === "shuttle" ? 0.5 : 1);
+  // held, its paused cycle starts where `progress` puts it; one that ran is held where it stood (see attachMotion)
+  const lagBy = paused ? still * total : Number.isFinite(delay) ? delay : 0;
   // Distance along the path is measured on screen (that is what offset-distance uses).
   const lengths = cycle
     .slice(1)
@@ -125,7 +128,7 @@ export function routeMotion(
         .join(" "),
     );
     const path = `path("M${pts.join("L")}")`;
-    const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
+    const lag = `${(-lagBy).toFixed(3)}s`;
     // `show` is in fractions of `laps` cycles: standing still (motion reduced, or stopped) it is at `still` of its own
     // cycle, which is `still / laps` of the first lap
     const vis = shownDuring(show, still / laps, active, total * laps, lag, paused);
@@ -166,7 +169,7 @@ export function routeMotion(
         .map((n) => n.toFixed(2))
         .join(" "),
     );
-    const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
+    const lag = `${(-lagBy).toFixed(3)}s`;
     const frames = same ? null : stops.map((s, i) => `${pct(s)}{offset-distance:${pct(floorStops[i])}}`).join("");
     const name = frames ? `iso-ground-${hash(frames)}` : "iso-route";
     const style: StyleMap = {
@@ -182,7 +185,7 @@ export function routeMotion(
       children,
     );
   };
-  const clock = active ? { seconds: total, delay: Number.isFinite(delay) ? delay : 0, held } : undefined;
+  const clock = active ? { seconds: total, delay: lagBy, held } : undefined;
   return { active, point, still, clock, carrier, ground };
 }
 

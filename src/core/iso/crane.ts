@@ -27,7 +27,11 @@ export interface IsoCraneProps {
   carrying?: Tone;
   /** Seconds for the trolley to cross the span, a finite number more than 0. Default 5. */
   period?: number;
-  /** 0–1: the fraction of the span at which a stopped trolley stands (any status but running). Not a share of work done. */
+  /**
+   * 0–1: the fraction of the span at which a stopped trolley stands (any status but running) until it has run. One that
+   * stops stays where it is, and sets off from there when it runs again (as the shells play it, with `attachMotion`).
+   * Not a share of work done.
+   */
   progress?: number;
   key?: string;
 }
@@ -132,16 +136,19 @@ export function isoCrane({
       const [cx, cy] = project(add(offset, P(a0 + T / 2, width / 2, height - 0.12)), unit);
       const drop = hang * unit;
       const still = ratio(progress);
+      // Stopped, its travel pauses (from the moment of it at which it stands where `progress` puts it), so one that
+      // stops stays where it is and sets off from there; with motion reduced, or before it has run, it stands there.
       return h(
         "g",
         {
-          style: meta.active
-            ? {
-                "--iso-dx": `${dx.toFixed(1)}px`,
-                "--iso-dy": `${dy.toFixed(1)}px`,
-                animation: `iso-travel ${period}s ease-in-out infinite alternate`,
-              }
-            : { transform: `translate(${(dx * still).toFixed(1)}px, ${(dy * still).toFixed(1)}px)` },
+          style: {
+            "--iso-dx": `${dx.toFixed(1)}px`,
+            "--iso-dy": `${dy.toFixed(1)}px`,
+            transform: `translate(${(dx * still).toFixed(1)}px, ${(dy * still).toFixed(1)}px)`,
+            animation: meta.active
+              ? `iso-travel ${period}s ease-in-out infinite alternate`
+              : `iso-travel ${period}s ease-in-out ${(-easedAt(still) * period).toFixed(3)}s infinite alternate paused`,
+          },
         },
         h("line", { x1: cx, y1: cy, x2: cx, y2: cy + drop, stroke: INK, "stroke-width": 1.25 }),
         carrying
@@ -172,4 +179,17 @@ export function isoCrane({
     },
   };
   return [frame(0, "far"), trolley, beam, frame(span - POST, "near"), lamp];
+}
+
+/** The moment (0–1 of a trip) at which `ease-in-out`, the trolley's easing, has gone `p` of the way. */
+function easedAt(p: number): number {
+  // cubic-bezier(0.42, 0, 0.58, 1): both coordinates as functions of the curve's parameter
+  const bez = (s: number, a: number, b: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  let [lo, hi] = [0, 1];
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (bez(mid, 0, 1) < p) lo = mid;
+    else hi = mid;
+  }
+  return bez((lo + hi) / 2, 0.42, 0.58);
 }

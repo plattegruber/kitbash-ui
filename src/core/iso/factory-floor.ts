@@ -65,7 +65,8 @@ export interface FactoryFloorProps {
    * before it, for a first station that is not a dock); change an item's `at` and it travels there, along the line: in
    * a U it changes rows only on the belt across where the line turns, at one pace along each leg of the way (as the
    * shells play it, with `attachMotion`). Its status shows in its texture or glyph as well
-   * as its colour. Replaces the anonymous belt crates and queue stacks.
+   * as its colour. Replaces the anonymous belt crates and queue stacks. Each station's row is in the order of `items`,
+   * which the shells keep in order of arrival (see `arrivalOrder`), so one that arrives joins the back.
    */
   items?: FloorItem[];
   /**
@@ -75,7 +76,10 @@ export interface FactoryFloorProps {
    * `selected`, unless the app also follows it.
    */
   highlight?: string;
-  /** Carts that shuttle along the aisle. They drive while any station is running. Default 0. */
+  /**
+   * Carts that shuttle along the aisle. They drive while any station is running; when none is, each stops where it is
+   * (before the line has run, where it parks), and sets off from there when the line runs again. Default 0.
+   */
   rovers?: number;
   /** Name painted on the floor. */
   title?: string;
@@ -164,6 +168,28 @@ function cutLine(points: Vec3[], from: number, to: number): Vec3[] {
   }
   out.push(pointAt(points, end).p);
   return out;
+}
+
+/**
+ * `items` in the order they came to their stations, which is the order of each station's row: the items still at the
+ * station they were at in `before` (what this returned last time) keep their order, and each that has come to a
+ * station since, or is new, joins the back of its row, in the order of `items`. So a crate that arrives never cuts in
+ * front of those waiting, whatever order the app keeps its list in (by id, by creation). The FactoryFloor shells pass
+ * `items` through it on every update; calling `factoryFloor` yourself, do the same, keeping what it returns. Pure.
+ */
+export function arrivalOrder(items: FloorItem[], before?: FloorItem[]): FloorItem[] {
+  const ids = new Set(items.map((item) => item.id));
+  // two items with one id cannot be told apart from one render to the next: as they are
+  if (!before?.length || ids.size !== items.length) return items;
+  const now = new Map(items.map((item) => [item.id, item]));
+  const kept = new Set<string>();
+  const stayed = before.flatMap((was) => {
+    const item = now.get(was.id);
+    if (!item || item.at !== was.at || kept.has(item.id)) return [];
+    kept.add(item.id);
+    return [item];
+  });
+  return [...stayed, ...items.filter((item) => !kept.has(item.id))];
 }
 
 /**
@@ -607,6 +633,9 @@ export function factoryFloor({
           ? `${item.id}, ${STATUS_META[item.status ?? "queued"].label.toLowerCase()}, at ${stations[station].label}${more ? `, and ${more} more` : ""}`
           : undefined,
       ...restAt(station, slot),
+      // it glides when it changes station or place in the row, not when the layout moves under it (one buried in a
+      // pile draws nothing, and glides out of it when its turn comes)
+      place: hidden ? undefined : `${item.at} ${slot}`,
       // in a U, work changes rows on the belt across where the line turns, never straight across the aisle
       cross: n > cols ? { x: pos(cols - 1)[0] + (W - C) / 2, past: station >= cols } : undefined,
     }));
@@ -1302,20 +1331,25 @@ export function factoryFloor({
   for (let r = 0; r < lanes; r++) {
     const period = 9 + r * 2.5;
     const ly = MARGIN + D + LANE0 + r * LANE;
+    const route: [Vec3, Vec3] = [
+      [start, ly, 0],
+      [end, ly, 0],
+    ];
     parts.push(
-      isoRover({
-        key: `rover${r}`,
-        route: [
-          [start, ly, 0],
-          [end, ly, 0],
-        ],
-        loop: "shuttle",
-        status: working ? "running" : "idle",
-        carrying: r % 2 === 0 ? "info" : undefined,
-        period,
-        delay: (r * period) / lanes,
-        progress: (r + 0.5) / lanes,
-      }),
+      isoRover(
+        {
+          key: `rover${r}`,
+          route,
+          loop: "shuttle",
+          status: working ? "running" : "idle",
+          carrying: r % 2 === 0 ? "info" : undefined,
+          period,
+          delay: (r * period) / lanes,
+          progress: (r + 0.5) / lanes,
+        },
+        // when the line stops, a cart stops where it is, and sets off from there when the line runs again
+        { held: route },
+      ),
     );
   }
 

@@ -60,10 +60,10 @@ const where = (svg) =>
 
 /**
  * Watches focus in a running floor from inside the page, every 20 ms, for `ms`: it starts on a crate (ids beginning
- * `prefix`), the last one seen to move, and starts again on another every 3 s. Wrong: focus on the page or outside the
- * drawing, or focus gone from a crate that is still a button there. `holds`: how often the drawing itself held focus,
- * for a crate that could not take it yet (hidden as it passes through a machine). `moves`: how often a focused crate
- * moved.
+ * `prefix`), one about to move or the last one seen to move, and starts again on another a second after the one it is
+ * on has moved, or after 7.5 s if it has not. Wrong: focus on the page or outside the drawing, or focus gone from a
+ * crate that is still a button there. `holds`: how often the drawing itself held focus, for a crate that could not
+ * take it yet (hidden as it passes through a machine). `moves`: how often a focused crate moved.
  */
 const watchFocus = (svg, prefix, ms) =>
   svg.evaluate(
@@ -82,9 +82,16 @@ const watchFocus = (svg, prefix, ms) =>
       // where each crate was when focus last started on one, to tell which have moved since
       let last = new Map(crates().map((b) => [b.dataset.select, x(b)]));
       let on = null;
+      // Rows keep the order crates arrived in: one that has just moved has arrived at the back of a row, and waits.
+      // The second in a row (`data-place` "<station> 1") moves up when the first leaves; take each such in turn.
+      let turn = 0;
+      // when focus last started, and whether the crate it is on has moved since
+      let [since, stirred] = [0, false];
       const start = () => {
         const all = crates();
-        (all.filter((b) => Math.abs(x(b) - (last.get(b.dataset.select) ?? 0)) > 2).at(-1) ?? all.at(-1))?.focus();
+        const next = all.filter((b) => / 1$/.test(b.getAttribute("data-place") ?? ""));
+        const moved = all.filter((b) => Math.abs(x(b) - (last.get(b.dataset.select) ?? 0)) > 2);
+        (next.length ? next[turn++ % next.length] : (moved.at(-1) ?? all.at(-1)))?.focus();
         on = where();
       };
       start();
@@ -99,9 +106,10 @@ const watchFocus = (svg, prefix, ms) =>
           if (now !== "drawing") on = now;
         }
         const b = on && on !== "drawing" ? button(on) : null;
-        if (b && Math.abs(x(b) - (last.get(on) ?? 0)) > 2) moves++;
-        if (i % 150 === 149) {
+        if (b && Math.abs(x(b) - (last.get(on) ?? 0)) > 2) [moves, stirred] = [moves + 1, true];
+        if ((stirred && i - since >= 50) || i - since >= 375) {
           start();
+          [since, stirred] = [i, false];
           last = new Map(crates().map((c) => [c.dataset.select, x(c)]));
         } else if (b) last.set(on, x(b));
       }

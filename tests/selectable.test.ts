@@ -100,8 +100,10 @@ describe("without the new props, the drawings are exactly as before", () => {
       // scanner's code to sit snug in its corner, clear of its arch's near post; and when a label's plate began to be as
       // wide as its title's letters measure, where that is wider than 6.9 px a letter; and when, with tracked items, the
       // labels began to keep clear of every place work rests (and of the codes), whether any rests there or not, a
-      // label began to hang to the left of its pole where that keeps it lower, and a pile's count to keep off the codes
-      "7fc75e838fb2ccceca7e844fdc9a8ae4d89a8edd5f68d6b8fa235059d66b6929",
+      // label began to hang to the left of its pole where that keeps it lower, and a pile's count to keep off the codes;
+      // and when each crate on show began to name where it rests (`data-place`, its station and place in the row), so
+      // that attachMotion glides it only when that changes
+      "633023942b6db45861ecb42babbb212f299cf90322be9324e0f9c31886e68415",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

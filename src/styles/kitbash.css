@@ -820,5 +820,7 @@
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    /* a crate's legs and a lane's showing wait for nothing: it is drawn where it ends, in one change */
+    transition-delay: 0s !important;
   }
 }
