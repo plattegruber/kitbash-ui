@@ -11,7 +11,7 @@ pin.
 [(Svelte)](https://plattegruber.github.io/kitbash-ui/svelte.html) · [`llms.txt`](./llms.txt) ·
 [`AGENTS.md`](./AGENTS.md) · [Changelog](./CHANGELOG.md)
 
-![The Control Room of the Kitbash example app: headline numbers, an isometric factory floor of agent stations, and the pull requests waiting on you, split diagonally between the light and dark themes](./docs/assets/hero.png)
+![The Control Room of the Kitbash example app: six headline numbers, an isometric factory floor of agent stations, what just happened, and the pull requests waiting on you, split diagonally between the light and dark themes](./docs/assets/hero.png)
 
 > **For coding agents:** Start with [`AGENTS.md`](./AGENTS.md) for architecture and styling rules,
 > [`llms.txt`](./llms.txt) for every core function and prop type, and [`registry.json`](./registry.json) for
@@ -38,7 +38,7 @@ A full session UI for coding agents over the Agent Client Protocol: streaming te
 diffs, plans, permission prompts, JSON Schema forms and URL elicitations, each answered exactly once. Or feed it
 whole messages from your backend with `upsertMessages`, no protocol needed.
 
-![The example's chat: the foreman fans a Node 24 upgrade out to sub-agents, one test fails, and it stops to ask whether to fix it or stay on Node 22, beside the crew and what waits on you](./docs/assets/chat.png)
+![The example's chat: the foreman fans a Node 24 upgrade out to sub-agents, one test fails, and it stops to ask whether to fix it or stay on Node 22, between the crew and the line it is working on](./docs/assets/chat.png)
 
 ### Project views
 
