@@ -98,8 +98,10 @@ describe("without the new props, the drawings are exactly as before", () => {
       // lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be hatched and a
       // neutral solid face to be in shade (--color-shade), the codes to be painted on every station or none, and a
       // scanner's code to sit snug in its corner, clear of its arch's near post; and when a label's plate began to be as
-      // wide as its title's letters measure, where that is wider than 6.9 px a letter
-      "459ba20bdb04d07344e69c09fb7d60b118c4d56299c7996242493f6e1f0387da",
+      // wide as its title's letters measure, where that is wider than 6.9 px a letter; and when, with tracked items, the
+      // labels began to keep clear of every place work rests (and of the codes), whether any rests there or not, a
+      // label began to hang to the left of its pole where that keeps it lower, and a pile's count to keep off the codes
+      "7fc75e838fb2ccceca7e844fdc9a8ae4d89a8edd5f68d6b8fa235059d66b6929",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])
