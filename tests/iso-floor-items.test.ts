@@ -87,6 +87,38 @@ describe("arrivalOrder", () => {
     // what it returns is its own: the app's objects are not changed
     expect(arrivalOrder(list, first)[2]).not.toBe(list[0]);
   });
+
+  it("copies an item whose fields are accessors (a class, a Svelte class with `$state` fields) field by field", () => {
+    class Job {
+      #at: string;
+      constructor(
+        public id: string,
+        at: string,
+      ) {
+        this.#at = at;
+      }
+      get at() {
+        return this.#at;
+      }
+      set at(at: string) {
+        this.#at = at;
+      }
+      get status() {
+        return this.id === "A" ? ("failed" as const) : undefined;
+      }
+    }
+    const list = [new Job("A", "s1"), new Job("B", "s2")];
+    const first = arrivalOrder(list);
+    expect(first).toEqual([
+      { id: "A", at: "s1", status: "failed" },
+      { id: "B", at: "s2" },
+    ]);
+    list[0].at = "s2";
+    expect(arrivalOrder(list, first)).toEqual([
+      { id: "B", at: "s2" },
+      { id: "A", at: "s2", status: "failed" },
+    ]);
+  });
 });
 
 describe("a pile's count", () => {
@@ -113,6 +145,15 @@ describe("factoryFloor station ids", () => {
       expect(() => factoryFloor(props)).toThrow(
         /^factoryFloor: `stations\[2\]\.id` is "s1", the id of `stations\[1\]`: .*give each station an id of its own$/,
       );
+    // two without an id are told to give one, and an id that is not a string is named as it is
+    const none = stations.map(({ label, status }) => ({ label, status })) as unknown as typeof stations;
+    expect(() => factoryFloor({ stations: none })).toThrow(
+      /^factoryFloor: `stations\[1\]\.id` must be given \(got undefined, as `stations\[0\]\.id` was\): /,
+    );
+    const numbers = [0, 1, 1].map((id, i) => ({ ...stations[i], id })) as unknown as typeof stations;
+    expect(() => factoryFloor({ stations: numbers })).toThrow(
+      /^factoryFloor: `stations\[2\]\.id` is 1, the id of `stations\[1\]`/,
+    );
   });
 });
 

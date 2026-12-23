@@ -15,6 +15,7 @@ import { render } from "../src/react/view";
 import SvelteCallout from "../src/svelte/Callout.svelte";
 import View from "../src/svelte/View.svelte";
 import ButtonForm from "./fixtures/ButtonForm.svelte";
+import { Job, jobs } from "./fixtures/floor-job.svelte";
 import { reactive } from "./fixtures/props.svelte";
 import ControlsForm from "./fixtures/ControlsForm.svelte";
 import TabsFixture from "./fixtures/TabsFixture.svelte";
@@ -468,6 +469,37 @@ describe.each(["react", "svelte"] as const)("%s with a key two siblings share", 
     expect(where(el)).toEqual({ A: "intake 0", B: "build 0", C: "build 1" });
     move();
     expect(where(el)).toEqual({ B: "build 0", C: "build 1", A: "build 2" });
+  });
+  it("a FactoryFloor draws items that are instances of a class with `$state` fields, and moves them", async () => {
+    const { FactoryFloor } = await import("../src/react/factory-floor");
+    const SvelteFactoryFloor = (await import("../src/svelte/FactoryFloor.svelte")).default;
+    const stations = [
+      { id: "intake", label: "Intake", status: "done" as const, variant: "dock" as const },
+      { id: "build", label: "Build", status: "running" as const },
+    ];
+    const where = (el: Element) =>
+      Object.fromEntries(
+        [...el.querySelectorAll<SVGElement>('[data-select][role="button"][data-place]')].map((g) => [
+          g.getAttribute("data-select"),
+          g.getAttribute("data-place"),
+        ]),
+      );
+    // their fields are accessors on the class, not the object's own: a copy made by spreading one would be empty
+    const items = jobs([new Job("A", "intake", "failed"), new Job("B", "build"), new Job("C", "build")]);
+    let el: HTMLElement;
+    if (shell === "react") {
+      const mounted = react(<FactoryFloor stations={stations} items={items} onSelect={() => {}} />);
+      el = mounted.el;
+      items[0].at = "build";
+      mounted.rerender(<FactoryFloor stations={stations} items={[...items]} onSelect={() => {}} />);
+    } else {
+      el = svelte(SvelteFactoryFloor, { stations, items, onSelect: () => {} }).el;
+      expect(where(el)).toEqual({ A: "intake 0", B: "build 0", C: "build 1" });
+      items[0].at = "build";
+      flushSync();
+    }
+    expect(where(el)).toEqual({ B: "build 0", C: "build 1", A: "build 2" });
+    expect(el.querySelector('[data-select="A"][aria-label]')?.getAttribute("aria-label")).toMatch(/^A, failed/);
   });
   it("a FactoryFloor passes its `label` on as the scene's name, and names itself from its stations without one", async () => {
     const { FactoryFloor } = await import("../src/react/factory-floor");

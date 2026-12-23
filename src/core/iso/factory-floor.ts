@@ -202,7 +202,9 @@ export function arrivalOrder(items: FloorItem[], before?: FloorItem[]): FloorIte
   if (!Array.isArray(items) || !items.every((item) => item && typeof item === "object")) return items;
   // Copies, so that what this returns says where each item was when it was called: an app that moves an item by
   // changing it in place (a Svelte `$state` list) changes its own object, and the item would seem never to have moved.
-  const copies = items.map((item) => ({ ...item }));
+  // Each field is read by name, not spread: an item may be an instance whose fields are accessors (a class with
+  // `$state` fields in Svelte), which a spread would leave behind.
+  const copies = items.map(({ id, at, status }): FloorItem => (status === undefined ? { id, at } : { id, at, status }));
   if (!before?.length) return copies;
   // two items with one id cannot be told apart from one render to the next: as they are
   const ids = new Set(items.map((item) => item.id));
@@ -638,8 +640,11 @@ function checkFloor({
     const was = first.get(s.id);
     if (was !== undefined)
       throw new Error(
-        `factoryFloor: \`${at}.id\` is ${JSON.stringify(s.id)}, the id of \`stations[${was}]\`: an item, a rework loop ` +
-          `and \`selected\` name a station by its id, so give each station an id of its own`,
+        `factoryFloor: \`${at}.id\` ${
+          s.id == null
+            ? `must be given (got ${String(s.id)}, as \`stations[${was}].id\` was)`
+            : `is ${typeof s.id === "string" ? JSON.stringify(s.id) : String(s.id)}, the id of \`stations[${was}]\``
+        }: an item, a rework loop and \`selected\` name a station by its id, so give each station an id of its own`,
       );
     first.set(s.id, i);
     if (typeof s.label !== "string")
