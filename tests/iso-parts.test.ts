@@ -9,6 +9,8 @@ import { factoryFloor } from "../src/core/iso/factory-floor";
 import {
   drawBeacon,
   isoConveyor,
+  isoAgent,
+  isoBox,
   isoCrate,
   isoFloor,
   isoLabel,
@@ -19,7 +21,7 @@ import {
 import { isoRack } from "../src/core/iso/rack";
 import { routeMotion } from "../src/core/iso/route";
 import { isoRover } from "../src/core/iso/rover";
-import { drawOrder, isoScene, type IsoChild, type IsoPart } from "../src/core/iso/scene";
+import { drawOrder, isoGroup, isoScene, type IsoChild, type IsoPart } from "../src/core/iso/scene";
 import { isoStation } from "../src/core/iso/station";
 import type { Vec3 } from "../src/core/iso/projection";
 
@@ -320,6 +322,40 @@ describe("isoArm", () => {
       // and not from the pedestal, which the swing is always drawn over
       const base = parts.find((p) => p.key?.endsWith("-base") || (p.at[2] === 0 && !p.loose && !p.travel));
       if (base) expect(toHtml(base.render(ctx))).not.toMatch(/iso-ring/);
+    }
+  });
+
+  // The dashed ring round its base is a marking on the floor (or the pad) it stands on: it was drawn with the pedestal,
+  // over a worker and a cart standing on it beside the pedestal, which the pedestal itself never touches.
+  it("draws the ring round its base under what stands on it beside the pedestal", () => {
+    const ring = (p: IsoPart) => /<ellipse[^>]*stroke-dasharray="3 3"/.test(toHtml(p.render(ctx)));
+    const cases: [string, IsoChild, string, number][] = [
+      // on the floor, with the floor's markings; standing on something, a flat part on its top; an arm station's, on
+      // its pad
+      ["on the floor", isoArm({ key: "a", at: [2, 2, 0], status: "idle" }), "a-floor", 0],
+      ["on a platform", [isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] }), isoArm({ key: "a", at: [2, 2, 0.3], status: "idle" })], "a-floor", 0.3], // prettier-ignore
+      ["arm station", isoStation({ key: "st", at: [1.4, 1.4, 0], size: [1.9, 1.9, 0.4], variant: "arm", status: "idle" }), "st", 0.22], // prettier-ignore
+      // in a group: on the floor, as on its own; in one that stands on a platform, on the platform's top, not under it
+      ["in a group on the floor", isoGroup({ key: "g", at: [1, 1, 0] }, [isoArm({ key: "a", at: [1, 1, 0], status: "idle" })]), "g/a-floor", 0], // prettier-ignore
+      ["in a group on a platform", [isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] }), isoGroup({ key: "g", at: [0, 0, 0.3] }, [isoArm({ key: "a", at: [2, 2, 0], status: "idle" })])], "g/a-floor", 0.3], // prettier-ignore
+      ["in a group in one on a platform", [isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] }), isoGroup({ key: "o", at: [0, 0, 0.3] }, [isoGroup({ key: "g" }, [isoArm({ key: "a", at: [2, 2, 0], status: "idle" })])])], "o/g/a-floor", 0.3], // prettier-ignore
+    ];
+    for (const [name, arm, drawer, lift] of cases) {
+      const order = drawOrder([
+        arm,
+        isoAgent({ key: "w", at: [1.55, 2.45, lift] }),
+        isoRover({ key: "c", route: [[2.3, 1.78, lift]], status: "idle" }),
+      ]);
+      const at = order.findIndex(ring);
+      // drawn once, not with the pedestal
+      expect(order.filter(ring), name).toHaveLength(1);
+      expect(order[at].key, name).toBe(drawer);
+      for (const k of ["w", "c", "a-base", "st-arm-base", "g", "o"]) {
+        const other = order.findIndex((p) => p.key === k);
+        if (other >= 0) expect(at, `${name}: ${k}`).toBeLessThan(other);
+      }
+      // over what it stands on
+      if (name.endsWith("on a platform")) expect(at, name).toBeGreaterThan(order.findIndex((p) => p.key === "p"));
     }
   });
 
