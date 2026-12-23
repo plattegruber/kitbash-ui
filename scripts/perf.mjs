@@ -17,7 +17,10 @@
 // printed either way; the exit code is 1 when any is past its budget. The work counted exactly (in the test) is the
 // tight budget; these catch what counting cannot see: the browser's own work, and the clock.
 // Set CHROMIUM_PATH to use an installed browser, PERF_DIST to a build already made (CI passes dist/), PERF_RUNS for
-// more or fewer runs per page, PERF_JSON to a file to write the numbers to, PERF_ONLY=node or browser for one part.
+// more or fewer runs per page, PERF_WAIT for how many seconds a page may take to show its first scene (default 180),
+// PERF_JSON to a file to write the numbers to, PERF_ONLY=node or browser for one part.
+// A run that fails (no scene in time, an error, past its deadline) fails its page, and the page is not run again; a
+// run gets PERF_WAIT and a minute more in all, so a page that hangs costs one run's deadline, not PERF_RUNS of them.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import { loadavg, tmpdir } from "node:os";
@@ -32,6 +35,10 @@ const THROTTLE = Number(process.env.PERF_THROTTLE) || 4;
 /** How long the simulation runs while frames and tasks are watched, in ms. */
 const WATCH_MS = 10_000;
 const RUNS = Math.max(1, Number(process.env.PERF_RUNS) || 3);
+/** How long a page may take to show its first scene, in ms. */
+const WAIT_MS = (Number(process.env.PERF_WAIT) || 180) * 1000;
+/** All of one run: the wait, then a minute for the rest (the blank page, the load, the reference, the 10 s watched). */
+const RUN_MS = WAIT_MS + 60_000;
 const ONLY = process.env.PERF_ONLY;
 
 /**
@@ -244,90 +251,106 @@ async function blankUnitBusy(context) {
   }
 }
 
+/**
+ * One run, within RUN_MS: past it the run's context is closed, which ends whatever it waits on (an evaluate in a page
+ * whose main thread never comes back has no timeout of its own), and the run is a failure.
+ */
 async function measure(browser, url) {
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  let timer;
+  const deadline = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ error: `the run took more than ${RUN_MS / 1000} s` }), RUN_MS);
+  });
   try {
-    const unitBusy = await blankUnitBusy(context);
-    const page = await context.newPage();
-    const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    const cdp = await context.newCDPSession(page);
-    // the main thread's own time (thread ticks), which a busy machine does not stretch as it stretches the clock
-    await cdp.send("Performance.enable", { timeDomain: "threadTicks" });
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
-    const busy = async () => {
-      const { metrics } = await cdp.send("Performance.getMetrics");
-      const of = (name) => (metrics.find((m) => m.name === name)?.value ?? 0) * 1000;
-      return { tasks: of("TaskDuration") };
-    };
-    await page.addInitScript((selector) => {
-      window.__perf = { scene: null };
-      const seen = new MutationObserver(() => {
-        if (window.__perf.scene !== null || !document.querySelector(selector)) return;
-        window.__perf.scene = performance.now();
-        seen.disconnect();
-      });
-      seen.observe(document, { childList: true, subtree: true });
-    }, SCENE);
-    await page.goto(url);
-    // on a very busy machine the docs take a minute to show a scene: past three, it is a failure, not a crash
-    const shown = await page
-      .waitForFunction(() => window.__perf.scene !== null, null, { timeout: 180_000, polling: 50 })
-      .then(() => true)
-      .catch(() => false);
-    if (!shown) return { error: `no scene in 180 s` };
-    const atScene = await busy();
-    const firstScene = await page.evaluate(() => window.__perf.scene);
-    // let the page finish what loading started (fonts, the first effects)
-    await page.waitForLoadState("load");
-    await page.waitForTimeout(1000);
-    // The same reference workload as in Node, in this page on this slow machine: what one unit of work takes here
-    // and now on the clock (the best of three runs, each one task, so the page's own tasks cannot lengthen it). The
-    // times below are judged in units of it; the main thread's time to the first scene in `unitBusy`, measured in a
-    // blank page before this one opened.
-    const unit = await page.evaluate(REFERENCE_IN_PAGE);
-    // then watch the simulation run
-    await page.evaluate(() => {
-      const watch = (window.__watch = { long: [], frames: [] });
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) watch.long.push(entry.duration);
-      }).observe({ type: "longtask" });
-      let last = 0;
-      const frame = (t) => {
-        if (last) watch.frames.push(t - last);
-        last = t;
-        requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    });
-    await page.waitForTimeout(WATCH_MS);
-    const { long, frames } = await page.evaluate(() => window.__watch);
-    if (errors.length) return { error: errors[0] };
-    // the display's frames, at 60 a second: a gap of n frames between two drawn is n − 1 dropped
-    const FRAME = 1000 / 60;
-    const dropped = frames.reduce((n, d) => n + Math.max(0, Math.round(d / FRAME) - 1), 0);
-    const longest = Math.max(0, ...long);
-    return {
-      unit: Math.round(unit),
-      unitBusy: Math.round(unitBusy),
-      firstSceneMs: Math.round(firstScene),
-      firstScene: round(firstScene / unit, 2),
-      // the main thread's own time from the start of the page to its first scene: the work of showing it
-      firstSceneBusyMs: Math.round(atScene.tasks),
-      firstSceneBusy: round(atScene.tasks / unitBusy, 2),
-      longestTaskMs: Math.round(longest),
-      longestTask: round(longest / unit, 2),
-      longTasks: long.length,
-      drawn: frames.length,
-      dropped,
-      droppedShare: round((100 * dropped) / Math.max(1, dropped + frames.length), 1),
-      // the mean time between frames drawn, in reference units: how many frames a page drops depends on how fast the
-      // machine is, this much less
-      frame: round(WATCH_MS / Math.max(1, frames.length) / unit, 3),
-    };
+    return await Promise.race([
+      deadline,
+      measureIn(context, url).catch((error) => ({ error: String(error?.message ?? error).split("\n")[0] })),
+    ]);
   } finally {
-    await context.close();
+    clearTimeout(timer);
+    await context.close().catch(() => {});
   }
+}
+
+async function measureIn(context, url) {
+  const unitBusy = await blankUnitBusy(context);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const cdp = await context.newCDPSession(page);
+  // the main thread's own time (thread ticks), which a busy machine does not stretch as it stretches the clock
+  await cdp.send("Performance.enable", { timeDomain: "threadTicks" });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
+  const busy = async () => {
+    const { metrics } = await cdp.send("Performance.getMetrics");
+    const of = (name) => (metrics.find((m) => m.name === name)?.value ?? 0) * 1000;
+    return { tasks: of("TaskDuration") };
+  };
+  await page.addInitScript((selector) => {
+    window.__perf = { scene: null };
+    const seen = new MutationObserver(() => {
+      if (window.__perf.scene !== null || !document.querySelector(selector)) return;
+      window.__perf.scene = performance.now();
+      seen.disconnect();
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  }, SCENE);
+  await page.goto(url);
+  // on a very busy machine the docs take a minute to show a scene: past PERF_WAIT, it is a failure, not a crash
+  const shown = await page
+    .waitForFunction(() => window.__perf.scene !== null, null, { timeout: WAIT_MS, polling: 50 })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) return { error: `no scene in ${WAIT_MS / 1000} s` };
+  const atScene = await busy();
+  const firstScene = await page.evaluate(() => window.__perf.scene);
+  // let the page finish what loading started (fonts, the first effects)
+  await page.waitForLoadState("load");
+  await page.waitForTimeout(1000);
+  // The same reference workload as in Node, in this page on this slow machine: what one unit of work takes here
+  // and now on the clock (the best of three runs, each one task, so the page's own tasks cannot lengthen it). The
+  // times below are judged in units of it; the main thread's time to the first scene in `unitBusy`, measured in a
+  // blank page before this one opened.
+  const unit = await page.evaluate(REFERENCE_IN_PAGE);
+  // then watch the simulation run
+  await page.evaluate(() => {
+    const watch = (window.__watch = { long: [], frames: [] });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) watch.long.push(entry.duration);
+    }).observe({ type: "longtask" });
+    let last = 0;
+    const frame = (t) => {
+      if (last) watch.frames.push(t - last);
+      last = t;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await page.waitForTimeout(WATCH_MS);
+  const { long, frames } = await page.evaluate(() => window.__watch);
+  if (errors.length) return { error: errors[0] };
+  // the display's frames, at 60 a second: a gap of n frames between two drawn is n − 1 dropped
+  const FRAME = 1000 / 60;
+  const dropped = frames.reduce((n, d) => n + Math.max(0, Math.round(d / FRAME) - 1), 0);
+  const longest = Math.max(0, ...long);
+  return {
+    unit: Math.round(unit),
+    unitBusy: Math.round(unitBusy),
+    firstSceneMs: Math.round(firstScene),
+    firstScene: round(firstScene / unit, 2),
+    // the main thread's own time from the start of the page to its first scene: the work of showing it
+    firstSceneBusyMs: Math.round(atScene.tasks),
+    firstSceneBusy: round(atScene.tasks / unitBusy, 2),
+    longestTaskMs: Math.round(longest),
+    longestTask: round(longest / unit, 2),
+    longTasks: long.length,
+    drawn: frames.length,
+    dropped,
+    droppedShare: round((100 * dropped) / Math.max(1, dropped + frames.length), 1),
+    // the mean time between frames drawn, in reference units: how many frames a page drops depends on how fast the
+    // machine is, this much less
+    frame: round(WATCH_MS / Math.max(1, frames.length) / unit, 3),
+  };
 }
 
 async function browserTimes() {
@@ -354,7 +377,11 @@ async function browserTimes() {
     };
     for (const [name, url] of Object.entries(pages)) {
       const runs = [];
-      for (let i = 0; i < RUNS; i++) runs.push(await measure(browser, url));
+      for (let i = 0; i < RUNS; i++) {
+        runs.push(await measure(browser, url));
+        // the page has failed already: another run would only take as long again
+        if (runs.at(-1).error) break;
+      }
       results[name] = runs;
       const broken = runs.filter((r) => r.error);
       if (broken.length) {

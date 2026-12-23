@@ -54,11 +54,16 @@ jobs:
       # build of the example's Control Room and the docs page in Chromium 4× slowed (time to the first scene, the longest
       # task and the frames dropped while the simulation runs, each judged in units of that workload). About 3 minutes.
       # What scenes cost in work (parts, copies, keyframes, markup, comparisons) is counted exactly by `npm test`.
+      # Bounded: a page gets 60 s to show its first scene (5 times the slowest seen on a busy machine) and each run two
+      # minutes in all; a page that fails is not run again, so two hung pages cost about 5 minutes. The step's own
+      # timeout stops runs that are each slow but pass, and keeps the job inside its 28 minutes.
       - name: Performance budget (scene time, first scene, long tasks, frames; 4× slower)
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        timeout-minutes: 7
         run: npm run perf
         env:
           PERF_DIST: dist
+          PERF_WAIT: 60
       # expected | actual | difference for each shot that differs, and actual/, this runner's drawing of each React shot
       # that differs: copy those into tests/visual/baselines/ to adopt them
       - name: Keep the screenshots that differ
