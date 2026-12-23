@@ -200,6 +200,54 @@ export function labelWidth(text: string, px: number): number {
 }
 
 /**
+ * How wide the detail's mono type runs, in hundredths of an em with its tracking, at most, measured in Chromium,
+ * Firefox and WebKit. Plex Mono, and the monospace face that stands in for its Latin-only files (Greek, Cyrillic), run
+ * 0.59; Hebrew and Arabic come from another font and run to 0.7; a CJK, Hangul or full-width sign to 1.02; a circled
+ * one (①) to 1.38; an emoji to 1.24, and a flag's two signs as one. A sign of any other script may come from any
+ * font (Malayalam runs to 1.09), so it counts 1.1 em. Each range is [first, last, width]; the first that holds a
+ * sign counts.
+ */
+const MONO_RANGES: [number, number, number][] = [
+  [0x0000, 0x058f, 61],
+  [0x0590, 0x08ff, 75],
+  [0x1100, 0x115f, 105],
+  [0x1e00, 0x1fff, 61],
+  [0x2460, 0x24ff, 140],
+  [0x2000, 0x2bff, 61],
+  [0x2e80, 0xa4cf, 105],
+  [0xa960, 0xa97f, 105],
+  [0xac00, 0xd7a3, 105],
+  [0xf900, 0xfaff, 105],
+  [0xfe30, 0xfe4f, 105],
+  [0xff00, 0xff60, 105],
+  [0xffe0, 0xffe6, 105],
+  [0x20000, 0x3fffd, 105],
+];
+/** A sign that draws on the one before it (a mark, a variation selector, a skin tone) or not at all. */
+const MONO_ZERO = /[\p{Mn}\p{Me}\p{Cf}\u{1f3fb}-\u{1f3ff}]/u;
+const EMOJI = /\p{Emoji_Presentation}/u;
+
+/** How wide `detail` set in the label's mono detail type at `px` runs, at most, sign by sign as `labelWidth` counts. */
+function detailWidth(detail: string, px: number): number {
+  const signs = [...detail];
+  let em = 0;
+  for (let i = 0; i < signs.length; i++) {
+    const c = signs[i];
+    // what a zero-width joiner joins draws as one sign with what comes before it
+    if (c === "\u200d") i++;
+    else if (MONO_ZERO.test(c)) continue;
+    else {
+      const n = c.codePointAt(0)!;
+      // a flag is two regional signs; a sign that asks for its emoji face (U+FE0F after it) is one, as a keycap is
+      if (n >= 0x1f1e6 && n <= 0x1f1ff) em += 65;
+      else if (EMOJI.test(c) || signs[i + 1] === "\ufe0f") em += 130;
+      else em += MONO_RANGES.find(([a, b]) => n >= a && n <= b)?.[2] ?? 110;
+    }
+  }
+  return (em / 100) * px;
+}
+
+/**
  * Whether a title in `px` label type painted along a near-left edge `edge` px long, `inset` px in from its start and
  * its side, fits. A title that does not fit is left out, as a station's code is.
  */
@@ -911,8 +959,9 @@ export function isoLabel({
   key,
 }: IsoLabelProps): IsoPart {
   const glyph = status ? 14 : 0;
-  // the title's plate grows for wide letters (MW…) and signs from another font, as floor and zone titles are measured
-  const w = Math.max(title.length * 6.9, labelWidth(title, 11), (detail?.length ?? 0) * 6.1) + 14 + glyph;
+  // the plate grows for a title's wide letters (MW…) and signs from another font, as floor and zone titles are
+  // measured, and for a detail's signs that run wider than the mono type's own (CJK, Hangul, full-width, emoji)
+  const w = Math.max(title.length * 6.9, labelWidth(title, 11), detail ? detailWidth(detail, 10) : 0) + 14 + glyph;
   const hgt = detail ? 31 : 19;
   const said = status && STATUS_META[status].label.toLowerCase();
   const name = [title, said, detail && detail.toLowerCase() !== said ? detail : undefined].filter(Boolean).join(", ");
