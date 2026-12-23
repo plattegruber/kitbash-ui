@@ -4382,20 +4382,25 @@ export interface StampProps {
 
 ## src/core/ui/stat-row.ts
 
-- `STAT_ROW` — Classes for a row of `Stat`s with hairlines between them at every width: two across in a narrow box, `columns` across in a wide one (`@2xl` for three, `@3xl` for four, measured on the row's own box, so a row in a side pane stays two across). The root is a size container; the grid inside it (`data-part="grid"`) holds the cells. Each direct child of the grid is a cell, padded `p-3.5`: restyle from the root, `[&_[data-part=grid]>*]:p-2`.
+- `STAT_ROW` — Classes for a row of `Stat`s with hairlines between them at every width: two across in a narrow box, `columns` across in a wide one (`@2xl` for three, `@3xl` for four, measured on the row's own box, so a row in a side pane stays two across). Six goes three across from `@2xl` and six from `@5xl`, where it tightens its own cells to `px-3 py-2.5` and each Stat's figure to `text-2xl`. The root is a size container; the grid inside it (`data-part="grid"`) holds the cells. Each direct child of the grid is a cell, padded `p-3.5`: restyle from the root, `[&_[data-part=grid]>*]:p-2`.
 
 ```ts
 export interface StatRowOptions {
-  /** How many across once the row is wide enough: 2, 3 or 4. Default 4. Narrower, it is always two. */
-  columns?: 2 | 3 | 4;
+  /**
+   * How many across once the row is wide enough: 2, 3, 4 or 6. Default 4. Narrower, it is always two; six goes
+   * two, then three at a middle width, then six.
+   */
+  columns?: 2 | 3 | 4 | 6;
   class?: string;
 }
 ```
 
 ## src/core/ui/stat.ts
 
-- `statHead` — The label, rolling value, unit and direction-of-travel row of a Stat. Shells append a slot (e.g. a sparkline) after it.
+- `statParts` — The label, the figure row and the note of a Stat, apart. `statHead` is the same three in order.
+- `statHead` — The label, rolling value, unit, direction-of-travel row and note of a Stat. Shells append a slot (e.g. a sparkline) after it. With `how`, the shells draw the label themselves, from `statParts`, so the info button stands beside it.
 - `statClass`
+- `STAT_HOW` — The label row of a Stat that says how it is counted: the label, then a small info button that opens a `Tooltip` with `how` (`data-part="how"`). The button is 24px square and takes no more height than the label's own line.
 
 ```ts
 export interface StatOptions {
@@ -4407,7 +4412,20 @@ export interface StatOptions {
   delta?: number;
   /** Set when a *decrease* is the good direction (cycle time, cost, failures). */
   lowerIsBetter?: boolean;
+  /** A short line under the figure, in its type: the window it covers or a second figure ("last 30 · p95 4h 04m"). */
+  note?: string;
+  /** How the figure is counted. The shells put an info button beside the label that shows it in a `Tooltip`. */
+  how?: string;
   class?: string;
+}
+
+export interface StatParts {
+  /** The label, `data-part="label"`. */
+  label: VNode;
+  /** The rolling value, its unit and the direction of travel, in one row: `data-part="figure"`. */
+  figure: VNode;
+  /** The note under the figure, `data-part="note"`, when there is one. */
+  note?: VNode;
 }
 ```
 

@@ -6,7 +6,9 @@
   "description": "stat for React 19: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
+    "@kitbash/core-icon",
     "@kitbash/core-stat",
+    "@kitbash/react-tooltip",
     "@kitbash/react-view"
   ],
   "files": [
@@ -14,7 +16,7 @@
       "path": "src/react/stat.tsx",
       "type": "registry:file",
       "target": "kitbash/react/stat.tsx",
-      "content": "import { type ReactNode } from \"react\";\nimport { statClass, statHead, type StatOptions } from \"../core/ui/stat\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type StatProps = ReactProps<StatOptions> & {\n  /** Slot under the value, typically a <Sparkline />. */ children?: ReactNode;\n};\nexport function Stat({ className, children, ...p }: StatProps) {\n  return (\n    <div className={statClass(className)}>\n      {render(statHead(p))}\n      {children}\n    </div>\n  );\n}\n"
+      "content": "import { type ReactNode } from \"react\";\nimport { icon } from \"../core/ui/icon\";\nimport { STAT_HOW, statClass, statParts, type StatOptions } from \"../core/ui/stat\";\nimport { Tooltip } from \"./tooltip\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type StatProps = ReactProps<StatOptions> & {\n  /** Slot under the value, typically a <Sparkline />. */ children?: ReactNode;\n};\nexport function Stat({ className, children, ...p }: StatProps) {\n  const { label, figure, note } = statParts(p);\n  return (\n    <div className={statClass(className)}>\n      {p.how ? (\n        <div className={STAT_HOW.row}>\n          {render(label)}\n          <Tooltip content={p.how}>\n            <button type=\"button\" data-part=\"how\" aria-label={STAT_HOW.name(p.label)} className={STAT_HOW.button}>\n              {render(icon({ name: \"info\" }))}\n            </button>\n          </Tooltip>\n        </div>\n      ) : (\n        render(label)\n      )}\n      {render(figure)}\n      {note && render(note)}\n      {children}\n    </div>\n  );\n}\n"
     }
   ]
 }

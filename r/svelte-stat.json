@@ -6,7 +6,9 @@
   "description": "stat for Svelte 5: a thin shell over the core.",
   "dependencies": [],
   "registryDependencies": [
+    "@kitbash/core-icon",
     "@kitbash/core-stat",
+    "@kitbash/svelte-tooltip",
     "@kitbash/svelte-view"
   ],
   "files": [
@@ -14,7 +16,7 @@
       "path": "src/svelte/Stat.svelte",
       "type": "registry:file",
       "target": "kitbash/svelte/Stat.svelte",
-      "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import { statClass, statHead, type StatOptions } from \"../core/ui/stat\";\n  import View from \"./View.svelte\";\n\n  // `children` is the slot under the value, typically a <Sparkline />.\n  let { class: className, children, ...head }: StatOptions & { children?: Snippet } = $props();\n</script>\n\n<div class={statClass(className)}>\n  <View node={statHead(head)} />\n  {@render children?.()}\n</div>\n"
+      "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import { icon } from \"../core/ui/icon\";\n  import { STAT_HOW, statClass, statParts, type StatOptions } from \"../core/ui/stat\";\n  import Tooltip from \"./Tooltip.svelte\";\n  import View from \"./View.svelte\";\n\n  // `children` is the slot under the value, typically a <Sparkline />.\n  let { class: className, children, ...head }: StatOptions & { children?: Snippet } = $props();\n  const parts = $derived(statParts(head));\n</script>\n\n<div class={statClass(className)}>\n  {#if head.how}\n    <div class={STAT_HOW.row}>\n      <View node={parts.label} />\n      <Tooltip content={head.how}>\n        <button type=\"button\" data-part=\"how\" aria-label={STAT_HOW.name(head.label)} class={STAT_HOW.button}>\n          <View node={icon({ name: \"info\" })} />\n        </button>\n      </Tooltip>\n    </div>\n  {:else}\n    <View node={parts.label} />\n  {/if}\n  <View node={parts.figure} />\n  {#if parts.note}<View node={parts.note} />{/if}\n  {@render children?.()}\n</div>\n"
     }
   ]
 }

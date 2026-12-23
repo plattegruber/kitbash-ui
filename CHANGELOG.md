@@ -9,6 +9,11 @@ before you pull.
 
 ### Upgrade notes
 
+- **A `Stat`'s figure row has `data-part="figure"` and wraps** its unit and change onto a second line instead of
+  overflowing a narrow cell; its label has `min-w-0`. `[data-part=figure]>[data-part=value]` is the stable hook for
+  the value.
+- **The selected row of a `DataTable` and the marker of a selectable `WorkOrderList` are ink**, not signal orange, as
+  selected state is everywhere else.
 - **`isoGroup` lifts out a mover that only passes its parts.** A travelling child whose route never enters the
   group's other parts (a cart on its rounds, an agent walking about) is now drawn as a part of the scene, in front of
   and behind what it passes, not inside the group's `<g>`. Its keys stay scoped `group/key`, its copies are
@@ -351,6 +356,15 @@ reduced })` is for an app with its own motion switch.
 
 ### Added
 
+- **A `Stat` can say what its figure covers and how it is counted.** `note` puts a short line under the figure in
+  the figure's own type ("last 30 · p95 4h 04m", `data-part="note"`). `how` puts a small info button beside the
+  label (`data-part="how"`, named "How <label> is counted") that opens a Tooltip with the text, from the keyboard
+  too. `statParts()` returns a stat's label, figure and note separately.
+- **`StatRow` takes `columns={6}`**: two across in a narrow box, three from `@2xl`, six from `@5xl`. Six across, the
+  row tightens its cells and figures itself, so six numbers fit one row without restyling.
+- **The example app is held to the kit as it ships**: AGENTS.md says so, and the rule checker flags `data-part`
+  restyles and arbitrary type sizes, colours, shadows and radii in `src/example` (`EXAMPLE_STOCK` in
+  `scripts/rules-lib.mjs`). Layout values stay free.
 - **`setRouteStatus(props, status)`**: change a rover's or an agent's status and it keeps its place. Stopping, it
   stands where it is; starting, it sets off from there. Keep the props you rendered and pass them through it whenever
   the status changes: `cart = setRouteStatus(cart, "blocked")`.

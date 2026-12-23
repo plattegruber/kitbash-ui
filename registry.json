@@ -1780,6 +1780,7 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
+        "@kitbash/core-button",
         "@kitbash/core-number-ticker"
       ],
       "files": [
@@ -3369,7 +3370,9 @@
       "description": "stat for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
+        "@kitbash/core-icon",
         "@kitbash/core-stat",
+        "@kitbash/react-tooltip",
         "@kitbash/react-view"
       ],
       "files": [
@@ -5044,7 +5047,9 @@
       "description": "stat for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
+        "@kitbash/core-icon",
         "@kitbash/core-stat",
+        "@kitbash/svelte-tooltip",
         "@kitbash/svelte-view"
       ],
       "files": [

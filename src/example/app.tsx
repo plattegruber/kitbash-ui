@@ -141,7 +141,7 @@ export function App() {
             >
               <Mark />
               <span className="flex min-w-0 flex-col leading-tight">
-                <h1 className="label text-sm font-bold tracking-[0.16em] whitespace-nowrap">Kitbash example</h1>
+                <h1 className="label text-sm font-bold tracking-widest whitespace-nowrap">Kitbash example</h1>
                 <span className="hidden truncate text-xs text-ink-3 sm:block">A simulated software factory</span>
               </span>
             </a>

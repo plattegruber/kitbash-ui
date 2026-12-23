@@ -41,7 +41,7 @@ function unanchoredScrollers(line) {
  * Whether the example app is held to stock components (AGENTS.md, `src/example/`): no restyling of a component from
  * outside, no arbitrary type sizes or colours. `node scripts/check-rules.mjs --example-stock` checks it regardless.
  */
-export const EXAMPLE_STOCK = false; // turned on when the example adopts stock components
+export const EXAMPLE_STOCK = true; // the example uses the kit as it ships (AGENTS.md)
 const inExample = (f, { exampleStock = EXAMPLE_STOCK } = {}) => exampleStock && f.startsWith("src/example/");
 /** A class that reaches into a component by its parts: `[&_[data-part=value]]:text-2xl`, `*:data-[part=label]:…`. */
 const PART_RESTYLE = /[^\s"'`]*(?:\[&[^\s"'`]*\[data-part=|data-\[part=)[^\s"'`]*/g;
