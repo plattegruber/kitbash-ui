@@ -82,9 +82,10 @@
 - **Not checked**: the chat has never been run against a real agent process or inside Tauri (see
   [Chat over ACP](acp-chat.md)); nobody has used this with a screen reader yet; touch dragging has only been run in an emulated
   phone; native drag-and-drop is exercised by hand in Chromium, not in CI; nothing has been run in Safari itself (on
-  macOS or iOS), in a release of Firefox other than Playwright's build, or on Windows. Firefox and WebKit are checked
-  for errors, drawing, motion, the floor's keys and the chat, not pixel by pixel, and the accessibility audit, the chat
-  end to end and the screenshots run in Chromium alone. In Playwright's Firefox (162) the CSS textures `tx-hatch`,
-  `tx-hatch-dense` and `tx-cross` paint a stripe or two instead of a repeating pattern (a `repeating-linear-gradient` whose
-  stop colour is a `color-mix()` stops repeating there); the scenes' and charts' textures are SVG patterns and draw as
-  in Chromium.
+  macOS or iOS), in a released Firefox (only Playwright's build), or on Windows. Firefox and WebKit are checked for
+  errors, drawing (each scene and chart has a size, marks and no `NaN`; not what it looks like), motion, the floor's keys
+  and the chat, not pixel by pixel, and the accessibility audit, the chat end to end and the screenshots run in Chromium
+  alone. In Playwright's Firefox (162) the CSS textures `tx-hatch`, `tx-hatch-dense` and `tx-cross` paint a stripe or
+  two instead of a repeating pattern, and `tx-belt` breaks into dashes wherever it is taller than a few pixels (a pending
+  `Button`; a `Meter`'s thin belt looks right): a `repeating-linear-gradient` whose stop colour is a `color-mix()` stops
+  repeating there. The scenes' and charts' textures are SVG patterns and draw as in Chromium.

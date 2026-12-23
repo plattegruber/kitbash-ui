@@ -145,27 +145,48 @@ const loops = (page) =>
 
 /**
  * Where each of the iso kit's movers is drawn, now and a second later: rovers and agents on a route (`iso-route`, an
- * `offset-path`) and a belt's crates (`iso-travel`). Returns, per kind, how many are running and how many moved.
+ * `offset-path`) and a belt's crates (`iso-travel`). Returns, per kind, how many the scene sets running and how many
+ * moved. Which are meant to run is read from what the scene wrote (its `animation` shorthand says `paused` for a
+ * stopped belt or rover), not from the browser: a mover the browser holds paused though the scene runs it counts as
+ * one that did not move.
  */
 const movers = (page) =>
   page.evaluate(async () => {
     const kinds = { "iso-route": "a rover on its route", "iso-travel": "a belt's crate" };
+    // the scene's own word for one animation in an element's `animation` shorthand: paused or not
+    const pausedByScene = (el, name) =>
+      (el.style?.animation ?? "")
+        .split(/,(?![^(]*\))/)
+        .some((one) => one.trim().split(/\s+/).includes(name) && /\bpaused\b/.test(one));
+    // where the mover itself is: its own place on screen, not its box, which a part inside it (a wheel, a lamp, a crate
+    // it carries) changes as it plays even when the mover stands still
+    const place = (el) => {
+      const m = el.getScreenCTM?.();
+      if (m) return [m.e, m.f];
+      const r = el.getBoundingClientRect();
+      return [r.x, r.y];
+    };
     const running = new Map();
     for (const a of document.getAnimations())
-      if (a.playState === "running" && kinds[a.animationName] && a.effect?.target?.isConnected) {
+      if (
+        kinds[a.animationName] &&
+        a.playState !== "finished" &&
+        a.effect?.target?.isConnected &&
+        !pausedByScene(a.effect.target, a.animationName)
+      ) {
         const el = a.effect.target;
         // in view: a mover far down a long page may be skipped by the browser's painting
         const r = el.getBoundingClientRect();
         if (r.bottom < 0 || r.top > innerHeight) continue;
-        running.set(el, { kind: a.animationName, at: [r.x, r.y] });
+        running.set(el, { kind: a.animationName, at: place(el) });
       }
     await new Promise((resolve) => setTimeout(resolve, 1000));
     const seen = {};
     for (const [el, { kind, at }] of running) {
-      const r = el.getBoundingClientRect();
+      const [x, y] = place(el);
       const s = (seen[kinds[kind]] ??= { running: 0, moved: 0 });
       s.running++;
-      if (Math.hypot(r.x - at[0], r.y - at[1]) > 0.5) s.moved++;
+      if (Math.hypot(x - at[0], y - at[1]) > 0.5) s.moved++;
     }
     return seen;
   });
