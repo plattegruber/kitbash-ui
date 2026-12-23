@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   drawOrder,
   factoryFloor,
-  isoArm,
   isoBox,
   isoConveyor,
   isoFloor,
@@ -21,6 +20,7 @@ import { worksScene } from "../src/docs/works";
 import { yardScene } from "../src/docs/yard";
 import { yardScene as exampleYard } from "../src/example/yard";
 import { docsFloor } from "./fixtures/docs-floor";
+import { grid, nineCells, square } from "./fixtures/perf-scenes";
 import { PIN_FLOORS } from "./fixtures/pinned-drawings";
 
 /** The parts, each travelling one counting the times it is asked where it is; and the count. */
@@ -81,37 +81,8 @@ describe("the cost of the depth sort", () => {
   });
 });
 
-// A cell: a belt in, an arm on the belts' beat, a belt out, on a 2.6 × 1.6 plot at (x, y)
-const cell = (x: number, y: number, key: string): IsoChild[] => [
-  isoConveyor({ key: `${key}-in`, at: [x, y + 0.9, 0], axis: "x", length: 0.9, items: 1, period: 4 }),
-  isoArm({
-    key: `${key}-arm`,
-    at: [x + 0.95, y + 0.15, 0],
-    pick: [x + 0.7, y + 1.25, 0.4],
-    place: [x + 1.9, y + 1.25, 0.4],
-    carrying: "signal",
-    period: 4,
-  }),
-  isoConveyor({
-    key: `${key}-out`,
-    points: [
-      [x + 1.7, y + 1.25, 0],
-      [x + 2.6, y + 1.25, 0],
-    ],
-    items: 1,
-    period: 4,
-  }),
-];
-const grid = (x0: number, y0: number, dx: number, dy: number) =>
-  [0, 1, 2].flatMap((i) => [0, 1, 2].flatMap((j) => cell(x0 + dx * i, y0 + dy * j, `c${i}${j}`)));
 const copiesOf = (order: IsoPart[], key: string) =>
   order.filter((p) => p.key === key || new RegExp(`^${key}-\\d+$`).test(p.key ?? "")).length;
-const square = (a: number, b: number): [Vec3, ...Vec3[]] => [
-  [a, a, 0],
-  [b, a, 0],
-  [b, b, 0],
-  [a, b, 0],
-];
 const drawn = (parts: IsoChild[]) => {
   const order = drawOrder(parts);
   const html = toHtml(isoScene({ extent: [14, 14, 4], label: "t", parts }, "s"));
@@ -132,45 +103,8 @@ describe("what the depth sort draws", () => {
   });
 
   it("a floor of nine cells with four carts and a drone stays within its budget of copies, keyframes and time", () => {
-    // 9 arms, 18 belts, 2 carts on a circuit round the cells, 2 shuttles across them, a drone climbing over them:
-    // were 1,143 parts with 1,100 keyframes rules, 2.9 MB of markup. Now about 540 and 500.
-    const parts = [
-      isoFloor({ size: [14, 14] }),
-      ...grid(1.4, 1.4, 4, 4),
-      isoRover({ key: "cart0", route: square(0.7, 12.7), period: 16 }),
-      isoRover({ key: "cart1", route: square(0.7, 12.7), period: 16, delay: 8, carrying: "info" }),
-      isoRover({
-        key: "cart2",
-        route: [
-          [4.7, 0.7, 0],
-          [4.7, 12.7, 0],
-        ],
-        loop: "shuttle",
-        period: 6,
-      }),
-      isoRover({
-        key: "cart3",
-        route: [
-          [0.7, 8.7, 0],
-          [12.7, 8.7, 0],
-        ],
-        loop: "shuttle",
-        period: 4,
-        carrying: "signal",
-      }),
-      isoRover({
-        key: "drone",
-        variant: "drone",
-        route: [
-          [2, 2, 0.3],
-          [2, 2, 3],
-          [11, 11, 3],
-          [11, 11, 0.3],
-        ],
-        loop: "shuttle",
-        period: 4,
-      }),
-    ];
+    // (tests/fixtures/perf-scenes.ts; its full cost is in tests/perf-budget.test.ts) were 1,143 parts with 1,100 keyframes rules, 2.9 MB of markup. Now about 540 and 500.
+    const parts = nineCells();
     const start = performance.now();
     const { order, keyframes } = drawn(parts);
     // the sort and the drawing, on a busy machine (about 0.3 s alone)

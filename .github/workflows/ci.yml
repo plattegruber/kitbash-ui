@@ -14,8 +14,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # a full run takes about 15 minutes, most of it the accessibility audit, the chat end to end and the screenshots
-    timeout-minutes: 25
+    # a full run takes about 18 minutes, most of it the accessibility audit, the chat end to end, the screenshots and
+    # the performance budget
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,6 +50,15 @@ jobs:
       - name: Screenshots of the drawn components (iso kit, charts, critters; both themes, both shells)
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: npm run visual
+      # time, robustly: the heaviest scene in Node as a ratio to a reference workload run beside it, and the production
+      # build of the example's Control Room and the docs page in Chromium 4× slowed (time to the first scene, the longest
+      # task and the frames dropped while the simulation runs, each judged in units of that workload). About 3 minutes.
+      # What scenes cost in work (parts, copies, keyframes, markup, comparisons) is counted exactly by `npm test`.
+      - name: Performance budget (scene time, first scene, long tasks, frames; 4× slower)
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: npm run perf
+        env:
+          PERF_DIST: dist
       # expected | actual | difference for each shot that differs, and actual/, this runner's drawing of each React shot
       # that differs: copy those into tests/visual/baselines/ to adopt them
       - name: Keep the screenshots that differ
