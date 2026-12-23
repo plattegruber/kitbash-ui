@@ -1,3 +1,5 @@
+"use client";
+
 import { chatPlan, type ChatPlanProps as CoreChatPlanProps } from "../core/chat/chat-plan";
 import { render, type ReactProps } from "./view";
 

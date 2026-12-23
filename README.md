@@ -87,6 +87,23 @@ are copied into your codebase and import each other with relative paths, so you 
 }
 ```
 
+No `components.json` yet? Write this one rather than running `shadcn init`, which would add shadcn's own theme to
+your CSS. `aliases` are required by the CLI but Kitbash does not use them; `tailwind.css` is your stylesheet. Kitbash
+files are copied as they are whatever `rsc` says (`true` in Next); outside a server-components app their
+`"use client"` line does nothing.
+
+```json
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": { "config": "", "css": "src/index.css", "baseColor": "neutral", "cssVariables": true },
+  "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib" },
+  "registries": { "@kitbash": "https://raw.githubusercontent.com/plattegruber/kitbash-ui/main/r/{name}.json" }
+}
+```
+
 **2. Add components (or everything):**
 
 ```sh
@@ -108,6 +125,18 @@ They land in `kitbash/` inside your source folder: `kitbash/core`, `kitbash/reac
 
 `kitbash.css` includes `@source ".."`, so Tailwind v4 scans the folder wherever you put it. Set `data-theme="dark"`
 on `<html>` for the dark theme, or let `createTheme()` follow the system and remember the reader's choice.
+
+`kitbash.css` imports Tailwind itself, so these two lines replace your `@import "tailwindcss"`. In a fresh app:
+
+- **Next.js (app router):** make them the whole of `app/globals.css`: the starter's theme there sets its own fonts
+  over Kitbash's. Every React file is a client component (`"use client"`), so a server page can render one straight
+  away with data (`<FactoryFloor stations={…} items={…} />`, a chart, a critter). Callbacks, state and scene `parts`,
+  which carry functions, go in a client component of your own.
+- **SvelteKit:** put them in place of `src/routes/layout.css`'s `@import 'tailwindcss'`. The files land in
+  `src/kitbash`, outside `$lib`: import them by a relative path (`../kitbash/svelte/IsoScene.svelte`).
+
+`npm run install:smoke` does all of this in a fresh Vite, Next.js and SvelteKit app, and checks that each builds,
+renders on the server and hydrates cleanly.
 
 > **Following upstream instead of copying?** See
 > [Using Kitbash from a local checkout or git submodule](./docs/checkout.md) for the Vite, Electron and Tauri alias
@@ -279,6 +308,7 @@ npm run a11y               # axe-core (WCAG 2.1 A and AA) on every page, light a
 npm run e2e                # the chat on both docs pages, driven in Chromium against a scripted ACP agent
 npm run registry           # regenerates registry.json, r/*.json and llms.txt
 npm run registry:consumer  # installs a few registry items into an empty folder and compiles them there
+npm run install:smoke     # installs a set of items into fresh Vite, Next.js and SvelteKit apps, builds and loads them
 ```
 
 **The example app** (`/example.html` in `npm run dev`; the front page on

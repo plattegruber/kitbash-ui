@@ -1,3 +1,5 @@
+"use client";
+
 import { identityPlate, type IdentityPlateProps as CoreIdentityPlateProps } from "../core/ui/identity-plate";
 import { render, type ReactProps } from "./view";
 

@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { FIELD, fieldIds, requiredMark, wireField, type FieldOptions } from "../core/ui/field";
 import { render, type ReactProps } from "./view";

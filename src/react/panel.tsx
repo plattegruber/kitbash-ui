@@ -1,3 +1,5 @@
+"use client";
+
 import { type HTMLAttributes, type ReactNode } from "react";
 import { PANEL, type PanelOptions } from "../core/ui/panel";
 import { type ReactProps } from "./view";

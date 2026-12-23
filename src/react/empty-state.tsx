@@ -1,3 +1,5 @@
+"use client";
+
 import { type ComponentProps } from "react";
 import { EMPTY_STATE, emptyStateHead, type EmptyStateProps as CoreEmptyStateProps } from "../core/ui/empty-state";
 import { render, type ReactProps } from "./view";

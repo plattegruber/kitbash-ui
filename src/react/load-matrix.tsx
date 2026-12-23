@@ -1,3 +1,5 @@
+"use client";
+
 import { loadMatrix, type LoadMatrixProps as CoreLoadMatrixProps } from "../core/charts/load-matrix";
 import { chartComponent, type WithClassName } from "./chart";
 

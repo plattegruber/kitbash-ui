@@ -1,3 +1,5 @@
+"use client";
+
 import { createElement, memo, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import {
   applyControlDefaults,

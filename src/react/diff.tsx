@@ -1,3 +1,5 @@
+"use client";
+
 import { diff, type DiffProps as CoreDiffProps } from "../core/ui/diff";
 import { render, type ReactProps } from "./view";
 

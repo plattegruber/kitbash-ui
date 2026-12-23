@@ -1,3 +1,5 @@
+"use client";
+
 import { type ReactElement, type ReactNode } from "react";
 import { Focusable, Tooltip as AriaTooltip, TooltipTrigger } from "react-aria-components";
 import { cn } from "../core/cn";

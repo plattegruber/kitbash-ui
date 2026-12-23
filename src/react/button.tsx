@@ -1,3 +1,5 @@
+"use client";
+
 import { type ButtonHTMLAttributes } from "react";
 import {
   BUTTON_CONTENT_CLASS,

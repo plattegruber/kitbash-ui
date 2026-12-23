@@ -1,3 +1,5 @@
+"use client";
+
 import { type HTMLAttributes } from "react";
 import { DIVIDER, dividerClass, type DividerOptions } from "../core/ui/divider";
 import { type ReactProps } from "./view";

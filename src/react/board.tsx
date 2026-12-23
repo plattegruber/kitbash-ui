@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef } from "react";
 import { attachBoard, board, type BoardHandlers, type BoardProps as CoreBoardProps } from "../core/ui/board";
 import { render, type ReactProps } from "./view";

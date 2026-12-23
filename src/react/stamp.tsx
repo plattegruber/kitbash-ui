@@ -1,3 +1,5 @@
+"use client";
+
 import { stamp, type StampProps as CoreStampProps } from "../core/ui/stamp";
 import { render, type ReactProps } from "./view";
 

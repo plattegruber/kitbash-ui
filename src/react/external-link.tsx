@@ -1,3 +1,5 @@
+"use client";
+
 import { type AnchorHTMLAttributes } from "react";
 import { icon } from "../core/ui/icon";
 import { EXTERNAL_LINK, externalLinkParts, isPlainClick, type ExternalLinkOptions } from "../core/ui/external-link";

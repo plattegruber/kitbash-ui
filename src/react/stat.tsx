@@ -1,3 +1,5 @@
+"use client";
+
 import { type ReactNode } from "react";
 import { icon } from "../core/ui/icon";
 import { STAT_HOW, statClass, statParts, type StatOptions } from "../core/ui/stat";

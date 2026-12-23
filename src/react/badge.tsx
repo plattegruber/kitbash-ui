@@ -1,3 +1,5 @@
+"use client";
+
 import { type HTMLAttributes } from "react";
 import { badgeClass, badgeTextClass, type BadgeOptions } from "../core/ui/badge";
 import { type ReactProps } from "./view";

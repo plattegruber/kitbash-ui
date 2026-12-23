@@ -43,3 +43,32 @@ jobs:
           npm run a11y
       - name: Chat end to end (both docs pages, scripted agent)
         run: npm run e2e
+
+  install:
+    # Kitbash installed with the shadcn CLI into fresh Vite + React, Next.js and SvelteKit apps, each built, served and
+    # loaded in Chromium (server HTML, hydration, motion). About 5 minutes, beside the check job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          # the fresh apps' packages go to the same npm cache: a key of its own, which the pinned scaffolders renew
+          cache-dependency-path: |
+            package-lock.json
+            scripts/install-smoke.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Install into fresh Vite, Next.js and SvelteKit apps
+        run: npm run install:smoke -- --dir "$RUNNER_TEMP/install-smoke"
+      - name: Keep the apps' logs and pages
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-smoke
+          path: |
+            ${{ runner.temp }}/install-smoke/*/log.txt
+            ${{ runner.temp }}/install-smoke/*/page.png
+          if-no-files-found: ignore

@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { suggestionList, suggestionsId, type InputSuggestOptions } from "../core/ui/field";
 import { pressInputGroup } from "../core/ui/input-group";

@@ -1,3 +1,5 @@
+"use client";
+
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { CHECK_ITEM, checkItemHref, checkItemIds, type CheckItemOptions } from "../core/ui/check-item";
 import { isPlainClick } from "../core/ui/external-link";

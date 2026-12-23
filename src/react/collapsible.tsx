@@ -1,3 +1,5 @@
+"use client";
+
 import { useId, useState, type HTMLAttributes, type ReactNode } from "react";
 import { COLLAPSIBLE, collapsibleIds, type CollapsibleOptions } from "../core/ui/collapsible";
 import { icon } from "../core/ui/icon";

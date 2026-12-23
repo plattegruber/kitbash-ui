@@ -18,6 +18,7 @@
     "registry": "node scripts/build-registry.mjs",
     "registry:check": "node scripts/build-registry.mjs && git diff --exit-code -- registry.json r llms.txt",
     "registry:consumer": "node scripts/check-consumer.mjs",
+    "install:smoke": "node scripts/install-smoke.mjs",
     "check": "npm run typecheck && npm run rules && npm test && npm run format:check",
     "preview": "vite preview"
   },

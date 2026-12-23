@@ -1,3 +1,5 @@
+"use client";
+
 import { type ComponentProps } from "react";
 import { CHECKBOX } from "../core/ui/field";
 

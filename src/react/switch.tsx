@@ -1,3 +1,5 @@
+"use client";
+
 import { type ComponentProps } from "react";
 import { SWITCH } from "../core/ui/switch";
 

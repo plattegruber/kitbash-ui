@@ -1,3 +1,5 @@
+"use client";
+
 import { numberTicker, type NumberTickerProps as CoreNumberTickerProps } from "../core/ui/number-ticker";
 import { render, type ReactProps } from "./view";
 

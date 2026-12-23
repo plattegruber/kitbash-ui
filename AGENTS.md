@@ -153,6 +153,8 @@ stand in for a member of the form.
   React `className` / `children` / `onClick`; Svelte `class` / snippets / `onclick`. Callback props that Kitbash
   defines keep one spelling in both (`onSelect`, `onChange`).
 - A shell component for a view function is one line: render `fn(props)`. If it is growing, logic is leaking.
+- Every React shell file starts with `"use client";` (each renders through `view.tsx`'s hooks), so a Next page that is
+  a server component can render it. `tests/react-client.test.ts` checks it.
 - Charts go through the shell's generic `Chart` host, which measures width, tracks the pointer and renders
   `{ svg, tip, table }`.
 

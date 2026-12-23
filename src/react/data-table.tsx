@@ -1,3 +1,5 @@
+"use client";
+
 import { dataTable, tableIntent, type DataTableProps as CoreDataTableProps } from "../core/ui/data-table";
 import { render, type ReactProps } from "./view";
 

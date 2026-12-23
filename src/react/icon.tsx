@@ -1,3 +1,5 @@
+"use client";
+
 import { icon, type IconProps as CoreIconProps } from "../core/ui/icon";
 import { render, type ReactProps } from "./view";
 

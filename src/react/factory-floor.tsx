@@ -1,3 +1,5 @@
+"use client";
+
 import { factoryFloor, type FactoryFloorProps as CoreFactoryFloorProps } from "../core/iso/factory-floor";
 import type { SelectHandlers } from "../core/ui/selectable";
 import { IsoScene } from "./iso-scene";

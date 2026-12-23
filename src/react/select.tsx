@@ -1,3 +1,5 @@
+"use client";
+
 import { type ComponentProps } from "react";
 import { SELECT, type InputOptions } from "../core/ui/field";
 import { type ReactProps } from "./view";
