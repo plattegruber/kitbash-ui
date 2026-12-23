@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as arm from "../src/core/iso/arm";
 import * as buildings from "../src/core/iso/buildings";
 import * as crane from "../src/core/iso/crane";
+import * as critter from "../src/core/iso/iso-critter";
 import * as floor from "../src/core/iso/factory-floor";
 import * as lane from "../src/core/iso/lane";
 import * as mast from "../src/core/iso/mast";
@@ -100,6 +101,7 @@ describe("iso parts and what they are given", () => {
       arm,
       buildings,
       crane,
+      critter,
       floor,
       lane,
       mast,

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "react-pan-zoom",
+  "type": "registry:item",
+  "title": "react-pan-zoom",
+  "description": "pan-zoom for React 19: a thin shell over the core.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-pan-zoom",
+    "@kitbash/react-view"
+  ],
+  "files": [
+    {
+      "path": "src/react/pan-zoom.tsx",
+      "type": "registry:file",
+      "target": "kitbash/react/pan-zoom.tsx",
+      "content": "\"use client\";\n\nimport { useLayoutEffect, useRef, useState, type ComponentProps } from \"react\";\nimport {\n  PAN_ZOOM,\n  PAN_ZOOM_START,\n  attachPanZoom,\n  panZoomControls,\n  type PanZoomHandlers,\n  type PanZoomOptions,\n} from \"../core/ui/pan-zoom\";\nimport { render } from \"./view\";\n\nexport type PanZoomProps = Omit<PanZoomOptions, \"class\"> & Omit<ComponentProps<\"div\">, \"ref\">;\n/**\n * A frame to move around a drawing in: an `IsoScene` or a `FactoryFloor` too large for its panel. It fits its content\n * until the reader drags, scrolls or pinches it; Fit hands the view back. Give it a height, and the scene no `fit`.\n */\nexport function PanZoom({ label, spotlight, maxZoom, onViewChange, className, children, ...props }: PanZoomProps) {\n  const frame = useRef<HTMLDivElement>(null);\n  const [shown, setShown] = useState(PAN_ZOOM_START);\n  // The controller reads these when it needs them, so a new callback or limit does not start it over: attaching\n  // again would take the reader's view from them.\n  const latest = useRef<PanZoomHandlers>({});\n  latest.current = { maxZoom, onViewChange };\n  // a layout effect: the content is fitted before the first paint, not drawn at its own size for a frame\n  useLayoutEffect(\n    () =>\n      attachPanZoom(frame.current!, {\n        get maxZoom() {\n          return latest.current.maxZoom;\n        },\n        onViewChange: (state) => {\n          setShown(state);\n          latest.current.onViewChange?.(state);\n        },\n      }),\n    [],\n  );\n  return (\n    <div\n      role=\"group\"\n      aria-label={label}\n      {...props}\n      ref={frame}\n      data-spotlight={spotlight}\n      className={PAN_ZOOM.root(className)}\n    >\n      <div data-part=\"content\" className={PAN_ZOOM.content}>\n        {children}\n      </div>\n      {render(panZoomControls(shown))}\n    </div>\n  );\n}\n"
+    }
+  ]
+}

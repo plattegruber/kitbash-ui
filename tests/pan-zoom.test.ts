@@ -1,0 +1,780 @@
+// @vitest-environment jsdom
+// The pan and zoom frame: the arithmetic of a view (fit, zoom about a point, pinch, spotlight, reveal), the controls'
+// markup, and the controller that reads the gestures, in a document with the layout jsdom lacks.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  PAN_ZOOM,
+  PAN_ZOOM_DRAG,
+  PAN_ZOOM_NUDGE,
+  PAN_ZOOM_START,
+  PAN_ZOOM_STEP,
+  attachPanZoom,
+  fitView,
+  isDrag,
+  keepInFrame,
+  panBy,
+  panZoomControls,
+  pinchView,
+  revealView,
+  spotlightView,
+  viewTransform,
+  wheelZoom,
+  zoomAbout,
+  zoomPercent,
+  zoomRange,
+  type PanZoomHandlers,
+  type PanZoomPoint,
+  type PanZoomState,
+  type PanZoomView,
+} from "../src/core/ui/pan-zoom";
+import { toHtml } from "../src/core/vnode";
+
+/** The point of the content that `view` draws at `point` of the frame. */
+const under = (view: PanZoomView, [x, y]: PanZoomPoint): PanZoomPoint => [
+  (x - view.x) / view.scale,
+  (y - view.y) / view.scale,
+];
+
+describe("the arithmetic of a view", () => {
+  it("fitView shows all of the content, centred", () => {
+    // wider than the frame: the width decides, and it is centred down the frame
+    expect(fitView([400, 300], [800, 200])).toEqual({ scale: 0.5, x: 0, y: 100 });
+    // taller: the height decides
+    expect(fitView([400, 300], [200, 600])).toEqual({ scale: 0.5, x: 150, y: 0 });
+    // exactly the frame's shape
+    expect(fitView([400, 300], [800, 600])).toEqual({ scale: 0.5, x: 0, y: 0 });
+  });
+  it("fitView enlarges a small drawing, but no more than twice unless told", () => {
+    const wide = fitView([400, 300], [300, 100]);
+    expect(wide.scale).toBeCloseTo(4 / 3, 10);
+    expect(wide.x).toBeCloseTo(0, 10);
+    expect(wide.y).toBeCloseTo(150 - 200 / 3, 10);
+    expect(fitView([400, 300], [40, 30])).toEqual({ scale: 2, x: 160, y: 120 });
+    expect(fitView([400, 300], [40, 30], 1)).toEqual({ scale: 1, x: 180, y: 135 });
+  });
+  it("fitView leaves the content as it lies when there is nothing to measure, and never makes a NaN", () => {
+    const lies = { x: 0, y: 0, scale: 1 };
+    for (const [frame, content] of [
+      [
+        [0, 0],
+        [800, 600],
+      ],
+      [
+        [400, 300],
+        [0, 0],
+      ],
+      [
+        [400, 300],
+        [NaN, 600],
+      ],
+      [
+        [Infinity, 300],
+        [800, 600],
+      ],
+      [
+        [-400, 300],
+        [800, 600],
+      ],
+    ] as [[number, number], [number, number]][])
+      expect(fitView(frame, content)).toEqual(lies);
+    expect(fitView([400, 300], [800, 600], NaN)).toEqual(lies);
+  });
+
+  it("zoomRange runs from half the fitted size to the most allowed, or to the fit where that is larger", () => {
+    expect(zoomRange({ x: 0, y: 0, scale: 0.5 })).toEqual([0.25, 6]);
+    expect(zoomRange({ x: 0, y: 0, scale: 0.5 }, 3)).toEqual([0.25, 3]);
+    expect(zoomRange({ x: 0, y: 0, scale: 2 }, 1.5)).toEqual([1, 2]);
+    // a limit that is not one falls back to the default
+    expect(zoomRange({ x: 0, y: 0, scale: 0.5 }, NaN)).toEqual([0.25, 6]);
+    expect(zoomRange({ x: 0, y: 0, scale: 0.5 }, 0)).toEqual([0.25, 6]);
+    expect(zoomRange({ x: 0, y: 0, scale: NaN })).toEqual([0.5, 6]);
+  });
+
+  it("zoomAbout keeps what is under the point under it", () => {
+    const view = { x: 30, y: -12, scale: 0.8 };
+    for (const point of [
+      [0, 0],
+      [200, 150],
+      [399, 10],
+    ] as PanZoomPoint[])
+      for (const factor of [1.3, 1 / 1.3, 4, 0.1]) {
+        const next = zoomAbout(view, point, factor);
+        expect(next.scale).toBeCloseTo(0.8 * factor, 10);
+        expect(under(next, point)[0]).toBeCloseTo(under(view, point)[0], 8);
+        expect(under(next, point)[1]).toBeCloseTo(under(view, point)[1], 8);
+      }
+  });
+  it("zoomAbout stops at the range, still about the point, and ignores a factor that is not one", () => {
+    const view = { x: 30, y: -12, scale: 1 };
+    const most = zoomAbout(view, [100, 100], 50, [0.5, 6]);
+    expect(most.scale).toBe(6);
+    expect(under(most, [100, 100])[0]).toBeCloseTo(under(view, [100, 100])[0], 8);
+    expect(zoomAbout(view, [100, 100], 0.001, [0.5, 6]).scale).toBe(0.5);
+    // at the limit already: nothing moves
+    expect(zoomAbout(most, [10, 10], 2, [0.5, 6])).toEqual(most);
+    for (const factor of [0, -1, NaN, Infinity]) expect(zoomAbout(view, [100, 100], factor)).toBe(view);
+    expect(zoomAbout(view, [NaN, 100], 2)).toBe(view);
+  });
+
+  it("panBy moves the view, and not by a NaN", () => {
+    expect(panBy({ x: 5, y: 6, scale: 2 }, -10, 4)).toEqual({ x: -5, y: 10, scale: 2 });
+    const view = { x: 5, y: 6, scale: 2 };
+    expect(panBy(view, NaN, 4)).toBe(view);
+  });
+
+  it("pinchView enlarges by how far two fingers spread, about the point between them", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    const spread = pinchView(
+      view,
+      [
+        [100, 100],
+        [200, 100],
+      ],
+      [
+        [50, 100],
+        [250, 100],
+      ],
+    );
+    expect(spread.scale).toBe(2);
+    // the point between the fingers has not moved
+    expect(under(spread, [150, 100])).toEqual([150, 100]);
+  });
+  it("pinchView carries the view with the fingers, and holds to the range", () => {
+    const view = { x: 10, y: 20, scale: 1 };
+    const carried = pinchView(
+      view,
+      [
+        [100, 100],
+        [200, 100],
+      ],
+      [
+        [130, 140],
+        [230, 140],
+      ],
+    );
+    expect(carried).toEqual({ x: 40, y: 60, scale: 1 });
+    const both = pinchView(
+      view,
+      [
+        [100, 100],
+        [200, 100],
+      ],
+      [
+        [100, 150],
+        [400, 150],
+      ],
+      [0.5, 2],
+    );
+    expect(both.scale).toBe(2);
+    // what was between the fingers is between them still
+    expect(under(both, [250, 150])).toEqual(under(view, [150, 100]));
+    // two fingers on one point say nothing about scale
+    const one: [PanZoomPoint, PanZoomPoint] = [
+      [100, 100],
+      [100, 100],
+    ];
+    expect(
+      pinchView(view, one, [
+        [90, 100],
+        [130, 100],
+      ]).scale,
+    ).toBe(1);
+  });
+
+  it("wheelZoom zooms in for a wheel turned up, out for down, and holds a mouse's notch to about a third", () => {
+    expect(wheelZoom(0)).toBe(1);
+    expect(wheelZoom(-5)).toBeGreaterThan(1);
+    expect(wheelZoom(5)).toBeLessThan(1);
+    expect(wheelZoom(-5) * wheelZoom(5)).toBeCloseTo(1, 10);
+    expect(wheelZoom(-120)).toBeCloseTo(Math.exp(0.3), 10);
+    expect(wheelZoom(1000)).toBeCloseTo(Math.exp(-0.3), 10);
+    expect(wheelZoom(NaN)).toBe(1);
+  });
+
+  it("isDrag: a press that wandered less than a few pixels is still a click", () => {
+    expect(PAN_ZOOM_DRAG).toBe(4);
+    expect(isDrag(0, 0)).toBe(false);
+    expect(isDrag(2, 3)).toBe(false);
+    expect(isDrag(4, 0)).toBe(true);
+    expect(isDrag(-3, -3)).toBe(true);
+    expect(isDrag(5, 5, 10)).toBe(false);
+  });
+
+  it("spotlightView puts the point in the middle of the frame, closer than the fit and no closer than twice life size", () => {
+    const fit = fitView([400, 300], [1600, 1200]);
+    const lit = spotlightView([1000, 300], [400, 300], fit);
+    expect(lit.scale).toBeCloseTo(0.625, 10);
+    expect(under(lit, [200, 150])[0]).toBeCloseTo(1000, 8);
+    expect(under(lit, [200, 150])[1]).toBeCloseTo(300, 8);
+    // a drawing that fits near its own size is not enlarged past twice it
+    expect(spotlightView([10, 10], [400, 300], { x: 0, y: 0, scale: 1 }).scale).toBe(2);
+    // one already enlarged to fit is not made smaller for a spotlight
+    expect(spotlightView([10, 10], [400, 300], { x: 0, y: 0, scale: 3 }).scale).toBe(3);
+    expect(spotlightView([NaN, 10], [400, 300], fit)).toBe(fit);
+  });
+
+  it("revealView moves the least that brings a box into the frame, and nothing when it is in it", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    expect(revealView(view, [20, 20, 60, 40], [400, 300])).toBe(view);
+    // off the right: its right edge comes to the margin
+    expect(revealView(view, [380, 20, 460, 40], [400, 300])).toEqual({ x: -68, y: 0, scale: 1 });
+    // off the top left
+    expect(revealView(view, [-50, -30, -10, -10], [400, 300])).toEqual({ x: 58, y: 38, scale: 1 });
+    // off the bottom, with a margin of its own
+    expect(revealView(view, [20, 290, 60, 330], [400, 300], 0)).toEqual({ x: 0, y: -30, scale: 1 });
+    // wider than the frame: its start shows
+    expect(revealView(view, [100, 20, 700, 40], [400, 300])).toEqual({ x: -92, y: 0, scale: 1 });
+    expect(revealView(view, [NaN, 20, 60, 40], [400, 300])).toBe(view);
+  });
+
+  it("keepInFrame leaves a strip of the content in the frame however far it is dragged", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    expect(keepInFrame(view, [400, 300], [800, 600])).toBe(view);
+    // dragged off the right and the bottom: 32 px of it stay
+    expect(keepInFrame({ x: 900, y: 900, scale: 1 }, [400, 300], [800, 600])).toEqual({ x: 368, y: 268, scale: 1 });
+    // off the left and the top, at half size: the content is 400 × 300 on screen
+    expect(keepInFrame({ x: -900, y: -900, scale: 0.5 }, [400, 300], [800, 600])).toEqual({
+      x: 32 - 400,
+      y: 32 - 300,
+      scale: 0.5,
+    });
+    // something smaller than the strip stays whole
+    expect(keepInFrame({ x: -50, y: 0, scale: 1 }, [400, 300], [10, 10])).toEqual({ x: 0, y: 0, scale: 1 });
+    // nothing measured yet: left where it is
+    const adrift = { x: 900, y: 900, scale: 1 };
+    expect(keepInFrame(adrift, [0, 0], [0, 0])).toBe(adrift);
+    expect(keepInFrame({ x: NaN, y: 0, scale: 1 }, [400, 300], [800, 600])).toEqual(view);
+  });
+
+  it("viewTransform and zoomPercent write a view without a NaN", () => {
+    expect(viewTransform({ x: 12.3456, y: -7, scale: 0.82716 })).toBe("translate(12.35px, -7px) scale(0.8272)");
+    expect(viewTransform({ x: NaN, y: Infinity, scale: NaN })).toBe("translate(0px, 0px) scale(1)");
+    expect(viewTransform({ x: 0, y: 0, scale: 0 })).toBe("translate(0px, 0px) scale(1)");
+    expect(zoomPercent(0.8272)).toBe("83%");
+    expect(zoomPercent(2)).toBe("200%");
+    expect(zoomPercent(NaN)).toBe("100%");
+  });
+});
+
+describe("panZoomControls", () => {
+  const draw = (state: PanZoomState) => {
+    const el = document.createElement("div");
+    el.innerHTML = toHtml(panZoomControls(state));
+    return el.firstElementChild!;
+  };
+  it("draws the scale and three native buttons, each named", () => {
+    const controls = draw({ scale: 1.25, fitted: false });
+    expect(controls.getAttribute("data-part")).toBe("controls");
+    expect(controls.getAttribute("role")).toBe("group");
+    expect(controls.getAttribute("aria-label")).toBe("View");
+    expect(controls.querySelector("[data-part=zoom]")!.textContent).toBe("125%");
+    const buttons = [...controls.querySelectorAll("button")];
+    expect(buttons.map((b) => b.getAttribute("data-zoom"))).toEqual(["out", "in", "fit"]);
+    expect(buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Zoom out", "Zoom in", "Fit"]);
+    expect(buttons.every((b) => b.getAttribute("type") === "button")).toBe(true);
+  });
+  it("Fit says it does nothing while the frame has the view, and stays focusable", () => {
+    const fit = (state: PanZoomState) => draw(state).querySelector("[data-zoom=fit]")!;
+    expect(fit(PAN_ZOOM_START).getAttribute("aria-disabled")).toBe("true");
+    expect(fit(PAN_ZOOM_START).hasAttribute("disabled")).toBe(false);
+    expect(fit({ scale: 1, fitted: false }).hasAttribute("aria-disabled")).toBe(false);
+  });
+});
+
+/* ── The controller ──────────────────────────────────────────────────────── */
+
+const disposers: (() => void)[] = [];
+afterEach(() => {
+  disposers.splice(0).forEach((off) => off());
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const box = (left: number, top: number, width: number, height: number) =>
+  ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+
+/**
+ * A frame with the layout jsdom does not have: 400 × 300 at the page's (100, 50), holding content 800 × 600 at its own
+ * size, with its controls. What is inside the content measures through the content's transform, as in a browser.
+ */
+function stage(handlers: PanZoomHandlers = {}, { content: size = [800, 600] as [number, number] } = {}) {
+  const resizes: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resizes.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const frame = document.body.appendChild(document.createElement("div"));
+  const content = frame.appendChild(document.createElement("div"));
+  content.setAttribute("data-part", "content");
+  content.className = PAN_ZOOM.content;
+  const controls = frame.appendChild(document.createElement("div"));
+  controls.outerHTML = toHtml(panZoomControls(PAN_ZOOM_START));
+  const sizes = { frame: [400, 300], content: size };
+  const view = (): PanZoomView => {
+    // jsdom writes a translate whose y is 0 as its x alone
+    const m = /^translate\(([^,]+)px(?:, (.+)px)?\) scale\((.+)\)$/.exec(content.style.transform);
+    return m ? { x: +m[1], y: +(m[2] ?? 0), scale: +m[3] } : { x: 0, y: 0, scale: 1 };
+  };
+  Object.defineProperties(frame, {
+    clientWidth: { get: () => sizes.frame[0] },
+    clientHeight: { get: () => sizes.frame[1] },
+  });
+  frame.getBoundingClientRect = () => box(100, 50, sizes.frame[0], sizes.frame[1]);
+  Object.defineProperties(content, {
+    offsetWidth: { get: () => sizes.content[0] },
+    offsetHeight: { get: () => sizes.content[1] },
+  });
+  content.getBoundingClientRect = () => {
+    const v = view();
+    return box(100 + v.x, 50 + v.y, sizes.content[0] * v.scale, sizes.content[1] * v.scale);
+  };
+  /** Something in the content, at `at` and `size` of the content's own pixels: a station, a critter. */
+  const thing = (select: string, at: PanZoomPoint, size: PanZoomPoint = [40, 40], tag = "button") => {
+    const el = content.appendChild(document.createElement(tag));
+    el.setAttribute("data-select", select);
+    el.getBoundingClientRect = () => {
+      const v = view();
+      return box(100 + v.x + at[0] * v.scale, 50 + v.y + at[1] * v.scale, size[0] * v.scale, size[1] * v.scale);
+    };
+    return el;
+  };
+  const states: PanZoomState[] = [];
+  const button = (zoom: string) => frame.querySelector<HTMLElement>(`[data-zoom=${zoom}]`)!;
+  const attach = () => {
+    const off = attachPanZoom(frame, {
+      get maxZoom() {
+        return handlers.maxZoom;
+      },
+      // as a shell does: the controls are drawn again from what the controller says
+      onViewChange: (state) => {
+        states.push(state);
+        if (state.fitted) button("fit").setAttribute("aria-disabled", "true");
+        else button("fit").removeAttribute("aria-disabled");
+        handlers.onViewChange?.(state);
+      },
+    });
+    disposers.push(off);
+    return off;
+  };
+  /** A pointer event at a point of the frame. */
+  const pointer = (type: string, id: number, [x, y]: PanZoomPoint, target: Element = content, init: object = {}) => {
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: 100 + x,
+      clientY: 50 + y,
+      button: 0,
+      ...init,
+    });
+    Object.defineProperties(event, { pointerId: { value: id }, pointerType: { value: "mouse" } });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const wheel = ([x, y]: PanZoomPoint, init: WheelEventInit) => {
+    const event = new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 100 + x,
+      clientY: 50 + y,
+      ...init,
+    });
+    content.dispatchEvent(event);
+    return event;
+  };
+  const keydown = (target: Element, key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+  return {
+    frame,
+    content,
+    sizes,
+    view,
+    thing,
+    states,
+    attach,
+    pointer,
+    wheel,
+    keydown,
+    button,
+    resize: () => resizes.forEach((r) => r()),
+    glide: () => content.dataset.glide,
+  };
+}
+/** Mutation observers report in a microtask; a timer turn is safely after it. */
+const settle = () => new Promise((r) => setTimeout(r));
+const FIT = { x: 0, y: 0, scale: 0.5 };
+
+describe("attachPanZoom", () => {
+  it("fits the content at once, without a glide, and says how large it is drawn", () => {
+    const s = stage();
+    s.attach();
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBeUndefined();
+    expect(s.states).toEqual([{ scale: 0.5, fitted: true }]);
+  });
+  it("says nothing when the content fits at its own size: that is where a shell starts", () => {
+    const s = stage({}, { content: [400, 300] });
+    s.attach();
+    expect(s.view()).toEqual({ x: 0, y: 0, scale: 1 });
+    expect(s.states).toEqual([]);
+  });
+  it("throws when the frame has no content to move", () => {
+    const bare = document.body.appendChild(document.createElement("div"));
+    expect(() => attachPanZoom(bare)).toThrow('attachPanZoom: the frame has no child marked data-part="content"');
+  });
+
+  it("fits again, gliding, when the frame or the content changes size, until the reader moves it", () => {
+    const s = stage();
+    s.attach();
+    s.sizes.frame = [200, 300];
+    s.resize();
+    expect(s.view()).toEqual({ x: 0, y: 75, scale: 0.25 });
+    expect(s.glide()).toBe("view");
+    s.sizes.content = [400, 600];
+    s.resize();
+    expect(s.view()).toEqual({ x: 0, y: 0, scale: 0.5 });
+    // the reader's view is theirs: a new size does not take it back
+    s.wheel([0, 0], { deltaX: 10, deltaY: 20 });
+    const theirs = s.view();
+    s.sizes.frame = [400, 300];
+    s.resize();
+    expect(s.view()).toEqual(theirs);
+    expect(s.glide()).toBeUndefined();
+  });
+
+  it("the wheel pans both ways, and the page behind does not scroll", () => {
+    const s = stage();
+    s.attach();
+    const event = s.wheel([200, 150], { deltaX: 30, deltaY: -40 });
+    expect(event.defaultPrevented).toBe(true);
+    expect(s.view()).toEqual({ x: -30, y: 40, scale: 0.5 });
+    expect(s.glide()).toBeUndefined();
+    expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: false });
+    // a mouse's wheel that counts lines
+    s.wheel([200, 150], { deltaY: 3, deltaMode: 1 });
+    expect(s.view()).toEqual({ x: -30, y: -8, scale: 0.5 });
+  });
+  it("the wheel with Ctrl or ⌘ held zooms about the pointer", () => {
+    for (const held of [{ ctrlKey: true }, { metaKey: true }]) {
+      const s = stage();
+      s.attach();
+      const before = under(s.view(), [300, 100]);
+      const event = s.wheel([300, 100], { deltaY: -10, ...held });
+      expect(event.defaultPrevented).toBe(true);
+      expect(s.view().scale).toBeCloseTo(0.5 * Math.exp(0.1), 3);
+      expect(under(s.view(), [300, 100])[0]).toBeCloseTo(before[0], 0);
+      expect(under(s.view(), [300, 100])[1]).toBeCloseTo(before[1], 0);
+      expect(s.states.at(-1)!.fitted).toBe(false);
+      disposers.splice(0).forEach((off) => off());
+      document.body.innerHTML = "";
+    }
+  });
+  it("zooms out to half the fit and in to `maxZoom`, which is read at every gesture", () => {
+    const limits = { maxZoom: 1 as number | undefined };
+    const s = stage({
+      get maxZoom() {
+        return limits.maxZoom;
+      },
+    });
+    s.attach();
+    for (let i = 0; i < 40; i++) s.wheel([200, 150], { deltaY: -100, ctrlKey: true });
+    expect(s.view().scale).toBe(1);
+    limits.maxZoom = undefined;
+    for (let i = 0; i < 40; i++) s.wheel([200, 150], { deltaY: -100, ctrlKey: true });
+    expect(s.view().scale).toBe(6);
+    for (let i = 0; i < 80; i++) s.wheel([200, 150], { deltaY: 100, ctrlKey: true });
+    expect(s.view().scale).toBe(0.25);
+  });
+
+  it("a drag pans once it has gone a few pixels, and its click never reaches the content", () => {
+    const s = stage();
+    s.attach();
+    const station = s.thing("build", [100, 100]);
+    const clicks = vi.fn();
+    station.addEventListener("click", clicks);
+    s.pointer("pointerdown", 1, [50, 50], station);
+    s.pointer("pointermove", 1, [52, 51], station);
+    // not a drag yet
+    expect(s.view()).toEqual(FIT);
+    expect(s.frame.hasAttribute("data-dragging")).toBe(false);
+    s.pointer("pointermove", 1, [80, 40], station);
+    expect(s.view()).toEqual({ x: 30, y: -10, scale: 0.5 });
+    expect(s.frame.hasAttribute("data-dragging")).toBe(true);
+    expect(s.glide()).toBeUndefined();
+    s.pointer("pointermove", 1, [90, 70], station);
+    expect(s.view()).toEqual({ x: 40, y: 20, scale: 0.5 });
+    s.pointer("pointerup", 1, [90, 70], station);
+    expect(s.frame.hasAttribute("data-dragging")).toBe(false);
+    const swallowed = new MouseEvent("click", { bubbles: true, cancelable: true });
+    station.dispatchEvent(swallowed);
+    expect(clicks).not.toHaveBeenCalled();
+    expect(swallowed.defaultPrevented).toBe(true);
+    // the next click is a click
+    station.click();
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: false });
+  });
+  it("a press that stays put is a click: nothing moves and the content hears it", () => {
+    const s = stage();
+    s.attach();
+    const station = s.thing("build", [100, 100]);
+    const clicks = vi.fn();
+    station.addEventListener("click", clicks);
+    s.pointer("pointerdown", 1, [50, 50], station);
+    s.pointer("pointermove", 1, [52, 52], station);
+    s.pointer("pointerup", 1, [52, 52], station);
+    station.click();
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(s.view()).toEqual(FIT);
+    expect(s.states).toEqual([{ scale: 0.5, fitted: true }]);
+  });
+  it("a drag that ends without a click (the pointer was cancelled) swallows no later click", async () => {
+    const s = stage();
+    s.attach();
+    const station = s.thing("build", [100, 100]);
+    const clicks = vi.fn();
+    station.addEventListener("click", clicks);
+    s.pointer("pointerdown", 1, [50, 50]);
+    s.pointer("pointermove", 1, [90, 90]);
+    s.pointer("pointercancel", 1, [90, 90]);
+    await settle();
+    station.click();
+    expect(clicks).toHaveBeenCalledTimes(1);
+  });
+  it("only the main button of a mouse drags, and a press on the controls does not", () => {
+    const s = stage();
+    s.attach();
+    s.pointer("pointerdown", 1, [50, 50], s.content, { button: 2 });
+    s.pointer("pointermove", 1, [90, 90]);
+    expect(s.view()).toEqual(FIT);
+    s.pointer("pointerup", 1, [90, 90]);
+    s.pointer("pointerdown", 2, [380, 280], s.button("in"));
+    s.pointer("pointermove", 2, [300, 200], s.button("in"));
+    expect(s.view()).toEqual(FIT);
+  });
+  it("cannot be dragged out of sight", () => {
+    const s = stage();
+    s.attach();
+    s.pointer("pointerdown", 1, [10, 10]);
+    s.pointer("pointermove", 1, [5000, 5000]);
+    expect(s.view()).toEqual({ x: 368, y: 268, scale: 0.5 });
+  });
+
+  it("two fingers pinch about the point between them and carry the view; lifting one goes on from there", () => {
+    const s = stage();
+    s.attach();
+    const station = s.thing("build", [100, 100]);
+    const clicks = vi.fn();
+    station.addEventListener("click", clicks);
+    s.pointer("pointerdown", 1, [100, 150], station);
+    s.pointer("pointerdown", 2, [300, 150]);
+    const between = under(s.view(), [200, 150]);
+    s.pointer("pointermove", 1, [50, 150], station);
+    s.pointer("pointermove", 2, [350, 150]);
+    expect(s.view().scale).toBeCloseTo(0.75, 3);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(between[0], 0);
+    // both move right: the view goes with them
+    s.pointer("pointermove", 1, [90, 150], station);
+    s.pointer("pointermove", 2, [390, 150]);
+    expect(under(s.view(), [240, 150])[0]).toBeCloseTo(between[0], 0);
+    const pinched = s.view();
+    // one finger lifts: nothing jumps, and the other drags from where it is
+    s.pointer("pointerup", 2, [390, 150]);
+    expect(s.view()).toEqual(pinched);
+    s.pointer("pointermove", 1, [120, 170], station);
+    expect(s.view().x).toBeCloseTo(pinched.x + 30, 1);
+    expect(s.view().y).toBeCloseTo(pinched.y + 20, 1);
+    s.pointer("pointerup", 1, [120, 170], station);
+    // a pinch is not a press of what a finger started on
+    station.click();
+    expect(clicks).not.toHaveBeenCalled();
+  });
+
+  it("the buttons zoom about the middle of the frame, with a short glide, and Fit hands the view back", () => {
+    const s = stage();
+    s.attach();
+    const middle = under(s.view(), [200, 150]);
+    s.button("in").click();
+    expect(s.view().scale).toBeCloseTo(0.5 * PAN_ZOOM_STEP, 3);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(middle[0], 0);
+    expect(under(s.view(), [200, 150])[1]).toBeCloseTo(middle[1], 0);
+    expect(s.glide()).toBe("step");
+    expect(s.states.at(-1)!.fitted).toBe(false);
+    s.button("out").click();
+    s.button("out").click();
+    expect(s.view().scale).toBeCloseTo(0.5 / PAN_ZOOM_STEP, 3);
+    s.button("fit").click();
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBe("view");
+    expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: true });
+  });
+  it("Fit does nothing while the frame has the view, and a `data-zoom` in the content is the content's own", () => {
+    const s = stage();
+    s.attach();
+    s.button("fit").click();
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBeUndefined();
+    expect(s.states).toEqual([{ scale: 0.5, fitted: true }]);
+    const stray = s.content.appendChild(document.createElement("button"));
+    stray.setAttribute("data-zoom", "in");
+    stray.click();
+    expect(s.view()).toEqual(FIT);
+  });
+
+  it("on the controls, the arrow keys pan, + and − zoom and 0 fits; elsewhere the keys are the content's", () => {
+    const s = stage();
+    s.attach();
+    const pressed = s.keydown(s.button("fit"), "ArrowRight");
+    expect(pressed.defaultPrevented).toBe(true);
+    expect(s.view()).toEqual({ x: -PAN_ZOOM_NUDGE, y: 0, scale: 0.5 });
+    expect(s.glide()).toBe("step");
+    s.keydown(s.button("fit"), "ArrowDown");
+    s.keydown(s.button("fit"), "ArrowLeft");
+    s.keydown(s.button("fit"), "ArrowUp");
+    expect(s.view()).toEqual(FIT);
+    s.keydown(s.button("out"), "+");
+    expect(s.view().scale).toBeCloseTo(0.5 * PAN_ZOOM_STEP, 3);
+    s.keydown(s.button("out"), "-");
+    expect(s.view().scale).toBeCloseTo(0.5, 3);
+    expect(s.states.at(-1)!.fitted).toBe(false);
+    s.keydown(s.button("out"), "0");
+    expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: true });
+    // a key the frame has no use for is left alone, and so is a shortcut
+    expect(s.keydown(s.button("out"), "a").defaultPrevented).toBe(false);
+    expect(s.keydown(s.button("out"), "ArrowLeft", { metaKey: true }).defaultPrevented).toBe(false);
+    // in the content, the arrows belong to what is there (a scene's own roving)
+    const station = s.thing("build", [100, 100]);
+    expect(s.keydown(station, "ArrowRight").defaultPrevented).toBe(false);
+    expect(s.view()).toEqual(FIT);
+  });
+
+  it("brings what a key moved focus to into the frame, and leaves focus that moved by itself alone", async () => {
+    const s = stage();
+    s.attach();
+    for (let i = 0; i < 4; i++) s.button("in").click();
+    const zoomed = s.view();
+    const far = s.thing("ship", [700, 500]);
+    // the browser scrolled the clipped frame to it: that is undone, the view moves instead
+    s.frame.scrollLeft = 40;
+    far.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(s.frame.scrollLeft).toBe(0);
+    expect(s.view()).toEqual(zoomed);
+    s.keydown(far, "Tab");
+    far.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    const r = far.getBoundingClientRect();
+    expect(r.right).toBeLessThanOrEqual(100 + 400 - 8 + 0.01);
+    expect(r.bottom).toBeLessThanOrEqual(50 + 300 - 8 + 0.01);
+    expect(r.left).toBeGreaterThanOrEqual(100 + 8 - 0.01);
+    expect(s.glide()).toBe("step");
+    // what is in the frame already stays where it is
+    const shown = s.view();
+    s.keydown(far, "Tab");
+    far.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(s.view()).toEqual(shown);
+    // the key is forgotten by the next turn
+    await settle();
+    s.button("fit").click();
+    for (let i = 0; i < 4; i++) s.button("in").click();
+    far.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(s.view()).toEqual(zoomed);
+  });
+
+  it("moves in on the spotlit thing while the view is the frame's, gliding there and back", async () => {
+    const s = stage();
+    s.thing("ship", [600, 400], [40, 40]);
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "ship");
+    await settle();
+    // the middle of the thing, (620, 420), in the middle of the frame, at twice and a half the fit
+    expect(s.view().scale).toBe(1.25);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    expect(under(s.view(), [200, 150])[1]).toBeCloseTo(420, 1);
+    expect(s.glide()).toBe("view");
+    // still the frame's view: Fit has nothing to give back
+    expect(s.states.at(-1)).toEqual({ scale: 1.25, fitted: true });
+    s.frame.removeAttribute("data-spotlight");
+    await settle();
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBe("view");
+  });
+  it("measures the spotlit thing through a glide that is under way, and takes in everything that carries the id", async () => {
+    const s = stage();
+    s.thing("ship", [600, 400], [40, 40]);
+    // its label, drawn apart from it
+    s.thing("ship", [600, 300], [80, 20], "span");
+    s.thing("test", [100, 100], [40, 40]);
+    s.frame.setAttribute("data-spotlight", "test");
+    s.attach();
+    // attached with a spotlight: shown at once
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(120, 1);
+    expect(s.glide()).toBeUndefined();
+    s.frame.setAttribute("data-spotlight", "ship");
+    await settle();
+    // the box round both, (600, 300) to (680, 440)
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(640, 1);
+    expect(under(s.view(), [200, 150])[1]).toBeCloseTo(370, 1);
+  });
+  it("a spotlight never takes the reader's view; Fit goes to it, and something not there is no spotlight", async () => {
+    const s = stage();
+    s.thing("ship", [600, 400], [40, 40]);
+    s.attach();
+    s.wheel([0, 0], { deltaX: 25, deltaY: 0 });
+    const theirs = s.view();
+    s.frame.setAttribute("data-spotlight", "ship");
+    await settle();
+    expect(s.view()).toEqual(theirs);
+    s.button("fit").click();
+    expect(s.view().scale).toBe(1.25);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    s.frame.setAttribute("data-spotlight", "gone");
+    await settle();
+    expect(s.view()).toEqual(FIT);
+    // something that is not drawn is nowhere
+    const hidden = s.thing("hidden", [0, 0], [0, 0]);
+    expect(hidden.getBoundingClientRect().width).toBe(0);
+    s.frame.setAttribute("data-spotlight", "hidden");
+    await settle();
+    expect(s.view()).toEqual(FIT);
+  });
+  it("finds the spotlight again when the content changes size", async () => {
+    const s = stage();
+    s.thing("ship", [600, 400], [40, 40]);
+    s.frame.setAttribute("data-spotlight", "ship");
+    s.attach();
+    s.sizes.frame = [200, 300];
+    s.resize();
+    expect(s.view().scale).toBe(0.625);
+    expect(under(s.view(), [100, 150])[0]).toBeCloseTo(620, 1);
+  });
+
+  it("after cleanup nothing answers, and the content lies as it did", async () => {
+    const s = stage();
+    s.thing("ship", [600, 400]);
+    const off = s.attach();
+    s.pointer("pointerdown", 1, [50, 50]);
+    s.pointer("pointermove", 1, [90, 90]);
+    off();
+    expect(s.content.style.transform).toBe("");
+    expect(s.frame.hasAttribute("data-dragging")).toBe(false);
+    expect(s.glide()).toBeUndefined();
+    const told = s.states.length;
+    const event = s.wheel([200, 150], { deltaY: 40 });
+    expect(event.defaultPrevented).toBe(false);
+    s.button("in").click();
+    s.keydown(s.button("in"), "ArrowLeft");
+    s.pointer("pointermove", 1, [200, 200]);
+    s.frame.setAttribute("data-spotlight", "ship");
+    await settle();
+    expect(s.content.style.transform).toBe("");
+    expect(s.states.length).toBe(told);
+  });
+});

@@ -110,6 +110,19 @@ on its own top, clear of its chimney or its mast, with the part's status unless 
 is the part's button for `onSelect` and a click on the part itself selects it too. Give `track` to a rover or a routed
 agent and its route is painted on the floor as a dashed lane, under everything that stands on it.
 
+`isoCritter` stands a [critter](#critters) on the floor: the worker beside the machine it works at, the same one its
+name draws in a list or a card elsewhere on the page, whole and in the `pose` of what it is doing. Its `status` owns
+its lamp and its motion as on any critter (only `running` loops; `still` stops that too). `at` is the far corner of the
+square it stands in, a third of its `size` on a side; `size` is the side of the square it is drawn in, in world units
+(default 1.5, the 48 px critter at the default `unit`), so it scales with the scene. With `select`, a press on it
+selects that id. It is a target, not a stop for the keyboard, so give the same id a button: a label with `select`, or
+a row in a list beside the scene.
+
+```ts
+isoStation({ at: [1, 1, 0], status: "running", label: { title: "Build", select: "build" } }),
+isoCritter({ at: [3.2, 1.6, 0], name: "builder-07", status: "running", pose: "edit", select: "build" }),
+```
+
 A mover stands where `progress` puts it while it is not running. To stop one where it is and set it off again from
 there, keep its props and pass them on through `setRouteStatus` whenever its status changes:
 
@@ -203,6 +216,37 @@ and with `fit` the drawing keeps its scale. With `fit` in a narrow container, a 
 readable against the machines. The labels, the codes and the piles' counts are laid out for the `unit` of the scene that
 draws them: `factoryFloor()`'s parts in a scene of your own at another `unit` look as they would at that one.
 
+### A scene larger than its panel
+
+A hall of thirty stations does not fit a panel at a size its labels can be read at. Put the scene in a `PanZoom`, and
+give the frame a height:
+
+```tsx
+<PanZoom label="The hall" spotlight={lastFailed} className="h-96">
+  <IsoScene extent={[24, 18, 4]} label="The hall" parts={parts} onSelect={setSelected} />
+</PanZoom>
+```
+
+- The frame fits its content, whole and centred, and fits it again when either changes size, until the reader moves
+  it. From then on the view is theirs; Fit hands it back. Leave `fit` off the scene inside: the frame does the fitting.
+- A drag pans, and so does the wheel, both ways. A pinch, or the wheel with Ctrl or ⌘ held, zooms about the pointer;
+  two fingers on a touch screen pinch and carry. The page behind does not scroll or zoom while the pointer is in the
+  frame, so do not make one as tall as the window on a page that has to scroll past it.
+- The click that ends a drag of more than a few pixels never reaches the content, so panning selects nothing.
+- −, + and Fit are buttons in the frame's corner. With the keyboard on them the arrow keys pan, `+` and `-` zoom and
+  `0` fits; what a key moves focus to inside the content (a station's label) is brought into the frame.
+- `spotlight` is the id of something in the content, as it carries it in `data-select` (a station, an item, an
+  `isoCritter` with `select`). While it is given and the view is not the reader's, the view moves in on that thing: a
+  display nobody is touching shows where something just happened. Take it away and the view goes back to the fit.
+- The view glides only when the frame moves it (to a spotlight, to the fit, for a button), never under the reader's
+  hand, and not at all with `prefers-reduced-motion`. `onViewChange` reports `{ scale, fitted }`, and `maxZoom`
+  (default 6) is how far the reader can zoom in.
+
+It moves any content, not only a scene (a `TaskGraph`, a diagram of your own). Without a framework, it is
+`attachPanZoom(frame, handlers)` on an element with `PAN_ZOOM.root()`, a child marked `data-part="content"`
+(`PAN_ZOOM.content`) and `panZoomControls(state)` after it; the arithmetic (`fitView`, `zoomAbout`, `pinchView`,
+`spotlightView`, `revealView`) is exported for a frame of your own.
+
 ## Tracked work items
 
 Pass `items` and each one becomes a crate waiting on the belt into its station (on the pad, for a dock). The first
@@ -272,7 +316,8 @@ The rest of what an app's plain screens need, on the same rules. Every one is in
   `IdentityPlate`, `Markdown`, and `Critter` (a worker drawn from its name and posed by what it is doing; see
   [Critters](#critters)).
 - **Layout**: `AppFrame` (a bar, an aside and a dock around one region that scrolls), `ScrollFollow` (a container that stays at its
-  end while the reader is there, and leaves them alone when they scroll up), `Panel` with `footer`, `fill` and
+  end while the reader is there, and leaves them alone when they scroll up), `PanZoom` (a frame to drag and zoom a
+  large drawing in; see [A scene larger than its panel](#a-scene-larger-than-its-panel)), `Panel` with `footer`, `fill` and
   `scroll`, `Dialog` as a sheet (`side="right"` or `"bottom"`), and `Menu` that opens upwards and can tick items.
 
 ```tsx

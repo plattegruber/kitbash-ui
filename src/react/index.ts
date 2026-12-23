@@ -40,6 +40,7 @@ export * from "./markdown";
 export * from "./menu";
 export * from "./meter";
 export * from "./number-ticker";
+export * from "./pan-zoom";
 export * from "./panel";
 export * from "./pipeline";
 export * from "./radio";

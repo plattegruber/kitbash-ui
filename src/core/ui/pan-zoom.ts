@@ -1,0 +1,505 @@
+/**
+ * A frame to move around a drawing in: a scene too large for its panel at a size its labels can be read at. The
+ * content is fitted into the frame, whole and centred, until the reader moves it; from then on the view is theirs.
+ * The arithmetic is pure (`fitView`, `zoomAbout`, `pinchView` …); `attachPanZoom` is the controller that reads the
+ * gestures, and `panZoomControls` draws its three buttons.
+ */
+import { cn } from "../cn";
+import { h, type VNode } from "../vnode";
+import { buttonClass } from "./button";
+
+/** Where the content is drawn in its frame: its top left corner, in the frame's pixels, and how much it is enlarged. */
+export interface PanZoomView {
+  x: number;
+  y: number;
+  /** 1 is the content's own size. */
+  scale: number;
+}
+/** A width and a height, in pixels. */
+export type PanZoomSize = [width: number, height: number];
+/** A point in the frame, in pixels from its top left corner. */
+export type PanZoomPoint = [x: number, y: number];
+/** The least and the most a view may be enlarged. */
+export type PanZoomRange = [min: number, max: number];
+
+/** What a `PanZoom` tells its controls and the app: how large the content is drawn, and whether the frame still fits it. */
+export interface PanZoomState {
+  /** 1 is the content's own size. */
+  scale: number;
+  /** The frame is fitting the content (or showing a `spotlight`): the reader has not taken the view, or gave it back. */
+  fitted: boolean;
+}
+
+export interface PanZoomHandlers {
+  /** Called when the scale changes, and when the reader takes the view or gives it back (Fit). It starts as `{ scale: 1, fitted: true }`. */
+  onViewChange?: (state: PanZoomState) => void;
+  /** The most the reader can enlarge the content: 1 is its own size. Default 6. Read at every gesture, so it may be a getter. */
+  maxZoom?: number;
+}
+
+/** The `PanZoom` component's props: the controller's, the frame's name and what to show. */
+export interface PanZoomOptions extends PanZoomHandlers {
+  /** Names the frame for assistive technology: what is in it ("The yard"). Required. */
+  label: string;
+  /**
+   * The id of something in the content to move in on (what it carries as `data-select`: a station, an item, a
+   * critter), for as long as it is given and the reader has not taken the view: an unattended display shows where
+   * something just happened. The view glides there, and back to the fit when it is taken away.
+   */
+  spotlight?: string;
+  class?: string;
+}
+
+/** What a `PanZoom` shows before it has measured anything. */
+export const PAN_ZOOM_START: PanZoomState = { scale: 1, fitted: true };
+/** How far a press may wander, in pixels, and still be a click. Past it, it is a drag, and its click is swallowed. */
+export const PAN_ZOOM_DRAG = 4;
+/** The most a view is enlarged, unless `maxZoom` says otherwise. */
+export const PAN_ZOOM_MAX = 6;
+/** The most a small drawing is enlarged to fit its frame. */
+export const PAN_ZOOM_FIT_MAX = 2;
+/** One press of a zoom button, or of + and −. */
+export const PAN_ZOOM_STEP = 1.3;
+/** One press of an arrow key, in pixels. */
+export const PAN_ZOOM_NUDGE = 64;
+/** How much of the content stays in the frame however far it is dragged, in pixels. */
+const KEEP = 32;
+
+const IDENTITY: PanZoomView = { x: 0, y: 0, scale: 1 };
+const finite = (...values: number[]) => values.every(Number.isFinite);
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/** Class recipes for the frame and what it holds. */
+export const PAN_ZOOM = {
+  /**
+   * The frame: it clips its content and takes the pointer's gestures itself (`touch-action: none`), so a drag or a
+   * pinch inside it moves the content, not the page. Give it a height.
+   */
+  root: (className?: string) =>
+    cn("relative cursor-grab touch-none overflow-hidden select-none data-dragging:cursor-grabbing", className),
+  /**
+   * The element that holds the content (`data-part="content"`), at its own size. It glides only when the frame moves
+   * the view (to a spotlight and back, Fit, a new size: 700 ms; a button or a key: 200 ms): under the reader's hand
+   * it follows at once.
+   */
+  content:
+    "absolute top-0 left-0 w-max origin-top-left ease-snap data-[glide=step]:transition-transform data-[glide=step]:duration-200 data-[glide=view]:transition-transform data-[glide=view]:duration-700",
+  /** The plate the buttons stand on, in the frame's bottom right corner. */
+  controls:
+    "absolute right-2 bottom-2 flex cursor-default items-center gap-1 rounded-sm border border-edge bg-paper p-1",
+  /** A button that says it does nothing now (`aria-disabled`), and keeps the focus. */
+  control: "aria-disabled:pointer-events-none aria-disabled:opacity-45",
+};
+
+/** The view that shows all of the content, centred, enlarged at most `most` times. Nothing to measure: the content as it lies. */
+export function fitView(frame: PanZoomSize, content: PanZoomSize, most = PAN_ZOOM_FIT_MAX): PanZoomView {
+  const [fw, fh] = frame;
+  const [cw, ch] = content;
+  if (!finite(fw, fh, cw, ch, most) || !(fw > 0 && fh > 0 && cw > 0 && ch > 0 && most > 0)) return IDENTITY;
+  const scale = Math.min(fw / cw, fh / ch, most);
+  return { scale, x: (fw - cw * scale) / 2, y: (fh - ch * scale) / 2 };
+}
+
+/**
+ * How far the reader may zoom: out to half the fitted size, in to `max` times the content's own size (or to the
+ * fitted size, where that is larger).
+ */
+export function zoomRange(fit: PanZoomView, max = PAN_ZOOM_MAX): PanZoomRange {
+  const most = Number.isFinite(max) && max > 0 ? max : PAN_ZOOM_MAX;
+  const fitted = Number.isFinite(fit.scale) && fit.scale > 0 ? fit.scale : 1;
+  return [Math.min(fitted / 2, most), Math.max(most, fitted)];
+}
+
+/** `view` enlarged `factor` times about `point`: what is under that point of the frame stays under it. */
+export function zoomAbout(
+  view: PanZoomView,
+  [px, py]: PanZoomPoint,
+  factor: number,
+  [min, max]: PanZoomRange = [0, Infinity],
+): PanZoomView {
+  if (!finite(px, py, factor) || !(factor > 0)) return view;
+  const scale = clamp(view.scale * factor, min, max);
+  const by = scale / view.scale;
+  return { scale, x: px - (px - view.x) * by, y: py - (py - view.y) * by };
+}
+
+/** `view` moved by `dx` and `dy` pixels. */
+export function panBy(view: PanZoomView, dx: number, dy: number): PanZoomView {
+  return finite(dx, dy) ? { ...view, x: view.x + dx, y: view.y + dy } : view;
+}
+
+/**
+ * The view two fingers make of `view` by moving from `from` to `to`: enlarged by how far they spread, about the
+ * point between them, and carried along with that point.
+ */
+export function pinchView(
+  view: PanZoomView,
+  from: [PanZoomPoint, PanZoomPoint],
+  to: [PanZoomPoint, PanZoomPoint],
+  range: PanZoomRange = [0, Infinity],
+): PanZoomView {
+  const mid = ([a, b]: [PanZoomPoint, PanZoomPoint]): PanZoomPoint => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const spread = ([a, b]: [PanZoomPoint, PanZoomPoint]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const [was, now] = [spread(from), spread(to)];
+  const [m0, m1] = [mid(from), mid(to)];
+  // fingers that started on one point say nothing about scale
+  const zoomed = zoomAbout(view, m0, was > 0 && now > 0 ? now / was : 1, range);
+  return panBy(zoomed, m1[0] - m0[0], m1[1] - m0[1]);
+}
+
+/**
+ * How much one wheel event zooms (with Ctrl or ⌘ held, or a pinch on a trackpad, which arrives as one), for a
+ * `deltaY` in pixels. A trackpad sends many small ones; one notch of a mouse's wheel (100 or more) is held to about a
+ * third, so a notch does not jump.
+ */
+export const wheelZoom = (deltaY: number) => (Number.isFinite(deltaY) ? Math.exp(-clamp(deltaY, -30, 30) * 0.01) : 1);
+
+/** Whether a press that has moved `dx` and `dy` pixels is a drag: its click is then not a click. */
+export const isDrag = (dx: number, dy: number, start = PAN_ZOOM_DRAG) => Math.hypot(dx, dy) >= start;
+
+/**
+ * The view that moves in on `centre`, a point of the content in its own pixels: in the middle of the frame, at two
+ * and a half times the fitted size, no further than twice the content's own size and never smaller than the fit.
+ */
+export function spotlightView([cx, cy]: PanZoomPoint, [fw, fh]: PanZoomSize, fit: PanZoomView): PanZoomView {
+  if (!finite(cx, cy, fw, fh)) return fit;
+  const scale = Math.max(fit.scale, Math.min(PAN_ZOOM_FIT_MAX, fit.scale * 2.5));
+  return { scale, x: fw / 2 - cx * scale, y: fh / 2 - cy * scale };
+}
+
+/**
+ * `view` moved the least that brings `box` (`[left, top, right, bottom]` in the frame's pixels: what the keyboard
+ * moved focus to) inside the frame, `margin` pixels from its edges. Something larger than the frame shows its start.
+ */
+export function revealView(
+  view: PanZoomView,
+  [left, top, right, bottom]: [number, number, number, number],
+  [fw, fh]: PanZoomSize,
+  margin = 8,
+): PanZoomView {
+  if (!finite(left, top, right, bottom, fw, fh)) return view;
+  // half a pixel short of the margin is in: a view is drawn to a hundredth of a pixel, and measured back from that
+  const shift = (lo: number, hi: number, size: number) => {
+    if (lo < margin - 0.5 || hi - lo > size - 2 * margin) return margin - lo;
+    return hi > size - margin + 0.5 ? size - margin - hi : 0;
+  };
+  const [dx, dy] = [shift(left, right, fw), shift(top, bottom, fh)];
+  return dx === 0 && dy === 0 ? view : panBy(view, dx, dy);
+}
+
+/** `view` held where at least a strip of the content is still in the frame, so it cannot be dragged out of sight. */
+export function keepInFrame(view: PanZoomView, [fw, fh]: PanZoomSize, [cw, ch]: PanZoomSize): PanZoomView {
+  if (!finite(view.x, view.y, view.scale, fw, fh, cw, ch) || !(view.scale > 0)) return IDENTITY;
+  const hold = (at: number, frame: number, size: number) => {
+    const keep = Math.min(KEEP, size, frame);
+    return frame > 0 && size > 0 ? clamp(at, keep - size, frame - keep) : at;
+  };
+  const x = hold(view.x, fw, cw * view.scale);
+  const y = hold(view.y, fh, ch * view.scale);
+  return x === view.x && y === view.y ? view : { ...view, x, y };
+}
+
+/** The CSS transform that draws `view`, for the content's element (its origin is its top left corner). */
+export function viewTransform({ x, y, scale }: PanZoomView) {
+  const n = (v: number, places: number) => (Number.isFinite(v) ? +v.toFixed(places) : 0);
+  return `translate(${n(x, 2)}px, ${n(y, 2)}px) scale(${Number.isFinite(scale) && scale > 0 ? +scale.toFixed(4) : 1})`;
+}
+
+/** A scale as the controls show it: "125%". */
+export const zoomPercent = (scale: number) => `${Number.isFinite(scale) ? Math.round(scale * 100) : 100}%`;
+
+/**
+ * The frame's controls: how large the content is drawn, a button to zoom out, one to zoom in, and Fit, which hands
+ * the view back to the frame (it does nothing, and says so, while the frame has it). `attachPanZoom` makes them
+ * answer. Draw them last in the frame, after the content.
+ */
+export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
+  const button = (zoom: "out" | "in", label: string, sign: string) =>
+    h(
+      "button",
+      {
+        type: "button",
+        "data-zoom": zoom,
+        "aria-label": label,
+        class: buttonClass({ variant: "ghost", size: "icon-sm" }),
+      },
+      sign,
+    );
+  return h(
+    "div",
+    { "data-part": "controls", role: "group", "aria-label": "View", class: PAN_ZOOM.controls },
+    h("span", { "data-part": "zoom", class: "num px-1 text-xs text-ink-2" }, zoomPercent(scale)),
+    button("out", "Zoom out", "−"),
+    button("in", "Zoom in", "+"),
+    h(
+      "button",
+      {
+        type: "button",
+        "data-zoom": "fit",
+        // not `disabled`: the button a keyboard just pressed keeps the focus
+        "aria-disabled": fitted ? "true" : undefined,
+        class: buttonClass({ variant: "ghost", size: "sm", class: PAN_ZOOM.control }),
+      },
+      "Fit",
+    ),
+  );
+}
+
+/**
+ * Make a frame pan and zoom its content. `frame` is the element with `PAN_ZOOM.root()`; its child marked
+ * `data-part="content"` (`PAN_ZOOM.content`) holds what is moved, and `panZoomControls` its buttons. Reads `on` when
+ * something happens, so a shell can attach once and keep the handlers current. Returns a cleanup function.
+ *
+ * - The content is fitted to the frame, whole and centred, and fitted again when either changes size, until the reader
+ *   moves it. Then the view is theirs until they press Fit.
+ * - A drag pans. So does the wheel, both ways. Two fingers on a touch screen pinch and carry. A pinch on a trackpad,
+ *   or the wheel with Ctrl or ⌘ held, zooms about the pointer. The page behind does not scroll or zoom meanwhile.
+ * - The click that ends a drag of `PAN_ZOOM_DRAG` pixels or more never reaches the content: panning selects nothing.
+ * - With the keyboard on the controls, the arrow keys pan, + and − zoom and 0 fits. What a key moves focus to inside
+ *   the content is brought into the frame.
+ * - While the frame carries `data-spotlight` and the view is not the reader's, it moves in on what carries that id as
+ *   `data-select`; it is found again when the frame or the content changes size.
+ *
+ * The view glides (a CSS transition, which reduced motion turns off) only when the frame moves it; under the
+ * reader's hand it follows at once. Do not give a scene inside it `fit`: the frame does the fitting.
+ */
+export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () => void {
+  const found = [...frame.children].find((el) => el.getAttribute("data-part") === "content");
+  if (!(found instanceof HTMLElement))
+    throw new Error('attachPanZoom: the frame has no child marked data-part="content"');
+  const content = found;
+
+  let fit = IDENTITY;
+  /** The reader's own view; none, and the frame fits the content or shows the spotlight. */
+  let own: PanZoomView | undefined;
+  let lit: PanZoomView | undefined;
+  let shown = IDENTITY;
+  let told = PAN_ZOOM_START;
+
+  const frameSize = (): PanZoomSize => [frame.clientWidth, frame.clientHeight];
+  // layout sizes: the transform does not change them
+  const contentSize = (): PanZoomSize => [content.offsetWidth, content.offsetHeight];
+  const range = () => zoomRange(fit, on.maxZoom);
+
+  /** Draw the view as it now is; `glide`: the frame moved it, so it travels there. */
+  const draw = (glide?: "step" | "view") => {
+    shown = own ?? lit ?? fit;
+    if (glide) content.dataset.glide = glide;
+    else delete content.dataset.glide;
+    content.style.transform = viewTransform(shown);
+    const state: PanZoomState = { scale: shown.scale, fitted: !own };
+    if (state.scale === told.scale && state.fitted === told.fitted) return;
+    told = state;
+    on.onViewChange?.(state);
+  };
+  /** The reader's view becomes `next`. */
+  const take = (next: PanZoomView, glide?: "step" | "view") => {
+    own = keepInFrame(next, frameSize(), contentSize());
+    draw(glide);
+  };
+
+  /** Where the spotlit thing is, as a view; none when nothing is spotlit or it is not in the content. */
+  const spotlight = (): PanZoomView | undefined => {
+    const id = frame.getAttribute("data-spotlight");
+    if (id === null) return undefined;
+    const origin = content.getBoundingClientRect();
+    // measured through the transform as it is this moment (mid-glide too), then taken back out of it
+    const live = content.offsetWidth > 0 && origin.width > 0 ? origin.width / content.offsetWidth : shown.scale;
+    let box: [number, number, number, number] | undefined;
+    for (const el of content.querySelectorAll("[data-select]")) {
+      if (el.getAttribute("data-select") !== id) continue;
+      const r = el.getBoundingClientRect();
+      // not drawn (hidden, or a group with nothing in it): it is nowhere
+      if (r.width === 0 && r.height === 0) continue;
+      box = box
+        ? [Math.min(box[0], r.left), Math.min(box[1], r.top), Math.max(box[2], r.right), Math.max(box[3], r.bottom)]
+        : [r.left, r.top, r.right, r.bottom];
+    }
+    if (!box || !(live > 0)) return undefined;
+    const centre: PanZoomPoint = [
+      ((box[0] + box[2]) / 2 - origin.left) / live,
+      ((box[1] + box[3]) / 2 - origin.top) / live,
+    ];
+    return spotlightView(centre, frameSize(), fit);
+  };
+
+  /** Fit again, and find the spotlight again. `first`: there is no view yet to glide from. */
+  const measure = (first = false) => {
+    fit = fitView(frameSize(), contentSize());
+    lit = spotlight();
+    draw(own || first ? undefined : "view");
+  };
+
+  const zoomBy = (factor: number, glide?: "step") => {
+    const [fw, fh] = frameSize();
+    take(zoomAbout(shown, [fw / 2, fh / 2], factor, range()), glide);
+  };
+  const toFit = () => {
+    if (!own) return;
+    own = undefined;
+    // the spotlight may have moved while the view was the reader's
+    lit = spotlight();
+    draw("view");
+  };
+
+  const inFrame = (event: { clientX: number; clientY: number }): PanZoomPoint => {
+    const box = frame.getBoundingClientRect();
+    return [event.clientX - box.left - frame.clientLeft, event.clientY - box.top - frame.clientTop];
+  };
+  const onControls = (target: EventTarget | null) =>
+    target instanceof Element && frame.contains(target) && target.closest("[data-part=controls]") !== null;
+
+  // not passive: the page must not scroll or zoom under the frame
+  const wheel = (event: WheelEvent) => {
+    event.preventDefault();
+    // a wheel that counts lines or pages, as a mouse's may
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? frame.clientHeight : 1;
+    if (event.ctrlKey || event.metaKey) take(zoomAbout(shown, inFrame(event), wheelZoom(event.deltaY * unit), range()));
+    else take(panBy(shown, -event.deltaX * unit, -event.deltaY * unit));
+  };
+
+  /** The pointers that are down in the frame, where each is now. */
+  const pointers = new Map<number, PanZoomPoint>();
+  /** What the pointers that are down started from: one drags, two pinch. */
+  let grip: { ids: number[]; at: PanZoomPoint[]; view: PanZoomView; moving: boolean } | undefined;
+  let dragged = false;
+  let forget: ReturnType<typeof setTimeout> | undefined;
+  const hold = () => {
+    const ids = [...pointers.keys()].slice(0, 2);
+    // a second finger, or one lifted from a pinch, carries on from the view as it is: nothing jumps
+    grip = ids.length
+      ? { ids, at: ids.map((id) => pointers.get(id)!), view: shown, moving: ids.length > 1 }
+      : undefined;
+    if (grip?.moving) dragged = true;
+  };
+  const capture = (id: number) => {
+    try {
+      frame.setPointerCapture(id);
+    } catch {
+      // a pointer that is already gone: the drag ends at its pointerup, as without capture
+    }
+  };
+  const down = (event: PointerEvent) => {
+    if ((event.pointerType === "mouse" && event.button !== 0) || onControls(event.target)) return;
+    clearTimeout(forget);
+    if (pointers.size === 0) dragged = false;
+    pointers.set(event.pointerId, inFrame(event));
+    hold();
+    if (grip?.moving) for (const id of grip.ids) capture(id);
+  };
+  const move = (event: PointerEvent) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, inFrame(event));
+    if (!grip?.ids.includes(event.pointerId)) return;
+    const now = grip.ids.map((id) => pointers.get(id)!);
+    if (now.length === 2) return take(pinchView(grip.view, [grip.at[0], grip.at[1]], [now[0], now[1]], range()));
+    const [dx, dy] = [now[0][0] - grip.at[0][0], now[0][1] - grip.at[0][1]];
+    if (!grip.moving) {
+      if (!isDrag(dx, dy)) return;
+      grip.moving = dragged = true;
+      capture(event.pointerId);
+      frame.dataset.dragging = "";
+    }
+    take(panBy(grip.view, dx, dy));
+  };
+  const up = (event: PointerEvent) => {
+    if (!pointers.delete(event.pointerId)) return;
+    hold();
+    if (pointers.size > 0) return;
+    delete frame.dataset.dragging;
+    // the click of this press comes before any timer: a drag that ends in none (the pointer was cancelled) is forgotten
+    forget = setTimeout(() => (dragged = false));
+  };
+  // the click that ends a drag is not a choice of what lies under it
+  const swallow = (event: MouseEvent) => {
+    if (!dragged) return;
+    dragged = false;
+    event.stopPropagation();
+    event.preventDefault();
+  };
+
+  const press = (event: MouseEvent) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-zoom]") : null;
+    if (!button || !frame.contains(button) || !onControls(button)) return;
+    const zoom = button.getAttribute("data-zoom");
+    if (zoom === "in") zoomBy(PAN_ZOOM_STEP, "step");
+    else if (zoom === "out") zoomBy(1 / PAN_ZOOM_STEP, "step");
+    else if (zoom === "fit") toFit();
+  };
+
+  const ARROWS: Record<string, PanZoomPoint> = {
+    ArrowLeft: [PAN_ZOOM_NUDGE, 0],
+    ArrowRight: [-PAN_ZOOM_NUDGE, 0],
+    ArrowUp: [0, PAN_ZOOM_NUDGE],
+    ArrowDown: [0, -PAN_ZOOM_NUDGE],
+  };
+  let keyed = false;
+  let unkey: ReturnType<typeof setTimeout> | undefined;
+  const key = (event: KeyboardEvent) => {
+    keyed = true;
+    clearTimeout(unkey);
+    unkey = setTimeout(() => (keyed = false));
+    // on the controls the keyboard moves the view; inside the content the keys are the content's own
+    if (!onControls(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const arrow = Object.hasOwn(ARROWS, event.key) ? ARROWS[event.key] : undefined;
+    if (arrow) take(panBy(shown, arrow[0], arrow[1]), "step");
+    else if (event.key === "+" || event.key === "=") zoomBy(PAN_ZOOM_STEP, "step");
+    else if (event.key === "-" || event.key === "−") zoomBy(1 / PAN_ZOOM_STEP, "step");
+    else if (event.key === "0") toFit();
+    else return;
+    event.preventDefault();
+  };
+  // A browser scrolls a clipped box to what takes focus in it; the frame moves its view instead.
+  const unscroll = () => {
+    if (frame.scrollLeft !== 0) frame.scrollLeft = 0;
+    if (frame.scrollTop !== 0) frame.scrollTop = 0;
+  };
+  // Only on a key: focus that follows something moving (a crate, with preventScroll) does not move the view.
+  const reveal = (event: FocusEvent) => {
+    unscroll();
+    if (!keyed || !(event.target instanceof Element) || !content.contains(event.target)) return;
+    const box = frame.getBoundingClientRect();
+    const r = event.target.getBoundingClientRect();
+    const [left, top] = [box.left + frame.clientLeft, box.top + frame.clientTop];
+    const next = revealView(shown, [r.left - left, r.top - top, r.right - left, r.bottom - top], frameSize());
+    if (next !== shown) take(next, "step");
+  };
+
+  const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure());
+  sizes?.observe(frame);
+  sizes?.observe(content);
+  const marks = new MutationObserver(() => measure());
+  marks.observe(frame, { attributes: true, attributeFilter: ["data-spotlight"] });
+
+  const doc = frame.ownerDocument;
+  frame.addEventListener("wheel", wheel, { passive: false });
+  frame.addEventListener("pointerdown", down);
+  frame.addEventListener("pointermove", move);
+  frame.addEventListener("pointerup", up);
+  frame.addEventListener("pointercancel", up);
+  frame.addEventListener("click", swallow, true);
+  frame.addEventListener("click", press);
+  frame.addEventListener("focusin", reveal);
+  frame.addEventListener("scroll", unscroll);
+  doc.addEventListener("keydown", key, true);
+  measure(true);
+  return () => {
+    frame.removeEventListener("wheel", wheel);
+    frame.removeEventListener("pointerdown", down);
+    frame.removeEventListener("pointermove", move);
+    frame.removeEventListener("pointerup", up);
+    frame.removeEventListener("pointercancel", up);
+    frame.removeEventListener("click", swallow, true);
+    frame.removeEventListener("click", press);
+    frame.removeEventListener("focusin", reveal);
+    frame.removeEventListener("scroll", unscroll);
+    doc.removeEventListener("keydown", key, true);
+    clearTimeout(forget);
+    clearTimeout(unkey);
+    sizes?.disconnect();
+    marks.disconnect();
+    delete frame.dataset.dragging;
+    delete content.dataset.glide;
+    content.style.transform = "";
+  };
+}

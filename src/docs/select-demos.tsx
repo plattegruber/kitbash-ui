@@ -1,6 +1,7 @@
-/** Things to click in drawings, a floor that fits its width, and a board in a narrow pane: panels for the React docs. */
+/** Things to click in drawings, a floor that fits its width, a hall to pan and zoom, and a board in a narrow pane: panels for the React docs. */
 import { useState } from "react";
-import { Board, FactoryFloor, Panel, TaskGraph } from "@/react";
+import { Board, FactoryFloor, IsoScene, PanZoom, Panel, Segmented, TaskGraph } from "@/react";
+import { crewScene, crewSpotlights } from "./crew";
 import { LINKED_PLAN, PANE_CARDS, PANE_COLUMNS, describeAction, describeChoice } from "./select-samples";
 import { SceneScroll } from "./parts";
 import { floorItems, type SimState } from "./sim";
@@ -84,6 +85,40 @@ export function SelectableFloorPanel({ sim }: { sim: SimState }) {
             takes the width it is given.
           </span>
         </div>
+      </div>
+    </Panel>
+  );
+}
+
+export function PanZoomPanel({ sim }: { sim: SimState }) {
+  const [selected, setSelected] = useState("build");
+  const [spotlight, setSpotlight] = useState("");
+  const [zoom, setZoom] = useState("fitted");
+  return (
+    <Panel code="I-25" title="Pan and zoom a hall; a critter at each station" flush>
+      <PanZoom
+        label="The hall: drag to pan, pinch to zoom"
+        spotlight={spotlight || undefined}
+        onViewChange={({ scale, fitted }) => setZoom(fitted ? "fitted" : `${Math.round(scale * 100)}%, yours`)}
+        className="h-96 border-b border-line text-ink"
+      >
+        <IsoScene {...crewScene({ stations: sim.stations, selected })} onSelect={setSelected} />
+      </PanZoom>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
+        <Segmented
+          label="Spotlight"
+          name="react-spotlight"
+          size="sm"
+          max={3}
+          options={crewSpotlights(sim.stations)}
+          value={spotlight}
+          onChange={setSpotlight}
+        />
+        <span className="text-xs leading-5 text-ink-2">
+          Selected: <span className="text-ink">{describeChoice(selected, sim.stations, [], [])}</span>. View:{" "}
+          <span className="num text-ink">{zoom}</span>. Drag or scroll to pan; pinch, or scroll with Ctrl or ⌘ held, to
+          zoom about the pointer. A spotlight moves the view while it is not yours; Fit gives it back.
+        </span>
       </div>
     </Panel>
   );

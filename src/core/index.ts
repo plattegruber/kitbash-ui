@@ -33,6 +33,7 @@ export * from "./ui/marks";
 export * from "./ui/menu";
 export * from "./ui/meter";
 export * from "./ui/number-ticker";
+export * from "./ui/pan-zoom";
 export * from "./ui/panel";
 export * from "./ui/pipeline";
 export * from "./ui/prose";
@@ -99,6 +100,7 @@ export * from "./iso/arm";
 export * from "./iso/rack";
 export * from "./iso/buildings";
 export * from "./iso/mast";
+export * from "./iso/iso-critter";
 export * from "./iso/factory-floor";
 
 // Selection inside drawings (task graph nodes, factory floor stations and items)

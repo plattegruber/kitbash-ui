@@ -41,6 +41,7 @@ export { default as Markdown } from "./Markdown.svelte";
 export { default as Menu } from "./Menu.svelte";
 export { default as Meter } from "./Meter.svelte";
 export { default as NumberTicker } from "./NumberTicker.svelte";
+export { default as PanZoom } from "./PanZoom.svelte";
 export { default as Panel } from "./Panel.svelte";
 export { default as Pipeline } from "./Pipeline.svelte";
 export { default as Radio } from "./Radio.svelte";
