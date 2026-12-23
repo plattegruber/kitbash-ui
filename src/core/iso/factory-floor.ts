@@ -23,6 +23,10 @@ import { isoStation, type IsoStationProps } from "./station";
 import type { IsoChild, IsoCtx, IsoPart, IsoSceneProps, ScreenBox } from "./scene";
 
 export interface FloorStation {
+  /**
+   * Identity, unique among the stations. Where the reader selects (`selected`, `onSelect`), no item may have the same
+   * id: one id names one thing (factoryFloor throws on a clash).
+   */
   id: string;
   label: string;
   status: Status;
@@ -39,7 +43,10 @@ export interface FloorStation {
 }
 
 export interface FloorItem {
-  /** Identity, e.g. "WO-1093". The crate glides along the belts when `at` changes. */
+  /**
+   * Identity, e.g. "WO-1093". The crate glides along the belts when `at` changes. Where the reader selects, it differs
+   * from every station's id.
+   */
   id: string;
   /** Id of the station it is at. */
   at: string;
@@ -96,7 +103,7 @@ export interface FactoryFloorProps {
   fit?: boolean;
   /**
    * Id of the station or item the reader chose (what `onSelect` reported): framed in ink, and a station's label
-   * raised on a hard shadow. A selected item is always given a place in its station's row, like `highlight`, so
+   * raised on a hard shadow. Stations and items share one set of ids for this, so no item may have a station's id. A selected item is always given a place in its station's row, like `highlight`, so
    * passing the same id to both is unnecessary: use `highlight` for what the app follows, `selected` for the
    * reader's choice.
    */
@@ -273,14 +280,17 @@ const VARIANTS = ["machine", "press", "scanner", "arm", "dock", "gate"] as const
 
 /**
  * Throw unless the line can be drawn from what it is given, naming the prop (`stations[2].status`): data that reached
- * it unmapped, a word from another vocabulary, a count that is not a number.
+ * it unmapped, a word from another vocabulary, a count that is not a number. And where the reader selects, unless a
+ * station and an item never share an id: `selected` and `onSelect` carry one id, which would name both.
  */
 function checkFloor({
   stations,
   layout,
   items,
   unit,
-}: Pick<FactoryFloorProps, "stations" | "layout" | "items" | "unit">) {
+  selected,
+  selectable,
+}: Pick<FactoryFloorProps, "stations" | "layout" | "items" | "unit" | "selected" | "selectable">) {
   if (!Array.isArray(stations)) throw new Error("factoryFloor: `stations` must be a list of stations, in line order");
   if (layout !== undefined) checkWord("factoryFloor", "layout", layout, ["line", "u"]);
   checkNumber("factoryFloor", "unit", unit, 0, true);
@@ -297,6 +307,14 @@ function checkFloor({
   items.forEach((item, i) => {
     if (item?.status !== undefined) checkStatus("factoryFloor", `items[${i}].status`, item.status);
   });
+  if (!selectable && selected === undefined) return;
+  const ids = new Set(stations.map((s) => s.id));
+  const both = items.find((item) => ids.has(item.id));
+  if (both)
+    throw new Error(
+      `factoryFloor: \`stations\` and \`items\` share the id ${JSON.stringify(both.id)}, so \`selected\` and \`onSelect\` ` +
+        `cannot tell the station from the item: give them ids that differ (for example "stage-${both.id}" and "job-${both.id}")`,
+    );
 }
 
 /**
@@ -322,7 +340,7 @@ export function factoryFloor({
   label,
   class: className,
 }: FactoryFloorProps): IsoSceneProps {
-  checkFloor({ stations, layout, items, unit });
+  checkFloor({ stations, layout, items, unit, selected, selectable });
   // without its floor, no title is painted, and the carts need not start past one
   const title = floor ? named : undefined;
   const n = stations.length;
