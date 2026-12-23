@@ -5,7 +5,7 @@ import { type CollapsibleOptions } from "./collapsible";
 import { showMarks } from "./marks";
 import { statusLamp } from "./status-lamp";
 
-export interface AttentionCardOptions extends CollapsibleOptions {
+export interface AttentionCardOptions extends Omit<CollapsibleOptions, "title" | "detail" | "actions"> {
   /** Where the thing stands, drawn as a lamp (shape and colour) before the title and read with it. */
   status: Status;
   /** What needs the owner, in a line. It may be someone else's words: marks that reorder letters are written out. */
@@ -31,7 +31,7 @@ export type AttentionLead = "primary" | "secondary";
  * gives way the same way: pass `questions: 1` to `composerState` (or give Send `variant="secondary"`) while a card
  * holds it.
  */
-export const ATTENTION = {
+export const ATTENTION_CARD = {
   root: (className?: string) =>
     cn("relative min-w-0 rounded-sm border border-line bg-surface py-2.5 pr-3 pl-3.5", className),
   /** A hairline-wide stripe on the leading edge in the status colour, so a queue can be scanned. Never the only signal: the lamp has the shape. */

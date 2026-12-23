@@ -12,6 +12,8 @@ export interface PanesOptions {
 }
 
 export interface PaneOptions {
+  /** Names the pane: it becomes a region landmark (`<section>`). Left out, it is a plain `<div>`. */
+  label?: string;
   /** The pane scrolls on its own. Default true; false when its child brings its own scroller (a `ScrollFollow`) and should fill the pane. */
   scroll?: boolean;
   /**

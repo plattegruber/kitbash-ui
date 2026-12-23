@@ -76,7 +76,7 @@ describe.each(["react", "svelte"] as const)("%s Disclosure", (shell) => {
   interface Props extends Record<string, unknown> {
     open?: boolean;
     defaultOpen?: boolean;
-    onToggle?: (open: boolean) => void;
+    onOpenChange?: (open: boolean) => void;
     rich?: boolean;
   }
   const setup = (initial: Props) => {
@@ -111,58 +111,58 @@ describe.each(["react", "svelte"] as const)("%s Disclosure", (shell) => {
   };
 
   it("is a native details, closed at first; a press opens it, another closes it, and each is reported", async () => {
-    const onToggle = vi.fn();
-    const { details, summary } = setup({ onToggle });
+    const onOpenChange = vi.fn();
+    const { details, summary } = setup({ onOpenChange });
     expect(details.open).toBe(false);
     await settle(() => summary.click());
     expect(details.open).toBe(true);
-    expect(onToggle.mock.calls).toEqual([[true]]);
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
     await settle(() => summary.click());
     expect(details.open).toBe(false);
-    expect(onToggle.mock.calls).toEqual([[true], [false]]);
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
   });
   it("defaultOpen starts it open, reports nothing for that, and leaves it to the reader", async () => {
-    const onToggle = vi.fn();
-    const { details, summary, set } = setup({ defaultOpen: true, onToggle });
+    const onOpenChange = vi.fn();
+    const { details, summary, set } = setup({ defaultOpen: true, onOpenChange });
     await settle();
     expect(details.open).toBe(true);
-    expect(onToggle).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
     await settle(() => summary.click());
     expect(details.open).toBe(false);
-    expect(onToggle.mock.calls).toEqual([[false]]);
+    expect(onOpenChange.mock.calls).toEqual([[false]]);
     // an unrelated update from the app does not reopen it
     set({ rich: true });
     await settle();
     expect(details.open).toBe(false);
   });
   it("follows `open` when the app changes it, and does not report the app's own change back to it", async () => {
-    const onToggle = vi.fn();
-    const { details, set } = setup({ open: false, onToggle });
+    const onOpenChange = vi.fn();
+    const { details, set } = setup({ open: false, onOpenChange });
     set({ open: true });
     await settle();
     expect(details.open).toBe(true);
     set({ open: false });
     await settle();
     expect(details.open).toBe(false);
-    expect(onToggle).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
   it("a press while controlled asks for the other state once, and it is open when the app agrees", async () => {
     const { details, summary, set } = setup({ open: false });
-    const onToggle = vi.fn((open: boolean) => set({ open }));
-    set({ onToggle });
+    const onOpenChange = vi.fn((open: boolean) => set({ open }));
+    set({ onOpenChange });
     await settle(() => summary.click());
-    expect(onToggle.mock.calls).toEqual([[true]]);
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
     expect(details.open).toBe(true);
     await settle(() => summary.click());
-    expect(onToggle.mock.calls).toEqual([[true], [false]]);
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
     expect(details.open).toBe(false);
   });
   it("reports a change the browser made by itself, such as another member of its `name` group opening", async () => {
-    const onToggle = vi.fn();
-    const { details } = setup({ open: true, onToggle });
+    const onOpenChange = vi.fn();
+    const { details } = setup({ open: true, onOpenChange });
     await settle();
     await settle(() => (details.open = false));
-    expect(onToggle.mock.calls).toEqual([[false]]);
+    expect(onOpenChange.mock.calls).toEqual([[false]]);
   });
   it("forwards native attributes and draws a decorative chevron before the summary text", () => {
     const { details, summary } = setup({});
@@ -185,14 +185,14 @@ describe.each(["react", "svelte"] as const)("%s Disclosure", (shell) => {
 
 describe.each(["react", "svelte"] as const)("%s Disclosure with a control inside its summary", (shell) => {
   const setup = (open: boolean | undefined) => {
-    const onToggle = vi.fn();
+    const onOpenChange = vi.fn();
     const onCopy = vi.fn();
     const { el } =
       shell === "react"
         ? react(
             <Disclosure
               open={open}
-              onToggle={onToggle}
+              onOpenChange={onOpenChange}
               summary={
                 <>
                   Ran 3 commands{" "}
@@ -206,36 +206,36 @@ describe.each(["react", "svelte"] as const)("%s Disclosure with a control inside
               Body
             </Disclosure>,
           )
-        : svelte(ContentDisclosureControl, { open, onToggle, onCopy });
-    return { details: el.querySelector("details")!, summary: el.querySelector("summary")!, onToggle, onCopy };
+        : svelte(ContentDisclosureControl, { open, onOpenChange, onCopy });
+    return { details: el.querySelector("details")!, summary: el.querySelector("summary")!, onOpenChange, onCopy };
   };
   it.each([
     ["left to the reader", undefined],
     ["controlled", false],
   ] as const)("%s: a press on the button is the button's, and a link keeps its navigation", async (_, open) => {
-    const { details, summary, onToggle, onCopy } = setup(open);
+    const { details, summary, onOpenChange, onCopy } = setup(open);
     await settle(() => summary.querySelector("button")!.click());
     expect(onCopy).toHaveBeenCalledTimes(1);
-    expect(onToggle).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
     expect(details.open).toBe(false);
     const press = new MouseEvent("click", { bubbles: true, cancelable: true });
     await settle(() => summary.querySelector("a")!.dispatchEvent(press));
     expect(press.defaultPrevented, "the link is followed").toBe(false);
-    expect(onToggle).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
     expect(details.open).toBe(false);
   });
   it("a press on the rest of the row still asks to open it", async () => {
-    const { summary, onToggle } = setup(false);
+    const { summary, onOpenChange } = setup(false);
     await settle(() => summary.querySelector<HTMLElement>('[data-part="label"]')!.click());
-    expect(onToggle.mock.calls).toEqual([[true]]);
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
   });
 });
 
 describe("react Disclosure, controlled", () => {
   it("stays as the prop says when the app ignores the request", async () => {
-    const onToggle = vi.fn();
+    const onOpenChange = vi.fn();
     const { el } = react(
-      <Disclosure summary="Thinking" open={false} onToggle={onToggle}>
+      <Disclosure summary="Thinking" open={false} onOpenChange={onOpenChange}>
         Body
       </Disclosure>,
     );
@@ -243,7 +243,7 @@ describe("react Disclosure, controlled", () => {
     await settle(() => el.querySelector("summary")!.click());
     await settle(() => el.querySelector("summary")!.click());
     expect(details.open).toBe(false);
-    expect(onToggle.mock.calls).toEqual([[true], [true]]);
+    expect(onOpenChange.mock.calls).toEqual([[true], [true]]);
   });
 });
 

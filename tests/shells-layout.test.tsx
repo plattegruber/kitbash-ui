@@ -96,6 +96,8 @@ const SHELLS = ["react", "svelte"] as const;
 // ── Panel ────────────────────────────────────────────────────────────────────────────────────────────────────────
 interface PanelCase {
   title?: string;
+  /** The title as markup: React `<b>`, Svelte a snippet. */
+  rich?: boolean;
   code?: string;
   actions?: boolean;
   footer?: boolean;
@@ -110,12 +112,13 @@ interface PanelCase {
 }
 describe.each(SHELLS)("%s Panel", (shell) => {
   const panel = (props: PanelCase = {}) => {
-    const { actions, footer, class: className, ...rest } = props;
+    const { actions, footer, rich, class: className, ...rest } = props;
     const { el } =
       shell === "react"
         ? react(() => (
             <Panel
               {...rest}
+              title={rich ? <b>Runs</b> : rest.title}
               className={className}
               actions={actions ? <button>Rerun</button> : undefined}
               footer={footer ? <span>3 of 12</span> : undefined}
@@ -144,6 +147,11 @@ describe.each(SHELLS)("%s Panel", (shell) => {
     expect(code).toBeNull();
     expect(header?.querySelector("button")).toBeNull();
     expect(header?.children).toHaveLength(1);
+  });
+  it("a title can be markup in both shells", () => {
+    const { heading } = panel({ rich: true });
+    expect(heading?.querySelector("b")?.textContent).toBe("Runs");
+    expect(heading?.textContent).toBe("Runs");
   });
   it("actions only: the header holds the actions and no empty heading", () => {
     const { header, heading } = panel({ actions: true });

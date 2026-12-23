@@ -5,18 +5,21 @@ import { DISCLOSURE, isSummaryPress, type DisclosureOptions } from "../core/ui/d
 import { icon } from "../core/ui/icon";
 import { render, type ReactProps } from "./view";
 
-export type DisclosureProps = ReactProps<DisclosureOptions> &
-  Omit<ComponentProps<"details">, "open" | "onToggle"> & {
-    /** The row that is always visible. */
-    summary: ReactNode;
-    /** Called with the state the reader asked for. When `open` is set, apply it there: the element follows the prop. */
-    onToggle?: (open: boolean) => void;
-  };
+export type DisclosureProps = ReactProps<DisclosureOptions<ReactNode>> &
+  Omit<ComponentProps<"details">, "open" | "onToggle" | "className">;
 /**
  * A section that opens and closes, on native `<details>`. Native attributes pass through: give several the same
  * `name` and the browser keeps only one of them open.
  */
-export function Disclosure({ summary, open, defaultOpen, onToggle, className, children, ...props }: DisclosureProps) {
+export function Disclosure({
+  summary,
+  open,
+  defaultOpen,
+  onOpenChange,
+  className,
+  children,
+  ...props
+}: DisclosureProps) {
   // what the element was last known to be, so only a change the reader (or the browser) made is reported
   const known = useRef(open ?? defaultOpen ?? false);
   return (
@@ -29,7 +32,7 @@ export function Disclosure({ summary, open, defaultOpen, onToggle, className, ch
         const now = e.currentTarget.open;
         if (now === (open ?? known.current)) return;
         known.current = now;
-        onToggle?.(now);
+        onOpenChange?.(now);
       }}
     >
       <summary
@@ -39,7 +42,7 @@ export function Disclosure({ summary, open, defaultOpen, onToggle, className, ch
           if (open === undefined || !isSummaryPress(e)) return;
           // controlled: the press is a request, the app decides
           e.preventDefault();
-          onToggle?.(!open);
+          onOpenChange?.(!open);
         }}
       >
         {render(icon({ name: "chevron-right", class: DISCLOSURE.chevron }))}

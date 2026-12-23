@@ -4,9 +4,12 @@
   let {
     actions = false,
     footer = false,
+    rich = false,
+    title,
     ...rest
   }: Omit<HTMLAttributes<HTMLElement>, "class"> & {
     title?: string;
+    rich?: boolean;
     code?: string;
     actions?: boolean;
     footer?: boolean;
@@ -18,9 +21,15 @@
   } = $props();
 </script>
 
+{#snippet richTitle()}<b>Runs</b>{/snippet}
 {#snippet actionsSlot()}<button>Rerun</button>{/snippet}
 {#snippet footerSlot()}<span>3 of 12</span>{/snippet}
 
-<Panel {...rest} actions={actions ? actionsSlot : undefined} footer={footer ? footerSlot : undefined}>
+<Panel
+  {...rest}
+  title={rich ? richTitle : title}
+  actions={actions ? actionsSlot : undefined}
+  footer={footer ? footerSlot : undefined}
+>
   <p>Body</p>
 </Panel>

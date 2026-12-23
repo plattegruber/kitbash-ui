@@ -1,17 +1,12 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
-  import { TABS, nextTabIndex } from "../core/ui/tabs";
+  import { TABS, nextTabIndex, type TabOptions } from "../core/ui/tabs";
   import { getTabs } from "./tabs-context";
 
   // Other attributes (aria-label for a tab that is only an icon, title, data-*) pass through to the button.
   type Own = "class" | "id" | "disabled" | "type" | "role" | "tabindex" | "onclick" | "onkeydown";
-  interface Props extends Omit<HTMLButtonAttributes, Own> {
-    /** Matches the `id` of the `TabPanel` it shows. */
-    id: string;
-    /** Cannot be chosen, and arrow keys skip it. */
-    disabled?: boolean;
-    class?: string;
+  interface Props extends TabOptions, Omit<HTMLButtonAttributes, Own> {
     children?: Snippet;
   }
   let { id, disabled, class: className, children, ...rest }: Props = $props();

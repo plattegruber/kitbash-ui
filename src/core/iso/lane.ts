@@ -1,5 +1,5 @@
 import { STATUS_META, TONE_VAR, type Status } from "../status";
-import { SELECT_RING_CLASS, hitBox, selectButton, selectHit, selectTarget, type HitBox } from "../ui/selectable";
+import { SELECTABLE_RING_CLASS, hitBox, selectButton, selectHit, selectTarget, type HitBox } from "../ui/selectable";
 import { statusGlyph } from "../ui/status-lamp";
 import { h } from "../vnode";
 import { drawBox, type IsoFill } from "./parts";
@@ -423,7 +423,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
                   fill: "none",
                   stroke: "var(--color-info)",
                   "stroke-width": 2,
-                  class: SELECT_RING_CLASS,
+                  class: SELECTABLE_RING_CLASS,
                 }),
             ),
           ),

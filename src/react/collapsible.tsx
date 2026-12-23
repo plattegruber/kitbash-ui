@@ -5,17 +5,8 @@ import { COLLAPSIBLE, collapsibleIds, type CollapsibleOptions } from "../core/ui
 import { icon } from "../core/ui/icon";
 import { render, type ReactProps } from "./view";
 
-export type CollapsibleProps = ReactProps<CollapsibleOptions> &
-  Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
-    /** The heading: what the toggle says. */
-    title: ReactNode;
-    /** Beside the title, outside the toggle: they stay visible and pressable while the body is closed. */
-    actions?: ReactNode;
-    /** Under the header, shown closed or open: a line of context, badges. */
-    detail?: ReactNode;
-    /** Called with the state the reader asked for. When `open` is set, apply it there: the component follows the prop. */
-    onOpenChange?: (open: boolean) => void;
-  };
+export type CollapsibleProps = ReactProps<CollapsibleOptions<ReactNode>> &
+  Omit<HTMLAttributes<HTMLDivElement>, "title">;
 /**
  * A section that opens and closes, whose header row also holds actions that stay pressable while it is closed. The
  * toggle is a native `<button>` inside the heading; the body is `hidden` while closed. With no children, the title

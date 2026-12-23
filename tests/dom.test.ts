@@ -5,7 +5,7 @@ import { attachBoard, board } from "../src/core/ui/board";
 import { dataTable, tableIntent } from "../src/core/ui/data-table";
 import { attachMenu, menu } from "../src/core/ui/menu";
 import { workOrderList } from "../src/core/ui/work-order-list";
-import { describeWith } from "../src/core/ui/tooltip";
+import { describeWith, tooltipDelayMs } from "../src/core/ui/tooltip";
 
 const mount = (html: string) => {
   const root = document.createElement("div");
@@ -209,6 +209,17 @@ describe("describeWith", () => {
     const bare = mount("<button></button>").querySelector("button")!;
     describeWith(bare, "tip")();
     expect(bare.hasAttribute("aria-describedby")).toBe(false);
+  });
+});
+
+describe("tooltipDelayMs", () => {
+  it("turns openDelay seconds into a timer's milliseconds, 0.3 s by default, never negative or NaN", () => {
+    expect(tooltipDelayMs()).toBe(300);
+    expect(tooltipDelayMs(undefined)).toBe(300);
+    expect(tooltipDelayMs(0)).toBe(0);
+    expect(tooltipDelayMs(1.25)).toBe(1250);
+    expect(tooltipDelayMs(-1)).toBe(0);
+    expect(tooltipDelayMs(Number.NaN)).toBe(300);
   });
 });
 

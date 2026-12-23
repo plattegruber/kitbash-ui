@@ -1,6 +1,20 @@
 import { cn } from "../cn";
 
-export interface PanelOptions {
+/**
+ * A Panel's props. `Content` is what a slot that takes markup accepts; each shell narrows it (React `ReactNode`,
+ * Svelte `string | Snippet`).
+ */
+export interface PanelOptions<Content = unknown> {
+  /** Short uppercase heading. */
+  title?: Content;
+  /** Drawing-sheet style reference shown before the title, e.g. "A-02". */
+  code?: string;
+  /** Right-aligned header slot for buttons, badges or a status lamp. */
+  actions?: Content;
+  /** Bottom-edge slot under a rule: totals, a legend, the panel's own actions. */
+  footer?: Content;
+  /** Heading level of the title, to fit the page outline. Default 3. */
+  level?: 2 | 3 | 4 | 5;
   /** Remove body padding (for tables, logs and full-bleed charts). */
   flush?: boolean;
   /** Adds paper grain to the surface. */
@@ -12,7 +26,7 @@ export interface PanelOptions {
   class?: string;
 }
 /** What decides a panel's layout: its options, and whether it has a footer (which is kept on the bottom edge). */
-type PanelLayout = PanelOptions & { footer?: boolean };
+type PanelLayout = Pick<PanelOptions, "flush" | "grain" | "fill" | "scroll" | "class"> & { footer?: boolean };
 const column = ({ fill, scroll, footer }: PanelLayout) => fill || scroll || footer;
 
 /** Classes for the parts of a Panel: a hairline sheet with registration ticks in the corners. */

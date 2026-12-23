@@ -1,6 +1,43 @@
 import { cn } from "../cn";
 
 /**
+ * The props Tabs takes in every shell. The React shell also passes any other React Aria Components `Tabs` prop
+ * through (`orientation`, `keyboardActivation` …); those are React's alone and not part of the shared surface.
+ */
+export interface TabsOptions {
+  /** The id of the tab that is shown. Leave it out (or use `defaultSelected`) to let the tabs keep their own state. Svelte: bindable. */
+  selected?: string;
+  /** The tab to start on when `selected` is not given. Default: the first enabled tab. */
+  defaultSelected?: string;
+  /** Called with the id of the tab that becomes current. */
+  onChange?: (id: string) => void;
+  class?: string;
+}
+
+/** The props of the row of tabs inside `Tabs`. */
+export interface TabListOptions {
+  /** Names the set of tabs for assistive technology. */
+  label?: string;
+  class?: string;
+}
+
+/** The props of one tab. */
+export interface TabOptions {
+  /** Matches the `id` of the `TabPanel` it shows. */
+  id: string;
+  /** Cannot be chosen, and arrow keys skip it. */
+  disabled?: boolean;
+  class?: string;
+}
+
+/** The props of the panel a tab shows. */
+export interface TabPanelOptions {
+  /** Matches the `id` of its `Tab`. */
+  id: string;
+  class?: string;
+}
+
+/**
  * Classes for tabs. The selected tab carries `data-selected`; its marker grows from the centre.
  * A list wider than its container scrolls sideways, so the rule under it is drawn inside the list and the focus
  * ring inside the tab: neither can be clipped by the scroll box.

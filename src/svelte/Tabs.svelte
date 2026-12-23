@@ -3,17 +3,10 @@
   // `selected` behaves like a native Svelte input value: a click moves on even when it is not bound. An app that
   // must be able to refuse a change binds a function pair: bind:selected={() => tab, (id) => { if (ok) tab = id; }}.
   import { untrack, type Snippet } from "svelte";
-  import { TABS, resolveTab } from "../core/ui/tabs";
+  import { TABS, resolveTab, type TabsOptions } from "../core/ui/tabs";
   import { setTabs } from "./tabs-context";
 
-  interface Props {
-    /** The id of the tab that is shown (bindable). Leave it out, or use `defaultSelected`, to let the tabs keep their own state. */
-    selected?: string;
-    /** The tab to start on when `selected` is not given. Default: the first enabled tab. */
-    defaultSelected?: string;
-    /** Called with the id of the tab that becomes current. */
-    onChange?: (id: string) => void;
-    class?: string;
+  interface Props extends TabsOptions {
     children?: Snippet;
   }
   let { selected = $bindable(), defaultSelected, onChange, class: className, children }: Props = $props();

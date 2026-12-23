@@ -12,19 +12,17 @@ import {
   type TabProps as AriaTabProps,
   type TabsProps as AriaTabsProps,
 } from "react-aria-components";
-import { TABS } from "../core/ui/tabs";
+import { TABS, type TabListOptions, type TabOptions, type TabPanelOptions, type TabsOptions } from "../core/ui/tabs";
+import { type ReactProps } from "./view";
 
-type ClassName<P> = Omit<P, "className"> & { className?: string };
+/** React Aria Components' own props, passed through as they are: React's alone, not part of the shared surface. */
+type Aria<P, Own extends PropertyKey = never> = Omit<P, "className" | Own>;
 
-// The props below are Kitbash's, the same in every shell. Anything else is passed on to React Aria Components.
-export interface TabsProps extends ClassName<AriaTabsProps> {
-  /** The id of the tab that is shown. Leave it out (or use `defaultSelected`) to let the tabs keep their own state. */
-  selected?: string;
-  /** The tab to start on when `selected` is not given. Default: the first enabled tab. */
-  defaultSelected?: string;
-  /** Called with the id of the tab that becomes current. */
-  onChange?: (id: string) => void;
-}
+/**
+ * The shared props are `TabsOptions` (`selected`, `defaultSelected`, `onChange`, `className`) and `children`. React
+ * also forwards every other React Aria Components `Tabs` prop (`orientation`, `keyboardActivation`, `selectedKey` …).
+ */
+export interface TabsProps extends ReactProps<TabsOptions>, Aria<AriaTabsProps> {}
 export function Tabs({ selected, defaultSelected, onChange, className, ...props }: TabsProps) {
   // React Aria reports every activation, also of the tab that is already current; `onChange` is for changes only.
   const chosen = selected ?? props.selectedKey;
@@ -46,19 +44,14 @@ export function Tabs({ selected, defaultSelected, onChange, className, ...props 
   );
 }
 
-export type TabListProps<T extends object = object> = ClassName<AriaTabListProps<T>> & {
-  /** Names the set of tabs for assistive technology. */
-  label?: string;
-};
+/** The shared props are `TabListOptions`; React also forwards other React Aria Components `TabList` props. */
+export type TabListProps<T extends object = object> = ReactProps<TabListOptions> & Aria<AriaTabListProps<T>>;
 export const TabList = <T extends object>({ label, className, ...props }: TabListProps<T>) => (
   <AriaTabList aria-label={label} {...props} className={TABS.list(className)} />
 );
 
-export interface TabProps extends ClassName<Omit<AriaTabProps, "children">> {
-  /** Matches the `id` of the `TabPanel` it shows. */
-  id: string;
-  /** Cannot be chosen, and arrow keys skip it. */
-  disabled?: boolean;
+/** The shared props are `TabOptions`; React also forwards other React Aria Components `Tab` props. */
+export interface TabProps extends ReactProps<TabOptions>, Aria<AriaTabProps, "children" | "id"> {
   children?: ReactNode;
 }
 export function Tab({ disabled, className, children, ...props }: TabProps) {
@@ -72,10 +65,8 @@ export function Tab({ disabled, className, children, ...props }: TabProps) {
   );
 }
 
-export interface TabPanelProps extends ClassName<AriaTabPanelProps> {
-  /** Matches the `id` of its `Tab`. */
-  id: string;
-}
+/** The shared props are `TabPanelOptions`; React also forwards other React Aria Components `TabPanel` props. */
+export interface TabPanelProps extends ReactProps<TabPanelOptions>, Aria<AriaTabPanelProps, "id"> {}
 export const TabPanel = ({ className, ...props }: TabPanelProps) => (
   <AriaTabPanel {...props} className={TABS.panel(className)} />
 );

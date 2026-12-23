@@ -5,7 +5,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
   import {
-    ATTENTION,
+    ATTENTION_CARD,
     attentionLead,
     attentionTitle,
     type AttentionCardOptions,
@@ -19,8 +19,6 @@
     badges?: Snippet;
     /** Beside the title, pressable while the body is closed. Given the variant of the leading action: "primary" on the card that holds the view's one (`primary`), else "secondary". */
     actions?: Snippet<[AttentionLead]>;
-    /** Called with the state the reader asked for. */
-    onOpenChange?: (open: boolean) => void;
     /** The body that opens and closes: the evidence, the diff, the plan. Left out, the card has no toggle. */
     children?: Snippet;
   }
@@ -45,12 +43,12 @@
 {#snippet head()}<View node={attentionTitle({ status, title })} />{/snippet}
 {#snippet actionsSlot()}{@render actions?.(lead)}{/snippet}
 {#snippet detailSlot()}
-  {#if detail}<p data-part="text" class={ATTENTION.detail}>{detail}</p>{/if}
-  {#if badges}<div data-part="badges" class={ATTENTION.badges}>{@render badges()}</div>{/if}
+  {#if detail}<p data-part="text" class={ATTENTION_CARD.detail}>{detail}</p>{/if}
+  {#if badges}<div data-part="badges" class={ATTENTION_CARD.badges}>{@render badges()}</div>{/if}
 {/snippet}
 
-<article {...rest} data-status={status} class={ATTENTION.root(className)}>
-  <span aria-hidden="true" class={ATTENTION.edge(status)}></span>
+<article {...rest} data-status={status} class={ATTENTION_CARD.root(className)}>
+  <span aria-hidden="true" class={ATTENTION_CARD.edge(status)}></span>
   <Collapsible
     title={head}
     actions={actions ? actionsSlot : undefined}

@@ -1,6 +1,18 @@
 import { cn } from "../cn";
 
-export interface CollapsibleOptions {
+/**
+ * A Collapsible's props. `Content` is what a slot that takes markup accepts; each shell narrows it (React
+ * `ReactNode`, Svelte `string | Snippet`).
+ */
+export interface CollapsibleOptions<Content = unknown> {
+  /** The heading: what the toggle says. */
+  title: Content;
+  /** Under the header, shown closed or open: a line of context, badges. */
+  detail?: Content;
+  /** Beside the title, outside the toggle: they stay visible and pressable while the body is closed. */
+  actions?: Content;
+  /** Called with the state the reader asked for. When `open` is set, apply it there: the component follows the prop. */
+  onOpenChange?: (open: boolean) => void;
   /** Whether the body is shown. Pass it with `onOpenChange` to control it; leave it out and the component keeps its own state. */
   open?: boolean;
   /** Open at first, then left to the reader. Ignored when `open` is set. Default false. */

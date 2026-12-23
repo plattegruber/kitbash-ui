@@ -1,13 +1,10 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
-  import { TABS } from "../core/ui/tabs";
+  import { TABS, type TabPanelOptions } from "../core/ui/tabs";
   import { getTabs } from "./tabs-context";
 
-  interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "class" | "id" | "role"> {
-    /** Matches the `id` of its `Tab`. */
-    id: string;
-    class?: string;
+  interface Props extends TabPanelOptions, Omit<HTMLAttributes<HTMLDivElement>, "class" | "id" | "role"> {
     children?: Snippet;
   }
   let { id, class: className, children, ...rest }: Props = $props();

@@ -1,7 +1,22 @@
 import { cn } from "../cn";
 import { buttonClass } from "./button";
 
-export interface ItemGroupOptions {
+/**
+ * An ItemGroup's props, for items of type `T`. `Content` is what the heading accepts and `Draw` is how one item is
+ * drawn; each shell narrows them (React `ReactNode` and `(item, index) => ReactNode`, Svelte `string | Snippet` and
+ * `Snippet<[item, index]>`).
+ */
+export interface ItemGroupOptions<T = unknown, Content = unknown, Draw = unknown> {
+  /** The heading. */
+  title: Content;
+  /** Everything in the group; only the first `limit` are drawn while it is folded. */
+  items: T[];
+  /** Draws one item, given the item and its index; it is placed in the group's `<li>`. */
+  item: Draw;
+  /** A stable key for each item. Default: its index. */
+  itemKey?: (item: T, index: number) => string | number;
+  /** Called with the state the reader asked for. When `expanded` is set, apply it there: the component follows the prop. */
+  onExpandedChange?: (expanded: boolean) => void;
   /** The number beside the heading. Default: the number of items; pass the server's total when it knows of more than it sent. */
   count?: number;
   /** Items shown while the group is folded. Default 3. */

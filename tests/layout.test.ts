@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DIALOG } from "../src/core/ui/dialog";
 import { attachFollow, followClass, scrollIntoViewWithin, scrollToEnd } from "../src/core/ui/follow";
-import { FRAME } from "../src/core/ui/frame";
+import { APP_FRAME } from "../src/core/ui/frame";
 import { isPinnedToBottom } from "../src/core/ui/log-stream";
 import { attachMenu, menu } from "../src/core/ui/menu";
 import { PANEL } from "../src/core/ui/panel";
@@ -710,42 +710,51 @@ describe("followClass", () => {
   });
 });
 
-describe("FRAME", () => {
+describe("APP_FRAME", () => {
   it("is a full-height column in which only the scroll region can scroll", () => {
-    expect(classes(FRAME.root())).toEqual(expect.arrayContaining(["flex", "h-dvh", "flex-col", "overflow-hidden"]));
-    expect(classes(FRAME.body)).toEqual(expect.arrayContaining(["flex", "min-h-0", "flex-1"]));
-    expect(classes(FRAME.main)).toEqual(expect.arrayContaining(["flex", "min-h-0", "min-w-0", "flex-1", "flex-col"]));
-    expect(classes(FRAME.scroll)).toEqual(expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto"]));
-    for (const fixed of [FRAME.root(), FRAME.bar, FRAME.body, FRAME.main, FRAME.dock, FRAME.fill])
+    expect(classes(APP_FRAME.root())).toEqual(expect.arrayContaining(["flex", "h-dvh", "flex-col", "overflow-hidden"]));
+    expect(classes(APP_FRAME.body)).toEqual(expect.arrayContaining(["flex", "min-h-0", "flex-1"]));
+    expect(classes(APP_FRAME.main)).toEqual(
+      expect.arrayContaining(["flex", "min-h-0", "min-w-0", "flex-1", "flex-col"]),
+    );
+    expect(classes(APP_FRAME.scroll)).toEqual(expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto"]));
+    for (const fixed of [
+      APP_FRAME.root(),
+      APP_FRAME.bar,
+      APP_FRAME.body,
+      APP_FRAME.main,
+      APP_FRAME.dock,
+      APP_FRAME.fill,
+    ])
       expect(fixed).not.toMatch(/overflow-(y-)?(auto|scroll)/);
   });
   it("a consumer's height replaces the viewport height (a frame shown inside a page)", () => {
-    const root = classes(FRAME.root("h-96"));
+    const root = classes(APP_FRAME.root("h-96"));
     expect(root).toContain("h-96");
     expect(root).not.toContain("h-dvh");
   });
   it("bar and dock do not shrink, carry their rule and keep clear of the phone's safe areas", () => {
-    expect(classes(FRAME.bar)).toEqual(
+    expect(classes(APP_FRAME.bar)).toEqual(
       expect.arrayContaining(["shrink-0", "border-b", "pt-[env(safe-area-inset-top)]"]),
     );
-    expect(classes(FRAME.dock)).toEqual(
+    expect(classes(APP_FRAME.dock)).toEqual(
       expect.arrayContaining(["shrink-0", "border-t", "pb-[env(safe-area-inset-bottom)]"]),
     );
   });
   it("the aside is hidden on a phone and sits on either edge with its rule towards the content", () => {
-    expect(classes(FRAME.aside())).toEqual(expect.arrayContaining(["hidden", "md:block", "shrink-0", "border-r"]));
-    expect(classes(FRAME.aside("right"))).toEqual(expect.arrayContaining(["order-last", "border-l"]));
-    expect(classes(FRAME.aside("right"))).not.toContain("border-r");
+    expect(classes(APP_FRAME.aside())).toEqual(expect.arrayContaining(["hidden", "md:block", "shrink-0", "border-r"]));
+    expect(classes(APP_FRAME.aside("right"))).toEqual(expect.arrayContaining(["order-last", "border-l"]));
+    expect(classes(APP_FRAME.aside("right"))).not.toContain("border-r");
   });
   it("without its own scroller the content region is one cell its child fills", () => {
-    expect(classes(FRAME.fill)).toEqual(
+    expect(classes(APP_FRAME.fill)).toEqual(
       expect.arrayContaining(["grid", "min-h-0", "flex-1", "grid-rows-[minmax(0,1fr)]", "grid-cols-[minmax(0,1fr)]"]),
     );
   });
   it("containers are centred and come in a reading width and a page width", () => {
-    expect(classes(FRAME.container())).toEqual(expect.arrayContaining(["mx-auto", "w-full", "max-w-[1180px]"]));
-    expect(classes(FRAME.container("prose"))).toEqual(expect.arrayContaining(["mx-auto", "w-full", "max-w-3xl"]));
-    expect(classes(FRAME.container("prose", "py-6"))).toContain("py-6");
+    expect(classes(APP_FRAME.container())).toEqual(expect.arrayContaining(["mx-auto", "w-full", "max-w-[1180px]"]));
+    expect(classes(APP_FRAME.container("prose"))).toEqual(expect.arrayContaining(["mx-auto", "w-full", "max-w-3xl"]));
+    expect(classes(APP_FRAME.container("prose", "py-6"))).toContain("py-6");
   });
 });
 

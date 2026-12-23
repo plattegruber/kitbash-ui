@@ -149,6 +149,7 @@ Read AGENTS.md first: it holds the rules (tokens, status vocabulary, texture mea
 - If everything is installed, the barrels \`kitbash/core\`, \`kitbash/react\` and \`kitbash/svelte\` export it all.
 - Props are documented once, below, on the core types. Shells differ only where frameworks do:
   React uses \`className\`, \`children\` and \`onClick\`; Svelte uses \`class\`, snippets and \`onclick\`.
+  A prop typed \`Content\` (\`PanelOptions<Content>\`) takes markup: a \`ReactNode\` in React, a string or a \`Snippet\` in Svelte.
 - Isometric scenes take data, not children: \`<IsoScene extent={[w, d, h]} label="…" parts={[isoFloor({…}), isoStation({…})]} />\`.
 
 React components: ${reactNames.join(", ")}

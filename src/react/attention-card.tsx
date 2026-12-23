@@ -2,7 +2,7 @@
 
 import { type HTMLAttributes, type ReactNode } from "react";
 import {
-  ATTENTION,
+  ATTENTION_CARD,
   attentionLead,
   attentionTitle,
   type AttentionCardOptions,
@@ -20,8 +20,6 @@ export type AttentionCardProps = ReactProps<AttentionCardOptions> &
      * `"primary"` on the card that holds the view's one (`primary`), else `"secondary"`.
      */
     actions?: ReactNode | ((lead: AttentionLead) => ReactNode);
-    /** Called with the state the reader asked for. When `open` is set, apply it there. */
-    onOpenChange?: (open: boolean) => void;
     /** The body that opens and closes: the evidence, the diff, the plan. Left out, the card has no toggle. */
     children?: ReactNode;
   };
@@ -47,8 +45,8 @@ export function AttentionCard({
 }: AttentionCardProps) {
   const lead = attentionLead(primary);
   return (
-    <article {...props} data-status={status} className={ATTENTION.root(className)}>
-      <span aria-hidden className={ATTENTION.edge(status)} />
+    <article {...props} data-status={status} className={ATTENTION_CARD.root(className)}>
+      <span aria-hidden className={ATTENTION_CARD.edge(status)} />
       <Collapsible
         title={render(attentionTitle({ status, title }))}
         actions={typeof actions === "function" ? actions(lead) : actions}
@@ -56,12 +54,12 @@ export function AttentionCard({
           (detail || badges) && (
             <>
               {detail && (
-                <p data-part="text" className={ATTENTION.detail}>
+                <p data-part="text" className={ATTENTION_CARD.detail}>
                   {detail}
                 </p>
               )}
               {badges && (
-                <div data-part="badges" className={ATTENTION.badges}>
+                <div data-part="badges" className={ATTENTION_CARD.badges}>
                   {badges}
                 </div>
               )}
