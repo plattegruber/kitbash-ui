@@ -86,6 +86,18 @@ every input, three browsers) found 30 problems. These are the fixes.
 
 ### Added
 
+- `isoCritter({ at, name, status, pose, size, select })`: a critter standing on the floor of a scene, for the worker
+  beside its station. It is the critter `critter()` draws from the same name, whole, scaled with the scene's `unit`
+  (`size` is in world units; default 1.5, the 48 px critter at unit 32) and drawn in the detail of the critter size
+  nearest to that. `seed`, `kind`, `traits`, `kit`, `paint` and `still` pass through. With `select`, a press on it
+  selects that id, as a press on a labelled part's body does; give the id a button too (a label with `select`).
+- `PanZoom` (React and Svelte), for a scene larger than its panel: the frame fits its content until the reader moves
+  it; a drag or the wheel pans, a pinch or Ctrl/⌘ + wheel zooms about the pointer, and −, + and Fit are buttons in its
+  corner (with the keyboard on them: arrows, `+`, `-`, `0`). The click that ends a drag is swallowed, so panning
+  selects nothing. `spotlight` (a `data-select` id) glides the view to that thing while the view is not the reader's.
+  `onViewChange` reports `{ scale, fitted }`; `maxZoom` limits zooming in. In the core: `attachPanZoom`,
+  `panZoomControls`, the `PAN_ZOOM` class recipes, and the pure helpers `fitView`, `zoomRange`, `zoomAbout`, `panBy`,
+  `pinchView`, `wheelZoom`, `isDrag`, `spotlightView`, `revealView`, `keepInFrame`, `viewTransform` and `zoomPercent`.
 - `isoRover` takes an optional second argument, `{ held }`, for a cart of your own that should stop where it stands
   and catch up with the page's clock when it starts again. `held` is an object (null is as not given). Give carts that
   stop together, such as a convoy on one circuit, the same object: they are drawn in order with each other where their

@@ -60,7 +60,7 @@ import {
 } from "@/react";
 import { createTheme } from "@/core";
 import { useTheme } from "@/react";
-import { PaneBoardPanel, SelectableFloorPanel, SelectableGraphPanel } from "./select-demos";
+import { PaneBoardPanel, PanZoomPanel, SelectableFloorPanel, SelectableGraphPanel } from "./select-demos";
 import { CopyButtonDemo, ItemGroupDemo, UsageListDemo } from "./fold-demos";
 import { ORDER_ACTIONS, RUN_COLUMNS, RUN_ROWS, STATIONS } from "./basics";
 import { ChatSection } from "./chat-section";
@@ -773,6 +773,10 @@ export function App() {
           {/* ── Things to click on a floor that fits its width ── */}
           <div className="mt-4">
             <SelectableFloorPanel sim={sim} />
+          </div>
+          {/* ── A hall larger than its panel, in a frame to pan and zoom ── */}
+          <div className="mt-4">
+            <PanZoomPanel sim={sim} />
           </div>
         </Section>
 
