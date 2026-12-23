@@ -970,4 +970,320 @@ describe("attachMotion over time", () => {
     root.remove();
     clock.mockRestore();
   });
+
+  // A mover's copies are named after it (`data-mover`). An update can make every one of them anew at once (its copies
+  // cut otherwise, so that all their keys change): with no copy left to take the place from, it stood where its
+  // `progress` puts it.
+  const copyOf = (mover: string, line?: string) => {
+    const el = document.createElement("span");
+    el.setAttribute("data-mover", mover);
+    if (line) el.setAttribute("data-line", line);
+    el.setAttribute("style", 'offset-path: path("M0 0L10 0"); offset-distance: 10%; visibility: visible');
+    return el;
+  };
+  it("stands a stopped mover whose every copy an update makes anew where it stood", async () => {
+    let page = 5300;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const [a1, a2] = [copyOf("k:a"), copyOf("k:a")];
+    const list = [
+      clockLoop(a1, { duration: 8000, delay: -4000 }),
+      clockLoop(a1, { name: "iso-vis-a", duration: 8000, delay: -4000 }),
+      clockLoop(a2, { duration: 8000, delay: -4000 }),
+      clockLoop(a2, { name: "iso-vis-b", duration: 8000, delay: -4000 }),
+    ];
+    const root = scene(list);
+    root.append(a1, a2);
+    const off = attachMotion(root);
+    await settle();
+    for (const a of list) [a.playState, a.timing.delay] = ["paused", -800];
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([1300, 1300, 1300, 1300]);
+    // later, still stopped, it is drawn as one copy: its key and its copies' keys are not the same, so all are new
+    page += 3000;
+    const a3 = copyOf("k:a");
+    list.splice(
+      0,
+      4,
+      clockLoop(a3, { duration: 8000, delay: -800, playState: "paused" }),
+      clockLoop(a3, { name: "iso-vis-c", duration: 8000, delay: -800, playState: "paused" }),
+    );
+    a1.remove();
+    a2.remove();
+    root.append(a3);
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([1300, 1300]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("stands a mover whose every copy is made anew in the update that stops it where its clock had it", async () => {
+    let page = 5300;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const a1 = copyOf("k:a");
+    const list = [
+      clockLoop(a1, { duration: 8000, delay: -4000 }),
+      clockLoop(a1, { name: "iso-vis-a", duration: 8000, delay: -4000 }),
+    ];
+    const root = scene(list);
+    root.append(a1);
+    const off = attachMotion(root);
+    await settle();
+    page += 200;
+    const a2 = copyOf("k:a");
+    list.splice(
+      0,
+      2,
+      clockLoop(a2, { duration: 8000, delay: -800, playState: "paused" }),
+      clockLoop(a2, { name: "iso-vis-b", duration: 8000, delay: -800, playState: "paused" }),
+    );
+    a1.remove();
+    root.append(a2);
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([1500, 1500]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  // Carts on one circuit look alike to the browser where their `progress` is the same (their stopped loops share their
+  // timing and their style): a new copy of one stands where that one stands, not the other.
+  it("stands a new copy of a stopped mover with its own, not with one that looks the same", async () => {
+    let page = 5300;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const [b1, a1] = [copyOf("k:b"), copyOf("k:a")];
+    const list = [clockLoop(b1, { duration: 8000, delay: -4000 }), clockLoop(a1, { duration: 8000, delay: 0 })];
+    const root = scene(list);
+    root.append(b1, a1);
+    const off = attachMotion(root);
+    await settle();
+    for (const a of list) [a.playState, a.timing.delay] = ["paused", 0];
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([1300, 5300]);
+    page += 3000;
+    const b2 = copyOf("k:b");
+    list.push(clockLoop(b2, { duration: 8000, delay: 0, playState: "paused" }));
+    root.append(b2);
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([1300, 5300, 1300]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("sets a stopped mover whose every copy is made anew as it sets off off from where it stood", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const a1 = copyOf("k:a");
+    const list = [clockLoop(a1, { duration: 8000, delay: -800, playState: "paused" })];
+    const root = scene(list);
+    root.append(a1);
+    const off = attachMotion(root);
+    await settle();
+    expect(place(list[0], 8000)).toBe(800);
+    page += 500;
+    const a2 = copyOf("k:a");
+    list.splice(0, 1, clockLoop(a2, { duration: 8000, delay: -4000, startTime: page }));
+    a1.remove();
+    root.append(a2);
+    await settle();
+    expect(place(list[0], 8000)).toBe(800);
+    expect(list[0].playbackRate).not.toBe(1);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  // Scenes rendered into one element, as without a shell: their movers' names are their own (two floors both have a
+  // `rover0`), so a cart new in one scene stands where its `progress` puts it, not where the other scene's stopped.
+  it("keeps the names of the movers of each scene under it apart", async () => {
+    let page = 5300;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const svg = () => document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const [one, two] = [svg(), svg()];
+    const a1 = copyOf("k:a");
+    const list = [clockLoop(a1, { duration: 8000, delay: -4000 })];
+    const root = scene(list);
+    one.append(a1);
+    root.append(one);
+    const off = attachMotion(root);
+    await settle();
+    list[0].playState = "paused";
+    list[0].timing.delay = 0;
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 8000)).toBe(1300);
+    // another scene comes in, its cart stopped and never seen running: at its `progress`, 0.1 of the cycle
+    page += 1000;
+    const a2 = copyOf("k:a");
+    list.push(clockLoop(a2, { duration: 8000, delay: -800, playState: "paused" }));
+    two.append(a2);
+    root.append(two);
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([1300, 800]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  // Carts the scene draws in order with each other (a line, `data-line`) keep that order only where each is as far
+  // along its clock as the others. Before they ever ran they stand where their `progress` puts them, which can put them
+  // apart otherwise: set off each on its own, they come onto the clock at paces of their own, and stand apart otherwise
+  // for as long as that takes (2.7 s on an 8 s cycle), running or stopped then.
+  // A mover's parts that loop on their own (a drone's rotors, which spin whether it flies or not) are its own, not
+  // others of its line already running: it sets off with its line, not onto the clock at once.
+  it("sets the movers of a line off as one when their parts loop on their own", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const [a, b] = [copyOf("k:a", "k:a"), copyOf("k:b", "k:a")];
+    const [ra, rb] = [a.appendChild(document.createElement("i")), b.appendChild(document.createElement("i"))];
+    const list = [
+      clockLoop(a, { duration: 8000, delay: -1300 }),
+      clockLoop(b, { duration: 8000, delay: -5300 }),
+      clockLoop(ra, { name: "iso-spin", duration: 400 }),
+      clockLoop(rb, { name: "iso-spin", duration: 400 }),
+    ];
+    const root = scene(list);
+    root.append(a, b);
+    const off = attachMotion(root);
+    await settle();
+    for (const l of list.slice(0, 2)) l.playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.slice(0, 2).map((l) => place(l, 8000))).toEqual([2300, 6300]);
+    // set off 2 s later: they come back onto the clock as one, from where they stood
+    page += 2000;
+    for (const l of list.slice(0, 2)) l.playState = "running";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.slice(0, 2).map((l) => place(l, 8000))).toEqual([2300, 6300]);
+    expect(list[0].playbackRate).not.toBe(1);
+    expect(list[1].playbackRate).toBe(list[0].playbackRate);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("sets the movers of a line off as one, as far apart as their clocks put them from the first frame", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const [a, b] = [copyOf("k:a", "k:a"), copyOf("k:b", "k:a")];
+    // never seen running: at their `progress`, 0 and 0.1 of the cycle; their clocks put them half a cycle apart
+    const list = [
+      clockLoop(a, { duration: 8000, delay: 0, playState: "paused" }),
+      clockLoop(b, { duration: 8000, delay: -800, playState: "paused" }),
+    ];
+    const root = scene(list);
+    root.append(a, b);
+    const off = attachMotion(root);
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([0, 800]);
+    page += 700;
+    for (const [l, d] of [
+      [list[0], 0],
+      [list[1], -4000],
+    ] as const)
+      [l.playState, l.timing.delay, l.startTime] = ["running", d, page];
+    root.append(document.createElement("i"));
+    await settle();
+    // each moves as little as it can to stand half a cycle from the other: 1600 ms of its cycle
+    const [pa, pb] = list.map((l) => place(l, 8000));
+    expect(((pb - pa + 8000) % 8000) / 8000).toBeCloseTo(0.5, 6);
+    expect(Math.min(Math.abs(pa - 0), 8000 - Math.abs(pa - 0))).toBeCloseTo(1600, 0);
+    expect(list[0].playbackRate).toBe(list[1].playbackRate);
+    // and so on their way back onto the clock, stopped then, and on it again
+    for (let k = 0; k < 6; k++) {
+      page += 250;
+      const [qa, qb] = list.map((l) => place(l, 8000));
+      expect(((qb - qa + 8000) % 8000) / 8000).toBeCloseTo(0.5, 6);
+    }
+    // (3300 ms behind, at three times its pace: 1650 ms)
+    page = 1700 + 1650;
+    await settle(1800);
+    expect(list.map((l) => [l.startTime, l.playbackRate])).toEqual([
+      [0, 1],
+      [0, 1],
+    ]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("stops the movers of a line on their way back onto the clock as far apart as their clocks put them", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const [a, b] = [copyOf("k:a", "k:a"), copyOf("k:b", "k:a")];
+    const list = [
+      clockLoop(a, { duration: 8000, delay: 0, playState: "paused" }),
+      clockLoop(b, { duration: 8000, delay: -800, playState: "paused" }),
+    ];
+    const root = scene(list);
+    root.append(a, b);
+    const off = attachMotion(root);
+    await settle();
+    page += 700;
+    list[0].playState = list[1].playState = "running";
+    list[1].timing.delay = -4000;
+    root.append(document.createElement("i"));
+    await settle();
+    page += 900;
+    for (const l of list) [l.playState, l.timing.delay] = ["paused", l === list[0] ? 0 : -800];
+    root.append(document.createElement("i"));
+    await settle();
+    const [pa, pb] = list.map((l) => place(l, 8000));
+    expect(((pb - pa + 8000) % 8000) / 8000).toBeCloseTo(0.5, 6);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("sets a mover off on its line's clock when others of its line run already", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const [a, b] = [copyOf("k:a", "k:a"), copyOf("k:b", "k:a")];
+    const list = [
+      clockLoop(a, { duration: 8000, delay: 0 }),
+      clockLoop(b, { duration: 8000, delay: -800, playState: "paused" }),
+    ];
+    const root = scene(list);
+    root.append(a, b);
+    const off = attachMotion(root);
+    await settle();
+    page += 700;
+    [list[1].playState, list[1].timing.delay] = ["running", -4000];
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.map((l) => [l.startTime, l.playbackRate])).toEqual([
+      [0, 1],
+      [0, 1],
+    ]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("sets movers that are in no line off each on its own, from where each stood", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    // two belts' crates, stopped at different moments; they never meet, so the scene puts them in no line
+    const [a, b] = [copyOf("k:a"), copyOf("k:b")];
+    const list = [
+      clockLoop(a, { duration: 8000, delay: 0, playState: "paused" }),
+      clockLoop(b, { duration: 8000, delay: -3000, playState: "paused" }),
+    ];
+    const root = scene(list);
+    root.append(a, b);
+    const off = attachMotion(root);
+    await settle();
+    page += 700;
+    list[0].playState = list[1].playState = "running";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([0, 3000]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
 });

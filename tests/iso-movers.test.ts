@@ -1164,8 +1164,10 @@ describe("movers in a group", () => {
     const tower = () => isoTower({ key: "t", at: [3.5, 3, 0] });
     const grouped = [isoFloor({ size: [7, 7] }), tower(), isoGroup({ key: "g", at }, [cart([0, 0, 0])])];
     const flat = [isoFloor({ size: [7, 7] }), tower(), cart(at)];
-    // the same drawing, but for the group's own (empty) element
-    expect(scene(grouped).replace("<g></g>", "")).toBe(scene(flat));
+    // the same drawing, but for the group's own (empty) element, and the name its copies give their mover (the group's)
+    expect(scene(grouped).replace("<g></g>", "").replaceAll('data-mover="k:g/c"', 'data-mover="k:c"')).toBe(
+      scene(flat),
+    );
     // its copies go behind the tower on the far legs and in front of it on the near ones, named for the group
     const keys = drawOrder(grouped).map((p) => p.key);
     const t = keys.indexOf("t");

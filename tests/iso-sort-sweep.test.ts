@@ -10,6 +10,7 @@
 // where they stand before they have run and wherever they could have stopped.
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
+import { lagTogether } from "../src/core/iso/iso-internal";
 import {
   drawOrder,
   isoAgent,
@@ -390,13 +391,73 @@ function drawn(input: IsoChild[]) {
   return { movers, copies, still };
 }
 
+/** What a copy names on its element: its mover (`data-mover`) and the line it sets off with (`data-line`). */
+function tagsOf(part: IsoPart) {
+  const head = /^<[^>]*>/.exec(toHtml(part.render(CTX)))?.[0] ?? "";
+  return { mover: /data-mover="([^"]*)"/.exec(head)?.[1], line: /data-line="([^"]*)"/.exec(head)?.[1] };
+}
+
+/**
+ * The names the copies carry for attachMotion. Every copy of a mover names it, and no other mover's does, so that a
+ * stopped one stands where it stood when every copy of it is made anew. Movers on one clock that the scene draws in
+ * order with each other (at some moment of the cycle they overlap on screen) name one line, so that they set off as one.
+ */
+function wrongTags(input: IsoChild[]): string[] {
+  const { movers, copies } = drawn(input);
+  const wrong: string[] = [];
+  const names = new Map<IsoPart, Set<string | undefined>>();
+  const lines = new Map<IsoPart, Set<string | undefined>>();
+  for (const c of copies) {
+    const { mover, line } = tagsOf(c.part);
+    names.set(c.mover, (names.get(c.mover) ?? new Set()).add(mover));
+    lines.set(c.mover, (lines.get(c.mover) ?? new Set()).add(line));
+  }
+  const seen = new Map<string, IsoPart>();
+  for (const [m, set] of names) {
+    const [name] = [...set];
+    if (set.size !== 1 || name === undefined) wrong.push(`${m.key}: its copies name ${[...set].join(", ")}`);
+    else if (seen.has(name)) wrong.push(`${m.key} and ${seen.get(name)!.key} both name ${name}`);
+    else seen.set(name, m);
+    if (lines.get(m)!.size !== 1) wrong.push(`${m.key}: its copies name lines ${[...lines.get(m)!].join(", ")}`);
+  }
+  const live = movers.filter((m) => m.travel!.clock && !m.travel!.clock.held && names.has(m));
+  for (let i = 0; i < live.length; i++)
+    for (let j = i + 1; j < live.length; j++) {
+      const [a, b] = [live[i], live[j]];
+      const [ca, cb] = [a.travel!.clock!, b.travel!.clock!];
+      if (Math.abs(ca.seconds - cb.seconds) > 1e-9) continue;
+      const at = (m: IsoPart, c: typeof ca, f: number) => {
+        const g = ((((f * c.seconds + c.delay) / c.seconds) % 1) + 1) % 1;
+        return m.travel!.pose(g).hidden ? null : poseBox(m, g);
+      };
+      // (where one stays wholly on one side of all the space the other's route takes up, they are ordered so at any
+      // moment of either, and need no line)
+      const [sa, sb] = [spaceOf(a), spaceOf(b)];
+      let meet = false;
+      for (let n = 0; n < 720 && !meet; n++) {
+        const [p, q] = [at(a, ca, n / 720), at(b, cb, n / 720)];
+        meet = !!p && !!q && !!clearOrder(p, q) && !clearOrder(sa, q) && !clearOrder(p, sb);
+      }
+      const [la, lb] = [[...lines.get(a)!][0], [...lines.get(b)!][0]];
+      if (meet && (la === undefined || la !== lb)) wrong.push(`${a.key} and ${b.key} meet in lines ${la} and ${lb}`);
+    }
+  return wrong;
+}
+
 /** With motion: at `steps` moments over `seconds`, the copies on show drawn out of order (with each other, with still objects). */
 /**
  * `placeOf`: where a held mover stopped, a fraction of its cycle; attachMotion holds each of its loops there. Without
  * it, a held mover has not run: each of its paused loops stands at its own delay (the copy shown is the one its
  * visibility's delay picks, which must agree with where its route's delay puts it).
  */
-function wrongInMotion(input: IsoChild[], seconds: number, steps: number, placeOf?: (m: IsoPart) => number): string[] {
+function wrongInMotion(
+  input: IsoChild[],
+  seconds: number,
+  steps: number,
+  placeOf?: (m: IsoPart) => number,
+  /** Held movers stand where the scene can know (before they ran, or stopped at one moment): judge every pair of them. */
+  together = false,
+): string[] {
   const { movers, copies, still } = drawn(input);
   const timed = copies.map((c) => ({ ...c, time: timing(c.part) }));
   const wrong = new Set<string>();
@@ -452,10 +513,11 @@ function wrongInMotion(input: IsoChild[], seconds: number, steps: number, placeO
       for (let j = i + 1; j < on.length; j++) {
         const B = on[j];
         if (A.c.mover === B.c.mover) continue;
-        // a held mover keeps time only with those held by the same object: against any other, the scene orders it only
-        // where one stays wholly on one side of all the space the other's route takes up
+        // a held mover keeps time only with those that stopped with it: against any other (one held by another object
+        // that stopped at another moment, or one that runs), the scene orders it only where one stays wholly on one side
+        // of all the space the other's route takes up
         const [ha, hb] = [A.c.mover.travel?.clock?.held, B.c.mover.travel?.clock?.held];
-        if ((ha || hb) && ha !== hb) {
+        if ((ha || hb) && ha !== hb && !(together && ha && hb)) {
           const [sa, sb] = [
             A.c.mover.travel ? spaceOf(A.c.mover) : A.box,
             B.c.mover.travel ? spaceOf(B.c.mover) : B.box,
@@ -529,7 +591,9 @@ describe("random scenes, drawn in order", () => {
           scenes++;
           const moving = wrongInMotion(s.parts, s.seconds, Math.max(240, Math.round(s.seconds * 20)));
           const reduced = wrongReduced(s.parts);
+          const tags = wrongTags(s.parts);
           if (moving.length) out.push(`seed ${seed}, with motion: ${moving.slice(0, 3).join("; ")}`);
+          if (tags.length) out.push(`seed ${seed}, named: ${tags.slice(0, 3).join("; ")}`);
           if (reduced.length) out.push(`seed ${seed}, reduced: ${reduced.slice(0, 3).join("; ")}`);
         }
         expect(scenes).toBeGreaterThan((to - from) / 2);
@@ -537,6 +601,15 @@ describe("random scenes, drawn in order", () => {
       },
     );
 });
+
+/**
+ * Where each held mover stands had it run and stopped at `t`, all at once (a line that stops): each where the clock it
+ * ran by (`ran`) had it then, whatever it is held by.
+ */
+const stoppedTogether = (t: number) => (m: IsoPart) => {
+  const c = m.travel!.clock!;
+  return ((((t + (c.ran ?? c.delay)) / c.seconds) % 1) + 1) % 1;
+};
 
 /** Where each held mover stands had it run and stopped at `t`: movers held by one object stopped together. */
 const stoppedAt = (t: number) => {
@@ -561,15 +634,21 @@ describe("random scenes with stopped movers held where they stood, drawn in orde
         if (!s || !flat(s.parts).some((p) => p.travel?.clock?.held)) continue;
         held++;
         const steps = Math.max(60, Math.round(s.seconds * 5));
-        for (const [when, placeOf] of [
-          ["before it ran", undefined],
-          ...[0.3, 1.7, 5.1].map((t) => [`stopped at ${t} s`, stoppedAt(t)] as const),
+        // before they ran each stands at its `progress`, and stopped at once each where its clock had it then: the
+        // scene knows where, and every pair of held movers is judged; stopped at moments of their own, only where one
+        // stays wholly on one side of the other's route
+        for (const [when, placeOf, together] of [
+          ["before it ran", undefined, true],
+          ...[0.3, 1.7, 5.1].map((t) => [`stopped at ${t} s`, stoppedAt(t), false] as const),
+          ...[0.3, 4.4].map((t) => [`all stopped at ${t} s`, stoppedTogether(t), true] as const),
         ] as const) {
-          const wrong = wrongInMotion(s.parts, s.seconds, steps, placeOf);
+          const wrong = wrongInMotion(s.parts, s.seconds, steps, placeOf, together);
           if (wrong.length) out.push(`seed ${seed}, ${when}: ${wrong.slice(0, 3).join("; ")}`);
         }
         const reduced = wrongReduced(s.parts);
         if (reduced.length) out.push(`seed ${seed}, reduced: ${reduced.slice(0, 3).join("; ")}`);
+        const tags = wrongTags(s.parts);
+        if (tags.length) out.push(`seed ${seed}, named: ${tags.slice(0, 3).join("; ")}`);
       }
       expect(held).toBeGreaterThan((to - from) / 2);
       expect(out).toEqual([]);
@@ -608,11 +687,12 @@ describe("random scenes with stopped movers held where they stood, drawn in orde
             expect(flat(parts as IsoChild[]).filter((p) => p.travel?.clock?.held).length, name).toBeGreaterThanOrEqual(
               rovers,
             );
-            for (const [when, placeOf] of [
-              ["before it ran", undefined],
-              ...[0.4, 3.3, 7.1, 12.2, 20.3].map((t) => [`stopped at ${t} s`, stoppedAt(t)] as const),
+            for (const [when, placeOf, together] of [
+              ["before it ran", undefined, true],
+              ...[0.4, 3.3, 7.1, 12.2, 20.3].map((t) => [`stopped at ${t} s`, stoppedAt(t), false] as const),
+              ...[0.4, 7.1, 20.3].map((t) => [`all stopped at ${t} s`, stoppedTogether(t), true] as const),
             ] as const) {
-              const wrong = wrongInMotion(parts as IsoChild[], 12, 1, placeOf);
+              const wrong = wrongInMotion(parts as IsoChild[], 12, 1, placeOf, together);
               if (wrong.length) out.push(`${name}, ${when}: ${wrong.slice(0, 3).join("; ")}`);
             }
             const reduced = wrongReduced(parts as IsoChild[]);
@@ -627,7 +707,7 @@ describe("random scenes with stopped movers held where they stood, drawn in orde
  * `progress`, so that where they stand before they have run and where they stand once they have run and stopped put
  * them apart differently. And a few still parts about them. Null when they do not fit.
  */
-function convoy(seed: number) {
+function convoy(seed: number, { own = false }: { own?: boolean } = {}) {
   const r = random(seed);
   const period = pick(r, [4, 6, 8]);
   const loop = pick(r, ["circuit", "circuit", "shuttle"] as const);
@@ -651,7 +731,8 @@ function convoy(seed: number) {
         ]);
   const line = {};
   const delays = new Map<IsoPart, number>();
-  const movers: IsoPart[] = [];
+  const movers: IsoPart[] = [],
+    running: IsoPart[] = [];
   const n = 2 + Math.floor(r() * 3);
   for (let k = 0, tries = 0; k < n && tries < 60; tries++) {
     const drone = k > 0 && r() < 0.2;
@@ -672,7 +753,8 @@ function convoy(seed: number) {
       carrying: r() < 0.5 ? ("info" as const) : undefined,
       key: `${drone ? "drone" : "cart"}${k}`,
     };
-    const part = isoRover(props, { held: line });
+    // (each held by an object of its own, as FactoryFloor holds a cart: they stop together only when one change stops all)
+    const part = isoRover(props, { held: own ? {} : line });
     // they never meet: neither as they run, nor where each stands before it has run
     const run = (p: IsoPart, t: number) => poseBox(p, ((((t + delays.get(p)!) / total) % 1) + 1) % 1);
     const fresh = (p: IsoPart) => poseBox(p, p.travel!.clock!.delay / p.travel!.clock!.seconds);
@@ -684,6 +766,7 @@ function convoy(seed: number) {
       continue;
     }
     movers.push(part);
+    running.push(isoRover({ ...props, status: "running" }));
     k++;
   }
   if (movers.length < 2) return null;
@@ -701,7 +784,7 @@ function convoy(seed: number) {
     still.push(part);
     k++;
   }
-  return { parts: [...still, ...movers] as IsoChild[], total, delays };
+  return { parts: [...still, ...movers] as IsoChild[], running: [...still, ...running] as IsoChild[], total, delays };
 }
 
 describe("convoys held by one object, whatever their delay and progress", () => {
@@ -758,5 +841,141 @@ describe("convoys held by one object, whatever their delay and progress", () => 
     }
     expect(convoys).toBeGreaterThan(50);
     expect(out).toEqual([]);
+  });
+});
+
+describe("convoys whose carts are each held by an object of their own", () => {
+  // Held by objects of their own, carts on one circuit were ordered against each other only where one stayed wholly
+  // on one side of the other's route: before they ran (each at its `progress`) and stopped by one change (a line that
+  // stops), each stands where the scene can know, and they are drawn in order there. Stopped at moments of their own,
+  // where each stands is not known: they are judged only where one stays on one side of the other's route.
+  it(
+    "random convoys: before they ran, stopped all at once at every moment, and stopped apart",
+    { timeout: 120_000 },
+    () => {
+      const out: string[] = [];
+      let convoys = 0;
+      for (let seed = 1; seed <= 80; seed++) {
+        const c = convoy(seed, { own: true });
+        if (!c) continue;
+        convoys++;
+        const fresh = wrongInMotion(c.parts, c.total, 1, undefined, true);
+        if (fresh.length) out.push(`seed ${seed}, before they ran: ${fresh.slice(0, 3).join("; ")}`);
+        for (let s = 0; s < 48; s++) {
+          const T = ((s + 0.37) / 48) * c.total;
+          const ran = wrongInMotion(c.parts, c.total, 1, stoppedTogether(T), true);
+          if (ran.length) out.push(`seed ${seed}, all stopped at ${T.toFixed(2)} s: ${ran.slice(0, 3).join("; ")}`);
+          const apart = wrongInMotion(c.parts, c.total, 1, stoppedAt(T));
+          if (apart.length)
+            out.push(`seed ${seed}, stopped apart at ${T.toFixed(2)} s: ${apart.slice(0, 3).join("; ")}`);
+        }
+        const reduced = wrongReduced(c.parts);
+        if (reduced.length) out.push(`seed ${seed}, reduced: ${reduced.slice(0, 3).join("; ")}`);
+        const tags = wrongTags(c.parts);
+        if (tags.length) out.push(`seed ${seed}, named: ${tags.slice(0, 3).join("; ")}`);
+      }
+      expect(convoys).toBeGreaterThan(50);
+      expect(out).toEqual([]);
+    },
+  );
+});
+
+describe("convoys setting off for the first time", () => {
+  // Before they ever ran, carts stand where their `progress` puts them, which can put them apart otherwise than their
+  // clocks do. Set off each on its own, they came onto the clock at paces of their own, and for as long as that took
+  // (up to 2.7 s on an 8 s cycle) they stood apart as neither the running nor the stopped drawing had them. They are
+  // drawn in one line (`data-line`), which attachMotion sets off as one, each as far behind its clock as the others
+  // (`lagTogether`): wherever they are on the way, running or stopped, they stand as the clock had them at one moment.
+  it("random convoys: one line, and where they stand on the way back onto the clock", { timeout: 120_000 }, () => {
+    const out: string[] = [];
+    let lines = 0;
+    for (const own of [false, true])
+      for (let seed = 1; seed <= 80; seed++) {
+        const c = convoy(seed, { own });
+        if (!c) continue;
+        const tags = wrongTags(c.running);
+        if (tags.length) out.push(`seed ${seed}, running, named: ${tags.slice(0, 3).join("; ")}`);
+        const carts = flat(c.parts).filter((p) => p.travel?.clock?.held);
+        if (new Set(drawn(c.running).copies.map((x) => tagsOf(x.part).line)).size === 1) lines++;
+        const cycle = c.total * 1000;
+        for (const t0 of [130, 2900, 6100]) {
+          // each where its `progress` put it, set off at t0 ms: how far behind its clock it stands
+          const behind = carts.map((m) => {
+            const { delay, ran, seconds } = m.travel!.clock!;
+            return { behind: ((((t0 + ran! * 1000 - delay * 1000) % cycle) + cycle) % cycle), cycle: seconds * 1000 }; // prettier-ignore
+          });
+          const lag = lagTogether(behind, cycle);
+          // each moves as little as one has to: no lag (to the millisecond) moves the one that moves most less far
+          const off = (lag: number) =>
+            Math.max(
+              ...behind.map(({ behind: b, cycle: c }) => {
+                const d = (((lag - b) % c) + c) % c;
+                return Math.min(d, c - d);
+              }),
+            );
+          let least = Infinity;
+          for (let l = 0; l < cycle; l++) least = Math.min(least, off(l));
+          if (off(lag) > least + 1)
+            out.push(`seed ${seed}, set off at ${t0}: one moves ${off(lag)} ms, where ${least} would do`);
+          // on the way, or stopped on it, they stand where the clock had them all `lag` ago
+          for (const x of [0, 400, 1100]) {
+            const wrong = wrongInMotion(c.parts, c.total, 1, stoppedTogether((t0 + x - lag) / 1000), true);
+            if (wrong.length)
+              out.push(`seed ${seed}, ${x} ms after setting off at ${t0}: ${wrong.slice(0, 3).join("; ")}`);
+          }
+        }
+      }
+    expect(lines).toBeGreaterThan(100);
+    expect(out).toEqual([]);
+  });
+});
+
+describe("movers whose order does not turn on their spacing", () => {
+  // A cart on a circuit of its own wholly in front of another's meets it on screen, and is drawn in front of it however
+  // far apart they are. Set off while the other runs, or for the first time where its `progress` puts it, it comes back
+  // onto the clock on its own, without a step: it names no line (`data-line`), which attachMotion would set off as one.
+  it("name no line, while carts on one circuit do", () => {
+    const back: Vec3[] = [
+      [1, 1, 0],
+      [6, 1, 0],
+      [6, 1.8, 0],
+      [1, 1.8, 0],
+    ];
+    const front: Vec3[] = back.map(([x, y, z]) => [x, y + 1.6, z]);
+    const cart = (route: Vec3[], delay: number, key: string) =>
+      isoRover({ route: route as [Vec3, ...Vec3[]], period: 8, delay, progress: 0, status: "running", key });
+    const lines = (parts: IsoChild[]) => new Set(drawn(parts).copies.map((c) => tagsOf(c.part).line));
+    const apart = [cart(back, 0, "a"), cart(front, 2, "b")];
+    // (they do meet on screen: the front one passes over the back one's near leg)
+    const spaces = apart.map((m) => spaceOf(m));
+    expect(relate(spaces[0], spaces[1])).toBe(-1);
+    expect(lines(apart)).toEqual(new Set([undefined]));
+    expect(lines([cart(back, 0, "a"), cart(back, 4, "b")]).size).toBe(1);
+    expect(lines([cart(back, 0, "a"), cart(back, 4, "b")]).has(undefined)).toBe(false);
+  });
+
+  // A drone's mark on the floor rides its route apart from it. Where its drone steps to its line's spacing as it sets
+  // off, it steps with it, so that it stays under it: it names the drone and its line.
+  it("a drone's mark on the floor sets off with its drone's line", () => {
+    const route: [Vec3, ...Vec3[]] = [
+      [1, 1, 1.2],
+      [6, 1, 1.2],
+      [6, 1.8, 1.2],
+      [1, 1.8, 1.2],
+    ];
+    const drone = (delay: number, progress: number, key: string) =>
+      isoRover({ route, period: 8, delay, progress, status: "running", variant: "drone", key });
+    const order = drawOrder([drone(0, 0, "a"), drone(4, 0.1, "b")]);
+    const tags = (key: string) => order.filter((p) => p.key === key).map(tagsOf);
+    const line = tagsOf(order.find((p) => p.key?.startsWith("b"))!).line;
+    expect(line).toBeDefined();
+    expect(tags("a-mark")).toEqual([{ mover: "k:a", line }]);
+    expect(tags("b-mark")).toEqual([{ mover: "k:b", line }]);
+    // alone, in no line, it is as it was
+    expect(
+      drawOrder([drone(0, 0, "a")])
+        .filter((p) => p.key === "a-mark")
+        .map(tagsOf),
+    ).toEqual([{ mover: undefined, line: undefined }]);
   });
 });

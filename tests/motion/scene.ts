@@ -26,9 +26,26 @@ const CIRCUIT: [Vec3, ...Vec3[]] = [
 ];
 /** What the carts of a convoy are held by: one object, the same on every render (they stop together). */
 const LINE = {};
-const carts = (convoy: Convoy, status: Status) =>
+/** How a convoy is drawn: each cart held by an object of its own (`own`), or drones over the circuit (`drone`). */
+export interface ConvoyStyle {
+  own?: boolean;
+  drone?: boolean;
+}
+const carts = (convoy: Convoy, status: Status, { own, drone }: ConvoyStyle = {}) =>
   convoy.map(([delay, progress], k) =>
-    isoRover({ route: CIRCUIT, period: CONVOY_PERIOD, delay, progress, status, key: `cart${k}` }, { held: LINE }),
+    isoRover(
+      {
+        route: drone ? (CIRCUIT.map(([x, y]) => [x, y, 1.2]) as typeof CIRCUIT) : CIRCUIT,
+        period: CONVOY_PERIOD,
+        delay,
+        progress,
+        status,
+        variant: drone ? "drone" : "cart",
+        key: `cart${k}`,
+      },
+      // (one of its own: a new object on every render, as an app that makes one per cart would)
+      { held: own ? {} : LINE },
+    ),
   );
 
 export interface MotionSpec {
@@ -41,6 +58,10 @@ export interface MotionSpec {
   convoy?: Convoy;
   /** convoy: a box stands inside the circuit (added while they stand, it cuts their copies otherwise). */
   inner?: boolean;
+  /** convoy: each cart held by an object of its own. */
+  own?: boolean;
+  /** convoy: drones over the circuit (alone, one is drawn as one copy; round the inner box, taller, as several). */
+  drone?: boolean;
   status?: Status;
   /** The box holding the drawing is hidden (as a closed Collapsible's body is). */
   hidden?: boolean;
@@ -51,10 +72,14 @@ export const parts = (
   status: Status = "running",
   convoy: Convoy = [],
   inner = false,
+  style: ConvoyStyle = {},
 ): IsoChild[] => [
   isoFloor({ size: [8, 4] }),
   ...(kind === "convoy"
-    ? [...carts(convoy, status), inner && isoBox({ at: [3, 1.32, 0], size: [1, 0.18, 0.9], key: "inner" })]
+    ? [
+        ...carts(convoy, status, style),
+        inner && isoBox({ at: [3, 1.32, 0], size: [1, 0.18, style.drone ? 1.6 : 0.9], key: "inner" }),
+      ]
     : [
         kind === "crane"
           ? isoCrane({ at: [1, 1, 0], span: 6, status, carrying: "info", key: "crane" })
@@ -66,8 +91,15 @@ export const parts = (
  * Which of two carts of a convoy is drawn first where they stand, `fa` and `fb` of the cycle: -1 the first, 1 the
  * second, 0 either (they do not overlap on screen).
  */
-export function convoyTruth(convoy: Convoy, a: number, b: number, fa: number, fb: number): -1 | 0 | 1 | null {
-  const [p, q] = [carts(convoy, "idle")[a], carts(convoy, "idle")[b]];
+export function convoyTruth(
+  convoy: Convoy,
+  a: number,
+  b: number,
+  fa: number,
+  fb: number,
+  style: ConvoyStyle = {},
+): -1 | 0 | 1 | null {
+  const [p, q] = [carts(convoy, "idle", style)[a], carts(convoy, "idle", style)[b]];
   const box = (m: IsoPart, f: number) => {
     const { at, size } = m.travel!.pose(f);
     return { min: at, max: [at[0] + size[0], at[1] + size[1], at[2] + size[2]] as Vec3 };

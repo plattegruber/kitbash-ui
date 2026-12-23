@@ -103,10 +103,12 @@ export interface IsoTravel {
    * page's time 0 (so at time t it is at fraction (t + delay) / seconds of it). Movers whose cycles are equally long
    * are ordered against each other at every moment (two carts on one circuit, a belt's crates), and so are lapped
    * movers whose cycles fit a common one. `held`: it stands
-   * paused somewhere in its cycle (a stopped belt's crates), where is not known; it keeps time only with the movers
-   * that give the same object, which paused with it. Before it has run it stands at `delay`; `ran` (for a held mover,
-   * when it differs) is the delay it runs by, so once it has run and stopped it stands where that clock had it. Movers
-   * held by one object whose `ran` and `delay` put them apart differently are ordered both ways.
+   * paused somewhere in its cycle (a stopped belt's crates), where is not known; it keeps time with the held movers
+   * that give the same object, which paused with it, and with held movers that give another, as if they paused at the
+   * same moment, but against those only where neither stays wholly on one side of the space the other's route takes up.
+   * Before it has run it stands at `delay`; `ran` (for a held mover, when it differs) is the delay it runs by, so once it
+   * has run and stopped it stands where that clock had it. Held movers whose `ran` and `delay` put them apart
+   * differently are ordered both ways.
    */
   clock?: { seconds: number; delay: number; held?: object; ran?: number };
 }
@@ -1316,15 +1318,28 @@ function sortParts(parts: IsoChild[]): Node[] {
       }
     }
   }
-  // movers on cycles equally long keep time with each other, so each is followed against the others too
+  // Movers on cycles equally long keep time with each other, so each is followed against the others too. A held mover
+  // keeps time with the held movers that stopped with it: those held by the same object, and those held by others,
+  // which the scene takes to have stopped at the same moment (a line that stops at once). Those it is only loosely
+  // tied to (`loosely`): wherever one stays wholly on one side of all the space the other's route takes up, the two
+  // are ordered so, whenever each stopped.
   const clocks = new Map(movers.map((m) => [m.i, travels.get(m.i)!.clock]));
   const partnersOf = (m: Node) => {
     const mine = clocks.get(m.i);
     if (!mine || !(mine.seconds > 0)) return [];
     return movers.filter((o) => {
       const theirs = clocks.get(o.i);
-      return o !== m && !!theirs && Math.abs(theirs.seconds - mine.seconds) < 1e-9 && theirs.held === mine.held;
+      return (
+        o !== m &&
+        !!theirs &&
+        Math.abs(theirs.seconds - mine.seconds) < 1e-9 &&
+        (theirs.held === undefined) === (mine.held === undefined)
+      );
     });
+  };
+  const loosely = (a: Node, b: Node) => {
+    const [x, y] = [clocks.get(a.i)?.held, clocks.get(b.i)?.held];
+    return x !== undefined && y !== undefined && x !== y;
   };
   // Movers held by one object stopped together: once they have run, each stands where the clock it ran by (`ran`) had it
   // then, wherever that was; before, where its `delay` puts it (its `progress`). Where the two put partners apart
@@ -1412,9 +1427,24 @@ function sortParts(parts: IsoChild[]): Node[] {
   };
   const line = new Map(movers.map((m) => [m.i, m.i]));
   const lineOf = (i: number): number => (line.get(i) === i ? i : lineOf(line.get(i)!));
+  // Of those, the partners whose order with each other turns on where each is in its cycle (`tie`): they meet, and
+  // neither stays wholly on one side of all the space the other's route takes up. attachMotion sets them off as one;
+  // the rest of a line are in the same order whatever their spacing, and come back onto the clock each on its own.
+  const tie = new Map(movers.map((m) => [m.i, m.i]));
+  const tieOf = (i: number): number => (tie.get(i) === i ? i : tieOf(tie.get(i)!));
+  const phased = (a: Node, b: Node) => {
+    const [p, q] = [sweeps.get(a.i), sweeps.get(b.i)];
+    return !p || !q || relate(p, q) === null;
+  };
   movers.forEach((a, k) =>
     movers.slice(k + 1).forEach((b) => {
-      if (lineOf(a.i) !== lineOf(b.i) && partnersOf(a).includes(b) && meet(a, b)) line.set(lineOf(a.i), lineOf(b.i));
+      if (!partnersOf(a).includes(b)) return;
+      const joins = lineOf(a.i) !== lineOf(b.i),
+        ties = tieOf(a.i) !== tieOf(b.i) && phased(a, b);
+      if ((joins || ties) && meet(a, b)) {
+        if (joins) line.set(lineOf(a.i), lineOf(b.i));
+        if (ties) tie.set(tieOf(a.i), tieOf(b.i));
+      }
     }),
   );
   // The order the objects keep among themselves, as `orderObjects` reads it, and what each is drawn before through
@@ -1449,6 +1479,32 @@ function sortParts(parts: IsoChild[]): Node[] {
     const space = sweeps.get(m.i);
     return objects.flatMap((o, k) => (o.fixed || !space || overlapOnScreen(space, o.box) ? [k] : []));
   };
+  // Each copy names its mover (`data-mover`), so attachMotion keeps where a stopped one stands when every copy of it is
+  // made anew; and the partners whose order with it turns on where each is in its cycle (`data-line`), which
+  // attachMotion sets off as one, so that they keep the order they are drawn in while they come back onto the clock.
+  const idOf = (m: Node) => (m.p.key !== undefined ? `k:${m.p.key}` : `p:${m.name}`);
+  const lines = new Map<number, number>();
+  for (const m of movers) lines.set(tieOf(m.i), (lines.get(tieOf(m.i)) ?? 0) + 1);
+  const named = (part: IsoPart, mover: Node): IsoPart => {
+    const id = idOf(mover),
+      root = tieOf(mover.i);
+    const line = lines.get(root)! > 1 ? idOf(movers.find((m) => m.i === root)!) : undefined;
+    return {
+      ...part,
+      render: (ctx) => {
+        const node = part.render(ctx);
+        node.attrs = { ...node.attrs, "data-mover": id, ...(line !== undefined && { "data-line": line }) };
+        return node;
+      },
+    };
+  };
+  // What a mover of a line draws apart from itself and rides its route with it (a drone's mark on the floor) sets off
+  // with it, so it keeps under it, step and all.
+  for (const m of movers) {
+    if (lines.get(tieOf(m.i))! < 2) continue;
+    for (const s of still)
+      if (s.name.startsWith(`${m.name}+`) && !s.name.slice(m.name.length + 1).includes("+")) s.p = named(s.p, m);
+  }
   const copiesOf = (mover: Node, exact: boolean, split: Set<number> | null = null): Node[] => {
     const travel = travels.get(mover.i)!;
     const partners = partnersOf(mover);
@@ -1473,7 +1529,9 @@ function sortParts(parts: IsoChild[]): Node[] {
         sweep: sweeps.get(o.i),
         chunks: chunkOf(o),
       })),
-      movers.filter((o) => o !== mover && !partners.includes(o) && meets(o)).map((o) => sweeps.get(o.i)!),
+      movers
+        .filter((o) => o !== mover && (!partners.includes(o) || loosely(mover, o)) && meets(o))
+        .map((o) => sweeps.get(o.i)!),
       exact,
       nearOf(mover),
       { laps: laps.get(mover.i)!, jumps: jumps.get(mover.i)!, pin: pins.get(mover.i) },
@@ -1484,7 +1542,7 @@ function sortParts(parts: IsoChild[]): Node[] {
       if (g.hidden) return;
       const show = all.length === 1 ? null : g.show;
       const key = mover.p.key === undefined ? undefined : all.length === 1 ? mover.p.key : `${mover.p.key}-${n}`;
-      const part = travel.copy(show, g.look, key);
+      const part = named(travel.copy(show, g.look, key), mover);
       out.push({
         p: part,
         i: mover.i + n / 1000,
@@ -1516,9 +1574,14 @@ function sortParts(parts: IsoChild[]): Node[] {
   // one side of another mover's route to another, so that it does.
   const byMover = new Map(movers.map((m) => [m.i, m]));
   const order = (A: Node, B: Node): -1 | 0 | 1 | null => {
+    const [a, b] = [byMover.get(A.mover!)!, byMover.get(B.mover!)!];
+    // movers held by different objects: where the spaces their copies sweep say, whenever each stopped
+    if (loosely(a, b)) {
+      const r = relate(A.swept!, B.swept!);
+      if (r !== null) return r;
+    }
     // held partners' copies for where they stand before they have run, as they stand then
     if (A.fresh && B.fresh) {
-      const [a, b] = [byMover.get(A.mover!)!, byMover.get(B.mover!)!];
       if (apart(a, b)) {
         const [p, q] = [freshBox(a), freshBox(b)];
         const r = p && q ? relate(p, q) : 0;
@@ -1531,7 +1594,7 @@ function sortParts(parts: IsoChild[]): Node[] {
     if (!mine) return 0;
     const theirs = B.beside![A.mover!];
     if (mine !== -(theirs === STRANGER ? 0 : theirs)) return 0;
-    return together(A.show!, B.show!, shiftOf(byMover.get(A.mover!)!, byMover.get(B.mover!)!)) ? (mine as Beside) : 0;
+    return together(A.show!, B.show!, shiftOf(a, b)) ? (mine as Beside) : 0;
   };
   // Partners' copies run on through moments they do not meet, so a cart keeps a few copies however long its convoy.
   // But a convoy is a loop: each cart in front of the one behind it, at one moment or another. Where its copies'

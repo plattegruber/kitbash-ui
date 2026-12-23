@@ -6,9 +6,12 @@
 // where a part is in its cycle depends only on the time and its own `delay`, however the loop came to run (an update,
 // a scene shown from a hidden box, reduced motion turned off), and plays every glide itself, from where the element is
 // at that moment. A loop its part pauses (a stopped belt, cart or trolley) stands where it stopped, and set going
-// again it catches up with the clock instead of jumping to it.
+// again it catches up with the clock instead of jumping to it. The scene names each copy's mover (`data-mover`), so a
+// stopped one stands where it stood however its copies are made anew, and the movers on one clock whose order with
+// each other turns on how far apart they are (`data-line`), which set off as one: each as far behind its clock as the
+// others, so that their order holds all the way back onto it.
 
-import { shareLegs } from "./iso-internal";
+import { lagTogether, shareLegs } from "./iso-internal";
 
 /** How much faster than its pace a loop that runs again may go to gain back the time it stood. */
 const CATCH_UP = 3;
@@ -80,8 +83,10 @@ function carry(el: Element, prop: string, running: Animation, from: string, to: 
 
 /**
  * Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock (a stopped
- * mover held where it stopped, and brought back onto the clock without a jump when it runs again), and its glides
- * smooth however the renderer updates them (a crate that names its place, `data-place`, glides only when that changes).
+ * mover held where it stopped, and brought back onto the clock without a jump when it runs again; movers on one clock
+ * whose order with each other turns on how far apart they are, `data-line`, come back as one, so one that stood apart
+ * from the others otherwise than its clock puts it steps to that spacing as it sets off), and its glides smooth however
+ * the renderer updates them (a crate that names its place, `data-place`, glides only when that changes).
  * Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a
  * cleanup function.
  */
@@ -264,7 +269,7 @@ export function attachMotion(root: Element): () => void {
   // that is sooner) until it is back on it: no jump. Every loop of its element keeps one pace, so a mover's copies and
   // the stretches they show in keep together; a copy the renderer makes as it sets off joins its siblings (by the
   // loop's name and timing).
-  type Catch = { from: number; at: number; rate: number; until: number };
+  type Catch = { from: number; at: number; rate: number; until: number; cycle: number };
   const catching = new WeakMap<Element, Catch>();
   const catchBy = new Map<string, Catch>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -277,20 +282,34 @@ export function attachMotion(root: Element): () => void {
   /** A loop's timing and its element's style but for what differs between a mover's copies: one look per mover. */
   const lookOf = (el: Element, a: Animation) =>
     `${signature(a)} ${(el.getAttribute("style") ?? "").replace(/(^|;)\s*(visibility|animation)\s*:[^;]*/g, "")}`;
+  // The mover a loop's element draws, as the scene names it (`data-mover`), and the line of movers it is drawn in order
+  // with (`data-line`): they set off as one. A name is a scene's own: scenes rendered into one element (as without a
+  // shell) are told apart by their place among its scenes, which an update that makes them anew keeps.
+  let scenes: Map<Element, number> | null = null;
+  const sceneOf = (on: Element) => {
+    let svg = on.closest("svg");
+    for (let up = svg?.parentElement?.closest("svg"); up && root.contains(up); up = up.parentElement?.closest("svg"))
+      svg = up;
+    scenes ??= new Map([...root.querySelectorAll("svg:not(svg svg)")].map((e, k) => [e, k]));
+    return (svg && scenes.get(svg)) ?? 0;
+  };
+  const tag = (el: Element, name: string) => {
+    const on = el.closest(`[${name}]`);
+    return on && root.contains(on) ? `${sceneOf(on)} ${on.getAttribute(name)}` : null;
+  };
   // a current time for `a` at the same place in its cycle as `t`, and never before its start (a loop with a negative
   // delay given a negative time would stand before its first cycle, where it is not drawn at all)
   const cycleOf = (a: Animation) => {
     const g = a.effect?.getTiming();
     return (Number(g?.duration) || 0) * (String(g?.direction ?? "").includes("alternate") ? 2 : 1);
   };
+  const longest = (loops: Animation[]) => Math.max(0, ...loops.map(cycleOf));
   const ahead = (a: Animation, t: number) => {
     const cycle = cycleOf(a);
     return t >= 0 || !(cycle > 0) ? t : t + Math.ceil(-t / cycle) * cycle;
   };
-  /** How to set off from `from` (a current time) at time `t` and come back onto the page's clock. */
-  const catchUp = (from: number, loops: Animation[], t: number): Catch | null => {
-    // the longest cycle among its loops (an alternating one goes there and back), which the others fit
-    const cycle = Math.max(...loops.map(cycleOf));
+  /** How to set off from `from` (a current time) at time `t` and come back onto the page's clock, on a `cycle` ms long. */
+  const catchUp = (from: number, cycle: number, t: number): Catch | null => {
     if (!(cycle > 0)) return null;
     const behind = (((t - from) % cycle) + cycle) % cycle;
     if (behind < 1 || cycle - behind < 1) return null;
@@ -299,7 +318,7 @@ export function attachMotion(root: Element): () => void {
       wait = cycle - behind;
     const take = Math.max(CATCH_MIN, Math.min(gain, wait));
     const rate = gain <= wait ? 1 + behind / take : 1 - wait / take;
-    const plan = { from, at: t, rate, until: t + take };
+    const plan = { from, at: t, rate, until: t + take, cycle };
     const timer = setTimeout(() => {
       timers.delete(timer);
       sync();
@@ -307,24 +326,49 @@ export function attachMotion(root: Element): () => void {
     timers.add(timer);
     return plan;
   };
-  // A loop joins its catch-up once, set to where the catch-up has got to; after that the browser runs it. (One that
-  // was paused a moment ago starts a frame later than asked: put back on the plan's time each look, it would jump.)
+  // A loop joins its catch-up once, set to where the catch-up has got to; after that the browser runs it. It is given
+  // the moment its catch-up started from, not where it is to be now: one that was paused a moment ago would otherwise
+  // start a frame later than asked, behind its plan (and behind a mover that sets off with it). (Put back on the plan's
+  // time each look, it would jump.)
   const following = new WeakMap<Animation, Catch>();
   const follow = (a: Animation, plan: Catch, t: number) => {
     if (a.playbackRate !== plan.rate) a.playbackRate = plan.rate;
     if (following.get(a) === plan) return;
     following.set(a, plan);
     const want = ahead(a, plan.from + plan.rate * (t - plan.at));
-    if (Math.abs((Number(a.currentTime) || 0) - want) > 0.5) a.currentTime = want;
+    if (plan.rate > 0 && root.ownerDocument.timeline) {
+      const start = t - want / plan.rate;
+      if (!(Math.abs(Number(a.startTime) - start) <= 0.5)) a.startTime = start;
+    } else if (Math.abs((Number(a.currentTime) || 0) - want) > 0.5) a.currentTime = want;
   };
-  /** Where a catch-up has got to on `el`: the time of its loop with the longest cycle, as the browser runs it. */
+  /**
+   * Where a catch-up has got to on `el`: the time of its loop with the longest cycle, as the browser runs it (less the
+   * cycles it was put ahead by, so that movers set off as one stay one).
+   */
   const reached = (plan: Catch, mine: Animation[], t: number) => {
+    const due = plan.from + plan.rate * (t - plan.at);
     const on = mine.filter((a) => following.get(a) === plan && a.playState === "running");
-    if (!on.length) return plan.from + plan.rate * (t - plan.at);
-    return Number(on.reduce((a, b) => (cycleOf(b) > cycleOf(a) ? b : a)).currentTime) || 0;
+    if (!on.length) return due;
+    const a = on.reduce((x, y) => (cycleOf(y) > cycleOf(x) ? y : x));
+    const [got, c] = [Number(a.currentTime) || 0, cycleOf(a)];
+    return c > 0 ? due + ((((got - due + c / 2) % c) + c) % c) - c / 2 : got;
   };
+  /** A mover's loops, as last seen: their delays and cycles by name. */
+  type Seen = Map<string, { delay: number; cycle: number }>;
+  /** The entry for `a` in what was seen of its mover: its own name's, or else a loop's on the same cycle. */
+  const entry = <T>(seen: Map<string, T & { cycle: number }> | undefined, a: Animation) =>
+    seen?.get(nameOf(a)) ?? [...(seen?.values() ?? [])].find((v) => Math.abs(v.cycle - cycleOf(a)) < 0.5);
+  // By mover (`data-mover`): where each stood at the last look, and how each ran. A renderer can make every copy of a
+  // mover anew in one update (its copies cut otherwise, so that their keys change): its new loops are put where the
+  // mover stood, or where its clock had it if it stops in that update, not where its `progress` says.
+  let stands = new Map<string, Map<string, { place: number; cycle: number }>>();
+  let runs = new Map<string, { loops: Seen; plan?: Catch }>();
+  /** Where a mover that ran with `delay` on `plan` (or on the clock) is at `t`: the place it stops at then. */
+  const clockPlace = (plan: Catch | undefined, delay: number, t: number) =>
+    (plan ? plan.from + plan.rate * (Math.min(t, plan.until) - plan.at) + Math.max(0, t - plan.until) : t) - delay;
   const sync = () => {
     const t = now();
+    scenes = null;
     for (const [key, plan] of catchBy) if (t >= plan.until) catchBy.delete(key);
     // only loops: a one-off (a crate gliding, a stamp landing) should play from when it starts
     const loops = new Map<Element, Animation[]>();
@@ -333,6 +377,10 @@ export function attachMotion(root: Element): () => void {
       const el = (a.effect as KeyframeEffect | null)?.target ?? root;
       loops.set(el, [...(loops.get(el) ?? []), a]);
     }
+    const stood = stands,
+      ranThen = runs;
+    stands = new Map();
+    runs = new Map();
     // what stopped, held where it stands; and what runs again, setting off from there
     const hold = (el: Element, a: Animation, place: number) => {
       const keep = held.get(el) ?? new Map<string, number>();
@@ -340,17 +388,35 @@ export function attachMotion(root: Element): () => void {
       if (!keep.has(nameOf(a))) keep.set(nameOf(a), place);
       const at = ahead(a, keep.get(nameOf(a))! + delayOf(a));
       if (a.currentTime !== at) a.currentTime = at;
+      const id = tag(el, "data-mover");
+      if (id !== null) {
+        const mine = stands.get(id) ?? new Map<string, { place: number; cycle: number }>();
+        stands.set(id, mine);
+        if (!mine.has(nameOf(a))) mine.set(nameOf(a), { place: keep.get(nameOf(a))!, cycle: cycleOf(a) });
+      }
+    };
+    /** Where the mover `el` draws stands, for its loop `a`: where it stood at the last look, or stopped just now. */
+    const standing = (el: Element, a: Animation) => {
+      const id = tag(el, "data-mover");
+      if (id === null) return undefined;
+      const now = entry(stands.get(id), a) ?? entry(stood.get(id), a);
+      if (now) return now.place;
+      const went = ranThen.get(id),
+        loop = entry(went?.loops, a);
+      return loop && clockPlace(went!.plan, loop.delay, t);
     };
     // where the loops that stopped just now stand, by their name and timing: a copy the renderer makes as its mover
     // stops stands with its siblings
     const stopped = new Map<string, number>();
     const fresh: [Element, Animation][] = [];
+    // what sets off again from where it stood: each on its own, or as one with the movers of its line
+    const starters: { el: Element; from: number; running: Animation[] }[] = [];
     // A catch-up ends a little after its time (a timer is late, a frame is long), a little past the clock: what is
     // left is caught up the same way, at a pace too close to its own to see, rather than jumped.
     const renewed = new Map<Catch, Catch | null>();
     const renew = (plan: Catch, running: Animation[]) => {
       if (!renewed.has(plan)) {
-        const next = catchUp(reached(plan, running, t), running, t);
+        const next = catchUp(reached(plan, running, t), plan.cycle, t);
         renewed.set(plan, next);
         if (next) for (const b of running) catchBy.set(signature(b), next);
       }
@@ -370,6 +436,7 @@ export function attachMotion(root: Element): () => void {
       plan = catching.get(el);
       const places = held.get(el);
       const last = going.get(el);
+      let starting = false;
       for (const a of mine) {
         const name = nameOf(a);
         if (a.playState === "paused") {
@@ -377,10 +444,7 @@ export function attachMotion(root: Element): () => void {
           const was = ran.get(a);
           if (places?.has(name)) hold(el, a, places.get(name)!);
           else if (was === undefined && last?.delays.has(name)) {
-            const p = last.plan;
-            const place =
-              (p ? p.from + p.rate * (Math.min(t, p.until) - p.at) + Math.max(0, t - p.until) : t) -
-              last.delays.get(name)!;
+            const place = clockPlace(last.plan, last.delays.get(name)!, t);
             hold(el, a, place);
             stopped.set(signature(a), place);
           } else if (was === undefined) fresh.push([el, a]);
@@ -389,31 +453,72 @@ export function attachMotion(root: Element): () => void {
             hold(el, a, place);
             stopped.set(signature(a), place);
           }
-        } else if (a.playState === "running" && !plan && places?.has(name)) {
-          const running = mine.filter((b) => b.playState === "running");
-          plan = catchUp(places.get(name)! + delayOf(a), running, t) ?? undefined;
-          if (plan) {
-            catching.set(el, plan);
-            for (const b of running) catchBy.set(signature(b), plan);
-          }
+        } else if (a.playState === "running" && !plan && !starting) {
+          // where it stood: held on this element, or (every copy of its mover made anew as it sets off) by its mover
+          const place = places?.has(name) ? places.get(name)! : ran.has(a) ? undefined : entry(stood.get(tag(el, "data-mover") ?? ""), a)?.place; // prettier-ignore
+          if (place === undefined) continue;
+          starting = true;
+          starters.push({ el, from: place + delayOf(a), running: mine.filter((b) => b.playState === "running") });
         }
       }
     }
+    // Movers drawn in order with each other (a line) set off as one: each as far behind its clock as the others, so
+    // that they stand where the clock had them all at one moment and keep their order while they come back onto it.
+    // Where they stood apart otherwise (before they ever ran, where their `progress` put them), they move to that
+    // spacing as they set off, each as little as it can. One that sets off while others of its line run goes as they do.
+    const start = (s: (typeof starters)[number], plan: Catch | null | undefined) => {
+      if (!plan) return;
+      catching.set(s.el, plan);
+      for (const b of s.running) catchBy.set(signature(b), plan);
+    };
+    const lineOf = new Map<string, typeof starters>();
+    for (const s of starters) {
+      const line = tag(s.el, "data-line");
+      if (line === null) start(s, catchUp(s.from, longest(s.running), t));
+      else lineOf.set(line, [...(lineOf.get(line) ?? []), s]);
+    }
+    for (const [line, set] of lineOf) {
+      // the others of its line that run already: other movers, not the parts of its own that loop on their own (a
+      // drone's rotors spin whether it flies or not)
+      const setting = new Set(set.map((s) => tag(s.el, "data-mover")));
+      const mates = [...loops].filter(
+        ([el, mine]) =>
+          tag(el, "data-line") === line &&
+          !setting.has(tag(el, "data-mover")) &&
+          mine.some((a) => a.playState === "running"),
+      );
+      // the cycle they all keep: the longest, if the others fit it (a lapped line's copies show over it)
+      const cycles = set.map((s) => longest(s.running));
+      const most = Math.max(...cycles);
+      if (mates.length) {
+        const plan = mates.map(([el]) => catching.get(el)).find((p) => p && t < p.until);
+        for (const s of set) start(s, plan);
+      } else if (!cycles.every((c) => c > 0 && Math.abs(most / c - Math.round(most / c)) < 1e-6))
+        for (const s of set) start(s, catchUp(s.from, longest(s.running), t));
+      else {
+        const lag = lagTogether(
+          set.map((s, k) => ({ behind: (((t - s.from) % cycles[k]) + cycles[k]) % cycles[k], cycle: cycles[k] })),
+          most,
+        );
+        const plan = catchUp(t - lag, most, t);
+        for (const s of set) start(s, plan);
+      }
+    }
     // A copy the renderer makes while its mover stands (an update cuts its copies otherwise: a part added beside its
-    // route) stands where its siblings stand, found by the loop's timing and the rest of the element's style (its
-    // route and where it stands still), not where its `progress` puts it.
-    const standing = new Map<string, number>();
+    // route) stands where its siblings stand, found by its mover's name, or else by the loop's timing and the rest of
+    // the element's style (its route and where it stands still), not where its `progress` puts it.
+    const alike = new Map<string, number>();
     for (const [el, mine] of fresh.length ? loops : []) {
       const keep = held.get(el);
       for (const a of mine)
-        if (keep?.has(nameOf(a)) && a.playState === "paused") standing.set(lookOf(el, a), keep.get(nameOf(a))!);
+        if (keep?.has(nameOf(a)) && a.playState === "paused") alike.set(lookOf(el, a), keep.get(nameOf(a))!);
     }
     // A loop its element did not have before (its copy's stretches changed as it stopped, so its visibility's keyframes
     // have a new name) stands where the element's other loops on the same cycle stand: the copy on show is the one for
     // where its mover stands.
     const later: [Element, Animation][] = [];
     for (const [el, a] of fresh) {
-      const place = stopped.get(signature(a)) ?? standing.get(lookOf(el, a));
+      const place = standing(el, a) ?? stopped.get(signature(a)) ?? alike.get(lookOf(el, a));
       if (place === undefined) later.push([el, a]);
       else hold(el, a, place);
     }
@@ -429,6 +534,7 @@ export function attachMotion(root: Element): () => void {
       // whose keyframes are named after its stretches), which it would stand at, stale, if it had them again
       if (!mine.some((a) => a.playState === "paused")) held.delete(el);
       const delays = new Map<string, number>();
+      const id = tag(el, "data-mover");
       for (const a of mine) {
         if (a.playState !== "running") continue;
         held.get(el)?.delete(nameOf(a));
@@ -443,6 +549,11 @@ export function attachMotion(root: Element): () => void {
         else if (a.startTime !== 0 || a.playbackRate !== 1) {
           if (a.playbackRate !== 1) a.playbackRate = 1;
           a.startTime = 0;
+        }
+        if (id !== null) {
+          const went = runs.get(id) ?? { loops: new Map(), plan };
+          runs.set(id, went);
+          if (!went.loops.has(nameOf(a))) went.loops.set(nameOf(a), { delay: delayOf(a), cycle: cycleOf(a) });
         }
       }
       if (delays.size) going.set(el, { delays, plan });

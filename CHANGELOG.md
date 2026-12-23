@@ -40,6 +40,19 @@ every input, three browsers) found 30 problems. These are the fixes.
 - **Stopped movers.**
   - A stopped FactoryFloor's carts are now paused movers rather than still parts at parking. They are drawn where they
     stopped, and the scene may draw more than one copy of a cart.
+  - Every copy of a mover carries `data-mover` (its key, `k:<key>`, or its place in the scene), and copies of movers on
+    one clock whose order with each other turns on how far apart they are also carry `data-line` (and so does what such
+    a mover draws apart from itself on its route, a drone's mark on the floor). Markup snapshots of scenes with movers
+    change; the drawing is otherwise the same.
+  - Movers in one line that set off together while they stand apart otherwise than their clocks put them (carts on one
+    circuit whose `delay` and `progress` disagree, the first time they run) now step to their clocks' spacing as they
+    set off instead of gliding there over a few seconds. A mover that sets off while others of its line run joins
+    their clock at once instead of catching up. Movers in no line (FactoryFloor's carts, crates on separate belts, a
+    cart on a route wholly in front of another's) catch up as before.
+  - Held movers on one cycle held by different objects are now ordered against each other as if they stopped
+    together, where neither stays wholly on one side of the other's route. A scene with several such movers (crates on
+    two stopped belts of one period whose routes overlap on screen) may draw their copies in another order or cut them
+    otherwise.
   - A stopped `isoCrane` trolley now carries a paused `iso-travel` animation and a base transform at `progress`,
     instead of a static translate. It draws in the same place, give or take a subpixel. Under reduced motion a running
     crane's trolley stands at `progress`.
@@ -73,9 +86,12 @@ every input, three browsers) found 30 problems. These are the fixes.
 - `isoRover` takes an optional second argument, `{ held }`, for a cart of your own that should stop where it stands
   and catch up with the page's clock when it starts again. `held` is an object (null is as not given). Give carts that
   stop together, such as a convoy on one circuit, the same object: they are drawn in order with each other where their
-  `progress` puts them before they have run, and wherever they stop once they keep the page's clock. (Carts whose
-  `delay` and `progress` put them apart differently take a moment to come onto the clock the first time they set off;
-  stopped within it, they are not ordered against each other.)
+  `progress` puts them before they have run, and wherever they stop. Carts on one cycle each held by an object of its
+  own are drawn in order with each other too, before they have run and wherever one change stops them all; stopped at
+  moments of their own, only where one stays wholly on one side of the other's route. (Carts whose `delay` and
+  `progress` put them apart differently move to the spacing their clocks give them as they first set off, each as
+  little as it can. Give carts on one circuit a `progress` that agrees with their `delay` and they set off without a
+  step.)
 - `arrivalOrder(items, before)`: the pure helper FactoryFloor uses to keep each station's row in the order crates
   arrived, for an app that draws with `factoryFloor()` directly.
 - `isoLabel({ step })`, and a part's `label.step`: the leader rises 6 px from the point, steps across that many px
@@ -134,6 +150,26 @@ every input, three browsers) found 30 problems. These are the fixes.
   - A stopped mover stays where it stopped when an update gives it a copy it did not have (a part added beside its
     route while it stands): the new copy stands with its others (`attachMotion`). Before, the new copy stood where the
     mover's `progress` puts it, so the cart was drawn twice, or jumped there.
+  - A stopped mover also stays where it stopped when an update makes every copy of it anew (a drone alone is drawn as
+    one copy, and as several once a tall part stands by its route, so all its keys change), and when that happens in
+    the update that stops it or sets it off. Each copy names its mover (`data-mover`), and `attachMotion` keeps where
+    each mover stands by that name. Before, it jumped to where its `progress` puts it. A new copy of one of two carts
+    on one circuit with the same `progress` no longer stands where the other cart stopped, nor a cart new in one of two
+    scenes rendered into one element (without a shell) where the other scene's cart of the same key stopped.
+  - Movers on one clock whose order with each other turns on how far apart they are (carts on one circuit, a drone over
+    them) set off as one (`data-line`): each as far behind its clock as the others, so they stay in order, running or
+    stopped, while they come back onto it. Before, carts whose `delay` and `progress` put them apart differently each
+    came onto the clock at a pace of its own the first time they set off, and for up to 2.7 s of an 8 s cycle were drawn
+    in the wrong order, or drove into each other. They now move to the spacing their clocks give them as they set off,
+    each by at most half of what the two spacings differ by (for two carts). A mover that sets off while others of its
+    line run goes on their clock at once. One that stays wholly on one side of the other's route is in no line: it is
+    drawn in order however far apart they are, and catches up on its own, without a step. A drone's mark on the floor
+    sets off with its drone, step and all, and stays under it; and a drone's rotors, which spin while it stands, are its
+    own, not others of its line already running (it would have gone onto the clock at once).
+  - Carts on one cycle held by objects of their own (each `isoRover` given its own `held`) are drawn in order with each
+    other before they have run, and wherever one change stops them all. Before, they were ordered only where one stayed
+    wholly on one side of the other's route, so two such carts on one circuit could be drawn the wrong way round
+    wherever they met.
   - FactoryFloor keeps each station's row in the order crates arrived, whatever order `items` comes in, so a later
     crate no longer cuts in front of waiting ones.
   - Crates resting at a station stay in place when `unit` changes, a station is added or removed, or the line turns
