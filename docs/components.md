@@ -191,10 +191,11 @@ const [w, d] = line.extent;
 `FactoryFloor`'s station labels never overlap, at any `unit` and in either layout: where two would meet, the one on
 the left stands on a taller pole, or hangs to the left of its pole where that keeps it lower. No pole runs through
 another label's point, pole or plate: a pole that cannot rise straight past one (in a U, a front-row label right under
-a back-row one) stops short of it or steps across before it rises. They never cover a station's code, and with `items` they keep clear of every place work rests (a queue, a pile, a dock), whether any rests
-there or not, so they stand still as work moves. With `fit` in a narrow container, a smaller `unit` (16–20) keeps them
-readable against the machines. The labels, the codes and the piles' counts are laid out for the `unit` of the scene
-that draws them: `factoryFloor()`'s parts in a scene of your own at another `unit` look as they would at that one.
+a back-row one) stops short of it or steps across before it rises. The labels never cover a station's code, and with
+`items` they keep clear of every place work rests (a queue, a pile, a dock), whether any rests there or not, so they
+stand still as work moves. With `fit` in a narrow container, a smaller `unit` (16–20) keeps them readable against the
+machines. The labels, the codes and the piles' counts are laid out for the `unit` of the scene that draws them:
+`factoryFloor()`'s parts in a scene of your own at another `unit` look as they would at that one.
 
 ## Tracked work items
 
