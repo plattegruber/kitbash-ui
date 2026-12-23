@@ -694,7 +694,8 @@ function conveyorPath({
               top: h("circle", {
                 cx: half * ctx.unit,
                 cy: half * ctx.unit,
-                r: half * ctx.unit - 4,
+                // none where the turn is too small on screen for a ring inside it, rather than a negative radius
+                r: Math.max(0, half * ctx.unit - 4),
                 fill: "none",
                 stroke: "var(--color-ink-3)",
                 "stroke-width": 1,

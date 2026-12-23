@@ -123,6 +123,9 @@ every input, three browsers) found 30 problems. These are the fixes.
     happens, the poles are now swept from right to left, each stepped across just left of the one before it and hung
     to its right. Below unit 4 no layout can keep them clear on every floor: where a U turns, a gate's lamp stands less
     than a pole's first 6 px rise under the dock's point over it. The docs now name 4 as the floor.
+  - Below about unit 11.5, the ring inside a belt's turn (`isoConveyor` with `points`, FactoryFloor's corners) and on a
+    turned station's table no longer gets a negative radius (`r="-2.6"` at unit 4), which browsers report as an error.
+    It is left out where it has no room.
   - Labels stay put as work arrives at or leaves a dock where the line turns, and as a station's status or load
     changes.
   - A pile's count no longer stands on a station's code, or on the station before its pile.

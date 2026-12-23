@@ -633,7 +633,8 @@ function padStation(
               top: h("circle", {
                 cx: (t.size[0] * ctx.unit) / 2,
                 cy: (t.size[1] * ctx.unit) / 2,
-                r: (t.size[0] * ctx.unit) / 2 - 4,
+                // none where the table is too small on screen for a ring inside it, rather than a negative radius
+                r: Math.max(0, (t.size[0] * ctx.unit) / 2 - 4),
                 fill: "none",
                 stroke: "var(--color-ink-3)",
                 "stroke-width": 1,

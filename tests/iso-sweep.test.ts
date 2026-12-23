@@ -96,6 +96,30 @@ describe("buildings and machines take odd sizes", () => {
     expect(isoShed({ size: [3, 2, 0.9], bays: 2.5 }).apart).toHaveLength(2);
   });
 
+  it("a belt's turn and a station's turntable never get a negative radius, at any unit a floor is drawn at", () => {
+    // below about unit 11.5 the ring inside a turn came out as r="-2.6" (at 4), which a browser reports as an error
+    const KINDS = ["machine", "press", "scanner", "arm", "dock", "gate"] as const;
+    for (const unit of [2, 4, 6, 8, 10, 11, 12, 32])
+      for (const variant of KINDS) {
+        const stations = ["a", "b", "c", "d", "e"].map((id): FloorStation => ({ id, label: id, status: "running", variant })); // prettier-ignore
+        const out = html(factoryFloor({ stations, layout: "u", unit }).parts, unit);
+        expect(out).not.toMatch(/NaN/);
+        for (const s of sizes(out)) expect(s, `${variant}s at ${unit}`).toBeGreaterThanOrEqual(0);
+      }
+    const turn = html(
+      isoConveyor({
+        points: [
+          [0, 0, 0.3],
+          [3, 0, 0.3],
+          [3, 3, 0.3],
+        ],
+        status: "running",
+      }),
+      6,
+    );
+    for (const s of sizes(turn)) expect(s).toBeGreaterThanOrEqual(0);
+  });
+
   it("a crane too narrow for its trolley to run between the frames is refused, naming the prop", () => {
     expect(() => isoCrane({ span: 0.9 })).toThrow(/isoCrane: `span`/);
     expect(() => isoCrane({ span: 1.06 })).not.toThrow();
