@@ -3,7 +3,7 @@
 // cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump, resting crates stay
 // in place (no hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns
 // into a U), with motion reduced a crate sent on lands where it goes in one change, and carts held by one object are
-// drawn in order with each other before they have run and wherever they stop.
+// drawn in order with each other before they have run and wherever they stop (and stay there through an update).
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
@@ -445,6 +445,16 @@ for (const shell of SHELLS) {
           const apart = (convoy[1][0] - convoy[0][0]) / PERIOD;
           if (Array.isArray(stood) && Math.abs(((stood[1] - stood[0] - apart + 1.5) % 1) - 0.5) > 0.005)
             problems.push(`${name}, stopped at ${at.toFixed(3)}: they stood ${(stood[1] - stood[0]).toFixed(3)} apart`);
+          // an update while they stand cuts their copies otherwise (a box inside the circuit): they stay where they are
+          if (k % 4 === 1 && Array.isArray(stood)) {
+            await show(page, { ...spec("idle"), inner: true });
+            await wait(page, 150);
+            const still = await judge(convoy, `${name}, stopped at ${at.toFixed(3)}, a box added`, held);
+            if (Array.isArray(still) && still.some((f, n) => Math.abs(((f - stood[n] + 1.5) % 1) - 0.5) > 0.002))
+              problems.push(
+                `${name}, stopped at ${at.toFixed(3)}: a box added, they moved to ${still.map((f) => f.toFixed(3))}`,
+              );
+          }
         }
       }
       await page.close();

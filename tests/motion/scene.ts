@@ -2,6 +2,7 @@
 // FactoryFloor, a crane, a belt or a convoy, in a box the script can hide and show, given its props by
 // `window.motion.show(spec)`.
 import {
+  isoBox,
   isoConveyor,
   isoCrane,
   isoFloor,
@@ -38,6 +39,8 @@ export interface MotionSpec {
   kind: "floor" | "crane" | "belt" | "convoy";
   floor?: FactoryFloorProps;
   convoy?: Convoy;
+  /** convoy: a box stands inside the circuit (added while they stand, it cuts their copies otherwise). */
+  inner?: boolean;
   status?: Status;
   /** The box holding the drawing is hidden (as a closed Collapsible's body is). */
   hidden?: boolean;
@@ -47,10 +50,11 @@ export const parts = (
   kind: "crane" | "belt" | "convoy",
   status: Status = "running",
   convoy: Convoy = [],
+  inner = false,
 ): IsoChild[] => [
   isoFloor({ size: [8, 4] }),
   ...(kind === "convoy"
-    ? carts(convoy, status)
+    ? [...carts(convoy, status), inner && isoBox({ at: [3, 1.32, 0], size: [1, 0.18, 0.9], key: "inner" })]
     : [
         kind === "crane"
           ? isoCrane({ at: [1, 1, 0], span: 6, status, carrying: "info", key: "crane" })

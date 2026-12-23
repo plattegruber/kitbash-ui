@@ -925,4 +925,49 @@ describe("attachMotion over time", () => {
     root.remove();
     clock.mockRestore();
   });
+
+  // An update while a mover stands can cut its copies otherwise (a part added beside its route): the renderer makes a
+  // copy it did not have, whose loops start at the delay that puts it where its `progress` says. It must stand with its
+  // siblings, or the mover is drawn twice (once where it stopped, once at its `progress`) or not at all.
+  it("stands a copy the renderer makes while its mover stands where the mover's other copies stand", async () => {
+    let page = 5300;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const copy = (route: string) => {
+      const el = document.createElement("span");
+      el.setAttribute("style", `offset-path: path("${route}"); offset-distance: 10%; visibility: visible`);
+      return el;
+    };
+    // two carts on routes of their own, each drawn as two copies, on clocks 4 s and 1 s ahead
+    const [a1, a2, b1] = [copy("M0 0L10 0"), copy("M0 0L10 0"), copy("M0 5L10 5")];
+    const list = [
+      clockLoop(a1, { duration: 8000, delay: -4000 }),
+      clockLoop(a1, { name: "iso-vis-a", duration: 8000, delay: -4000 }),
+      clockLoop(a2, { duration: 8000, delay: -4000 }),
+      clockLoop(a2, { name: "iso-vis-b", duration: 8000, delay: -4000 }),
+      clockLoop(b1, { duration: 8000, delay: -1000 }),
+    ];
+    const root = scene(list);
+    root.append(a1, a2, b1);
+    const off = attachMotion(root);
+    await settle();
+    // they stop together, each drawn where its `progress` puts it (the same for both)
+    for (const a of list) [a.playState, a.timing.delay] = ["paused", -800];
+    root.append(document.createElement("i"));
+    await settle();
+    const [a, b] = [place(list[0], 8000), place(list[4], 8000)];
+    expect([a, b]).toEqual([1300, 6300]);
+    // later, still stopped, an update cuts the first cart's copies otherwise: the renderer makes it a third copy
+    page += 3000;
+    const a3 = copy("M0 0L10 0");
+    list.push(
+      clockLoop(a3, { duration: 8000, delay: -800, playState: "paused" }),
+      clockLoop(a3, { name: "iso-vis-c", duration: 8000, delay: -800, playState: "paused" }),
+    );
+    root.append(a3);
+    await settle();
+    expect(list.map((l) => place(l, 8000))).toEqual([a, a, a, a, b, a, a]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
 });

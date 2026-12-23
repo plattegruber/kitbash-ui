@@ -274,6 +274,9 @@ export function attachMotion(root: Element): () => void {
     const g = a.effect?.getTiming();
     return `${nameOf(a)} ${g?.duration} ${g?.delay} ${g?.direction}`;
   };
+  /** A loop's timing and its element's style but for what differs between a mover's copies: one look per mover. */
+  const lookOf = (el: Element, a: Animation) =>
+    `${signature(a)} ${(el.getAttribute("style") ?? "").replace(/(^|;)\s*(visibility|animation)\s*:[^;]*/g, "")}`;
   // a current time for `a` at the same place in its cycle as `t`, and never before its start (a loop with a negative
   // delay given a negative time would stand before its first cycle, where it is not drawn at all)
   const cycleOf = (a: Animation) => {
@@ -396,12 +399,21 @@ export function attachMotion(root: Element): () => void {
         }
       }
     }
+    // A copy the renderer makes while its mover stands (an update cuts its copies otherwise: a part added beside its
+    // route) stands where its siblings stand, found by the loop's timing and the rest of the element's style (its
+    // route and where it stands still), not where its `progress` puts it.
+    const standing = new Map<string, number>();
+    for (const [el, mine] of fresh.length ? loops : []) {
+      const keep = held.get(el);
+      for (const a of mine)
+        if (keep?.has(nameOf(a)) && a.playState === "paused") standing.set(lookOf(el, a), keep.get(nameOf(a))!);
+    }
     // A loop its element did not have before (its copy's stretches changed as it stopped, so its visibility's keyframes
     // have a new name) stands where the element's other loops on the same cycle stand: the copy on show is the one for
     // where its mover stands.
     const later: [Element, Animation][] = [];
     for (const [el, a] of fresh) {
-      const place = stopped.get(signature(a));
+      const place = stopped.get(signature(a)) ?? standing.get(lookOf(el, a));
       if (place === undefined) later.push([el, a]);
       else hold(el, a, place);
     }

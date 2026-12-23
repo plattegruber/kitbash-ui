@@ -119,6 +119,9 @@ every input, three browsers) found 30 problems. These are the fixes.
     0.1) stopped 5.2–5.75 s into their cycle were drawn the wrong way round. Such carts each get one more copy, for
     where they stand before they have run. And `attachMotion` shows the copy for where a stopped cart stands when the
     scene cuts its copies otherwise as it stops, when the renderer moves them, and after it stood once before.
+  - A stopped mover stays where it stopped when an update gives it a copy it did not have (a part added beside its
+    route while it stands): the new copy stands with its others (`attachMotion`). Before, the new copy stood where the
+    mover's `progress` puts it, so the cart was drawn twice, or jumped there.
   - FactoryFloor keeps each station's row in the order crates arrived, whatever order `items` comes in, so a later
     crate no longer cuts in front of waiting ones.
   - Crates resting at a station stay in place when `unit` changes, a station is added or removed, or the line turns
