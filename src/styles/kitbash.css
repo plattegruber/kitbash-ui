@@ -208,9 +208,10 @@
  * The same names again on every element that carries a theme. A custom property that names another is worked out
  * where it is declared, and Tailwind declares these on :root: without this, an element given its own `data-theme`
  * (`createTheme({ root })`) would recolour the utilities inside it (they read --bl-* directly) but not the SVG of a
- * chart, a scene or a critter, which reads var(--color-*). Keep it to the colours of the block above, name for name.
+ * chart, a scene or a critter, which reads var(--color-*). Not on the root itself, where Tailwind's own block already
+ * works them out: a page with one theme is styled as it always was. Keep it to the colours of the block above.
  */
-[data-theme] {
+[data-theme]:not(:root) {
   --color-paper: var(--bl-paper);
   --color-surface: var(--bl-surface);
   --color-sunk: var(--bl-sunk);
@@ -253,6 +254,12 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     /* a bare native checkbox, radio or range is ink, not the browser's blue */
+    accent-color: var(--bl-ink);
+  }
+  /* an element with a theme of its own (createTheme({ root })): its text and controls, as the page's; its ground is the
+     app's to give (bg-paper, bg-surface) */
+  [data-theme]:not(:root) {
+    color: var(--bl-ink);
     accent-color: var(--bl-ink);
   }
   ::selection {

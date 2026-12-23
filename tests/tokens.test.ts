@@ -165,7 +165,7 @@ describe("checkTheme on an app's theme", () => {
     expect(Object.keys(colours)).toEqual(
       THEME_TOKENS.filter((t) => t !== "--bl-plate").map((t) => t.replace("--bl-", "--color-")),
     );
-    expect(themeFromCss(css, "[data-theme]")).toEqual(colours);
+    expect(themeFromCss(css, "[data-theme]:not(:root)")).toEqual(colours);
   });
 
   it("reads hex and rgb, and nothing translucent", () => {

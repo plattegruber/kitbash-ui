@@ -17,7 +17,8 @@ export interface ThemeOptions {
   storageKey?: string;
   /**
    * The element that carries `data-theme`. Default the document's root element. Another element (a panel in the other
-   * theme) themes everything inside it, charts and scenes included; see docs/theming.md for what keys on a dark ancestor.
+   * theme) themes everything inside it, charts and scenes included: give it a ground (`bg-paper`). See docs/theming.md
+   * for what keys on a dark ancestor.
    */
   root?: HTMLElement;
 }
