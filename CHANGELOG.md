@@ -8,7 +8,8 @@ an app that already uses Kitbash; read them before you pull.
 ## Unreleased
 
 A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, labels at every unit, motion across updates,
-every input, three browsers) found 30 problems. These are the fixes.
+every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
+review). These are the fixes.
 
 ### Upgrade notes
 
@@ -83,6 +84,24 @@ every input, three browsers) found 30 problems. These are the fixes.
   plate, which in FactoryFloor can raise the label's pole. Labels with only Latin, Greek or Cyrillic details draw
   exactly as before, unless the detail holds combining marks (an accent written as a second sign), joined emoji or a
   flag: those count as the one sign they draw, so the plate may be slightly narrower.
+- **FactoryFloor labels and crews.** Where a station label covered a crew (`agents`), it now stands elsewhere: on a
+  taller pole, or hung on its other side, so the scene can grow taller (the visual catalogue's U at unit 24 is 20 px
+  taller). Floors without `agents`, or whose labels came nowhere near a crew, place their labels exactly as before.
+- **FactoryFloor frame.** A floor whose leftmost or rightmost label sets the frame can have a `viewBox` (and without
+  `fit` a `width`) a few px wider than before: room for that label's widest words, so the frame no longer changes as
+  statuses and loads do.
+- **Repeated station ids.** A `FactoryFloor` whose `stations` repeat an id now throws: give each station an id of its
+  own.
+- **`arrivalOrder` returns copies.** If you call `factoryFloor` yourself, it now gets new objects holding only `id`,
+  `at` and `status`. Compare items by `id`, not by identity, and do not expect other fields you put on an item to come
+  back.
+- **Floor markup.** A floor's tracked crates carry an `opacity` in their style and transition, and the newest crate
+  buried in a pile is drawn under the top one. Tests that pin a floor's markup need re-pinning; nothing else on screen
+  changes.
+- **`isoArm`'s ring** is now a part of its own, in the pedestal's `apart`, keyed `${key}-floor`. On the floor it is a
+  ground marking; on a raised `at`, or in an `isoGroup` raised off the floor, it is a flat part on what the arm stands
+  on. The pedestal part (`${key}-base`) no longer draws it, and an arm station draws it on its pad. An app that read
+  the ring from the pedestal's markup, or styled `-base`, should look at the `-floor` part instead.
 
 ### Added
 
@@ -102,6 +121,8 @@ every input, three browsers) found 30 problems. These are the fixes.
   way; FactoryFloor uses it where a label's pole cannot rise straight past another label.
 - `IsoLaneCrate.place`: a lane's crate can name where it rests (drawn as `data-place`); it glides only when that
   changes.
+- `IsoTravel.still`, optional: for a mover you write, the fraction of its cycle where it stands with motion reduced.
+  Leave it out when that is `clock.delay ÷ clock.seconds`.
 - A theme set on an inner element now themes everything inside it: `createTheme({ root: panel })`, or `data-theme` on
   any element, gives a dark panel in a light page or a light panel in a dark page, nested too, charts, scenes and
   critters included. Give that element a ground (`bg-paper` or `bg-surface`). The `dark:` variant and `tx-grain` still
@@ -137,8 +158,9 @@ every input, three browsers) found 30 problems. These are the fixes.
     the labels stand far taller and wider than the stations, and a pole that had stepped round the point over it could
     take the room the next pole needed (62 of 1,500 random floors; five scanners in a U at `unit={7}`). Where that
     happens, the poles are now swept from right to left, each stepped across just left of the one before it and hung
-    to its right. Below unit 4 no layout can keep them clear on every floor: where a U turns, a gate's lamp stands less
-    than a pole's first 6 px rise under the dock's point over it. The docs now name 4 as the floor.
+    to its right. Below unit 4 this is not promised: from about 3.7 down, no layout keeps them clear on every floor
+    (where a U turns, a gate's lamp stands less than a pole's first 6 px rise under the dock's point over it). The
+    docs now name 4 as the floor, which leaves a margin.
   - Below about unit 11.5, the ring inside a belt's turn (`isoConveyor` with `points`, FactoryFloor's corners) and on a
     turned station's table no longer gets a negative radius (`r="-2.6"` at unit 4), which browsers report as an error.
     It is left out where it has no room.
@@ -200,6 +222,49 @@ every input, three browsers) found 30 problems. These are the fixes.
   30 px past the plate. This covers a part's own `label` and `FactoryFloor` station labels.
 - **Docs.** The large scenes scroll sideways inside their panel on a phone instead of shrinking their labels to 4–5
   px, and a station or crate reached with the keyboard is scrolled into view.
+- **Second hunt: motion.**
+  - `attachMotion` no longer lets a held mover that sets off (`isoRover(…, { held })`) carry along another mover
+    running on the same `period` and `delay`, such as a cart doing its rounds under a drone or a belt's crate under a
+    held cart. The other mover stays on the page's clock with one copy on show, instead of vanishing, showing twice or
+    riding the catch-up.
+  - Safari (WebKit): a stopped belt's crates (`isoConveyor`) and held carts stand where they stopped and catch up from
+    there. They used to jump back when they stopped and again when they set off.
+  - A stopped mover drawn in order with one that is not held (the crates on an `isoArm`'s belts, a crate beside a cart
+    without `held`) catches up with the clock when they run again, instead of jumping onto it.
+  - Firefox stops the page's clock while nothing animates; `attachMotion` now goes by the real time then. A crate sent
+    on across an idle `FactoryFloor` glides instead of landing at once; a belt, held cart or FactoryFloor cart that
+    sets off after standing a while catches up from where it stood instead of jumping ahead; and movers no longer
+    stand still for good after a catch-up.
+  - `isoRover`'s `held` now says that held movers on one cycle are taken to have all run or none.
+  - `npm run e2e`'s motion check runs in Firefox and WebKit too (`ENGINE=firefox` or `ENGINE=webkit`).
+- **Second hunt: depth order.**
+  - With motion reduced, movers on one clock (`isoRover`, a roaming `isoAgent`, a belt's crates) are drawn in the order
+    they stand in where their `progress` puts them, including one standing on a corner, which faces its next leg.
+    Before, two that never met while moving could be drawn in any order there, and a drone over a cart could go
+    behind it.
+  - The dashed ring round an `isoArm`'s base, and round the arm of `isoStation({ variant: "arm" })`, is drawn under a
+    worker or cart standing on it beside the pedestal, not over it, including in an `isoGroup` that stands on
+    something.
+- **Second hunt: FactoryFloor.**
+  - A crate sent to a station whose row is full travels to that station's pile and goes in under the crate on top;
+    before, it vanished where it stood. The same holds for any `isoLane` crate that becomes `hidden`, if it is the last
+    buried in its spot in `crates`. Buried crates keep their place (`IsoLaneCrate.place`), so they glide in and out of
+    a pile. A crate sent to a pile while the previous arrival there is still on its way cuts that one's glide short.
+  - An item moved by changing it in place (a Svelte 5 `$state` list, or a React app that changes an item and passes a
+    new array) joins the back of its station's row instead of jumping to the front. Items may be instances of a
+    class, including one with `$state` fields.
+  - Station labels keep each station's crew (`agents`) in sight, as they already did for codes, resting work, pennants
+    and counts. In a U, a front-row label could hang over the crew in front of a back-row station.
+  - With `fit`, a station's status or load changing no longer rescales the whole floor (a gate at the right end going
+    from "Needs you" to "Running" pushed the page under it down by 16 px). Each label counts in the frame at the width
+    of the widest words its second line can show.
+  - With `onSelect`, a click on a pile's "+N" count selects the crate it counts on; on a selectable `isoLane` too.
+  - `factoryFloor` throws an error naming the station and the id (or, for stations without one, that it must be given)
+    when two stations share an id. Before, items at that id went to the first station only, and both stations reported
+    the same id to `onSelect`.
+  - `FloorStation.agents` now says that at most three workers are drawn; give a larger crew's size in `detail`.
+  - `live.html` no longer gives two stages one id when a repeated job name meets one that ends in a number ("Build",
+    "Build", "Build 2").
 
 ## 1.0.0 (2026-12-23)
 
