@@ -514,15 +514,21 @@ describe("painted titles", () => {
       expect(labelWidth(text, 10), text).toBeGreaterThanOrEqual(px);
       expect(labelWidth(text, 10), text).toBeLessThanOrEqual(px * 1.12);
     }
-    // set in capitals, as the type shows it; a letter beyond the table counts a whole em
+    // set in capitals, as the type shows it; an accented capital as its letter; a sign beyond the table (from
+    // another font: 区 runs to 10.8 px, 🚚 to 13.3 with the tracking) counts 1.4 em
     expect(labelWidth("quarantine bay", 10)).toBe(labelWidth("QUARANTINE BAY", 10));
-    expect(labelWidth("区", 10)).toBe(10);
+    expect(labelWidth("expédition", 10)).toBe(labelWidth("EXPEDITION", 10));
+    expect(labelWidth("区", 10)).toBe(14);
+    expect(labelWidth("🚚", 10)).toBe(14);
     expect(labelWidth("WW", 11)).toBeCloseTo((labelWidth("WW", 10) * 11) / 10);
   });
   it("leaves out a title of wide letters that would run past its edge, and keeps the words that fit", () => {
     // the overflows a browser found: "WWW WWW" ran to 67.5 px on a 57.6 px zone edge, "MMMMMMMM" to 81.9 on 72
     expect(drawn(isoZone({ size: [1.2, 1.2], title: "WWW WWW" }), 48)).toBeUndefined();
     expect(drawn(isoFloor({ size: [3, 2], title: "MMMMMMMM" }), 24)).toBeUndefined();
+    // signs from another font: "🚚🚚🚚" ran to 47.8 px on a 44 px zone edge, eight 区 to 94.3 on 94
+    expect(drawn(isoZone({ size: [44 / 24, 1.2], title: "🚚🚚🚚" }), 24)).toBeUndefined();
+    expect(drawn(isoZone({ size: [94 / 24, 1.2], title: "区区区区区区区区" }), 24)).toBeUndefined();
     expect(drawn(isoZone({ size: [1.2, 1.2], title: "IIII III" }), 48)).toBe("IIII III");
     expect(drawn(isoZone({ size: [3.2, 2.3], title: "QUARANTINE" }), 30)).toBe("QUARANTINE");
     expect(drawn(isoZone({ size: [3.4, 1.1], title: "staging" }), 24)).toBe("staging");

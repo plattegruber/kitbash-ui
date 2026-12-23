@@ -165,7 +165,8 @@ export function isoBox(props: IsoBoxProps): IsoPart {
 /**
  * How wide the label type runs, in hundredths of an em with its 0.08em tracking, at most: IBM Plex Sans Condensed
  * 600, measured in a browser. A to Z one by one, then the rest by group (the first that holds a sign counts). A sign
- * beyond them may come from another font, so it counts a whole em.
+ * beyond them may come from another font (a CJK sign runs to 1.08 em with the tracking, an emoji to 1.33), so it counts
+ * 1.4 em; an accented Latin-1 capital (É, Ñ) runs as wide as its letter.
  */
 const LABEL_CAPS = [
   70, 69, 67, 71, 63, 61, 73, 74, 47, 58, 70, 56, 82, 74, 73, 67, 73, 69, 63, 62, 71, 67, 95, 68, 65, 63,
@@ -183,8 +184,9 @@ const LABEL_REST: [RegExp, number][] = [
 export function labelWidth(text: string, px: number): number {
   let em = 0;
   for (const c of text.toUpperCase()) {
-    const cap = c.charCodeAt(0) - 65;
-    em += cap >= 0 && cap < 26 ? LABEL_CAPS[cap] : (LABEL_REST.find(([re]) => re.test(c))?.[1] ?? 100);
+    const l = c <= "\u00ff" ? c.normalize("NFD")[0] : c;
+    const cap = l.charCodeAt(0) - 65;
+    em += cap >= 0 && cap < 26 ? LABEL_CAPS[cap] : (LABEL_REST.find(([re]) => re.test(l))?.[1] ?? 140);
   }
   return (em / 100) * px;
 }
