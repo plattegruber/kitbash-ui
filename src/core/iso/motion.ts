@@ -6,6 +6,8 @@
 // where a part is in its cycle depends only on the time and its own `delay`, and plays every glide itself, from where
 // the element is at that moment.
 
+import { shareLegs } from "./iso-internal";
+
 /** The transitions of an element's inline style, by property: duration, delay and easing. */
 type Glide = { duration: number; delay: number; easing: string };
 
@@ -67,66 +69,6 @@ function carry(el: Element, prop: string, running: Animation, from: string, to: 
   const end = /^cubic-bezier\([^,]+,[^,]+,([^,]+),([^)]+)\)$/.exec(g.easing);
   const x = 1 / 3;
   return `cubic-bezier(${x.toFixed(3)}, ${Math.min(1, x * slope).toFixed(3)}, ${end ? `${+end[1]}, ${+end[2]}` : "0.58, 1"})`;
-}
-
-/** One leg of a move made of legs run one after another: its glide's timing, and how far it goes. */
-export interface MotionLeg {
-  delay: number;
-  duration: number;
-  /** How far the leg goes, in any unit, the same for every leg. */
-  length: number;
-}
-
-/**
- * Share the time a move's legs take between them by how far each goes, so a move turning corners keeps one pace on
- * every leg: from the start of the first to the end of the last as written, each in turn. Legs written to run at the
- * same time go together, as far as the furthest of them. Also returns `warp`, which takes a moment of the move as
- * written to its moment in the shared one, for what is timed by the legs: an end of a leg to the same end (a crate
- * showing as it turns a corner), any other moment as far from the nearer end of its leg as it was (a quick lift as
- * the move starts, a set-down as it ends), within that leg. A move of one leg, or of none that goes anywhere, is kept
- * as written.
- */
-export function shareLegs(legs: MotionLeg[]): {
-  legs: { delay: number; duration: number }[];
-  warp: (t: number) => number;
-} {
-  const same = { legs: legs.map(({ delay, duration }) => ({ delay, duration })), warp: (t: number) => t };
-  // the stretches of time the legs are written to take, in order, each as far as its furthest leg
-  const spans: { from: number; to: number; length: number }[] = [];
-  for (const { delay, duration, length } of [...legs].sort((a, b) => a.delay - b.delay)) {
-    const span = spans.find((s) => s.from === delay && s.to === delay + duration);
-    if (span) span.length = Math.max(span.length, length);
-    else spans.push({ from: delay, to: delay + duration, length });
-  }
-  const total = spans.reduce((sum, s) => sum + s.length, 0);
-  if (spans.length < 2 || !(total > 0) || spans.some((s, k) => k > 0 && s.from < spans[k - 1].to - 1e-6)) return same;
-  const start = spans[0].from,
-    time = spans[spans.length - 1].to - start;
-  let at = start;
-  const shared = spans.map((s) => {
-    const span = { from: at, to: at + (time * s.length) / total };
-    at = span.to;
-    return span;
-  });
-  shared[shared.length - 1].to = start + time;
-  const warp = (t: number) => {
-    if (t <= start) return t;
-    for (let k = 0; k < spans.length; k++) {
-      const [w, n] = [spans[k], shared[k]];
-      if (t > w.to) continue;
-      if (t < w.from) return n.from;
-      const room = n.to - n.from;
-      return t - w.from <= w.to - t ? n.from + Math.min(t - w.from, room) : n.to - Math.min(w.to - t, room);
-    }
-    return t;
-  };
-  return {
-    legs: legs.map(({ delay, duration }) => {
-      const k = spans.findIndex((s) => s.from === delay && s.to === delay + duration);
-      return { delay: shared[k].from, duration: shared[k].to - shared[k].from };
-    }),
-    warp,
-  };
 }
 
 /**

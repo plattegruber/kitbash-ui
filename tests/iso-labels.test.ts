@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
 import { isoGroup, isoScene, type IsoPart } from "../src/core/iso/scene";
 import { isoStation, type IsoStationProps } from "../src/core/iso/station";
-import { ISO_COS, ISO_SIN, project } from "../src/core/iso/projection";
+import { ISO_COS, ISO_SIN } from "../src/core/iso/iso-math";
+import { project } from "../src/core/iso/projection";
 import { toHtml, type VNode } from "../src/core/vnode";
 
 type Box = [x0: number, y0: number, x1: number, y1: number];

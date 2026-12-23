@@ -3,7 +3,8 @@
 // reaches past the lane (a neighbouring part covers that), but whose top never should. And the pennant on the followed
 // item, which stands higher than that window: never painted over a crate of its lane nearer the reader.
 import { describe, expect, it } from "vitest";
-import { factoryFloor, FLOOR_SLOTS, type FloorStation } from "../src/core/iso/factory-floor";
+import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
+import { FLOOR_SLOTS } from "../src/core/iso/iso-internal";
 import { isoLane, type IsoLaneCrate } from "../src/core/iso/lane";
 import type { IsoPart } from "../src/core/iso/scene";
 import { project, silhouette, type Vec3 } from "../src/core/iso/projection";

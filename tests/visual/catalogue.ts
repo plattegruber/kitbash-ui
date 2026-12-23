@@ -170,7 +170,7 @@ function isoShots(unit: number): Shot[] {
           label: "A running belt, a stopped scrap belt, a reversed belt",
           parts: [
             isoConveyor({ at: at(0, 0.2), length: 4, items: 4 }),
-            isoConveyor({ at: at(0, 1.4), length: 4, running: false, tone: "fail", crateFill: "cross", items: 2 }),
+            isoConveyor({ at: at(0, 1.4), length: 4, status: "failed", tone: "fail", crateFill: "cross", items: 2 }),
             isoConveyor({ at: at(0, 2.6), length: 4, reverse: true, tone: "info", items: 2, period: 3 }),
           ],
         }),
@@ -212,8 +212,8 @@ function isoShots(unit: number): Shot[] {
       ],
     },
     perStatus("arm", unit, STOPPED, [4.3, 2.4, 1.9], (status) => [
-      isoConveyor({ at: at(0, 1.4), length: 1.5, items: 1, period: 4, running: status === "running" }),
-      isoConveyor({ at: at(2.7, 1.4), length: 1.5, items: 1, period: 4, running: status === "running" }),
+      isoConveyor({ at: at(0, 1.4), length: 1.5, items: 1, period: 4, status }),
+      isoConveyor({ at: at(2.7, 1.4), length: 1.5, items: 1, period: 4, status }),
       isoArm({
         at: at(1.75, 1),
         pick: at(1.3, 1.75, 0.4),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs modules without types
-import { importsOf, itemOf } from "../scripts/registry-lib.mjs";
+import { importsOf, itemOf, publicNames } from "../scripts/registry-lib.mjs";
 // @ts-expect-error plain .mjs modules without types
 import { checkLine, EXAMPLE_STOCK, slowMotion } from "../scripts/rules-lib.mjs";
 
@@ -122,6 +122,22 @@ describe("design rule checker", () => {
 });
 
 describe("registry generator", () => {
+  it("lists only what the barrel exports, by the file that declares it", () => {
+    const files: Record<string, string> = {
+      "core/index.ts": `export * from "./a";\nexport * from "./b";`,
+      "core/a.ts": `export const one = 1;\nexport function two() {}\nexport interface Three {}\nexport type Four = 4;`,
+      "core/b.ts": `import { inner } from "./internal";\nexport { five, type Six } from "./c";\nexport const seven = inner;`,
+      "core/c.ts": `export const five = 5;\nexport type Six = 6;\nexport const notPassedOn = 0;`,
+      "core/internal.ts": `const inner = 1;\nexport { inner };\nexport const plumbing = 2;`,
+    };
+    const resolve = (from: string, spec: string) => `${from.replace(/[^/]+$/, "")}${spec.replace(/^\.\//, "")}.ts`;
+    const out: Map<string, Set<string>> = publicNames("core/index.ts", (f: string) => files[f], resolve);
+    expect(Object.fromEntries([...out].map(([f, names]) => [f, [...names].sort()]))).toEqual({
+      "core/a.ts": ["Four", "Three", "one", "two"],
+      "core/b.ts": ["seven"],
+      "core/c.ts": ["Six", "five"],
+    });
+  });
   it("classifies Windows and POSIX paths the same way", () => {
     expect(itemOf("src\\react\\board.tsx")).toBe("react-board");
     expect(itemOf("src/react/board.tsx")).toBe("react-board");

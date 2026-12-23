@@ -2,22 +2,14 @@
  * Isometric projection maths. World space is a grid: +x runs down-right, +y runs down-left, +z is up.
  * One world unit is `unit` pixels along z.
  */
+import { ISO_COS, ISO_SIN } from "./iso-math";
+
 export type Vec3 = [x: number, y: number, z: number];
 export type Vec2 = [x: number, y: number];
-
-export const ISO_COS = Math.cos(Math.PI / 6);
-export const ISO_SIN = 0.5;
-
-/** A 0–1 prop made safe to draw: clamped, and 0 for a value that is not a number (a 0/0 load). */
-export const ratio = (v: number | undefined) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v as number)) : 0);
 
 /** World → screen. */
 export function project([x, y, z]: Vec3, unit: number): Vec2 {
   return [(x - y) * ISO_COS * unit, (x + y) * ISO_SIN * unit - z * unit];
-}
-
-export function add(a: Vec3, b: Vec3): Vec3 {
-  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 }
 
 export type IsoPlaneName = "top" | "left" | "right";

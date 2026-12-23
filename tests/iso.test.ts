@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { h, toHtml, type VNode } from "../src/core/vnode";
-import { FLOOR_SLOTS, factoryFloor, placeItems } from "../src/core/iso/factory-floor";
+import { factoryFloor, placeItems } from "../src/core/iso/factory-floor";
+import { FLOOR_SLOTS, visibilityFrames } from "../src/core/iso/iso-internal";
 import { isoBox, isoPipe } from "../src/core/iso/parts";
 import { project } from "../src/core/iso/projection";
 import { isoRover } from "../src/core/iso/rover";
-import { visibilityFrames } from "../src/core/iso/route";
 import { drawOrder, isoScene, type IsoPart } from "../src/core/iso/scene";
 
 const block = (

@@ -2,7 +2,8 @@ import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { selectArea, selectButton } from "../ui/selectable";
 import { statusGlyph } from "../ui/status-lamp";
 import { h, type VInput, type VNode } from "../vnode";
-import { add, planeMatrix, project, type IsoPlaneName, type Vec3 } from "./projection";
+import { add } from "./iso-math";
+import { planeMatrix, project, type IsoPlaneName, type Vec3 } from "./projection";
 import { BEACON_POLE, beaconRadius, routeTrack } from "./iso-internal";
 import { routeMotion, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoSpan } from "./scene";
@@ -115,12 +116,18 @@ export interface IsoBoxProps {
   size: Vec3;
   /** Colour role for tinted, solid and textured faces: neutral, signal, info, ok, warn or fail. */
   tone?: Tone;
-  /** Face fills. Defaults: light comes from the top-left, so the right face is hatched. */
+  /** Fill of the top face. Default paper. Light comes from the top-left, so by default only the right face is hatched. */
   top?: IsoFill;
+  /** Fill of the face toward the lower left (the side along x). Default paper. */
   left?: IsoFill;
+  /** Fill of the face toward the lower right (the side along y), in shade. Default hatch. */
   right?: IsoFill;
   /** Extra drawing on a face, in that face's flat pixel space (see IsoPlaneProps.decal). */
   decals?: { top?: VInput; left?: VInput; right?: VInput };
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -346,6 +353,10 @@ export interface IsoCrateProps {
   tone?: Tone;
   /** Fill of the lit faces. `tint` for normal work, `cross` for scrap, `hatch` for in-progress. */
   fill?: IsoFill;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -371,6 +382,10 @@ export interface IsoStackProps {
   /** Crates drawn before the top layer switches to a dense fill meaning "and more". Default 12. */
   max?: number;
   tone?: Tone;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -427,8 +442,11 @@ export interface IsoConveyorProps {
   height?: number;
   /** Travel toward the origin instead of away from it (−x or −y). */
   reverse?: boolean;
-  /** Is work moving? A stopped belt keeps its crates but freezes them. Default true. */
-  running?: boolean;
+  /**
+   * Default "running". Its crates and rollers move only while the status is active (running); any other status stops
+   * the belt, which keeps its crates where they are.
+   */
+  status?: Status;
   /**
    * Crates on the belt (work in transit). Default 3. A belt carries at most as many as fit about two crate lengths
    * apart, so they never overlap.
@@ -436,9 +454,14 @@ export interface IsoConveyorProps {
   items?: number;
   /** Seconds for a crate to travel the belt. Lower = higher throughput. Default 4. */
   period?: number;
-  /** Crate colour role and fill. */
+  /** Colour role of its crates. Default signal. */
   tone?: Tone;
+  /** Fill of its crates' lit faces (see `IsoCrateProps.fill`). Default tint. */
   crateFill?: IsoFill;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -463,11 +486,11 @@ export interface IsoConveyorPathProps extends Omit<
 }
 
 /**
- * A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by
- * `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its
- * turntables and its crates as separate parts, so whatever stands in the bend sorts correctly. Lifted off the floor
- * (`at` or `points` above z 0), it stands on a pair of stilts under each end and evenly between, no more than 2
- * apart, each sorted on its own: route a cart under it between them.
+ * A belt between two stations. Motion means flow: crates and rollers move only while its `status` is running, at a
+ * speed set by `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its
+ * legs, its turntables and its crates as separate parts, so whatever stands in the bend sorts correctly. Lifted off
+ * the floor (`at` or `points` above z 0), it stands on a pair of stilts under each end and evenly between, no more
+ * than 2 apart, each sorted on its own: route a cart under it between them.
  */
 export function isoConveyor(props: IsoConveyorPathProps): IsoPart[];
 export function isoConveyor(props: IsoConveyorProps): IsoPart;
@@ -503,13 +526,14 @@ function conveyorPath({
   points,
   width = 0.7,
   height = 0.4,
-  running = true,
+  status = "running",
   items,
   period,
   tone = "signal",
   crateFill = "tint",
   key,
 }: IsoConveyorPathProps): IsoPart[] {
+  const running = STATUS_META[status].active;
   if (!points || points.length < 2) throw new Error("isoConveyor: `points` needs at least two points");
   const legs = points.slice(1).map((b, i) => {
     const a = points[i];
@@ -547,7 +571,7 @@ function conveyorPath({
     const leg = Math.abs(hi - lo);
     parts.push(
       straightConveyor(
-        { at, axis, length: leg, width, height, reverse, running, items: 0, key: key && `${key}-leg${i}` },
+        { at, axis, length: leg, width, height, reverse, status, items: 0, key: key && `${key}-leg${i}` },
         // the rollers turn at the speed the crates travel
         Math.max(travel, 0.01) / seconds,
       ),
@@ -668,7 +692,7 @@ function straightConveyor(
     width = 0.7,
     height = 0.4,
     reverse,
-    running = true,
+    status = "running",
     items = 3,
     period = 4,
     tone = "signal",
@@ -678,6 +702,7 @@ function straightConveyor(
   }: IsoConveyorProps,
   pace?: number,
 ): IsoPart {
+  const running = STATUS_META[status].active;
   if (!(length > 0) || !(period > 0 && Number.isFinite(period)))
     throw new Error(`isoConveyor: \`${length > 0 ? "period" : "length"}\` must be more than 0`);
   const alongX = axis === "x";
@@ -799,6 +824,10 @@ export interface IsoBeaconProps {
   status: Status;
   /** Pole height in world units. */
   height?: number;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -973,7 +1002,10 @@ export interface IsoPipeProps {
   /** World points the line passes through, in order of flow. At least two. */
   points: [Vec3, Vec3, ...Vec3[]];
   tone?: Tone;
-  /** Animate dashes along the line in the direction of flow. */
+  /**
+   * Animate dashes along the line in the direction of flow. A flag, not a `status`: it says something moves along the
+   * line (a feed, work sent back), which is the pipe's dashes, not the work of a station at either end.
+   */
   flow?: boolean;
   /** Dashed even when not flowing (a planned or inactive route). */
   dashed?: boolean;
@@ -1119,7 +1151,13 @@ function overheadPipe({ points, tone = "neutral", flow, dashed, key }: IsoPipePr
 export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
   /** Far corner of where it stands. With a `route`, it walks that instead and `at` is not used. */
   at?: Vec3;
+  /** Default "running". With a `route`, it walks only while running; otherwise it stands where `progress` puts it. */
   status?: Status;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. A mover given one is drawn once, in that place in the order, instead of following its route
+   * through it. Leave it out and the scene works the order out as it moves.
+   */
   depth?: number;
   key?: string;
 }

@@ -3,7 +3,8 @@
 // point. Random scenes of boxes that do not intersect, on the floor and raised (beams, platforms), with movers.
 import { describe, expect, it } from "vitest";
 import { h } from "../src/core/vnode";
-import { ISO_COS, type Vec3 } from "../src/core/iso/projection";
+import { ISO_COS } from "../src/core/iso/iso-math";
+import type { Vec3 } from "../src/core/iso/projection";
 import { drawOrder, relate, type IsoPart, type IsoSpan } from "../src/core/iso/scene";
 import { isoRover } from "../src/core/iso/rover";
 import { isoAgent, isoBox, isoConveyor, isoStack } from "../src/core/iso/parts";

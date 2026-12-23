@@ -5,7 +5,9 @@
  */
 import { STATUS_META, type Status } from "../status";
 import { h, type VNode, type StyleMap } from "../vnode";
-import { add, project, ratio, type Vec3 } from "./projection";
+import { add, ratio } from "./iso-math";
+import { project, type Vec3 } from "./projection";
+import { hash, pct, shownDuring } from "./iso-internal";
 import type { IsoCtx, IsoSpan } from "./scene";
 
 export interface IsoRouteProps {
@@ -17,8 +19,8 @@ export interface IsoRouteProps {
    */
   loop?: "circuit" | "shuttle" | "once";
   /**
-   * It moves only while running; otherwise it stands where `progress` puts it. To stop a mover where it is and set it
-   * off again from there, change its status with `setRouteStatus`.
+   * Default "running". It moves only while running; otherwise it stands where `progress` puts it. To stop a mover
+   * where it is and set it off again from there, change its status with `setRouteStatus`.
    */
   status?: Status;
   /**
@@ -58,8 +60,6 @@ export interface IsoRouteMotion {
 }
 
 const EPS = 1e-6;
-const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
-const within = (spans: IsoSpan[], f: number) => spans.some(([a, b]) => f >= a - EPS && f <= b + EPS);
 
 /** Follow a route. `name` is used in errors: the part that asked. */
 export function routeMotion(
@@ -242,43 +242,4 @@ export function setRouteStatus<P extends Partial<IsoRouteProps>>(
   const apart = (f: number) => Math.min(wrap(f - kept, 1), wrap(kept - f, 1));
   const f = turns.reduce((a, b) => (apart(b) < apart(a) ? b : a));
   return { ...props, status, delay: wrap(f * total - now, total) };
-}
-
-/**
- * How a copy of a moving part is shown only during `show` (fractions of a cycle of `seconds`; null: always): its
- * visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule
- * that animation needs, to draw inside the copy.
- */
-export function shownDuring(
-  show: IsoSpan[] | null,
-  still: number,
-  active: boolean,
-  seconds: number,
-  lag: string,
-  paused = false,
-) {
-  const frames = show && visibilityFrames(show);
-  const anim = active && frames ? `iso-vis-${hash(frames)}` : null;
-  return {
-    // spans meet at shared cuts: count a cut in the span that starts there, so a mover stopped on a corner shows
-    // one copy, not two
-    visibility:
-      !show || show.some(([a, b]) => still >= a - EPS && (still < b - EPS || b >= 1 - EPS)) ? "visible" : "hidden",
-    animation: anim ? `${anim} ${seconds}s step-end ${lag} infinite${paused ? " paused" : ""}` : null,
-    rule: anim ? h("style", { key: "vis" }, `@keyframes ${anim}{${frames}}`) : null,
-  };
-}
-
-/** The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle). */
-export function visibilityFrames(show: IsoSpan[]): string {
-  const edges = show.map(
-    ([a, b]) => `${a > EPS ? `${pct(a)}{visibility:visible}` : ""}${b < 1 - EPS ? `${pct(b)}{visibility:hidden}` : ""}`,
-  );
-  return `0%,100%{visibility:${within(show, 0) ? "visible" : "hidden"}}${edges.join("")}`;
-}
-
-function hash(text: string) {
-  let n = 5381;
-  for (let i = 0; i < text.length; i++) n = (Math.imul(n, 33) ^ text.charCodeAt(i)) >>> 0;
-  return n.toString(36);
 }

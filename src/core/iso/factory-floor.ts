@@ -2,7 +2,8 @@ import { formatPercent } from "../format";
 import { STATUS_META, type Status, type Tone } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h, type VChild, type VNode } from "../vnode";
-import { COUNT_LAYER, isoLane, moreBox, pennantBox, type IsoLaneCrate } from "./lane";
+import { COUNT_LAYER, FLOOR_SLOTS, moreBox, pennantBox } from "./iso-internal";
+import { isoLane, type IsoLaneCrate } from "./lane";
 import {
   isoAgent,
   isoConveyor,
@@ -14,7 +15,8 @@ import {
   labelWidth,
   type IsoLabelProps,
 } from "./parts";
-import { add, ISO_COS, project, silhouette, type Vec3 } from "./projection";
+import { ISO_COS, add } from "./iso-math";
+import { project, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
 import { labelPointAt, type LabelPoint } from "./part-label";
 import { isoStation, type IsoStationProps } from "./station";
@@ -24,6 +26,7 @@ export interface FloorStation {
   id: string;
   label: string;
   status: Status;
+  /** What the stage does, as on `isoStation`: machine, press, scanner, arm, dock or gate. Default machine. */
   variant?: IsoStationProps["variant"];
   /** 0–1 utilisation. */
   load?: number;
@@ -40,6 +43,7 @@ export interface FloorItem {
   id: string;
   /** Id of the station it is at. */
   at: string;
+  /** Default "queued". Shown by its texture or the glyph on its lid, as well as its colour. */
   status?: Status;
 }
 
@@ -51,7 +55,10 @@ export interface FactoryFloorProps {
    * which keeps long lines compact. Default: `u` when there are more than four stations.
    */
   layout?: "line" | "u";
-  /** Draws a rework loop from one station back to an earlier one (both by id). */
+  /**
+   * Draws a rework loop from one station back to an earlier one (both by id). `active` runs dashes along it, as an
+   * `isoPipe`'s `flow` does: it says work is being sent back, not a station's state, so it is a flag, not a status.
+   */
   rework?: { from: string; to: string; active?: boolean };
   /**
    * Tracked work items. Each is a crate waiting on the belt into its station (on the pad, for a dock; on the floor
@@ -99,6 +106,8 @@ export interface FactoryFloorProps {
    * machine works too), an item from the belt or pad it rests on. Set by the shell when `onSelect` is passed.
    */
   selectable?: boolean;
+  /** The scene's accessible name. Default: "Factory floor." followed by what each station is doing. */
+  label?: string;
   class?: string;
 }
 
@@ -157,11 +166,8 @@ function cutLine(points: Vec3[], from: number, to: number): Vec3[] {
   return out;
 }
 
-/** How many crates a station shows side by side. The last place becomes a pile when more are waiting. */
-export const FLOOR_SLOTS = 4;
-
 /**
- * Decide where each tracked item sits at its station. Up to `FLOOR_SLOTS` stand in a row in arrival order (or as
+ * Decide where each tracked item sits at its station. Up to four stand in a row in arrival order (or as
  * many as `slots` gives that station, by its index).
  * Beyond that the last place is a pile: its top crate carries the count of those under it (`more`) and the rest
  * are `hidden`. The highlighted item and the selected one always get a place in the row, so neither the one being
@@ -283,6 +289,7 @@ export function factoryFloor({
   fit,
   selected,
   selectable,
+  label,
   class: className,
 }: FactoryFloorProps): IsoSceneProps {
   // without its floor, no title is painted, and the carts need not start past one
@@ -683,7 +690,7 @@ export function factoryFloor({
       points,
       items: count,
       period: run.period,
-      running: active(j),
+      status: stations[j].status,
       // signal only on a run that moves
       tone: STATUS_META[stations[j].status].tone,
       key,
@@ -784,7 +791,7 @@ export function factoryFloor({
       const belt = isoConveyor({
         key: `${s.id}-belt`,
         ...run,
-        running: active(i + 1),
+        status: stations[i + 1].status,
         items: 0,
         period: Math.max(run.length - 2 * BELT_END, 0.01) / pace,
       });
@@ -1051,7 +1058,7 @@ export function factoryFloor({
   return {
     extent: [floorW, floorD, 2.7],
     unit,
-    label: n ? `Factory floor. ${summary}.` : "Factory floor, no stations.",
+    label: label || (n ? `Factory floor. ${summary}.` : "Factory floor, no stations."),
     parts,
     fit,
     selectable,

@@ -2,7 +2,8 @@ import type { Status, Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { withLabel } from "./part-label";
 import { drawBeacon, drawBox, type IsoPartLabel } from "./parts";
-import { add, project, type Vec3 } from "./projection";
+import { add } from "./iso-math";
+import { project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
 export interface IsoRackProps {
@@ -20,7 +21,10 @@ export interface IsoRackProps {
   count: number;
   /** Tone of the crates. Default info. */
   tone?: Tone;
-  /** Adds a beacon on top: the store's own state (full, blocked …). */
+  /**
+   * Adds a beacon on top: the store's own state (full, blocked …). Default none: no beacon, and a `stacker` stays
+   * parked as when idle.
+   */
   status?: Status;
   /**
    * Adds a stacker crane in an aisle along the near face that stores work while status is running; keep the aisle
@@ -32,6 +36,10 @@ export interface IsoRackProps {
   period?: number;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }

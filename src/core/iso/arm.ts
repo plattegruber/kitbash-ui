@@ -7,9 +7,10 @@
 import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VInput, type VNode } from "../vnode";
 import { drawBeacon, drawBox } from "./parts";
-import { add, ISO_COS, ISO_SIN, planeMatrix, project, type Vec3 } from "./projection";
+import { ISO_COS, ISO_SIN, add } from "./iso-math";
+import { planeMatrix, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
-import { shownDuring } from "./route";
+import { shownDuring } from "./iso-internal";
 
 const INK = "var(--color-ink)";
 const SURFACE = "var(--color-surface)";
@@ -37,7 +38,7 @@ export interface IsoArmProps {
    * it carries.
    */
   place?: Vec3;
-  /** It swings only while running; otherwise it rests over `pick`. */
+  /** Default "running". It swings only while running; otherwise it rests over `pick`. */
   status?: Status;
   /**
    * Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. Between
@@ -54,6 +55,11 @@ export interface IsoArmProps {
    * at 0 it keeps their beat.
    */
   delay?: number;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. A mover given one is drawn once, in that place in the order, instead of following its route
+   * through it. Leave it out and the scene works the order out as it moves.
+   */
   depth?: number;
   key?: string;
 }

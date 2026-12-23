@@ -2,7 +2,7 @@
 // Run: npm run registry
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
-import { importsOf, itemOf } from "./registry-lib.mjs";
+import { importsOf, itemOf, publicNames } from "./registry-lib.mjs";
 
 // Paths in this script are logical, repo-relative and always forward-slashed (they become registry paths and are
 // matched by `itemOf`), so they are joined with posix rules on every OS. Node's fs accepts them on Windows too.
@@ -156,19 +156,25 @@ React components: ${reactNames.join(", ")}
 Svelte components: ${svelteNames.join(", ")}
 
 `;
+// only what the core's barrel exports: a file it does not reach (iso-internal.ts …) is the kit's own plumbing, and
+// a name its file exports for the other files of the kit, but the barrel does not pass on, is not offered either
+const PUBLIC = publicNames("src/core/index.ts", (f) => readFileSync(f, "utf8"), resolveImport);
+const typeName = (t) => /export (?:interface|type) (\w+)/.exec(t)[1];
 for (const f of core.map(parse)) {
+  const names = PUBLIC.get(f.path) ?? new Set();
+  const exports = f.exports.filter((e) => names.has(e.name));
+  const types = f.types.filter((t) => names.has(typeName(t)));
+  if (!exports.length && !types.length) continue;
   llms += `## ${f.path}\n\n`;
-  for (const e of f.exports) llms += `- \`${e.name}\`${e.doc ? ` — ${e.doc}` : ""}\n`;
-  if (f.types.length) llms += `\n\`\`\`ts\n${f.types.join("\n\n")}\n\`\`\`\n`;
+  for (const e of exports) llms += `- \`${e.name}\`${e.doc ? ` — ${e.doc}` : ""}\n`;
+  if (types.length) llms += `\n\`\`\`ts\n${types.join("\n\n")}\n\`\`\`\n`;
   llms += "\n";
 }
-// every exported type of the core is in it: a heading the pattern above cannot read fails the build, not the reader
-for (const f of core) {
-  const named = [...readFileSync(f, "utf8").matchAll(/^export (?:interface|type) (\w+)/gm)].map((m) => m[1]);
-  const read = parse(f).types.join("\n");
-  for (const name of named)
-    if (!new RegExp(`export (?:interface|type) ${name}\\b`).test(read))
-      throw new Error(`llms.txt: ${f} \`${name}\` was not read`);
+// every public name of the core is in it: a heading the patterns above cannot read fails the build, not the reader
+for (const [f, names] of PUBLIC) {
+  const { exports, types } = parse(f);
+  const read = new Set([...exports.map((e) => e.name), ...types.map(typeName)]);
+  for (const name of names) if (!read.has(name)) throw new Error(`llms.txt: ${f} \`${name}\` was not read`);
 }
 writeFileSync("llms.txt", llms);
 console.log(`registry.json: ${registry.items.length} items · llms.txt: ${llms.split("\n").length} lines`);

@@ -8,7 +8,8 @@ import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
 import { withLabel } from "./part-label";
 import { drawBeacon, drawBox, drawPlane, drawPolygon, type IsoPartLabel } from "./parts";
-import { ISO_COS, add, project, ratio, type Vec3 } from "./projection";
+import { ISO_COS, add, ratio } from "./iso-math";
+import { project, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -36,6 +37,7 @@ export interface IsoShedProps {
   roof?: "sawtooth" | "flat";
   /** Roof teeth (or roof fans) along x, at least 1. Default: one per world unit of width. */
   bays?: number;
+  /** Default "idle". Its glazing and beacon take the status tone; it smokes (or its fans spin) only while running. */
   status?: Status;
   /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
@@ -43,6 +45,10 @@ export interface IsoShedProps {
   chimney?: boolean;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -298,9 +304,14 @@ export interface IsoTankProps {
   height?: number;
   /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
   level?: number;
+  /** Default "idle". Its wash and sight glass take the status tone; an idle tank is drawn plain. */
   status?: Status;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -414,6 +425,7 @@ export interface IsoTowerProps {
   size?: Vec3;
   /** Rows of windows. Default 4. */
   floors?: number;
+  /** Default "idle". Its windows and beacon take the status tone; an idle tower lights no floors. */
   status?: Status;
   /** 0–1. The share of floors that are lit, from the bottom up. */
   load?: number;
@@ -421,6 +433,10 @@ export interface IsoTowerProps {
   code?: string;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }

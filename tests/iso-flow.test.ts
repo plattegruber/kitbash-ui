@@ -8,8 +8,9 @@ import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
 import { isoLane, type IsoLaneCrate } from "../src/core/iso/lane";
 import { toHtml } from "../src/core/vnode";
 import { drawOrder, relate, type IsoPart } from "../src/core/iso/scene";
-import { shareLegs } from "../src/core/iso/motion";
-import { ISO_COS, silhouette, type Vec3 } from "../src/core/iso/projection";
+import { shareLegs } from "../src/core/iso/iso-internal";
+import { ISO_COS } from "../src/core/iso/iso-math";
+import { silhouette, type Vec3 } from "../src/core/iso/projection";
 import type { VNode } from "../src/core/vnode";
 
 type Variant = NonNullable<FloorStation["variant"]>;

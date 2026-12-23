@@ -4,7 +4,8 @@
 // of the work riding the strip.
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FactoryFloorProps, type FloorItem, type FloorStation } from "../src/core/iso/factory-floor";
-import { COUNT_LAYER, isoLane, moreBox } from "../src/core/iso/lane";
+import { COUNT_LAYER, moreBox } from "../src/core/iso/iso-internal";
+import { isoLane } from "../src/core/iso/lane";
 import { project, type Vec3 } from "../src/core/iso/projection";
 import { isoScene, type IsoPart } from "../src/core/iso/scene";
 import type { VChild, VNode } from "../src/core/vnode";

@@ -13,6 +13,7 @@ import { drawBox, isoCrate, isoStack } from "../src/core/iso/parts";
 import { isoStation } from "../src/core/iso/station";
 import { project, type Vec3 } from "../src/core/iso/projection";
 import { toHtml, type VNode } from "../src/core/vnode";
+import type { Status } from "../src/core/status";
 
 const html = (parts: IsoChild[], unit = 32) => toHtml(isoScene({ extent: [10, 10, 4], unit, label: "x", parts }, "s"));
 /** Every width, height and radius in the markup. */
@@ -56,7 +57,7 @@ describe("conveyors", () => {
   });
 
   it("crates ride far enough apart never to overlap, and stand spread out when nothing moves", () => {
-    const belt = isoConveyor({ length: 3, items: 9, period: 6, running: false });
+    const belt = isoConveyor({ length: 3, items: 9, period: 6, status: "idle" });
     // its crates are parts of their own, sorted apart from the belt
     const crates = belt.apart ?? [];
     // travel 2.54: three crates fit 0.7 apart
@@ -65,7 +66,7 @@ describe("conveyors", () => {
   });
 
   it("keeps the delay and the play state in the one shorthand", () => {
-    const out = html([isoConveyor({ length: 3, running: false })]);
+    const out = html([isoConveyor({ length: 3, status: "idle" })]);
     expect(out).not.toMatch(/animation-(delay|play-state)/);
     expect(out).toMatch(/iso-travel [\d.]+s linear infinite paused/);
     expect(out).toMatch(/iso-route [\d.]+s linear -[\d.]+s infinite paused/);
@@ -522,23 +523,48 @@ describe("round four", () => {
   });
 });
 
+describe("a belt's status", () => {
+  it("moves a belt only while its status is active, running by default", () => {
+    const animations = (status?: Status) => [
+      ...html([isoConveyor({ length: 3, status })]).matchAll(/animation: ?([^;"]+)/g),
+    ];
+    for (const status of [undefined, "running"] as const) {
+      expect(animations(status).length).toBeGreaterThan(0);
+      for (const [, a] of animations(status)) expect(a).not.toMatch(/paused/);
+    }
+    for (const status of ["idle", "queued", "blocked", "failed", "done"] as const)
+      for (const [, a] of animations(status)) expect(a).toMatch(/paused/);
+  });
+
+  it("FactoryFloor stops the belt into a station that is not running, and names its scene with `label`", () => {
+    const stations: FloorStation[] = [
+      { id: "a", label: "A", status: "running" },
+      { id: "b", label: "B", status: "blocked" },
+    ];
+    const floor = factoryFloor({ stations, label: "Line 3" });
+    expect(floor.label).toBe("Line 3");
+    expect(factoryFloor({ stations }).label).toMatch(/^Factory floor\. /);
+    expect(html(floor.parts)).toMatch(/iso-travel [\d.]+s linear infinite paused/);
+  });
+});
+
 describe("round five", () => {
   it("a stopped bent belt holds its crates where they are, as a straight one does", () => {
-    const belt = (running: boolean) =>
+    const belt = (status: Status) =>
       isoConveyor({
         points: [
           [0, 0, 0],
           [3, 0, 0],
           [3, 2, 0],
         ],
-        running,
+        status,
       });
-    const crates = belt(false).filter((p) => p.travel);
+    const crates = belt("idle").filter((p) => p.travel);
     expect(crates.length).toBeGreaterThan(0);
     for (const c of crates) expect(c.travel!.clock).toBeDefined();
-    const out = html([belt(false)]);
+    const out = html([belt("blocked")]);
     for (const m of out.matchAll(/animation: ?([^;"]+)/g)) expect(m[1]).toMatch(/paused/);
-    expect(html([belt(true)])).not.toMatch(/iso-route[^;"]*paused/);
+    expect(html([belt("running")])).not.toMatch(/iso-route[^;"]*paused/);
   });
 
   it("FactoryFloor's crew stands clear of its stations' codes", () => {

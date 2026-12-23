@@ -45,7 +45,7 @@ export function pickStable<T extends { id: string; weight?: number }>(
 }
 
 /** The parts a plan accepts in a slot, in kit order: its list, or every part when it has none. */
-export function critterPlanParts(kit: CritterKit, plan: CritterPlan, slot: (typeof CRITTER_SLOTS)[number]) {
+function critterPlanParts(kit: CritterKit, plan: CritterPlan, slot: (typeof CRITTER_SLOTS)[number]) {
   const ids = plan.slots[slot];
   const all = kit.parts[slot] ?? [];
   return ids ? all.filter((p) => ids.includes(p.id)) : all;

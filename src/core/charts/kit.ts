@@ -102,8 +102,10 @@ export function niceTicks(top: number) {
   return Array.from({ length: steps + 1 }, (_, i) => +((top * i) / steps).toPrecision(6));
 }
 
+/** SVG path data for a line through screen points, in order: `M` to the first, `L` to each after it, to 0.1 px. */
 export const linePath = (pts: [number, number][]) =>
   pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+/** `v` held between `lo` and `hi`. */
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /**

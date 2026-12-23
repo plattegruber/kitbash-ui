@@ -601,7 +601,6 @@
             <IsoScene
               {...cellScene({
                 run,
-                live,
                 blocked: !!sim.incident,
                 testLoad: sim.stations[3].load,
                 testQueue: sim.stations[3].queue,

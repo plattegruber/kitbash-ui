@@ -3,12 +3,11 @@ import { SELECT_RING_CLASS, hitBox, selectButton, selectHit, selectTarget, type 
 import { statusGlyph } from "../ui/status-lamp";
 import { h } from "../vnode";
 import { drawBox, type IsoFill } from "./parts";
-import { add, ISO_COS, project, silhouette, type Vec3 } from "./projection";
+import { ISO_COS, add } from "./iso-math";
+import { project, silhouette, type Vec3 } from "./projection";
+import { COUNT_LAYER, LANE_CRATE, MORE_LIFT, PENNANT, moreBox, morePlace } from "./iso-internal";
 import type { IsoPart, ScreenBox } from "./scene";
 
-const SIZE = 0.36;
-/** "+N" is set in 9px mono figures: 5.4px a character, and a 3px halo round them. */
-const MORE_CHAR = 5.4;
 const STEP = 230; // ms: the short first leg of a move; the main leg takes twice as long (690 ms in all)
 /** ms: where a move changes rows (see `cross`), the first leg splits in two: along its row to the crossing, then across. */
 const HALF = STEP / 2;
@@ -32,55 +31,6 @@ const CRATE_LOOK: Record<Status, { side: IsoFill; lid: IsoFill; glyph?: boolean 
   done: { side: "tint", lid: "tint", glyph: true },
   idle: { side: "paper", lid: "paper", glyph: true },
 };
-
-/**
- * Where a crate's "+N" stands on screen: set from `x` px right of the middle of its lid, its baseline 5px above it.
- * Centred, it stands over the lid. To a side it starts just past the middle: on the left, short of the pole of a
- * pennant on the crate to its right; on the right, past the flag of one on the crate to its left, which flies 8.5px
- * right of that crate's middle. Crates in a row stand 0.4 to 0.45 apart (5–5.5px at the smallest unit, 14).
- */
-const morePlace = (side: IsoLaneCrate["moreSide"]) =>
-  side === "left"
-    ? { x: 2, anchor: "end" as const }
-    : side === "right"
-      ? { x: 5.5, anchor: "start" as const }
-      : { x: 0, anchor: "middle" as const };
-const MORE_LIFT = 5;
-/** px: how far a pennant reaches above its crate's lid, its stroke included. */
-const PENNANT = 15;
-/**
- * The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels'
- * boxes. FactoryFloor draws its labels' poles under it, so a pole passing behind a count is broken by its halo.
- */
-export const COUNT_LAYER = 0.5;
-
-/**
- * The box on screen a crate's "+N" takes, its halo included, relative to where the crate's `at` projects (its far
- * bottom corner). For laying out what stands near a pile: a label, say.
- */
-export function moreBox(
-  more: number,
-  side: IsoLaneCrate["moreSide"],
-  unit: number,
-  [dx, dy]: [number, number] = [0, 0],
-): ScreenBox {
-  const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
-  const { x, anchor } = morePlace(side);
-  const w = `+${more}`.length * MORE_CHAR;
-  const x0 = tx + dx + x - (anchor === "end" ? w : anchor === "middle" ? w / 2 : 0);
-  const y = ty + dy - MORE_LIFT;
-  // figures stand 0.7em above the baseline; the halo adds 1.5px all round
-  return [x0 - 1.5, y - 6.3 - 1.5, x0 + w + 1.5, y + 1.5];
-}
-
-/**
- * The box on screen the pennant on a followed crate takes, its strokes included, relative to where the crate's `at`
- * projects (its far bottom corner): its pole stands on the middle of the lid, its flag flies right.
- */
-export function pennantBox(unit: number): ScreenBox {
-  const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
-  return [tx - 0.6, ty - 13.5, tx + 8.5, ty + 0.6];
-}
 
 export interface IsoLaneCrate {
   /** Identity. A crate with the same id glides to its new position when `at` changes. */
@@ -112,7 +62,7 @@ export interface IsoLaneCrate {
   highlight?: boolean;
   /**
    * Draws "+N" above it: how many more crates are piled in the same spot, on a halo in the surface colour. The lane it
-   * rests in draws the count in a part of its own (in its `apart`, at `COUNT_LAYER`), over every object and under the
+   * rests in draws the count in a part of its own (in its `apart`, at layer 0.5), over every object and under the
    * labels.
    */
   more?: number;
@@ -160,6 +110,10 @@ export interface IsoLaneProps {
    * copies in the other lanes only answer the pointer, so the keyboard reaches each crate once.
    */
   selectable?: boolean;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -180,16 +134,16 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
     if (
       c.more &&
       !c.hidden &&
-      c.at[0] + SIZE / 2 >= at[0] &&
-      c.at[0] + SIZE / 2 < at[0] + size[0] &&
-      c.at[1] + SIZE / 2 >= at[1] &&
-      c.at[1] + SIZE / 2 < at[1] + size[1]
+      c.at[0] + LANE_CRATE / 2 >= at[0] &&
+      c.at[0] + LANE_CRATE / 2 < at[0] + size[0] &&
+      c.at[1] + LANE_CRATE / 2 >= at[1] &&
+      c.at[1] + LANE_CRATE / 2 < at[1] + size[1]
     )
       piles.push(c);
   const counts: IsoPart | false = piles.length > 0 && {
     at,
     footprint: size,
-    height: Math.min(height, SIZE),
+    height: Math.min(height, LANE_CRATE),
     layer: COUNT_LAYER,
     key: key && `${key}-counts`,
     screen: ({ unit, offset }) => {
@@ -201,7 +155,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
       return [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...boxes.map((b) => b[k]))) as ScreenBox;
     },
     render: ({ unit, offset }) => {
-      const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
+      const [tx, ty] = project([LANE_CRATE / 2, LANE_CRATE / 2, LANE_CRATE], unit);
       return h(
         "g",
         null,
@@ -248,10 +202,10 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
         .join("_")
         .replace(/[.-]/g, "p")}`;
       const local = { ...ctx, offset: [0, 0, 0] as Vec3 };
-      const [tx, ty] = project([SIZE / 2, SIZE / 2, SIZE], unit);
+      const [tx, ty] = project([LANE_CRATE / 2, LANE_CRATE / 2, LANE_CRATE], unit);
       // the status glyph (drawn on 12px) at about two thirds of the lid's height: 8px at the default unit, never
       // under 6px or over the 12px it has in a label
-      const glyph = Math.min(1, Math.max(0.5, (SIZE * unit * 0.7) / 12));
+      const glyph = Math.min(1, Math.max(0.5, (LANE_CRATE * unit * 0.7) / 12));
       const move = (delay: number, ms: number, prop = "transform") =>
         `${prop} ${ms}ms cubic-bezier(0.45, 0, 0.55, 1) ${delay}ms`;
       // A crate changes height where it stands clear of what it rides on: one that comes to rest raised rises off the
@@ -263,9 +217,12 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
       const shift = ([sx, sy]: number[]) => `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
       // a crate belongs to the lane its middle rests over: there it is a button, elsewhere only drawing
       const home = ([cx, cy]: Vec3) =>
-        cx + SIZE / 2 >= x && cx + SIZE / 2 < x + w && cy + SIZE / 2 >= y && cy + SIZE / 2 < y + d;
+        cx + LANE_CRATE / 2 >= x &&
+        cx + LANE_CRATE / 2 < x + w &&
+        cy + LANE_CRATE / 2 >= y &&
+        cy + LANE_CRATE / 2 < y + d;
       const frame = (grow: number) =>
-        silhouette([-grow, -grow, 0], [SIZE + grow * 2, SIZE + grow * 2, SIZE + grow], unit);
+        silhouette([-grow, -grow, 0], [LANE_CRATE + grow * 2, LANE_CRATE + grow * 2, LANE_CRATE + grow], unit);
       const sorted = [...crates].sort((a, b) => a.at[0] + a.at[1] + a.at[2] - (b.at[0] + b.at[1] + b.at[2]));
       // The pennant on a followed crate stands higher than the window its crate shows through, which is no taller than
       // a crate needs (something passing behind the lane would show through any more). Inside that window it is drawn
@@ -276,7 +233,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
       // A crate's box on screen about where it rests, and where its button takes the pointer: that box grown to
       // `HIT_MIN` where the crates drawn before it (further back) leave room, so a small crate is easier to press and
       // each keeps the clicks on what is seen of it. Inside the lane's window, which it does not widen.
-      const [hx, hy] = [SIZE * ISO_COS * unit, SIZE * unit];
+      const [hx, hy] = [LANE_CRATE * ISO_COS * unit, LANE_CRATE * unit];
       const hit = (i: number): HitBox => {
         const [px, py] = project(sorted[i].at, unit);
         const under = sorted.slice(0, i).flatMap((o): HitBox[] => {
@@ -311,7 +268,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
         // it by then; otherwise it leaves on the last leg.
         const shown = !only || only.includes(c.id);
         const [a, lo, span] = alongX ? [cy, y, d] : [cx, x, w];
-        const hide = a + SIZE <= lo || a >= lo + span ? STEP : STEP * 3;
+        const hide = a + LANE_CRATE <= lo || a >= lo + span ? STEP : STEP * 3;
         // along x last, it goes across first (after a leg along the other row to the belt across, where it
         // changes rows, once it has risen off the floor); along y last, along x first
         const [slideA, slideB] = !alongX
@@ -366,7 +323,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
               !flag &&
                 !c.hidden && {
                   ...drawBox(local, {
-                    size: [SIZE, SIZE, SIZE],
+                    size: [LANE_CRATE, LANE_CRATE, LANE_CRATE],
                     tone: c.highlight ? "signal" : meta.tone,
                     top: c.highlight ? "solid" : look.lid,
                     left: side,

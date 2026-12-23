@@ -16,7 +16,11 @@ export interface IsoRoverProps extends IsoRouteProps {
   variant?: "cart" | "drone";
   /** Tone of the crate it carries. Omit for an empty deck. */
   carrying?: Tone;
-  /** Fix the draw order yourself. By default the rover works it out as it moves. */
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. A mover given one is drawn once, in that place in the order, instead of following its route
+   * through it. Leave it out and the scene works the order out as it moves.
+   */
   depth?: number;
   key?: string;
 }

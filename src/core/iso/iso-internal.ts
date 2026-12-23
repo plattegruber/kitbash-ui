@@ -1,12 +1,15 @@
 /**
- * The iso kit's own helpers, shared between its files and not part of the API. This file is not in the barrel, and its
- * helpers are declared first and exported by name at the end, so llms.txt (which lists the core's `export function`
- * and `export const` declarations) does not offer them either. It imports nothing from parts.ts, which imports it.
+ * The iso kit's own helpers, shared between its files (and their tests) and not part of the API. This file is not in
+ * the barrel, so llms.txt does not offer them either. It imports nothing from parts.ts, which imports it, and only
+ * types from the other files that import it.
  */
 import { h } from "../vnode";
-import { add, project, type Vec3 } from "./projection";
+import { add, ratio } from "./iso-math";
+import { project, type Vec3 } from "./projection";
 import type { IsoRouteProps } from "./route";
-import type { IsoCtx, IsoPart } from "./scene";
+import type { IsoCtx, IsoPart, IsoSpan, ScreenBox } from "./scene";
+
+const EPS = 1e-6;
 
 /** A beacon's pole, from its foot to the middle of its lamp, in world units (drawBeacon's default). */
 const BEACON_POLE = 0.45;
@@ -56,4 +59,195 @@ function routeTrack({ route, loop = "circuit", track }: IsoRouteProps, key?: str
   };
 }
 
-export { BEACON_POLE, beaconRadius, routeTrack };
+/* ── Routes: showing a copy of a mover only during its stretches ─────────── */
+
+/** A fraction of a cycle as a keyframe offset. */
+const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
+const within = (spans: IsoSpan[], f: number) => spans.some(([a, b]) => f >= a - EPS && f <= b + EPS);
+
+/** A short name made from `text`, the same for the same text: names a keyframes rule after its body. */
+function hash(text: string) {
+  let n = 5381;
+  for (let i = 0; i < text.length; i++) n = (Math.imul(n, 33) ^ text.charCodeAt(i)) >>> 0;
+  return n.toString(36);
+}
+
+/**
+ * How a copy of a moving part is shown only during `show` (fractions of a cycle of `seconds`; null: always): its
+ * visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule
+ * that animation needs, to draw inside the copy.
+ */
+function shownDuring(
+  show: IsoSpan[] | null,
+  still: number,
+  active: boolean,
+  seconds: number,
+  lag: string,
+  paused = false,
+) {
+  const frames = show && visibilityFrames(show);
+  const anim = active && frames ? `iso-vis-${hash(frames)}` : null;
+  return {
+    // spans meet at shared cuts: count a cut in the span that starts there, so a mover stopped on a corner shows
+    // one copy, not two
+    visibility:
+      !show || show.some(([a, b]) => still >= a - EPS && (still < b - EPS || b >= 1 - EPS)) ? "visible" : "hidden",
+    animation: anim ? `${anim} ${seconds}s step-end ${lag} infinite${paused ? " paused" : ""}` : null,
+    rule: anim ? h("style", { key: "vis" }, `@keyframes ${anim}{${frames}}`) : null,
+  };
+}
+
+/** The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle). */
+function visibilityFrames(show: IsoSpan[]): string {
+  const edges = show.map(
+    ([a, b]) => `${a > EPS ? `${pct(a)}{visibility:visible}` : ""}${b < 1 - EPS ? `${pct(b)}{visibility:hidden}` : ""}`,
+  );
+  return `0%,100%{visibility:${within(show, 0) ? "visible" : "hidden"}}${edges.join("")}`;
+}
+
+/* ── Glides made of legs (attachMotion) ──────────────────────────────────── */
+
+/** One leg of a move made of legs run one after another: its glide's timing, and how far it goes. */
+interface MotionLeg {
+  delay: number;
+  duration: number;
+  /** How far the leg goes, in any unit, the same for every leg. */
+  length: number;
+}
+
+/**
+ * Share the time a move's legs take between them by how far each goes, so a move turning corners keeps one pace on
+ * every leg: from the start of the first to the end of the last as written, each in turn. Legs written to run at the
+ * same time go together, as far as the furthest of them. Also returns `warp`, which takes a moment of the move as
+ * written to its moment in the shared one, for what is timed by the legs: an end of a leg to the same end (a crate
+ * showing as it turns a corner), any other moment as far from the nearer end of its leg as it was (a quick lift as
+ * the move starts, a set-down as it ends), within that leg. A move of one leg, or of none that goes anywhere, is kept
+ * as written.
+ */
+function shareLegs(legs: MotionLeg[]): {
+  legs: { delay: number; duration: number }[];
+  warp: (t: number) => number;
+} {
+  const same = { legs: legs.map(({ delay, duration }) => ({ delay, duration })), warp: (t: number) => t };
+  // the stretches of time the legs are written to take, in order, each as far as its furthest leg
+  const spans: { from: number; to: number; length: number }[] = [];
+  for (const { delay, duration, length } of [...legs].sort((a, b) => a.delay - b.delay)) {
+    const span = spans.find((s) => s.from === delay && s.to === delay + duration);
+    if (span) span.length = Math.max(span.length, length);
+    else spans.push({ from: delay, to: delay + duration, length });
+  }
+  const total = spans.reduce((sum, s) => sum + s.length, 0);
+  if (spans.length < 2 || !(total > 0) || spans.some((s, k) => k > 0 && s.from < spans[k - 1].to - 1e-6)) return same;
+  const start = spans[0].from,
+    time = spans[spans.length - 1].to - start;
+  let at = start;
+  const shared = spans.map((s) => {
+    const span = { from: at, to: at + (time * s.length) / total };
+    at = span.to;
+    return span;
+  });
+  shared[shared.length - 1].to = start + time;
+  const warp = (t: number) => {
+    if (t <= start) return t;
+    for (let k = 0; k < spans.length; k++) {
+      const [w, n] = [spans[k], shared[k]];
+      if (t > w.to) continue;
+      if (t < w.from) return n.from;
+      const room = n.to - n.from;
+      return t - w.from <= w.to - t ? n.from + Math.min(t - w.from, room) : n.to - Math.min(w.to - t, room);
+    }
+    return t;
+  };
+  return {
+    legs: legs.map(({ delay, duration }) => {
+      const k = spans.findIndex((s) => s.from === delay && s.to === delay + duration);
+      return { delay: shared[k].from, duration: shared[k].to - shared[k].from };
+    }),
+    warp,
+  };
+}
+
+/* ── Piles and pennants on a lane (isoLane, FactoryFloor) ────────────────── */
+
+/** The edge of a lane's crate, in world units. */
+const LANE_CRATE = 0.36;
+/** "+N" is set in 9px mono figures: 5.4px a character, and a 3px halo round them. */
+const MORE_CHAR = 5.4;
+/**
+ * Where a crate's "+N" stands on screen: set from `x` px right of the middle of its lid, its baseline 5px above it.
+ * Centred, it stands over the lid. To a side it starts just past the middle: on the left, short of the pole of a
+ * pennant on the crate to its right; on the right, past the flag of one on the crate to its left, which flies 8.5px
+ * right of that crate's middle. Crates in a row stand 0.4 to 0.45 apart (5–5.5px at the smallest unit, 14).
+ */
+const morePlace = (side: "left" | "right" | undefined) =>
+  side === "left"
+    ? { x: 2, anchor: "end" as const }
+    : side === "right"
+      ? { x: 5.5, anchor: "start" as const }
+      : { x: 0, anchor: "middle" as const };
+/** px: how far a "+N"'s baseline stands above its crate's lid. */
+const MORE_LIFT = 5;
+/** px: how far a pennant reaches above its crate's lid, its stroke included. */
+const PENNANT = 15;
+/**
+ * The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels'
+ * boxes. FactoryFloor draws its labels' poles under it, so a pole passing behind a count is broken by its halo.
+ */
+const COUNT_LAYER = 0.5;
+
+/**
+ * The box on screen a crate's "+N" takes, its halo included, relative to where the crate's `at` projects (its far
+ * bottom corner). For laying out what stands near a pile: a label, say.
+ */
+function moreBox(
+  more: number,
+  side: "left" | "right" | undefined,
+  unit: number,
+  [dx, dy]: [number, number] = [0, 0],
+): ScreenBox {
+  const [tx, ty] = project([LANE_CRATE / 2, LANE_CRATE / 2, LANE_CRATE], unit);
+  const { x, anchor } = morePlace(side);
+  const w = `+${more}`.length * MORE_CHAR;
+  const x0 = tx + dx + x - (anchor === "end" ? w : anchor === "middle" ? w / 2 : 0);
+  const y = ty + dy - MORE_LIFT;
+  // figures stand 0.7em above the baseline; the halo adds 1.5px all round
+  return [x0 - 1.5, y - 6.3 - 1.5, x0 + w + 1.5, y + 1.5];
+}
+
+/**
+ * The box on screen the pennant on a followed crate takes, its strokes included, relative to where the crate's `at`
+ * projects (its far bottom corner): its pole stands on the middle of the lid, its flag flies right.
+ */
+function pennantBox(unit: number): ScreenBox {
+  const [tx, ty] = project([LANE_CRATE / 2, LANE_CRATE / 2, LANE_CRATE], unit);
+  return [tx - 0.6, ty - 13.5, tx + 8.5, ty + 0.6];
+}
+
+/* ── FactoryFloor and isoMast ────────────────────────────────────────────── */
+
+/** How many crates a station shows side by side. The last place becomes a pile when more are waiting. */
+const FLOOR_SLOTS = 4;
+
+/** Rings that run for a share of capacity served: one to three, and one (as for 0) for a share that is not a number. */
+const mastRings = (traffic: number | undefined) => 1 + Math.round(ratio(traffic) * 2);
+
+export {
+  BEACON_POLE,
+  COUNT_LAYER,
+  FLOOR_SLOTS,
+  LANE_CRATE,
+  MORE_LIFT,
+  PENNANT,
+  beaconRadius,
+  hash,
+  mastRings,
+  moreBox,
+  morePlace,
+  pct,
+  pennantBox,
+  routeTrack,
+  shareLegs,
+  shownDuring,
+  visibilityFrames,
+  type MotionLeg,
+};

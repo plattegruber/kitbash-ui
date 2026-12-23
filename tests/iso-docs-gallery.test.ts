@@ -76,7 +76,7 @@ describe("the composed cell", () => {
   });
   for (const blocked of [false, true])
     it(`no two parts share space (${blocked ? "line B blocked" : "running"})`, () => {
-      expect(clashes(cellScene({ run: "running", live: true, blocked, testLoad: 0.7, testQueue: 3 }))).toEqual([]);
+      expect(clashes(cellScene({ run: "running", blocked, testLoad: 0.7, testQueue: 3 }))).toEqual([]);
     });
 });
 
