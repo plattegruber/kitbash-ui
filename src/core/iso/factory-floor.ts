@@ -378,6 +378,22 @@ function crateBox(at: Vec3, unit: number): ScreenBox {
 }
 
 /**
+ * The box on screen a member of a crew takes with its far bottom corner at `at`, wherever its work takes it: along its
+ * stretch (0.2 along x), lifted (0.2) and bobbing (3px) as it works, its antenna 9.3px over its top's middle. As much
+ * whatever its station's status, so the labels kept clear of it stand still as that changes.
+ */
+function crewBox(at: Vec3, unit: number): ScreenBox {
+  const s = 2 * AGENT_HALF;
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
+    project([at[0] + (c & 1 ? s + 0.2 : 0), at[1] + (c & 2 ? s : 0), at[2] + (c & 4 ? 0.2 + s : 0)], unit),
+  );
+  const [, ty] = project([at[0] + s / 2, at[1] + s / 2, at[2] + 0.2 + s], unit);
+  const xs = corners.map((p) => p[0]),
+    ys = corners.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(ty - 9.3, ...ys) - 3, Math.max(...xs), Math.max(...ys)];
+}
+
+/**
  * How near a label's pole another's point may stand, in px, and be placed after it: a pole, its half pixel, clears the
  * reach of a box beside it (3px) by the gap.
  */
@@ -1104,6 +1120,8 @@ export function factoryFloor({
   const stock = (p: Vec3, tone: Tone, key: string) => isoCrate({ at: [p[0] - C / 2, p[1] - C / 2, p[2]], tone, key });
   /** The top of a station, whatever its parts. */
   const top = (p: IsoPart): number => Math.max(...[p, ...(p.apart ?? [])].map((q) => q.at[2] + (q.height ?? 0)));
+  /** Where each member of a crew stands (its far bottom corner), at every station: the labels keep them in sight. */
+  const crews: Vec3[] = [];
 
   stations.forEach((s, i) => {
     const [x, y] = pos(i);
@@ -1298,6 +1316,7 @@ export function factoryFloor({
     const cy = y + D + (codeRight ? 0.8 : 0.3);
     for (let a = 0; a < crew; a++) {
       const cx = x + (turns || codeRight ? 1.55 : 1.4) + a * 0.6;
+      crews.push([cx - AGENT_HALF, cy - AGENT_HALF, 0]);
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,
@@ -1323,9 +1342,10 @@ export function factoryFloor({
   // dock's, whatever is on it now (it only passes over another's). Every place a tracked crate can rest, at every
   // station, and the pennant it would fly if followed, whether or not one rests there now, so the labels stand still
   // as work moves: a front-row label never hangs over the queue at the station behind it, nor a dock's over the work
-  // on it. And the stations' codes.
+  // on it. The crews, all the way along their walk whether they work or wait (a U's front-row labels hung over the
+  // crews of the back row). And the stations' codes.
   const keptAt = (unit: number, codes: ScreenBox[]): ScreenBox[] => {
-    const kept: ScreenBox[] = [...codes];
+    const kept: ScreenBox[] = [...codes, ...crews.map((at) => crewBox(at, unit))];
     stations.forEach((s, i) => {
       if (kind(i) !== "pad" || !turnsInto(i)) return;
       const rides = items
@@ -1467,10 +1487,7 @@ export function factoryFloor({
    * at a unit of its own): whether the stations are numbered, where each label stands, the space each takes on screen,
    * and where each pile's count does. Worked out once a unit.
    */
-  const layouts = new Map<
-    number,
-    { codes: boolean; labels: IsoPart[]; sized: IsoPart[][]; crates: IsoLaneCrate[] }
-  >();
+  const layouts = new Map<number, { codes: boolean; labels: IsoPart[]; sized: IsoPart[][]; crates: IsoLaneCrate[] }>();
   const layoutAt = (unit: number) => {
     let layout = layouts.get(unit);
     if (layout) return layout;

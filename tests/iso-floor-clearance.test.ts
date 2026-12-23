@@ -378,7 +378,11 @@ describe("FactoryFloor's labels", () => {
             const base = frame({ stations, items, layout, unit, fit: true });
             const changed = (to: (s: FloorStation, i: number) => Partial<FloorStation>) =>
               frame({ stations: stations.map((s, i) => ({ ...s, ...to(s, i) })), items, layout, unit, fit: true });
-            for (const status of STATUSES) expect(changed(() => ({ status })), `${name}, all ${status}`).toBe(base);
+            for (const status of STATUSES)
+              expect(
+                changed(() => ({ status })),
+                `${name}, all ${status}`,
+              ).toBe(base);
             for (const load of [0, 0.05, 1])
               expect(changed((s) => ({ load: s.load === undefined ? undefined : load })), `${name}, load ${load}`).toBe(base); // prettier-ignore
             const moved = items.map((it, k) => ({ ...it, at: stations[(k * 7) % n].id }));
@@ -507,6 +511,83 @@ describe("FactoryFloor's crews", () => {
                 }
             }
   });
+
+  it("are never covered by a label, and the labels stand still as the crews start and stop work: in a line or a U", () => {
+    // a crew member as drawn wherever its work takes it: its body along its stretch (0.2), lifted 0.2 and bobbing 3px
+    // up as it works, and its antenna 9px over its top's middle (9.3 with its ball's stroke)
+    const crewOutline = (p: IsoPart, unit: number): Pt[] => {
+      const [x, y] = p.at;
+      const s = 0.38;
+      const body = cornersOf([x, y, 0], [s + 0.2, s, 0.2 + s], unit);
+      const tips = [0, 0.2].map((dx): Pt => {
+        const [tx, ty] = project([x + dx + s / 2, y + s / 2, 0.2 + s], unit);
+        return [tx, ty - 9.3];
+      });
+      return hull(
+        [...body, ...tips].flatMap(([px, py]): Pt[] => [
+          [px, py],
+          [px, py - 3],
+        ]),
+      );
+    };
+    const corners = ([x0, y0, x1, y1]: Box): Pt[] => [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
+    const check = (props: FactoryFloorProps, name: string) => {
+      const unit = props.unit ?? 32;
+      const parts = allParts(factoryFloor(props));
+      const crew = parts.filter((p) => /-agent\d$/.test(p.key ?? ""));
+      expect(crew.length, name).toBeGreaterThan(0);
+      const drawn = labels(parts, unit);
+      for (const agent of crew) {
+        const outline = crewOutline(agent, unit);
+        for (const { key, box } of drawn)
+          expect(overlap(outline, corners(box)), `${name}: ${key} over ${agent.key}`).toBe(false);
+      }
+      // where each stands: its pole and its top (its width follows its words)
+      return drawn.map(({ key, box, rise }) => ({ key, top: box[1], rise }));
+    };
+    // the case reported: in a U at 32, the plate of 05 (ビルド検査工程) over all three of 01's crew but one head
+    const reported: FloorStation[] = (
+      [
+        ["scanner", "Canary", "idle"],
+        ["gate", "Security review", "running"],
+        ["dock", "Security review", "queued"],
+        ["press", "Intake", "done"],
+        ["machine", "ビルド検査工程", "queued"],
+        ["arm", "Unit tests", "running"],
+      ] as const
+    ).map(([variant, label, status], i) => ({ id: `s${i}`, label, status, variant, agents: 3 }));
+    check({ stations: reported, layout: "u", unit: 32, items: [] }, "the case reported");
+    // a U's front-row labels hung over the back row's crews, which stand between the rows, most often at 16 to 32
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+      for (const unit of [12, 16, 20, 24, 32, 40, 48])
+        for (const variants of ["machine", MIXED] as const)
+          for (const layout of ["u", "line"] as const)
+            for (const items of [false, true]) {
+              const name = `${n} ${variants === "machine" ? "machines" : "mixed"} in a ${layout} at ${unit}${items ? ", items" : ""}`; // prettier-ignore
+              // crews of three, and of one to three (and none) at the stations in turn
+              const crews = [() => 3, (i: number) => i % 4];
+              for (const agents of crews) {
+                const stations = lineOf(n, variants).map((s, i) => ({ ...s, agents: agents(i) }));
+                if (!stations.some((s) => s.agents)) continue;
+                const props = {
+                  stations,
+                  layout,
+                  unit,
+                  items: items ? fill(stations, 2) : undefined,
+                  selectable: true,
+                };
+                const working = check(props, name);
+                // stopped, the crews wait at the start of their walk, sat down: the labels stand where they did
+                const stopped = stations.map((s) => ({ ...s, status: "blocked" as const }));
+                expect(check({ ...props, stations: stopped }, `${name}, stopped`), `${name}, stopped`).toEqual(working);
+              }
+            }
+  }, 120_000);
 });
 
 describe("factoryFloor's parts in a scene at another unit", () => {
