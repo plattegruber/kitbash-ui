@@ -2,7 +2,7 @@ import { STATUS_META, TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { drawBox, drawPlane } from "./parts";
 import { project, type Vec3 } from "./projection";
-import { checkHeld, checkStatus, checkTone, checkWord, routeTrack } from "./iso-internal";
+import { checkHeld, checkStatus, checkTone, checkWord, groundAreas, groundRound, routeTrack } from "./iso-internal";
 import { routeMotion, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
 
@@ -120,6 +120,8 @@ export function isoRover(
           motion.ground(ctx, [h("ellipse", { rx: ctx.unit * 0.34, ry: ctx.unit * 0.17, fill: INK, opacity: 0.12 })]),
       }
     : null;
+  // the floor it rides over, round the whole route, for a group standing on something that draws it on its top
+  if (mark && props.route?.length) groundAreas.set(mark, groundRound(props.route, DRONE.reach / 2));
   const marks = [mark, routeTrack(props, key && `${key}-track`)].filter((p): p is IsoPart => !!p);
   const whole: IsoPart = {
     ...copy(null, pose(here.p, here.heading).look, key),

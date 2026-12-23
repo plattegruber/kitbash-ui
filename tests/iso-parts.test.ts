@@ -335,10 +335,11 @@ describe("isoArm", () => {
       ["on the floor", isoArm({ key: "a", at: [2, 2, 0], status: "idle" }), "a-floor", 0],
       ["on a platform", [isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] }), isoArm({ key: "a", at: [2, 2, 0.3], status: "idle" })], "a-floor", 0.3], // prettier-ignore
       ["arm station", isoStation({ key: "st", at: [1.4, 1.4, 0], size: [1.9, 1.9, 0.4], variant: "arm", status: "idle" }), "st", 0.22], // prettier-ignore
-      // in a group: on the floor, as on its own; in one that stands on a platform, on the platform's top, not under it
+      // in a group: on the floor, as on its own; in one that stands on a platform, on the platform's top, not under it,
+      // with the group's other markings
       ["in a group on the floor", isoGroup({ key: "g", at: [1, 1, 0] }, [isoArm({ key: "a", at: [1, 1, 0], status: "idle" })]), "g/a-floor", 0], // prettier-ignore
-      ["in a group on a platform", [isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] }), isoGroup({ key: "g", at: [0, 0, 0.3] }, [isoArm({ key: "a", at: [2, 2, 0], status: "idle" })])], "g/a-floor", 0.3], // prettier-ignore
-      ["in a group in one on a platform", [isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] }), isoGroup({ key: "o", at: [0, 0, 0.3] }, [isoGroup({ key: "g" }, [isoArm({ key: "a", at: [2, 2, 0], status: "idle" })])])], "o/g/a-floor", 0.3], // prettier-ignore
+      ["in a group on a platform", [isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] }), isoGroup({ key: "g", at: [0, 0, 0.3] }, [isoArm({ key: "a", at: [2, 2, 0], status: "idle" })])], "g-ground", 0.3], // prettier-ignore
+      ["in a group in one on a platform", [isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] }), isoGroup({ key: "o", at: [0, 0, 0.3] }, [isoGroup({ key: "g" }, [isoArm({ key: "a", at: [2, 2, 0], status: "idle" })])])], "o-ground", 0.3], // prettier-ignore
     ];
     for (const [name, arm, drawer, lift] of cases) {
       const order = drawOrder([
@@ -357,6 +358,47 @@ describe("isoArm", () => {
       // over what it stands on
       if (name.endsWith("on a platform")) expect(at, name).toBeGreaterThan(order.findIndex((p) => p.key === "p"));
     }
+  });
+
+  // An explicit depth places the arm by number. Its ring, a marking on what it stands on, is still drawn under its
+  // pedestal, and where its own box already puts it there, it is sorted by that box: under a worker standing on it,
+  // whatever number the arm was given, as on the floor (where it is a ground marking, and the depth does not move it).
+  // Only a depth below the ring's middle fixes it by number, just under the pedestal.
+  it("with a depth, draws its ring under its pedestal, and under a worker on it where the number allows", () => {
+    const ring = (p: IsoPart) => /<ellipse[^>]*stroke-dasharray="3 3"/.test(toHtml(p.render(ctx)));
+    // (the platform's middle is at 4.65, the ring's at 5, the worker's at 5.12)
+    const platform = isoBox({ key: "p", at: [0.5, 0.5, 0], size: [3.5, 3.5, 0.3] });
+    for (const depth of [4.9, 30])
+      for (const z of [0, 0.3]) {
+        const order = drawOrder([
+          z ? platform : null,
+          isoArm({ key: "a", at: [2, 2, z], status: "idle", depth }),
+          isoAgent({ key: "w", at: [1.55, 2.45, z] }),
+        ]);
+        const [at, base, w] = [
+          order.findIndex(ring),
+          ...["a-base", "w"].map((k) => order.findIndex((p) => p.key === k)),
+        ];
+        const name = `depth ${depth}, z ${z}`;
+        if (z) {
+          expect(at, name).toBeLessThan(base);
+          expect(at, name).toBeGreaterThan(order.findIndex((p) => p.key === "p"));
+          // on e17188f, depth 30 drew the ring over the worker standing on it
+          expect(at, name).toBeLessThan(w);
+          // sorted by its box, unless the depth is below its middle
+          expect(order[at].depth, name).toBe(depth < 5 ? depth - 1e-3 : undefined);
+        } else expect(order[at].layer, name).toBe(-1);
+      }
+    // an arm at the far corner of a wide platform (its middle at 6.15, the ring's at 11), given a depth between the two:
+    // the ring's own box would put it after the pedestal, so it is fixed just under it
+    const order = drawOrder([
+      isoBox({ key: "p", at: [0, 0, 0], size: [6, 6, 0.3] }),
+      isoArm({ key: "a", at: [5, 5, 0.3], status: "idle", depth: 8 }),
+    ]);
+    const at = order.findIndex(ring);
+    expect(order[at].depth).toBeCloseTo(8 - 1e-3, 9);
+    expect(at).toBe(order.findIndex((p) => p.key === "a-base") - 1);
+    expect(at).toBeGreaterThan(order.findIndex((p) => p.key === "p"));
   });
 
   it("moves only while running; a target out of reach or on its axis draws without NaN", () => {

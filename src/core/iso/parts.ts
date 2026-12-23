@@ -17,6 +17,8 @@ import {
   checkText,
   checkTone,
   checkWord,
+  groundAreas,
+  groundRound,
   LABEL_STEP_UP,
   routeTrack,
 } from "./iso-internal";
@@ -1180,7 +1182,7 @@ export function isoPipe(props: IsoPipeProps): IsoPart {
     const [px, py] = pts[pts.length - 2];
     return { pts, ex, ey, turn: Math.atan2(ey - py, ex - px) };
   };
-  return part(
+  const pipe = part(
     points[0],
     [0, 0],
     (ctx) => {
@@ -1218,6 +1220,9 @@ export function isoPipe(props: IsoPipeProps): IsoPart {
       },
     },
   );
+  // the floor its line covers, for a group standing on something that draws it on its top
+  groundAreas.set(pipe, groundRound(points));
+  return pipe;
 }
 
 /** An overhead pipe: half its thickness, in world units, and the side of a leg under it. */
