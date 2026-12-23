@@ -29,9 +29,15 @@ export interface IsoRouteProps {
    * whose routes cross periods with small whole ratios, and spread them with `delay`.
    */
   period?: number;
-  /** Seconds into the trip to start at, so several movers on one route are spread out. */
+  /**
+   * Seconds into the trip to start at, so several movers on one route are spread out. With motion reduced, a running
+   * mover without a `progress` stands where its `delay` puts it, so they stay spread out then too.
+   */
   delay?: number;
-  /** 0–1: the fraction of the route at which a stopped mover stands (any status but running). Not a share of work done. */
+  /**
+   * 0–1: the fraction of the route at which a stopped mover stands (any status but running), and a running one with
+   * motion reduced. Not a share of work done.
+   */
   progress?: number;
   /** Paint the route on the floor as a dashed lane, under everything but the floor and its zones (a drone's: under its path). */
   track?: boolean;
@@ -66,7 +72,7 @@ const isPoint = (p: unknown): p is Vec3 =>
 
 /** Follow a route. `name` is used in errors: the part that asked. */
 export function routeMotion(
-  { route, loop = "circuit", status = "running", period = 8, delay = 0, progress = 0 }: IsoRouteProps,
+  { route, loop = "circuit", status = "running", period = 8, delay = 0, progress }: IsoRouteProps,
   name: string,
   /**
    * Hold it where it is in its cycle (a stopped belt's crates): its animations pause, and its clock says it is held by
@@ -99,7 +105,10 @@ export function routeMotion(
           ? route
           : [...route, ...route.slice(0, -1).reverse()];
   const total = (loop === "shuttle" ? 2 : 1) * period;
-  const still = ratio(progress) * (loop === "shuttle" ? 0.5 : 1);
+  // Where it stands still: where `progress` puts it; running without one (motion reduced), where its clock has it at
+  // the page's time 0, so movers spread along one route by `delay` stand spread out. Held, before it has run, it
+  // stands where a stopped mover does.
+  const still = stance({ loop, period, delay, progress }, active && !paused);
   // held, its paused cycle starts where `progress` puts it; one that ran is held where it stood (see attachMotion)
   const lagBy = paused ? still * total : Number.isFinite(delay) ? delay : 0;
   // Distance along the path is measured on screen (that is what offset-distance uses).
@@ -207,6 +216,21 @@ export function routeMotion(
   return { active, point, still, clock, carrier, ground };
 }
 
+/**
+ * Where a mover stands still, a fraction of its cycle: where `progress` puts it (a shuttle heading out), or, `running`
+ * without a `progress`, where its `delay` puts it at the page's time 0.
+ */
+function stance(
+  { loop = "circuit", period = 8, delay = 0, progress }: Partial<IsoRouteProps>,
+  running: boolean,
+): number {
+  const total = (loop === "shuttle" ? 2 : 1) * period;
+  if (progress != null || !running || !(total > 0) || !Number.isFinite(delay)) {
+    return ratio(progress ?? 0) * (loop === "shuttle" ? 0.5 : 1);
+  }
+  return (((delay / total) % 1) + 1) % 1;
+}
+
 /** The page's clock, in seconds: the one `attachMotion` keeps every loop on (the document's timeline). */
 function pageSeconds(): number {
   const t = typeof document !== "undefined" ? document.timeline?.currentTime : null;
@@ -214,7 +238,10 @@ function pageSeconds(): number {
   return typeof performance !== "undefined" ? performance.now() / 1000 : 0;
 }
 
-/** Whether the reader asked for reduced motion: then nothing loops, and a running mover stands where `progress` puts it. */
+/**
+ * Whether the reader asked for reduced motion: then nothing loops, and a running mover stands where `progress` puts it
+ * (without one, where its `delay` does).
+ */
 function reducedMotion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches === true;
 }
@@ -222,8 +249,8 @@ function reducedMotion(): boolean {
 export interface RouteStatusOptions {
   /**
    * Whether the page shows motion reduced (`prefers-reduced-motion`): a running mover then stands still where
-   * `progress` puts it, so stopping it keeps its `progress` rather than taking its place from the clock. Read from the
-   * page; leave it out.
+   * `progress` puts it (without one, where its `delay` does), so stopping it keeps that place rather than taking its
+   * place from the clock. Read from the page; leave it out.
    */
   reduced?: boolean;
 }
@@ -254,10 +281,11 @@ export function setRouteStatus<P extends Partial<IsoRouteProps>>(
   if (!will) {
     // where it is in its cycle now; a shuttle's `progress` is along the route either way, and the way it was heading
     // is kept in `delay`, which a mover standing still does not use: the moment of its cycle at the page's time 0.
-    // With motion reduced it was not moving: it stands where `progress` puts it, heading out
-    if (reduced) return { ...props, status, delay: ratio(progress) * (loop === "shuttle" ? 0.5 : 1) * total };
-    const f = wrap((now + lag) / total, 1);
-    return { ...props, status, progress: loop === "shuttle" ? 1 - Math.abs(1 - 2 * f) : f, delay: f * total };
+    // With motion reduced it was not moving: it stands where it stood, where `progress` puts it (heading out), or
+    // without one where its `delay` does (heading the way that does)
+    const f = reduced ? stance(props, true) : wrap((now + lag) / total, 1);
+    const along = progress != null && reduced ? progress : loop === "shuttle" ? 1 - Math.abs(1 - 2 * f) : f;
+    return { ...props, status, progress: along, delay: f * total };
   }
   // the moment of its cycle at which it stands where `progress` puts it: a shuttle passes each place twice, out and
   // back, and goes on the way it was heading when it stopped
@@ -266,5 +294,6 @@ export function setRouteStatus<P extends Partial<IsoRouteProps>>(
   const turns = loop === "shuttle" ? [p / 2, 1 - p / 2] : [p];
   const apart = (f: number) => Math.min(wrap(f - kept, 1), wrap(kept - f, 1));
   const f = turns.reduce((a, b) => (apart(b) < apart(a) ? b : a));
-  return { ...props, status, delay: wrap(f * total - now, total) };
+  // (and it keeps its `progress`, so with motion reduced it stands there while it runs, too)
+  return { ...props, status, progress: progress ?? 0, delay: wrap(f * total - now, total) };
 }

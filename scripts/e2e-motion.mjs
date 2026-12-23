@@ -3,8 +3,9 @@
 // cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump (a belt too, and a
 // crate's glide, where nothing else on the page moves, which stops Firefox's clock), resting crates stay in place (no
 // hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns into a U),
-// with motion reduced a crate sent on lands where it goes in one change, a crate sent to a full station's pile travels
-// there before it goes into it (one on its way there too, as another is sent after it), carts on one circuit (held by
+// with motion reduced a crate sent on lands where it goes in one change and carts spread along one circuit by their
+// `delay` alone stand apart, a crate sent to a full station's pile travels there before it goes into it (one on its
+// way there too, as another is sent after it), carts on one circuit (held by
 // one object or each by its own) are drawn in order with each other before they have run, wherever they stop at once
 // (and stay there through an update) and while they come onto the clock the first time they set off, and a stopped
 // drone whose every copy an update makes anew stays where it stopped.
@@ -469,6 +470,32 @@ for (const shell of SHELLS) {
     if (between.length) return `it stood on its way at ${between[0].v.join(",")}, ${Math.round(between[0].t)} ms in`;
     const late = seen.find((s) => s.t > 60 && (!Array.isArray(s.v) || dist(s.v, end) > 1));
     if (late) return `it was not at its end ${Math.round(late.t)} ms after it was sent`;
+  });
+
+  await check(`${shell}: with motion reduced, carts spread along one circuit by their delay stand apart`, async () => {
+    const page = await open(shell, { reducedMotion: "reduce" });
+    // half of its 8 s circuit apart by `delay` alone, no `progress` (null in the page's props, as not given)
+    await show(page, {
+      kind: "convoy",
+      status: "running",
+      convoy: [
+        [0, null],
+        [4, null],
+      ],
+    });
+    await wait(page, 400);
+    const carts = await page.evaluate(() =>
+      [...document.querySelectorAll('#box [style*="offset-path"]')]
+        .filter((el) => getComputedStyle(el).visibility !== "hidden")
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.x + r.width / 2, r.y + r.height / 2];
+        }),
+    );
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (carts.length !== 2) return `${carts.length} carts on show`;
+    if (dist(carts[0], carts[1]) < 40) return `they stand ${dist(carts[0], carts[1]).toFixed(0)} px apart`;
   });
 
   await check(`${shell}: a crate sent to a full station's pile travels there, then goes into it`, async () => {
