@@ -1,10 +1,11 @@
 // What stands on the floor under what is up in the air: a drone's mark, a lifted belt's legs, an overhead pipe.
 import { describe, expect, it } from "vitest";
 import { toHtml, type VNode } from "../src/core/vnode";
-import { isoBox, isoConveyor, isoPipe } from "../src/core/iso/parts";
+import { isoArm } from "../src/core/iso/arm";
+import { isoAgent, isoBox, isoConveyor, isoPipe, isoZone } from "../src/core/iso/parts";
 import { routeMotion } from "../src/core/iso/route";
 import { isoRover } from "../src/core/iso/rover";
-import { drawOrder, relate, type IsoBox, type IsoPart } from "../src/core/iso/scene";
+import { drawOrder, isoGroup, relate, type IsoBox, type IsoChild, type IsoPart } from "../src/core/iso/scene";
 import type { Vec3 } from "../src/core/iso/projection";
 
 const ctx = { unit: 32, pid: "s", offset: [0, 0, 0] as Vec3 };
@@ -265,5 +266,156 @@ describe("isoPipe", () => {
         ],
       }),
     ).toThrow(/isoPipe: `points`/);
+  });
+});
+
+describe("ground markings in an isoGroup that stands on something", () => {
+  // Each marking, by what it draws: a zone's texture, a floor pipe's arrowhead, a drone's mark, an arm's ring, a route's
+  // painted track.
+  const MARKS: [string, RegExp][] = [
+    ["zone", /url\(#s-cross-fail\)/g],
+    ["pipe", /d="M0 0-7-3\.5V3\.5Z"/g],
+    ["drone mark", /<ellipse[^>]*opacity="0\.12"/g],
+    ["ring", /<ellipse[^>]*stroke-dasharray="3 3"/g],
+    ["track", /stroke-dasharray="6 5"/g],
+  ];
+  const DRONE: [Vec3, ...Vec3[]] = [
+    [1, 4.6, 1.6],
+    [4.5, 4.6, 1.6],
+  ];
+  /** A machine of its own, in its own space: what it paints on its floor, a belt, an arm, a drone and a walker. */
+  const machine = (armDepth?: number): IsoChild[] => [
+    isoZone({ key: "z", at: [0.4, 0.4, 0], size: [2, 2], fill: "cross", tone: "fail" }),
+    isoPipe({
+      key: "pp",
+      points: [
+        [0.4, 3.6, 0],
+        [3.6, 3.6, 0],
+      ],
+      tone: "info",
+    }),
+    isoConveyor({ key: "belt", at: [3, 0.4, 0], length: 2, axis: "y", status: "idle" }),
+    isoArm({ key: "a", at: [4.6, 2.4, 0], status: "idle", depth: armDepth }),
+    isoRover({ key: "d", variant: "drone", route: DRONE, loop: "shuttle", period: 6, delay: 1 }),
+    isoAgent({
+      key: "walker",
+      route: [
+        [0.6, 5.4, 0],
+        [4, 5.4, 0],
+      ],
+      loop: "shuttle",
+      track: true,
+    }),
+  ];
+  const platform = isoBox({ key: "p", at: [0, 0, 0], size: [6, 6, 0.5] });
+  // what stands beside the machine on what it stands on: a worker on the zone, one on the pipe, a cart by the arm's ring
+  const standing = (z: number) => [
+    isoAgent({ key: "w", at: [1.2, 1.2, z], status: "idle" }),
+    isoAgent({ key: "w2", at: [2, 3.42, z], status: "idle" }),
+    isoRover({ key: "c", route: [[4.7, 3.5, z]], status: "idle" }),
+  ];
+  const onTop = standing(0.5);
+  const raised = (at: Vec3, arm?: number) => isoGroup({ key: "g", at }, machine(arm));
+  /** A part, and where the groups round it put it: to find its markup in the scene's. */
+  type Placed = [IsoPart, Vec3];
+  const none: Vec3 = [0, 0, 0];
+  // a raised group in one that holds what it stands on: a plinth, on a slab on the floor
+  const plinth = isoBox({ key: "plinth", at: [0, 0, 0], size: [6, 6, 0.25] });
+  /**
+   * Each scene: its parts; what the machine's group stands on, what stands beside it there, and that group. What stands
+   * beside it is beside it in the same group, or in none, as with any machine: a part outside a group but inside its
+   * box is sorted against the group as a whole.
+   */
+  const scenes: [string, IsoChild[], Placed, Placed[], Placed][] = [
+    ["a group on a platform", [platform, raised([0, 0, 0.5]), ...onTop], [platform, none], onTop.map((p) => [p, none]), [raised([0, 0, 0.5]), none]], // prettier-ignore
+    ["a group in one on a platform", [platform, isoGroup({ key: "o", at: [0, 0, 0.5] }, [raised(none)]), ...onTop], [platform, none], onTop.map((p) => [p, none]), [raised(none), [0, 0, 0.5]]], // prettier-ignore
+    ["a group on a platform, in one on the floor with them", [isoGroup({ key: "o" }, [platform, raised([0, 0, 0.5]), ...onTop])], [platform, none], onTop.map((p) => [p, none]), [raised([0, 0, 0.5]), none]], // prettier-ignore
+    ["a group on a plinth, in a raised one with it", [isoBox({ at: [0, 0, 0], size: [6, 6, 0.25] }), isoGroup({ key: "o", at: [0, 0, 0.25] }, [plinth, raised([0, 0, 0.25]), ...standing(0.25)])], [plinth, [0, 0, 0.25]], standing(0.25).map((p) => [p, [0, 0, 0.25]]), [raised([0, 0, 0.25]), [0, 0, 0.25]]], // prettier-ignore
+    ["a group on a platform, its arm given a depth", [platform, raised([0, 0, 0.5], 9), ...onTop], [platform, none], onTop.map((p) => [p, none]), [raised([0, 0, 0.5], 9), none]], // prettier-ignore
+  ];
+
+  /** The parts in the order the scene draws them, each with its markup. */
+  const drawn = (parts: IsoChild[]) => drawOrder(parts).map((p) => ({ key: p.key, html: toHtml(p.render(ctx)) }));
+
+  it("draws every one on what the group stands on: over that, under what stands on it, in their own order", () => {
+    for (const [name, parts, floor, beside, group] of scenes) {
+      const all = drawn(parts)
+        .map((p) => p.html)
+        .join("\n");
+      // where a part's markup starts in the scene's, and ends
+      const markup = ([p, off]: Placed) => toHtml(p.render({ ...ctx, offset: off }));
+      const start = (placed: Placed) => {
+        const k = all.indexOf(markup(placed));
+        expect(k, `${name}: ${placed[0].key} drawn`).toBeGreaterThanOrEqual(0);
+        return k;
+      };
+      let zone = -1;
+      for (const [mark, pattern] of MARKS) {
+        const hits = [...all.matchAll(pattern)];
+        // drawn once
+        expect(hits, `${name}: ${mark}`).toHaveLength(1);
+        const k = hits[0].index!;
+        expect(k, `${name}: ${mark} over what it stands on`).toBeGreaterThan(start(floor) + markup(floor).length);
+        for (const p of beside) expect(k, `${name}: ${mark} under ${p[0].key}`).toBeLessThan(start(p));
+        // under the machine (its belt, its arm)
+        expect(k, `${name}: ${mark} under the machine`).toBeLessThan(start(group));
+        // the painted area first, then the lines and marks on it, as on the floor
+        if (mark === "zone") zone = k;
+        else expect(k, `${name}: ${mark} over the zone`).toBeGreaterThan(zone);
+      }
+    }
+  });
+
+  it("with a depth of its own, draws them just before the group, which the author placed", () => {
+    const order = drawn([platform, isoGroup({ key: "g", at: [0, 0, 0.5], depth: 40 }, machine()), ...onTop]);
+    const at = (key: string) => order.findIndex((p) => p.key === key);
+    const by = MARKS.map(([, pattern]) => order.findIndex((p) => p.html.match(pattern)));
+    expect(new Set(by).size).toBe(1);
+    expect(by[0]).toBeGreaterThan(at("p"));
+    expect(by[0]).toBe(at("g") - 1);
+  });
+
+  it("a drone's mark still rides under its drone, on its clock, on what the group stands on", () => {
+    const group = isoGroup({ key: "g", at: [0, 0, 0.5] }, machine());
+    const order = drawOrder([platform, group]);
+    const holder = order.find((p) => /opacity="0\.12"/.test(toHtml(p.render(ctx))))!;
+    const mark = find(holder.render(ctx), (n) => typeof n.style?.["offset-path"] === "string" && /opacity="0\.12"/.test(toHtml(n)))!; // prettier-ignore
+    // the same as a drone's own mark on a floor at the group's height
+    const own = isoRover({ variant: "drone", route: DRONE, loop: "shuttle", period: 6, delay: 1 }).apart![0];
+    const want = find(
+      own.render({ ...ctx, offset: [0, 0, 0.5] }),
+      (n) => typeof n.style?.["offset-path"] === "string",
+    )!;
+    expect(mark.style).toEqual(want.style);
+    // and the drone flies its route among the scene's movers, on that clock
+    const drone = group.apart!.find((p) => p.key === "g/d")!;
+    expect(drone.travel!.clock).toMatchObject({ seconds: 12, delay: 1 });
+  });
+
+  it("sorts them by all the floor they cover: a pipe's whole line, the whole of a drone's route", () => {
+    const box = (parts: IsoChild[], inner?: boolean) => {
+      const g = isoGroup({ key: "g", at: [1, 1, 0.5] }, inner ? [isoGroup({ key: "i" }, parts)] : parts);
+      const p = g.apart!.find((q) => q.key === "g-ground")!;
+      return [...p.at, p.footprint[0], p.footprint[1], p.height ?? Infinity];
+    };
+    const pipe = isoPipe({
+      points: [
+        [0, 0, 0],
+        [3, 0, 0],
+        [3, 2, 0],
+      ],
+    });
+    expect(box([pipe])).toEqual([1, 1, 0.5, 3, 2, 0]);
+    // moved with a group in this one
+    expect(box([pipe], true)).toEqual([1, 1, 0.5, 3, 2, 0]);
+    const drone = isoRover({ variant: "drone", route: DRONE, loop: "shuttle" });
+    const want = [1 + 1 - 0.31, 1 + 4.6 - 0.31, 0.5, 3.5 + 0.62, 0.62, 0];
+    for (const [got, w] of box([drone]).map((v, k) => [v, want[k]])) expect(got).toBeCloseTo(w, 9);
+  });
+
+  it("on the floor, a group's markings stay in the floor's markings, as they always were", () => {
+    const group = isoGroup({ key: "g", at: [1, 1, 0] }, machine());
+    const marks = group.apart!.filter((p) => p.layer < 0).map((p) => p.key);
+    expect(marks).toEqual(expect.arrayContaining(["g/z", "g/pp", "g/a-floor", "g/d-mark", "g/walker-track"]));
   });
 });

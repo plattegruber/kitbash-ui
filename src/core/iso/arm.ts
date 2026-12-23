@@ -10,7 +10,7 @@ import { drawBeacon, drawBox } from "./parts";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { planeMatrix, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
-import { checkPoint, checkStatus, checkTone, raisedForms, shownDuring } from "./iso-internal";
+import { checkPoint, checkStatus, checkTone, shownDuring } from "./iso-internal";
 
 const INK = "var(--color-ink)";
 const SURFACE = "var(--color-surface)";
@@ -140,8 +140,8 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
   const arm = armDrawing(props);
   const { depth, key } = props;
   // The ring round its base is a marking on what it stands on, sorted on its own: under a worker or a cart that stands
-  // on it. On the floor, with the floor's other markings; standing on something, a flat part on its top (as it does in
-  // a group that stands on something).
+  // on it. On the floor, with the floor's other markings (a group that stands on something draws those on its top);
+  // standing on something itself, a flat part on that.
   const raised = (props.at?.[2] ?? 0) !== 0;
   const flat: IsoPart = {
     ...arm.ring,
@@ -152,7 +152,6 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
     render: arm.drawRing,
   };
   const ring: IsoPart = raised ? flat : { ...flat, layer: -1, depth: undefined };
-  if (!raised) raisedForms.set(ring, flat);
   return [
     { ...arm.pedestal, layer: 0, depth, key: key && `${key}-base`, render: arm.drawPedestal, apart: [ring] },
     { ...arm.swing, layer: 0, depth, key, loose: true, render: arm.drawSwing },

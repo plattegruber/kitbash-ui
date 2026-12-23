@@ -371,11 +371,18 @@ function lagTogether(movers: { behind: number; cycle: number }[], cycle: number)
 }
 
 /**
- * A marking on the floor that belongs to what stands on it (an arm's ring), and the flat part in the object layer to
- * draw in its place where that stands raised off the floor: a group standing on something (`isoGroup` with an `at`
- * above 0) puts it there, and in the ground layer it would be painted under what the group stands on.
+ * The floor a ground marking covers, `[x, y]` corner and `[w, d]`, where its own box says less: a pipe on the floor (its
+ * box is the point it starts at), a drone's mark (its box is where the drone stands still, the mark rides its route). An
+ * `isoGroup` standing on something draws its markings on what it stands on, as one flat part, and sorts it by this.
  */
-const raisedForms = new WeakMap<IsoPart, IsoPart>();
+const groundAreas = new WeakMap<IsoPart, { at: Vec3; footprint: [number, number] }>();
+
+/** The floor round these points, `pad` wider on every side: for `groundAreas`. */
+function groundRound(points: readonly Vec3[], pad = 0): { at: Vec3; footprint: [number, number] } {
+  const [x0, y0] = [0, 1].map((k) => Math.min(...points.map((p) => p[k])) - pad);
+  const [x1, y1] = [0, 1].map((k) => Math.max(...points.map((p) => p[k])) + pad);
+  return { at: [x0, y0, 0], footprint: [x1 - x0, y1 - y0] };
+}
 
 /** How many crates a station shows side by side. The last place becomes a pile when more are waiting. */
 const FLOOR_SLOTS = 4;
@@ -403,6 +410,8 @@ export {
   checkText,
   checkTone,
   checkWord,
+  groundAreas,
+  groundRound,
   hash,
   lagTogether,
   mastRings,
@@ -410,7 +419,6 @@ export {
   morePlace,
   pct,
   pennantBox,
-  raisedForms,
   routeTrack,
   shareLegs,
   shownDuring,

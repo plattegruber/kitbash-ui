@@ -1,6 +1,6 @@
 import { TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { checkNumber, checkNumbers, checkPoint, raisedForms } from "./iso-internal";
+import { checkNumber, checkNumbers, checkPoint, groundAreas } from "./iso-internal";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { type Vec3 } from "./projection";
 
@@ -1756,6 +1756,8 @@ export interface IsoGroupProps {
 /**
  * Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted
  * areas and pipes on the floor in it still draw in their own layers (a label over everything, a zone under it), moved with it.
+ * In a group that stands on something (an `at` above 0), what is painted on its floor (zones, pipes, a drone's mark, an
+ * arm's ring, a route's track) is drawn on that instead, under whatever stands on it.
  * Props first, then the list of parts, placed in the group's own space: `isoGroup({ at: [6, 2, 0], key: "reactor" },
  * [isoBox({ size: [2, 2, 0.3] }), isoBox({ at: [0.5, 0.5, 0.3], size: [1, 1, 1.4], tone: "info" })])`.
  */
@@ -1777,9 +1779,9 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
       screen: p.screen && ((ctx) => p.screen!(shift(ctx))),
       apart: undefined,
     };
-    // (moved, a marking keeps what it becomes raised, for a group round this one that stands on something)
-    const raised = raisedForms.get(p);
-    if (raised) raisedForms.set(out, moved(raised, own));
+    // (moved, a marking keeps the floor it covers, for a group round this one that stands on something)
+    const area = groundAreas.get(p);
+    if (area) groundAreas.set(out, { at: add(area.at, at), footprint: area.footprint });
     return out;
   };
   const travels = (p: IsoPart) => p.layer === 0 && !!p.travel && p.depth === undefined;
@@ -1815,10 +1817,17 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
     const swept = travelBox(p.travel!);
     if (swept) round = union(round!, swept);
   }
-  // a marking on the floor that belongs to what stands on it (an arm's ring), standing on something with the group: a
-  // flat part on its top, sorted with the objects, not under what the group stands on
-  const lift = (p: IsoPart) => (at[2] !== 0 && raisedForms.get(p)) || p;
-  const layered = [...all.filter((p) => p.layer !== 0).map((p) => moved(lift(p))), ...roamers];
+  // What it paints on its floor (a zone, a pipe, a drone's mark, an arm's ring, a route's track), when the group stands
+  // on something: in the ground layers it would be painted under what the group stands on. It is drawn on its top
+  // instead, as one flat part sorted with the objects, the markings in it in the order the floor's own are drawn in.
+  // With a `depth`, just before the group. (Its floor, a slab, stays the floor.)
+  const marks = at[2] !== 0 ? all.filter((p) => p.layer < 0 && p.layer > -2) : [];
+  const painted = marks.length ? groundOf(marks, at, depth, key) : null;
+  const layered = [
+    ...(painted ? [painted] : []),
+    ...all.filter((p) => p.layer !== 0 && !marks.includes(p)).map((p) => moved(p)),
+    ...roamers,
+  ];
   const top = height ?? (round && Number.isFinite(round.max[2]) ? round.max[2] : undefined);
   const corner: Vec3 = size || !round ? at : add(at, round.min);
   return {
@@ -1831,6 +1840,31 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
     render: (ctx) => h("g", null, renderParts(objects, shift(ctx))),
     screen: (ctx) => screenOf(objects, shift(ctx)) ?? [Infinity, Infinity, -Infinity, -Infinity],
     apart: layered.length ? layered : undefined,
+  };
+}
+
+/**
+ * A raised group's ground markings (in its own space) as one flat part on what it stands on: over that, under whatever
+ * stands on it, sorted by the floor they cover together.
+ */
+function groundOf(marks: IsoPart[], at: Vec3, depth: number | undefined, key: string | undefined): IsoPart {
+  const own = marks.map((p) => (p.apart ? { ...p, apart: undefined } : p));
+  const area = marks
+    .map((p) => {
+      const a = groundAreas.get(p) ?? p;
+      return boxOf([a.at[0], a.at[1], p.at[2]], a.footprint, 0);
+    })
+    .reduce(union);
+  const shift = (ctx: IsoCtx): IsoCtx => ({ ...ctx, offset: add(ctx.offset, at) });
+  return {
+    at: add(at, area.min),
+    footprint: [area.max[0] - area.min[0], area.max[1] - area.min[1]],
+    height: 0,
+    layer: 0,
+    depth: depth === undefined ? undefined : depth - 1e-3,
+    key: key && `${key}-ground`,
+    render: (ctx) => h("g", null, renderParts(own, shift(ctx))),
+    screen: (ctx) => screenOf(own, shift(ctx)) ?? [Infinity, Infinity, -Infinity, -Infinity],
   };
 }
 
