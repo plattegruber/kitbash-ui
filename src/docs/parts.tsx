@@ -1,4 +1,6 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
+import { cn } from "@/core";
+import { holdSceneScale } from "./scene-scroll";
 
 /** One numbered section of the docs page: a ruled heading with a lede, then its panels. */
 export function Section({
@@ -31,4 +33,20 @@ export function Section({
 /** A quiet caption over one sample inside a panel. */
 export function Caption({ children }: { children: ReactNode }) {
   return <span className="label text-ink-3">{children}</span>;
+}
+
+/**
+ * A large scene's box: it scrolls sideways once its scene would draw smaller than `SCENE_MIN_SCALE` of its own size.
+ * `className` styles the scroller (padding, height); the scene is centred in it.
+ */
+export function SceneScroll({ className, children }: { className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => holdSceneScale(box.current!), []);
+  return (
+    <div className={cn("relative overflow-x-auto text-ink", className)}>
+      <div ref={box} className="flex h-full items-center justify-center">
+        {children}
+      </div>
+    </div>
+  );
 }

@@ -68,7 +68,7 @@ import { ChatTailSection } from "./chat-tail-section";
 import { DecideSection } from "./decide-section";
 import { ContentSection, FormsSection, LayoutSection } from "./kit-sections";
 import { CRITTER_CARDS, critterCardFigure } from "./kit-samples";
-import { Caption, Section } from "./parts";
+import { Caption, SceneScroll, Section } from "./parts";
 import { AttentionQueueDemo, CollapsibleDemo, StatRowDemo, WorkspaceCardDemo } from "./work-demos";
 import { CELL_SOURCE, cellScene, partGallery, type GalleryPart } from "./gallery";
 import { siteScene } from "./site";
@@ -187,7 +187,7 @@ export function App() {
               </>
             }
           >
-            <div className="relative flex justify-center overflow-x-auto px-2 py-4 text-ink">
+            <SceneScroll className="px-2 py-4">
               <FactoryFloor
                 title="LINE 1 — MAIN"
                 rovers={1}
@@ -201,7 +201,7 @@ export function App() {
                 rework={{ from: "test", to: "build", active: sim.incident?.station === "test" }}
                 className="shrink-0"
               />
-            </div>
+            </SceneScroll>
             <StatRow className="border-t border-line">
               <Stat label="Shipped today" value={formatNumber(sim.shipped)} unit="PRs" delta={0.124}>
                 <Sparkline data={sim.throughput} label="Throughput, last 24 hours" format={(v) => `${v}/h`} />
@@ -708,7 +708,7 @@ export function App() {
 
           <div className="grid gap-4 lg:grid-cols-5">
             <Panel code="I-19" title="Compose your own cell" flush fill className="lg:col-span-3">
-              <div className="relative flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
+              <SceneScroll className="h-full p-3">
                 <IsoScene
                   {...cellScene({
                     run,
@@ -718,14 +718,14 @@ export function App() {
                   })}
                   fit
                 />
-              </div>
+              </SceneScroll>
             </Panel>
             <Panel code="I-20" title="Source" flush fill className="lg:col-span-2">
               <Code>{CELL_SOURCE}</Code>
             </Panel>
           </div>
           <Panel code="I-21" title="A yard: rovers, a crane and buildings" flush className="mt-4">
-            <div className="relative flex justify-center overflow-x-auto p-3 text-ink">
+            <SceneScroll className="p-3">
               <IsoScene
                 {...yardScene({
                   run,
@@ -735,7 +735,7 @@ export function App() {
                 })}
                 className="shrink-0"
               />
-            </div>
+            </SceneScroll>
           </Panel>
           <Panel
             code="I-22"
@@ -743,7 +743,7 @@ export function App() {
             flush
             className="mt-4"
           >
-            <div className="relative flex justify-center overflow-x-auto p-3 text-ink">
+            <SceneScroll className="p-3">
               <IsoScene
                 {...worksScene({
                   run,
@@ -752,7 +752,7 @@ export function App() {
                 })}
                 className="shrink-0"
               />
-            </div>
+            </SceneScroll>
           </Panel>
           <Panel
             code="I-23"
@@ -760,7 +760,7 @@ export function App() {
             flush
             className="mt-4"
           >
-            <div className="relative flex justify-center overflow-x-auto p-3 text-ink">
+            <SceneScroll className="p-3">
               <IsoScene
                 {...siteScene({
                   stations: sim.stations.filter((s) => ["build", "test", "ship"].includes(s.id)),
@@ -768,7 +768,7 @@ export function App() {
                 })}
                 className="shrink-0"
               />
-            </div>
+            </SceneScroll>
           </Panel>
           {/* ── Things to click on a floor that fits its width ── */}
           <div className="mt-4">

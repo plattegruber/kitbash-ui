@@ -70,6 +70,7 @@
   import FormsSection from "./FormsSection.svelte";
   import GalleryPart from "./GalleryPart.svelte";
   import LayoutSection from "./LayoutSection.svelte";
+  import SceneScroll from "./SceneScroll.svelte";
   import Section from "./Section.svelte";
   import WorkQueue from "./WorkQueue.svelte";
   import WorkStats from "./WorkStats.svelte";
@@ -200,7 +201,7 @@
             label={live ? undefined : "Paused"}
           />
         {/snippet}
-        <div class="relative flex justify-center overflow-x-auto px-2 py-4 text-ink">
+        <SceneScroll class="px-2 py-4">
           <FactoryFloor
             rovers={1}
             items={floorItems(sim.orders)}
@@ -212,7 +213,7 @@
             rework={{ from: "test", to: "build", active: sim.incident?.station === "test" }}
             class="shrink-0"
           />
-        </div>
+        </SceneScroll>
         <StatRow class="border-t border-line">
           <Stat label="Shipped today" value={formatNumber(sim.shipped)} unit="PRs" delta={0.124}>
             <Sparkline data={sim.throughput} label="Throughput, last 24 hours" format={(v) => `${v}/h`} />
@@ -597,7 +598,7 @@
 
       <div class="grid gap-4 lg:grid-cols-5">
         <Panel code="I-19" title="Compose your own cell" flush fill class="lg:col-span-3">
-          <div class="relative flex h-full items-center justify-center overflow-x-auto p-3 text-ink">
+          <SceneScroll class="h-full p-3">
             <IsoScene
               {...cellScene({
                 run,
@@ -607,7 +608,7 @@
               })}
               fit
             />
-          </div>
+          </SceneScroll>
         </Panel>
         <Panel code="I-20" title="Source" flush fill class="lg:col-span-2">
           <pre
@@ -617,7 +618,7 @@
       <!-- the same spacing as on the React page: the section's gap and mt-4 -->
       <div class="mt-4 flex flex-col gap-9">
         <Panel code="I-21" title="A yard: rovers, a crane and buildings" flush>
-          <div class="relative flex justify-center overflow-x-auto p-3 text-ink">
+          <SceneScroll class="p-3">
             <IsoScene
               {...yardScene({
                 run,
@@ -627,10 +628,10 @@
               })}
               class="shrink-0"
             />
-          </div>
+          </SceneScroll>
         </Panel>
         <Panel code="I-22" title="Kitbashed: a bent belt, an arm, a scanner, racks, zones, a drone" flush>
-          <div class="relative flex justify-center overflow-x-auto p-3 text-ink">
+          <SceneScroll class="p-3">
             <IsoScene
               {...worksScene({
                 run,
@@ -639,10 +640,10 @@
               })}
               class="shrink-0"
             />
-          </div>
+          </SceneScroll>
         </Panel>
         <Panel code="I-23" title="A line on a site: FactoryFloor without its floor, in a larger scene" flush>
-          <div class="relative flex justify-center overflow-x-auto p-3 text-ink">
+          <SceneScroll class="p-3">
             <IsoScene
               {...siteScene({
                 stations: sim.stations.filter((s) => ["build", "test", "ship"].includes(s.id)),
@@ -650,7 +651,7 @@
               })}
               class="shrink-0"
             />
-          </div>
+          </SceneScroll>
         </Panel>
         <!-- Things to click on a floor that fits its width -->
         <SelectableFloorPanel {sim} />
