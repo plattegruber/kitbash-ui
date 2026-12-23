@@ -296,7 +296,7 @@ export function App() {
               columns={RUN_COLUMNS}
               rows={sortRows(rows, sort)}
               sort={sort}
-              selectedId={shown ? String(shown.id) : undefined}
+              selected={shown ? String(shown.id) : undefined}
               onSort={(c) => setSort(nextSort(sort, c))}
               onSelect={(id) => select(Number(id))}
               empty="No runs yet."

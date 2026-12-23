@@ -29,6 +29,11 @@ export interface MenuProps extends Pick<ButtonOptions, "variant" | "size"> {
   class?: string;
 }
 
+export interface MenuHandlers {
+  /** An item was chosen (click, Enter or Space): its id. */
+  onSelect?: (id: string) => void;
+}
+
 const MENU_SIDE = { bottom: "top-full mt-1.5", top: "bottom-full mb-1.5" } as const;
 
 /** A button that opens a list of actions. Call `attachMenu` on the rendered element to make it work. */
@@ -132,7 +137,7 @@ export function nextItemIndex(key: string, current: number, count: number) {
  * Make a rendered `menu` interactive (open state lives on the element as `data-open`, so re-renders do not close it): click or ArrowDown opens it, arrows / Home / End move, Enter or click
  * chooses, Escape or a click outside closes and returns focus to the trigger. Returns a cleanup function.
  */
-export function attachMenu(root: HTMLElement, on: { onSelect?: (id: string) => void }): () => void {
+export function attachMenu(root: HTMLElement, on: MenuHandlers): () => void {
   const trigger = () => root.querySelector<HTMLElement>("[data-menu-trigger]");
   const list = () => root.querySelector<HTMLElement>("[role=menu]");
   const items = () => [...root.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not(:disabled)")];

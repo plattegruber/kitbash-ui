@@ -217,7 +217,7 @@ describe("workOrderList", () => {
     const html = toHtml(
       workOrderList({
         selectable: true,
-        selectedId: "WO-2",
+        selected: "WO-2",
         items: [
           { id: "WO-1", title: "One", status: "running" },
           { id: "WO-2", title: "Two", status: "queued" },
@@ -256,7 +256,7 @@ describe("dataTable", () => {
     const row = dataTable({
       label: "Runs",
       selectable: true,
-      selectedId: "r1",
+      selected: "r1",
       columns: [{ id: "id", label: "Run" }],
       rows: [
         { id: "r1", cells: { id: "R-1" } },

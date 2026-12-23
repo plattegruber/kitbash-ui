@@ -845,7 +845,7 @@ function Stuck({ sim, focus, select, phone }: { sim: FactoryState; focus: Focus;
             stage: stageLabel(o.stage),
             age: duration(inStage(o)),
           }))}
-          selectedId={focus.order}
+          selected={focus.order}
           onSelect={select}
         />
       ) : (
@@ -855,7 +855,7 @@ function Stuck({ sim, focus, select, phone }: { sim: FactoryState; focus: Focus;
           rows={sort ? sortRows(rows, sort) : rows}
           sort={sort}
           onSort={(c) => setSort(nextSort(sort ?? { column: "", direction: "asc" }, c))}
-          selectedId={focus.order}
+          selected={focus.order}
           onSelect={select}
         />
       )}

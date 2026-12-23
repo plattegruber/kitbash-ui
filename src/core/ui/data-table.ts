@@ -31,7 +31,8 @@ export interface DataTableProps {
   columns: TableColumn[];
   rows: TableRow[];
   sort?: TableSort;
-  selectedId?: string;
+  /** Id of the row drawn as selected (`aria-current`). */
+  selected?: string;
   /** Makes rows pressable. Set by the shell when `onSelect` is passed. */
   selectable?: boolean;
   /** Accessible caption. */
@@ -41,6 +42,13 @@ export interface DataTableProps {
   class?: string;
 }
 
+export interface DataTableHandlers {
+  /** A sortable header was pressed: the column's id. Apply it with `nextSort` and `sortRows`. */
+  onSort?: (column: string) => void;
+  /** A row was chosen: its id. Passing it makes rows pressable. */
+  onSelect?: (id: string) => void;
+}
+
 const text = (c: TableCell | undefined) => (c === undefined ? "" : typeof c === "string" ? c : c.text);
 
 /** A dense table for runs, orders and agents. Rows are already formatted; sorting is reported, not performed. */
@@ -48,7 +56,7 @@ export function dataTable({
   columns,
   rows,
   sort,
-  selectedId,
+  selected,
   selectable,
   label,
   empty = "Nothing here yet",
@@ -119,11 +127,11 @@ export function dataTable({
             {
               key: r.id,
               "data-id": r.id,
-              "aria-current": r.id === selectedId ? "true" : undefined,
+              "aria-current": r.id === selected ? "true" : undefined,
               class: cn(
                 "border-b border-line last:border-b-0",
                 selectable && "cursor-default hover:bg-sunk",
-                r.id === selectedId && "bg-sunk shadow-[inset_2px_0_0_var(--color-ink)]",
+                r.id === selected && "bg-sunk shadow-[inset_2px_0_0_var(--color-ink)]",
               ),
             },
             columns.map((c, i) => {

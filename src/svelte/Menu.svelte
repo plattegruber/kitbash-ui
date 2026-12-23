@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { attachMenu, menu, type MenuProps } from "../core/ui/menu";
+  import { attachMenu, menu, type MenuHandlers, type MenuProps } from "../core/ui/menu";
   import View from "./View.svelte";
 
-  let { onSelect, ...props }: MenuProps & { onSelect?: (id: string) => void } = $props();
+  let { onSelect, ...props }: MenuProps & MenuHandlers = $props();
   let el: HTMLSpanElement;
   $effect(() => attachMenu(el, { onSelect: (id) => onSelect?.(id) }));
 </script>

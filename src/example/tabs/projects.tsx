@@ -77,7 +77,7 @@ export function Projects({ sim, arg }: TabProps) {
                     cells: { name: { text: `${p.id} · ${WORDS[status]}`, status }, open: String(mine.length) },
                   };
                 })}
-                selectedId={project.id}
+                selected={project.id}
                 onSelect={(id) => (location.hash = href("projects", id))}
               />
             </Panel>
