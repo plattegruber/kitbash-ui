@@ -412,8 +412,14 @@ describe("FactoryFloor's piles' counts", () => {
   });
 });
 
+/** A box's eight corners on screen. */
+const cornersOf = (at: Vec3, [w, d, hgt]: number[], unit: number): Pt[] =>
+  [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
+    project([at[0] + (c & 1 ? w : 0), at[1] + (c & 2 ? d : 0), at[2] + (c & 4 ? hgt : 0)], unit),
+  );
+
 describe("FactoryFloor's crews", () => {
-  it("never stand on a station's code, where the line turns into a scanner, a gate or an arm too", () => {
+  it("never stand on a station's code, nor on the queue's pile, where the line turns into a scanner, a gate or an arm too", () => {
     // the second of a crew of two stood on the 04 of the first front-row scanner, gate or arm (in its near right corner)
     const agentOutline = (p: IsoPart, unit: number, dx: number): Pt[] => {
       // its body as drawn: a box 0.38 a side, lifted 0.2 while at work, and its antenna 7px over its top
@@ -435,16 +441,22 @@ describe("FactoryFloor's crews", () => {
     for (const variant of ["machine", "press", "scanner", "gate", "arm"] as const)
       for (const unit of [20, 24, 32, 48, 64])
         for (const n of [5, 6, 8])
-          for (const queue of [0, 3])
+          for (const queue of [0, 3, 12])
             for (const items of [false, true]) {
               const stations = lineOf(n, "machine", { variant, agents: 3, queue });
               const parts = allParts(factoryFloor({ stations, unit, items: items ? [] : undefined }));
               const painted = codes(parts, stations, unit);
+              // and the queue's pile, which they would hide (a first fix stood the crew in front of it)
+              const piles = parts
+                .filter((p) => /-queue$/.test(p.key ?? ""))
+                .map((p) => ({ key: p.key, outline: hull(cornersOf(p.at, [...p.footprint, p.height ?? 0], unit)) }));
               for (const agent of parts.filter((p) => /-agent\d$/.test(p.key ?? "")))
                 for (const dx of [0, 0.2]) {
                   const outline = hull(agentOutline(agent, unit, dx));
                   for (const code of painted)
                     expect(overlap(outline, hull(code.corners)), `${n} ${variant}s at ${unit}, queue ${queue}${items ? ", items" : ""}: ${agent.key} on ${code.id}'s code`).toBe(false); // prettier-ignore
+                  for (const pile of piles)
+                    expect(overlap(outline, pile.outline), `${n} ${variant}s at ${unit}, queue ${queue}: ${agent.key} on ${pile.key}`).toBe(false); // prettier-ignore
                 }
             }
   });

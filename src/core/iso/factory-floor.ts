@@ -1032,14 +1032,14 @@ export function factoryFloor({
     // others and the rovers, whatever their clocks. The row starts past the station's code, which it would stand in
     // front of; where the line turns, a belt runs down the middle of the front, so it starts past that. Where the line
     // turns into a scanner, a gate or an arm, the code stands in the pad's near right corner (see isoStation): the row
-    // starts at the near left instead, half a step further out, where it passes in front of the code's corner on screen
-    // without standing on it; in front of the queue's pile, where there is one.
+    // stands half a step further out, where it passes in front of the code on screen without standing on it, and
+    // starts where a turning station's does, clear on screen of the queue's pile on its left.
     const crew = Math.min(s.agents ?? 0, 3);
     const turns = !!next && cell(i + 1).row !== row;
     const codeRight = turnsInto(i) && (s.variant === "scanner" || s.variant === "gate" || s.variant === "arm");
-    const cy = y + D + (!codeRight ? 0.3 : s.queue && !items ? 1.3 : 0.8);
+    const cy = y + D + (codeRight ? 0.8 : 0.3);
     for (let a = 0; a < crew; a++) {
-      const cx = x + (codeRight ? 0.35 : turns ? 1.55 : 1.4) + a * 0.6;
+      const cx = x + (turns || codeRight ? 1.55 : 1.4) + a * 0.6;
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,

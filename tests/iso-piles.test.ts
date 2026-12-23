@@ -486,5 +486,6 @@ describe("a floor with piles", () => {
         best[k] = Math.min(best[k], (performance.now() - start) / 10);
       });
     expect(best[1] / best[0]).toBeLessThan(2);
-  });
+    // (laying out the labels and counts, a thousand floors take 2–4 s: the default 5 s is too little on a busy machine)
+  }, 30_000);
 });
