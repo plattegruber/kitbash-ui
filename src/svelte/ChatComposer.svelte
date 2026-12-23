@@ -125,10 +125,14 @@
       };
     }),
   );
-  // a text you hold is written into the box when it changes, and sized again where the browser does not do it
+  // a text you hold is written into the box when it changes, and sized again where the browser does not do it; the box
+  // then holds it, so a text you stop holding stays where it is, as in React
   $effect(() => {
     const text = value ?? own;
-    untrack(() => writeComposerText(box, text));
+    untrack(() => {
+      writeComposerText(box, text);
+      own = text;
+    });
   });
 </script>
 

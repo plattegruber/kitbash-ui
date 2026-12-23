@@ -3151,6 +3151,23 @@ describe.each(SHELLS)("Chat: a draft the app holds: %s", (shell) => {
     expect(onSubmit.mock.calls).toEqual([["A template"]]);
     expect(box.value).toBe("");
   });
+
+  it("a draft the app stops holding stays in the box, and the box holds it from there", () => {
+    const onSubmit = vi.fn();
+    const props: ChatProps = { state: createChatState(), label: "Chat", onSubmit, onAnswer: nothing, draft: "Start" };
+    const at = shell === "react" ? mountChat(shell, props) : mountDraftChat(props);
+    const box = $<HTMLTextAreaElement>(at.el, "textarea");
+    act(() => box.focus());
+    at.set({ draft: "A template" });
+    at.set({ draft: undefined });
+    expect(box.value).toBe("A template");
+    type(box, " here");
+    at.set({ state: { ...createChatState(), title: "Renamed" } });
+    expect(box.value).toBe("A template here");
+    press("Enter");
+    expect(onSubmit.mock.calls).toEqual([["A template here"]]);
+    expect(box.value).toBe("");
+  });
 });
 
 describe.each(SHELLS)("ChatComposer and Chat: commands: %s", (shell) => {
