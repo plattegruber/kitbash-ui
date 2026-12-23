@@ -2,7 +2,7 @@ import { formatPercent } from "../format";
 import { STATUS_META, type Status, type Tone } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h, type VChild, type VNode } from "../vnode";
-import { COUNT_LAYER, FLOOR_SLOTS, moreBox, pennantBox } from "./iso-internal";
+import { COUNT_LAYER, FLOOR_SLOTS, LANE_CRATE, moreBox, pennantBox } from "./iso-internal";
 import { isoLane, type IsoLaneCrate } from "./lane";
 import {
   isoAgent,
@@ -218,17 +218,115 @@ const POLE_LAYER = COUNT_LAYER / 2;
 /** How far apart labels keep on screen, in px, beyond the reach of their focus rings and shadows. */
 const LABEL_GAP = 2;
 
+/**
+ * What a station's label may say on its second line by default as its status or its load changes: its load (up to
+ * 100%), or else its status; "Needs you" at a gate, when it is blocked.
+ */
+const defaultDetails = (s: FloorStation) => [
+  ...(s.load !== undefined && Number.isFinite(s.load)
+    ? [`${formatPercent(1)} load`]
+    : Object.values(STATUS_META).map((m) => m.label)),
+  ...(s.variant === "gate" ? ["Needs you"] : []),
+];
+
 /** A station's number on the floor: its place in the line, from 01. */
 const codeOf = (i: number) => String(i + 1).padStart(2, "0");
 
+/** An SVG transform as the six numbers of its matrix: `matrix(…)` and `translate(…)`, which the iso kit writes. */
+type Matrix = [a: number, b: number, c: number, d: number, e: number, f: number];
+const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+function matrixOf(transform: unknown): Matrix {
+  const m = /^\s*(matrix|translate)\(([^)]*)\)\s*$/.exec(String(transform ?? ""));
+  if (!m) return IDENTITY;
+  const n = m[2].split(/[\s,]+/).map(Number);
+  return m[1] === "matrix" ? (n as Matrix) : [1, 0, 0, 1, n[0] || 0, n[1] || 0];
+}
+const times = ([a, b, c, d, e, f]: Matrix, [A, B, C, D, E, F]: Matrix): Matrix => [
+  a * A + c * B,
+  b * A + d * B,
+  a * C + c * D,
+  b * C + d * D,
+  a * E + c * F + e,
+  b * E + d * F + f,
+];
+
 /**
- * Whether a station paints its code at this unit: a station leaves it out where it has no room for it. Every variant
- * paints it on its own part (its base or its pad), not on the pieces that sort apart.
+ * Where a station paints its code at this unit: the box its figures take on screen, 1px round them, or null where the
+ * station leaves it out (it has no room for it). Every variant paints it on its own part (its base or its pad), not on
+ * the pieces that sort apart, in 11px mono figures (6.7px each, 8px tall over the baseline) on a face's flat space.
  */
-function paints(station: IsoPart, code: string, unit: number): boolean {
-  const has = (n: VChild): boolean =>
-    typeof n === "object" && n !== null && ((n.tag === "text" && n.children[0] === code) || n.children.some(has));
-  return has(station.render({ unit, pid: "", offset: [0, 0, 0] }));
+function codeBox(station: IsoPart, code: string, unit: number): ScreenBox | null {
+  const find = (n: VChild, m: Matrix): ScreenBox | null => {
+    if (typeof n !== "object" || n === null) return null;
+    const here = n.attrs.transform === undefined ? m : times(m, matrixOf(n.attrs.transform));
+    if (n.tag === "text" && n.children[0] === code) {
+      const w = code.length * 6.7,
+        x = Number(n.attrs.x ?? 0),
+        y = Number(n.attrs.y ?? 0);
+      const x0 = n.attrs["text-anchor"] === "end" ? x - w : n.attrs["text-anchor"] === "middle" ? x - w / 2 : x;
+      const corners = [
+        [x0 - 1, y - 9],
+        [x0 + w + 1, y - 9],
+        [x0 - 1, y + 1],
+        [x0 + w + 1, y + 1],
+      ].map(([px, py]) => [here[0] * px + here[2] * py + here[4], here[1] * px + here[3] * py + here[5]]);
+      const xs = corners.map((p) => p[0]),
+        ys = corners.map((p) => p[1]);
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    }
+    for (const c of n.children) {
+      const box = find(c, here);
+      if (box) return box;
+    }
+    return null;
+  };
+  return find(station.render({ unit, pid: "", offset: [0, 0, 0] }), IDENTITY);
+}
+
+/** The area of a box on screen that a convex outline (its corners in order) covers. */
+function areaUnder([x0, y0, x1, y1]: ScreenBox, outline: [number, number][]): number {
+  // the outline clipped to each side of the box in turn
+  let poly = outline;
+  for (const [axis, edge, keep] of [
+    [0, x0, 1],
+    [0, x1, -1],
+    [1, y0, 1],
+    [1, y1, -1],
+  ] as const) {
+    const inside = (p: [number, number]) => (p[axis] - edge) * keep >= 0;
+    const out: [number, number][] = [];
+    poly.forEach((p, k) => {
+      const q = poly[(k + 1) % poly.length];
+      if (inside(p)) out.push(p);
+      if (inside(p) !== inside(q)) {
+        const t = (edge - p[axis]) / (q[axis] - p[axis]);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    });
+    poly = out;
+    if (!poly.length) return 0;
+  }
+  return (
+    Math.abs(
+      poly.reduce(
+        (sum, p, k) => sum + p[0] * poly[(k + 1) % poly.length][1] - poly[(k + 1) % poly.length][0] * p[1],
+        0,
+      ),
+    ) / 2
+  );
+}
+
+/** The box on screen a crate of a lane takes with its far bottom corner at `at`. */
+function crateBox(at: Vec3, unit: number): ScreenBox {
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
+    project(
+      [at[0] + (c & 1 ? LANE_CRATE : 0), at[1] + (c & 2 ? LANE_CRATE : 0), at[2] + (c & 4 ? LANE_CRATE : 0)],
+      unit,
+    ),
+  );
+  const xs = corners.map((p) => p[0]),
+    ys = corners.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
 /**
@@ -236,37 +334,72 @@ function paints(station: IsoPart, code: string, unit: number): boolean {
  * or point, or any of the boxes in `keep` (what must stay in sight under them). A label hangs to the right of its pole,
  * so where one reaches over the pole of a label to its right, it must stand above that label: they are placed from
  * right to left, each on the shortest pole (at least its own `rise`) that clears the labels already placed, every point
- * and every box kept. Returns the rise of each label, in order, and the box each then takes (its focus ring included).
+ * and every box kept. A label that must stand taller to the right hangs to the left instead where that takes a shorter
+ * pole, over no point of a label still to place (whose pole would cross it). Each is sized for the widest of the words
+ * `details` gives it (by default its own), so a label whose second line changes with its status stands still. Returns
+ * the rise and the side of each label, in order, and the box each then takes (its focus ring included).
  */
 function raiseLabels(
   labels: IsoLabelProps[],
   unit: number,
   keep: ScreenBox[] = [],
-): { rise: number[]; boxes: ScreenBox[] } {
+  details: (string | undefined)[][] = [],
+): { rise: number[]; side: ("left" | "right")[]; boxes: ScreenBox[] } {
   const ctx = { unit, pid: "", offset: [0, 0, 0] as Vec3 };
   type Box = [x0: number, y0: number, x1: number, y1: number];
-  // each label's box as drawn on its point (rise 0), with the 3px its focus ring and shadow take as a button: isoLabel
-  // gives its sides and top as its box on screen
-  const flags = labels.map((props) => {
-    const [x0, top, x1] = isoLabel({ ...props, rise: 0, select: "" }).screen!(ctx);
+  // each label's box as drawn on its point (rise 0) on either side, with the 3px its focus ring and shadow take as a
+  // button: isoLabel gives its sides and top as its box on screen
+  const flags = labels.map((props, i) => {
+    const sized = (side: "left" | "right") =>
+      (details[i] ?? [props.detail]).map((detail) =>
+        isoLabel({ ...props, detail, side, rise: 0, select: "" }).screen!(ctx),
+      );
+    const [right, left] = [sized("right"), sized("left")];
     const [ax, ay] = project(props.at, unit);
-    return { ax, ay, x0, x1, top, bottom: ay + 3 };
+    return {
+      ax,
+      ay,
+      right: [Math.min(...right.map((b) => b[0])), Math.max(...right.map((b) => b[2]))],
+      left: [Math.min(...left.map((b) => b[0])), Math.max(...left.map((b) => b[2]))],
+      top: Math.min(...right.map((b) => b[1])),
+      bottom: ay + 3,
+    };
   });
-  const rise = labels.map((p) => p.rise ?? 26);
+  const base = labels.map((p) => p.rise ?? 26);
+  const rise = [...base];
+  const side = labels.map((): "left" | "right" => "right");
   const taken: Box[] = [...keep, ...flags.map(({ ax, ay }): Box => [ax - 2, ay - 2, ax + 2, ay + 2])];
   const meets = (a: Box, b: Box) =>
     a[0] < b[2] + LABEL_GAP && b[0] < a[2] + LABEL_GAP && a[1] < b[3] + LABEL_GAP && b[1] < a[3] + LABEL_GAP;
-  const order = flags.map((_, i) => i).sort((i, j) => flags[j].ax - flags[i].ax || flags[j].ay - flags[i].ay || i - j);
-  for (const i of order) {
-    const { ax, ay, x0, x1, top, bottom } = flags[i];
-    const box = (): Box => [x0, top - rise[i], x1, bottom - rise[i]];
-    // up past whatever it meets, until it meets nothing: each step clears one more thing, and never comes back down
-    for (let hit = taken.find((t) => meets(box(), t)); hit; hit = taken.find((t) => meets(box(), t)))
+  const boxOf = (i: number, s: "left" | "right", r: number): Box => {
+    const { top, bottom } = flags[i];
+    const [x0, x1] = flags[i][s];
+    return [x0, top - r, x1, bottom - r];
+  };
+  /** The shortest pole on that side that clears everything in `clear`: up past whatever it meets, each step past one more thing. */
+  const lowest = (i: number, s: "left" | "right", clear: Box[]) => {
+    for (let r = base[i]; ;) {
+      const box = boxOf(i, s, r);
+      const hit = clear.find((t) => meets(box, t));
+      if (!hit) return r;
+      if (!Number.isFinite(hit[1])) return Infinity;
       // to a whole pixel past it, and never back onto its edge by rounding
-      rise[i] = Math.ceil(bottom - hit[1] + LABEL_GAP + 1e-6);
-    taken.push(box(), [ax - 0.5, ay - rise[i], ax + 0.5, ay]);
-  }
-  return { rise, boxes: flags.map(({ x0, x1, top, bottom }, i): Box => [x0, top - rise[i], x1, bottom - rise[i]]) };
+      r = Math.ceil(flags[i].bottom - hit[1] + LABEL_GAP + 1e-6);
+    }
+  };
+  const order = flags.map((_, i) => i).sort((i, j) => flags[j].ax - flags[i].ax || flags[j].ay - flags[i].ay || i - j);
+  order.forEach((i, k) => {
+    const { ax, ay } = flags[i];
+    rise[i] = lowest(i, "right", taken);
+    if (rise[i] > base[i]) {
+      // to the left, never over the point of a label still to place: its pole would run up through the box
+      const poles = order.slice(k + 1).map((j): Box => [flags[j].ax - 0.5, -Infinity, flags[j].ax + 0.5, flags[j].ay]);
+      const left = lowest(i, "left", [...taken, ...poles]);
+      if (left < rise[i]) [rise[i], side[i]] = [left, "left"];
+    }
+    taken.push(boxOf(i, side[i], rise[i]), [ax - 0.5, ay - rise[i], ax + 0.5, ay]);
+  });
+  return { rise, side, boxes: flags.map((_, i) => boxOf(i, side[i], rise[i])) };
 }
 
 /**
@@ -449,8 +582,6 @@ export function factoryFloor({
     selected,
     stations.map((_, i) => room(i)),
   );
-  /** Where each pile's count stands, by the id of its top crate: chosen once the labels are placed (below). */
-  const countAt = new Map<string, CountPlace>();
   // where each place in a station's row is, worked out once: every crate buried in a pile stands in the same one
   const rests = new Map<number, Pick<IsoLaneCrate, "at" | "arrive">>();
   const restAt = (station: number, slot: number) => {
@@ -459,7 +590,8 @@ export function factoryFloor({
     if (!place) rests.set(key, (place = rest(station, slot)));
     return place;
   };
-  const crates = (): IsoLaneCrate[] =>
+  /** The crates, each pile's count where `countAt` puts it (by the id of its top crate, once the labels are placed). */
+  const crates = (countAt: Map<string, CountPlace>): IsoLaneCrate[] =>
     placed.map(({ item, station, slot, more, hidden }): IsoLaneCrate => ({
       id: item.id,
       status: item.status,
@@ -581,28 +713,40 @@ export function factoryFloor({
   };
 
   /** The piles: where each one's top crate stands on screen, its count, and the side its count stands on by default. */
-  const piles = placed
-    .filter((p) => p.more > 0)
-    .map(({ item, station, slot, more }) => {
-      const [px, py] = project(rest(station, slot).at, unit);
-      return { id: item.id, more, px, py, open: pileSide(station) };
-    });
+  const pilesAt = (unit: number) =>
+    placed
+      .filter((p) => p.more > 0)
+      .map(({ item, station, slot, more }) => {
+        const [px, py] = project(restAt(station, slot).at, unit);
+        return { id: item.id, station, more, px, py, open: pileSide(station) };
+      });
   /** The pennant on the followed item, which a count keeps clear of too. */
-  const pennants = placed
-    .filter((p) => p.item.id === highlight && !p.hidden)
-    .map(({ station, slot }): ScreenBox => {
-      const [px, py] = project(rest(station, slot).at, unit);
-      const [x0, y0, x1, y1] = pennantBox(unit);
-      return [px + x0, py + y0, px + x1, py + y1];
-    });
+  const pennantsAt = (unit: number) =>
+    placed
+      .filter((p) => p.item.id === highlight && !p.hidden)
+      .map(({ station, slot }): ScreenBox => {
+        const [px, py] = project(restAt(station, slot).at, unit);
+        const [x0, y0, x1, y1] = pennantBox(unit);
+        return [px + x0, py + y0, px + x1, py + y1];
+      });
   /** Where a pile's count stands on screen on one side of it (or centred over it), its halo included. */
-  const countBox = (pile: (typeof piles)[number], { side, shift }: CountPlace): ScreenBox => {
+  const countBox = (pile: ReturnType<typeof pilesAt>[number], { side, shift }: CountPlace, unit: number): ScreenBox => {
     const [x0, y0, x1, y1] = moreBox(pile.more, side, unit, shift);
     return [pile.px + x0, pile.py + y0, pile.px + x1, pile.py + y1];
   };
 
   let labelDepth = -Infinity;
-  const labels: { slot: number; depth: number; props: IsoLabelProps }[] = [];
+  /**
+   * Each station's label: its words, and where it stands at a unit (on a lamp, whose ball is sized in px, its point
+   * depends on it), with the details it is sized for (see `raiseLabels`).
+   */
+  const labels: {
+    slot: number;
+    depth: number;
+    props: IsoLabelProps;
+    at: (unit: number) => Pick<IsoLabelProps, "at" | "rise">;
+    details: (string | undefined)[];
+  }[] = [];
   /** Where each station's label stands when it is on the station's lamp or crossbar (isoStation's). */
   const points: (LabelPoint | undefined)[] = [];
   const build = (codes: boolean) =>
@@ -651,10 +795,12 @@ export function factoryFloor({
             : { point },
       );
     });
-  // The stations' numbers are painted on all of them or on none: where one has no room for its number at this unit
-  // (a press's low base, a scanner's corner), a line numbered with gaps would read as stations missing.
+  // The stations' numbers are painted on all of them or on none: where one has no room for its number at the unit the
+  // scene draws at (a press's low base, a scanner's corner), a line numbered with gaps would read as stations missing.
+  // A code is painted on the station's own part, so the two builds differ in nothing else.
   const trial = build(true);
-  const built = trial.every((st, i) => paints(st, codeOf(i), unit)) ? trial : build(false);
+  let unnumbered: IsoPart[] | undefined;
+  const plain = (i: number) => (unnumbered ??= build(false))[i];
   /** The crates riding the run into station `j` (see `runs`). */
   const riding = (j: number, key: string): IsoPart[] => {
     const run = runs[j];
@@ -662,7 +808,7 @@ export function factoryFloor({
     if (!run || !count) return [];
     let line = run.line;
     // at a gate that is down they wait in front of the boom
-    const boom = built[j].apart?.find((p) => p.key === `${stations[j].id}-boom`);
+    const boom = trial[j].apart?.find((p) => p.key === `${stations[j].id}-boom`);
     if (stations[j].variant === "gate" && !active(j) && boom) {
       const meets = (d: number) => {
         const { p } = pointAt(line, d);
@@ -707,7 +853,11 @@ export function factoryFloor({
     const hgt = s.variant === "dock" ? 0.22 : 1.3;
     const next = stations[i + 1];
     const chosen = s.id === selected;
-    const station = built[i];
+    // numbered or not as the unit the scene draws at allows the whole line (see `layoutAt`)
+    const station: IsoPart = {
+      ...trial[i],
+      render: (ctx) => (layoutAt(ctx.unit).codes ? trial[i] : plain(i)).render(ctx),
+    };
     // over a gate in the front row, clear of its boom raised, whatever its status: the label stays put as it swings
     const gateTop =
       s.variant === "gate" ? top(isoStation({ variant: "gate", status: "running", size: [W, D, 1.3] })) : hgt;
@@ -720,18 +870,23 @@ export function factoryFloor({
     // pads and bases leave nothing at a corner to point at, and a pole standing there crosses nothing. Over a gate, its flag
     // clears the raised boom whatever its status, so the label stays put as the boom swings.
     const point = points[i];
-    const lamp = point && labelPointAt(point, unit);
     // Any other front-row label stands in front of the station; on a dock, behind the code painted at the pad's near
-    // edge.
-    const labelAt: Vec3 =
-      lamp ??
-      (row === 0
-        ? [x + 0.2, y + 0.2, hgt]
-        : s.variant === "dock"
-          ? [x + 0.2, y + D - Math.min(0.7, Math.max(0.2, 18 / unit)), hgt]
-          : [x + 0.2, y + D - 0.2, hgt]);
-    const baseRise = row === 1 ? 18 : s.variant === "dock" ? 42 : 30;
-    const rise = s.variant === "gate" ? Math.max(baseRise, Math.ceil((gateTop - labelAt[2]) * unit) + 4) : baseRise;
+    // edge. Where a lamp's ball stands depends on the unit, and so does how far a gate's raised boom reaches over it.
+    const placeAt = (unit: number): Pick<IsoLabelProps, "at" | "rise"> => {
+      const labelAt: Vec3 =
+        (point && labelPointAt(point, unit)) ??
+        (row === 0
+          ? [x + 0.2, y + 0.2, hgt]
+          : s.variant === "dock"
+            ? [x + 0.2, y + D - Math.min(0.7, Math.max(0.2, 18 / unit)), hgt]
+            : [x + 0.2, y + D - 0.2, hgt]);
+      const baseRise = row === 1 ? 18 : s.variant === "dock" ? 42 : 30;
+      return {
+        at: labelAt,
+        rise: s.variant === "gate" ? Math.max(baseRise, Math.ceil((gateTop - labelAt[2]) * unit) + 4) : baseRise,
+      };
+    };
+    const { at: labelAt } = placeAt(unit);
     // The labels are the stations' stops for the keyboard, which meets them in the order they are drawn: in line
     // order, then. Each is drawn at its own depth, or just after the label before it where the line comes back toward
     // the reader (a U's front row), which no label there overlaps.
@@ -763,26 +918,30 @@ export function factoryFloor({
           }
         : station,
     );
+    const loaded = s.load !== undefined && Number.isFinite(s.load);
+    const detail =
+      s.detail ??
+      (s.variant === "gate" && s.status === "blocked"
+        ? "Needs you"
+        : loaded
+          ? `${formatPercent(s.load!)} load`
+          : STATUS_META[s.status].label);
     // its label, placed once every label's place is known (below)
     labels.push({
       slot: parts.push(null) - 1,
       depth: labelDepth,
       props: {
         key: `${s.id}-label`,
-        at: labelAt,
+        ...placeAt(unit),
         title: s.label,
         status: s.status,
-        detail:
-          s.detail ??
-          (s.variant === "gate" && s.status === "blocked"
-            ? "Needs you"
-            : s.load !== undefined && Number.isFinite(s.load)
-              ? `${formatPercent(s.load)} load`
-              : STATUS_META[s.status].label),
-        rise,
+        detail,
         select: selectable ? s.id : undefined,
         selected: chosen || undefined,
       },
+      at: placeAt,
+      // its second line, by default, changes with the station's status, or its load: its place is kept for the widest
+      details: s.detail !== undefined ? [detail] : [detail, ...defaultDetails(s)],
     });
     if (next) {
       // its rollers turn as fast as the crates of the run it belongs to ride (see `runs`), and it carries them
@@ -871,12 +1030,16 @@ export function factoryFloor({
     // the crew, in one row in front of the station: at work each walks a stretch of its own along it, otherwise
     // they wait at its start. One row, never passing each other, so each is drawn in the right order against the
     // others and the rovers, whatever their clocks. The row starts past the station's code, which it would stand in
-    // front of; where the line turns, a belt runs down the middle of the front, so it starts past that.
+    // front of; where the line turns, a belt runs down the middle of the front, so it starts past that. Where the line
+    // turns into a scanner, a gate or an arm, the code stands in the pad's near right corner (see isoStation): the row
+    // starts at the near left instead, half a step further out, where it passes in front of the code's corner on screen
+    // without standing on it; in front of the queue's pile, where there is one.
     const crew = Math.min(s.agents ?? 0, 3);
     const turns = !!next && cell(i + 1).row !== row;
-    const cy = y + D + 0.3;
+    const codeRight = turnsInto(i) && (s.variant === "scanner" || s.variant === "gate" || s.variant === "arm");
+    const cy = y + D + (!codeRight ? 0.3 : s.queue && !items ? 1.3 : 0.8);
     for (let a = 0; a < crew; a++) {
-      const cx = x + (turns ? 1.55 : 1.4) + a * 0.6;
+      const cx = x + (codeRight ? 0.35 : turns ? 1.55 : 1.4) + a * 0.6;
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,
@@ -896,103 +1059,188 @@ export function factoryFloor({
     }
   });
 
-  // What the labels leave in sight: where the line turns into a pad and something rides its strip, along y and on
-  // along x, the work riding it, under where the labels nearby hang (each place a crate passes there, on its way or
-  // resting). Anonymous work rides it while its run carries crates or one stands at its end; tracked work rests on a
-  // dock's (it only passes over another's).
-  const strips: ScreenBox[] = [];
-  stations.forEach((s, i) => {
-    if (kind(i) !== "pad" || !turnsInto(i)) return;
-    const rides = items
-      ? s.variant === "dock" && placed.some((p) => p.station === i)
-      : rideCount(i) > 0 || (active(i) && feeds[i] && !(i + 1 < n && active(i + 1)));
-    if (!rides) return;
-    const line = stripLine(i);
-    for (let k = 0; k <= Math.ceil(lengthOf(line) / 0.1); k++) {
-      const [cx, cy] = pointAt(line, k * 0.1).p;
-      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
-        project([cx + (c & 1 ? C / 2 : -C / 2), cy + (c & 2 ? C / 2 : -C / 2), BELT_H + (c & 4 ? C : 0)], unit),
-      );
-      const xs = corners.map((p) => p[0]),
-        ys = corners.map((p) => p[1]);
-      strips.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
-    }
-  });
-  // The labels stand as they would with no tracked work at all, but for a turned pad's own strip: a count never moves
-  // or raises one.
-  const hung = raiseLabels(
-    labels.map((l) => l.props),
-    unit,
-    strips,
-  );
+  // What the labels leave in sight, at a unit. Where the line turns into a pad and something rides its strip, along y
+  // and on along x, the work riding it, under where the labels nearby hang (each place a crate passes there, on its way
+  // or resting): anonymous work rides it while its run carries crates or one stands at its end; tracked work rests on a
+  // dock's, whatever is on it now (it only passes over another's). Every place a tracked crate can rest, at every
+  // station, and the pennant it would fly if followed, whether or not one rests there now, so the labels stand still
+  // as work moves: a front-row label never hangs over the queue at the station behind it, nor a dock's over the work
+  // on it. And the stations' codes.
+  const keptAt = (unit: number, codes: ScreenBox[]): ScreenBox[] => {
+    const kept: ScreenBox[] = [...codes];
+    stations.forEach((s, i) => {
+      if (kind(i) !== "pad" || !turnsInto(i)) return;
+      const rides = items
+        ? s.variant === "dock"
+        : rideCount(i) > 0 || (active(i) && feeds[i] && !(i + 1 < n && active(i + 1)));
+      if (!rides) return;
+      const line = stripLine(i);
+      for (let k = 0; k <= Math.ceil(lengthOf(line) / 0.1); k++) {
+        const [cx, cy] = pointAt(line, k * 0.1).p;
+        kept.push(crateBox([cx - C / 2, cy - C / 2, BELT_H], unit));
+      }
+    });
+    if (items)
+      stations.forEach((_, i) => {
+        for (let k = 0; k < room(i); k++) {
+          const [px, py] = project(restAt(i, k).at, unit);
+          const [x0, y0, x1, y1] = pennantBox(unit);
+          kept.push(crateBox(restAt(i, k).at, unit), [px + x0, py + y0, px + x1, py + y1]);
+        }
+      });
+    return kept;
+  };
   // Each pile's count takes the first of a few places by its pile that is clear of every label's box (its focus ring
-  // included), the pennant on the followed item and the counts placed before it: on the pile's open side, centred over
-  // it, on its other side (over the crate next to it), on its open side a little higher, then down beside the pile on
-  // its open side, level with the middle of the top crate's side, with its foot, and below it. Where none is clear (a
-  // tall label hangs over the pile), the nearest clear place just past what covers one of those, above it, below it or
-  // to a side (and past what that one meets in turn); failing that, the one that covers least. It is drawn over the
-  // labels' poles on a halo (see `COUNT_LAYER`), so a pole passing behind it is broken there and its figures stay
-  // readable.
+  // included), every station's code, the pennant on the followed item and the counts placed before it: on the pile's
+  // open side, centred over it, on its other side (over the crate next to it), on its open side a little higher, then
+  // down beside the pile on its open side, level with the middle of the top crate's side, with its foot, and below it.
+  // Where none is clear (a tall label hangs over the pile), the nearest clear place just past what covers one of those,
+  // above it, below it or to a side (and past what that one meets in turn); failing that, the one that covers least.
+  // It is drawn over the labels' poles on a halo (see `COUNT_LAYER`), so a pole passing behind it is broken there and
+  // its figures stay readable.
   const covers = (a: ScreenBox, b: ScreenBox) =>
     Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
-  const half = C * ISO_COS * unit;
-  const taken: ScreenBox[] = [...pennants];
-  for (const pile of piles) {
-    const { open } = pile;
-    // beside the top crate, 1px past its corner, its baseline 3px below the point `down` of the way down its side (from
-    // where `moreBox` puts it: 2px left of the lid's middle or 5.5px right of it, 5px over the lid)
-    const beside = (down: number): CountPlace => ({
-      side: open,
-      shift: [open === "left" ? -half - 3 : half - 4.5, C * unit * down + 8],
+  const countsAt = (unit: number, clear: ScreenBox[]) => {
+    const countAt = new Map<string, CountPlace>();
+    const half = C * ISO_COS * unit;
+    const taken: ScreenBox[] = [...clear, ...pennantsAt(unit)];
+    // each station's body on screen (not what stands apart from it: an arm's links, a gate's boom, a lamp)
+    const outlines = trial.map((st) => {
+      const corners = silhouette(st.at, [...st.footprint, st.height ?? 0], unit)
+        .split(" ")
+        .map((c) => c.split(",").map(Number) as [number, number]);
+      const [xs, ys] = [0, 1].map((k) => corners.map((c) => c[k]));
+      const bounds: ScreenBox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      return { corners, bounds };
     });
-    const places: CountPlace[] = [
-      { side: open },
-      { side: undefined },
-      { side: open === "left" ? "right" : "left" },
-      { side: open, shift: [0, -COUNT_UP] },
-      beside(0.5),
-      beside(1),
-      beside(2),
-    ];
-    const grown = (place: CountPlace): ScreenBox => {
-      const [x0, y0, x1, y1] = countBox(pile, place);
-      return [x0 - COUNT_GAP, y0 - COUNT_GAP, x1 + COUNT_GAP, y1 + COUNT_GAP];
-    };
-    const cover = (place: CountPlace) => [...hung.boxes, ...taken].reduce((sum, b) => sum + covers(grown(place), b), 0);
-    let best = { place: places[0], cover: Infinity };
-    for (const place of places) {
-      const c = cover(place);
-      if (c < best.cover) best = { place, cover: c };
-      if (!c) break;
-    }
-    // past what covers each place, by the least it takes, twice over: the nearest clear one
-    for (let round = 0, from = places; best.cover > 0 && round < 2; round++) {
-      const next: { place: CountPlace; by: number }[] = [];
-      for (const place of from) {
+    for (const pile of pilesAt(unit)) {
+      const { open } = pile;
+      // beside the top crate, 1px past its corner, its baseline 3px below the point `down` of the way down its side
+      // (from where `moreBox` puts it: 2px left of the lid's middle or 5.5px right of it, 5px over the lid)
+      const beside = (down: number): CountPlace => ({
+        side: open,
+        shift: [open === "left" ? -half - 3 : half - 4.5, C * unit * down + 8],
+      });
+      const places: CountPlace[] = [
+        { side: open },
+        { side: undefined },
+        { side: open === "left" ? "right" : "left" },
+        { side: open, shift: [0, -COUNT_UP] },
+        beside(0.5),
+        beside(1),
+        beside(2),
+      ];
+      const grown = (place: CountPlace): ScreenBox => {
+        const [x0, y0, x1, y1] = countBox(pile, place, unit);
+        return [x0 - COUNT_GAP, y0 - COUNT_GAP, x1 + COUNT_GAP, y1 + COUNT_GAP];
+      };
+      const cover = (place: CountPlace) => taken.reduce((sum, b) => sum + covers(grown(place), b), 0);
+      // of the places clear of all that, the first that stands on no other station (where it would read as that
+      // station's count), else the one that stands least on one
+      const onOthers = (place: CountPlace) => {
         const box = grown(place);
-        const [sx, sy] = place.shift ?? [0, 0];
-        for (const b of [...hung.boxes, ...taken].filter((b) => covers(box, b) > 0))
-          for (const [dx, dy] of [
-            [0, b[1] - box[3]],
-            [0, b[3] - box[1]],
-            [b[0] - box[2], 0],
-            [b[2] - box[0], 0],
-          ])
-            next.push({ place: { side: place.side, shift: [sx + dx, sy + dy] }, by: Math.hypot(dx, dy) });
+        return outlines.reduce(
+          (sum, { bounds, corners }, i) =>
+            sum + (i === pile.station || !covers(box, bounds) ? 0 : areaUnder(box, corners)),
+          0,
+        );
+      };
+      let best = { place: places[0], cover: Infinity },
+        least = Infinity;
+      for (const place of places) {
+        const c = cover(place);
+        if (c > 0) {
+          if (least === Infinity && c < best.cover) best = { place, cover: c };
+          continue;
+        }
+        const on = onOthers(place);
+        if (on < least) [best, least] = [{ place, cover: 0 }, on];
+        if (!on) break;
       }
-      next.sort((a, b) => a.by - b.by);
-      const clear = next.find(({ place }) => !cover(place));
-      if (clear) best = { place: clear.place, cover: 0 };
-      from = next.map((n) => n.place);
+      // where every place stands on another station (a short belt to it), past that station's edge, by the least it
+      // takes, if that is clear
+      if (least > 0 && least < Infinity) {
+        const past: { place: CountPlace; by: number }[] = [];
+        for (const place of places) {
+          const box = grown(place);
+          const [sx, sy] = place.shift ?? [0, 0];
+          outlines.forEach(({ bounds: b }, i) => {
+            if (i === pile.station || !covers(box, b)) return;
+            for (const [dx, dy] of [
+              [b[2] - box[0], 0],
+              [b[0] - box[2], 0],
+              [0, b[1] - box[3]],
+              [0, b[3] - box[1]],
+            ])
+              past.push({ place: { side: place.side, shift: [sx + dx, sy + dy] }, by: Math.hypot(dx, dy) });
+          });
+        }
+        past.sort((a, b) => a.by - b.by);
+        const clear = past.find(({ place }) => !cover(place) && !onOthers(place));
+        if (clear) best = { place: clear.place, cover: 0 };
+      }
+      // past what covers each place, by the least it takes, twice over: the nearest clear one
+      for (let round = 0, from = places; best.cover > 0 && round < 2; round++) {
+        const next: { place: CountPlace; by: number }[] = [];
+        for (const place of from) {
+          const box = grown(place);
+          const [sx, sy] = place.shift ?? [0, 0];
+          for (const b of taken.filter((b) => covers(box, b) > 0))
+            for (const [dx, dy] of [
+              [0, b[1] - box[3]],
+              [0, b[3] - box[1]],
+              [b[0] - box[2], 0],
+              [b[2] - box[0], 0],
+            ])
+              next.push({ place: { side: place.side, shift: [sx + dx, sy + dy] }, by: Math.hypot(dx, dy) });
+        }
+        next.sort((a, b) => a.by - b.by);
+        const clear = next.find(({ place }) => !cover(place));
+        if (clear) best = { place: clear.place, cover: 0 };
+        from = next.map((n) => n.place);
+      }
+      countAt.set(pile.id, best.place);
+      taken.push(countBox(pile, best.place, unit));
     }
-    countAt.set(pile.id, best.place);
-    taken.push(countBox(pile, best.place));
-  }
+    return countAt;
+  };
+  /**
+   * What depends on the unit the scene draws at, which may not be this one (the line's parts in a scene of the app's,
+   * at a unit of its own): whether the stations are numbered, where each label stands, and where each pile's count
+   * does. Worked out once a unit.
+   */
+  const layouts = new Map<number, { codes: boolean; labels: IsoPart[]; crates: IsoLaneCrate[] }>();
+  const layoutAt = (unit: number) => {
+    let layout = layouts.get(unit);
+    if (layout) return layout;
+    const painted = trial.map((st, i) => codeBox(st, codeOf(i), unit));
+    const codes = painted.every(Boolean) ? (painted as ScreenBox[]) : [];
+    // The labels stand as they would with any tracked work at all: a count never moves or raises one.
+    const props = labels.map((l) => ({ ...l.props, ...l.at(unit) }));
+    const hung = raiseLabels(
+      props,
+      unit,
+      keptAt(unit, codes),
+      labels.map((l) => l.details),
+    );
+    layout = {
+      codes: codes.length > 0,
+      labels: props.map((p, k) => isoLabel({ ...p, rise: hung.rise[k], side: hung.side[k] })),
+      crates: crates(countsAt(unit, [...hung.boxes, ...codes])),
+    };
+    layouts.set(unit, layout);
+    return layout;
+  };
   // With tracked work, each label's pole and point are drawn in a layer of their own, under the counts (its box over
   // them).
   labels.forEach(({ slot, depth, props }, k) => {
-    const label = isoLabel({ ...props, rise: hung.rise[k] });
-    if (!items) return (parts[slot] = { ...label, depth });
+    const label: IsoPart = {
+      ...isoLabel(props),
+      depth,
+      render: (ctx) => layoutAt(ctx.unit).labels[k].render(ctx),
+      screen: (ctx) => layoutAt(ctx.unit).labels[k].screen!(ctx),
+    };
+    if (!items) return (parts[slot] = label);
     const pole = (c: VChild) => typeof c === "object" && c !== null && (c.key === "leader" || c.key === "point");
     const only = (keep: boolean) => (ctx: IsoCtx) => {
       const node = label.render(ctx) as VNode;
@@ -1000,12 +1248,10 @@ export function factoryFloor({
     };
     parts[slot] = {
       ...label,
-      depth,
       render: only(false),
-      apart: [{ ...label, key: `${props.key}-pole`, layer: POLE_LAYER, depth, screen: undefined, render: only(true) }],
+      apart: [{ ...label, key: `${props.key}-pole`, layer: POLE_LAYER, screen: undefined, render: only(true) }],
     };
   });
-  const tracked = crates();
   // A lane's window reaches no higher than the crates it carries need (a pennant has a window of its own): anything
   // taller would show a crate passing behind the lane, over what stands in front of it. Where crates rest (a crate
   // belongs to the lane its middle is over, which draws its focus ring), room for the ring round each, 0.15 out and
@@ -1017,9 +1263,27 @@ export function factoryFloor({
     const { at, size } = lane;
     const homes = resting.filter((p) => [0, 1].every((a) => p[a] + C / 2 >= at[a] && p[a] + C / 2 < at[a] + size[a]));
     const past = Math.max(0, ...homes.flatMap((p) => [0, 1].map((a) => at[a] - (p[a] - 0.15))));
-    const above = homes.length ? 0.15 + past + 2 / unit : 0.07 + 1.5 / unit;
-    const height = Math.max(BELT_H - at[2], 0) + C + above;
-    parts[slot] = isoLane({ ...lane, height, crates: tracked, selectable });
+    // drawn at the unit the scene draws at: its window's room for a ring is in px, and so is where a pile's count stands
+    const drawn = new Map<number, IsoPart>();
+    const laneAt = (unit: number) => {
+      let part = drawn.get(unit);
+      if (!part) {
+        const above = homes.length ? 0.15 + past + 2 / unit : 0.07 + 1.5 / unit;
+        const height = Math.max(BELT_H - at[2], 0) + C + above;
+        drawn.set(unit, (part = isoLane({ ...lane, height, crates: layoutAt(unit).crates, selectable })));
+      }
+      return part;
+    };
+    const own = laneAt(unit);
+    parts[slot] = {
+      ...own,
+      render: (ctx) => laneAt(ctx.unit).render(ctx),
+      apart: own.apart?.map((p, j) => ({
+        ...p,
+        render: (ctx) => laneAt(ctx.unit).apart![j].render(ctx),
+        screen: p.screen && ((ctx) => laneAt(ctx.unit).apart![j].screen!(ctx)),
+      })),
+    };
   });
 
   const working = stations.some((s) => STATUS_META[s.status].active);
