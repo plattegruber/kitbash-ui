@@ -2,10 +2,11 @@
 // apart, and carts, workers and drones on routes round them, over them and past them (never through a part or
 // another mover). Each scene is drawn as a page would draw it, and the drawn order of the copies on show is checked
 // against the boxes in 3D: with motion, at many moments of the cycle the movers share (each copy shown in its
-// stretches, read from the keyframes it renders); with motion reduced, once, where each mover stands (its `progress`,
-// the copy shown by its inline visibility). Each scene in the seed ranges below was clean once these were fixed: a
-// loop broken by moving a far-off mover ahead of its order, a gate whose pieces closed a loop, a walk too coarse to see
-// a partner pass, and the copy a lapped mover shows when motion is reduced.
+// stretches, read from the keyframes it renders, and exactly one copy of each mover there shown); with motion reduced,
+// once, where each mover stands (its `progress`, the copy shown by its inline visibility). Each scene in the seed
+// ranges below was clean once these were fixed: a loop broken by moving a far-off mover ahead of its order, a gate
+// whose pieces closed a loop, a walk too coarse to see a partner pass, and the copy a lapped mover shows when motion is
+// reduced.
 import { describe, expect, it } from "vitest";
 import {
   drawOrder,
@@ -385,15 +386,20 @@ function wrongInMotion(input: IsoChild[], seconds: number, steps: number): strin
   const wrong = new Set<string>();
   for (let s = 0; s < steps; s++) {
     const t = ((s + 0.37) / steps) * seconds;
+    const frac = (seconds: number, delay: number) => ((((t + delay) / seconds) % 1) + 1) % 1;
+    // the movers with a copy at a cut then: neither shown nor missing is judged
+    const atCut = new Set<IsoPart>();
     const on = timed.flatMap((c) => {
       const clock = c.mover.travel!.clock;
       if (!clock) return [{ c, box: boxOf(c.mover) }];
-      const frac = (seconds: number, delay: number) => ((((t + delay) / seconds) % 1) + 1) % 1;
       const f = frac(clock.seconds, c.time?.delay ?? clock.delay);
       const g = c.time ? frac(c.time.seconds, c.time.delay) : f;
       const show = c.time?.show;
       // a moment at a cut (written to 0.001%) is not judged
-      if (show?.some(([a, b]) => Math.abs(g - a) < 3e-5 || Math.abs(g - b) < 3e-5)) return [];
+      if (show?.some(([a, b]) => Math.abs(g - a) < 3e-5 || Math.abs(g - b) < 3e-5)) {
+        atCut.add(c.mover);
+        return [];
+      }
       if (show && !show.some(([a, b]) => g >= a && g < b)) return [];
       const pose = c.mover.travel!.pose(f);
       if (pose.hidden) {
@@ -402,11 +408,14 @@ function wrongInMotion(input: IsoChild[], seconds: number, steps: number): strin
       }
       return [{ c, box: poseBox(c.mover, f) }];
     });
-    for (const m of movers)
-      if (!m.travel!.pose(0).hidden && m.travel!.clock) {
-        const mine = on.filter((x) => x.c.mover === m).length;
-        if (mine > 1) wrong.add(`${m.key}: ${mine} copies on show`);
-      }
+    for (const m of movers) {
+      const clock = m.travel!.clock;
+      if (!clock || atCut.has(m)) continue;
+      const mine = on.filter((x) => x.c.mover === m).length;
+      if (mine > 1) wrong.add(`${m.key}: ${mine} copies on show`);
+      // and one where it stands then: a mover never blinks out
+      if (!mine && !m.travel!.pose(frac(clock.seconds, clock.delay)).hidden) wrong.add(`${m.key}: no copy on show`);
+    }
     for (let i = 0; i < on.length; i++) {
       const A = on[i];
       for (let j = i + 1; j < on.length; j++) {
