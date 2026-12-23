@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
 import { isoGroup, isoScene, type IsoPart } from "../src/core/iso/scene";
+import { isoStation, type IsoStationProps } from "../src/core/iso/station";
 import { ISO_COS, ISO_SIN, project } from "../src/core/iso/projection";
 import { toHtml, type VNode } from "../src/core/vnode";
 
@@ -199,5 +200,130 @@ describe("FactoryFloor's labels", () => {
           expect(on, `${s.variant} ${layout} ${unit}`).toBe(true);
         }
       }
+  });
+});
+
+/** The middle and radius of each lamp `parts` draw at this unit (drawBeacon's balls). */
+function lampsOf(parts: IsoPart[], unit: number): [cx: number, cy: number, r: number][] {
+  const lamps: VNode[] = [];
+  const walk = (n: VNode) => {
+    if (n.tag === "circle" && n.key === "lamp") lamps.push(n);
+    for (const c of n.children) if (typeof c === "object" && c) walk(c);
+  };
+  for (const p of parts) if (p.layer === 0) walk(p.render({ unit, pid: "f", offset: [0, 0, 0] }) as VNode);
+  return lamps.map((l) => ["cx", "cy", "r"].map((k) => Number(l.attrs[k])) as [number, number, number]);
+}
+
+describe("isoStation's own label", () => {
+  const VARIANTS = ["machine", "press", "arm", "scanner", "gate", "dock"] as const;
+  const STATUSES = ["running", "blocked", "idle", "queued", "running", "done"] as const;
+  const flat = (p: IsoPart): IsoPart[] => [p, ...(p.apart ?? []).flatMap(flat)];
+
+  it("stands on something drawn, for every variant: on its lamp, its crossbar, or at its far corner", () => {
+    VARIANTS.forEach((variant, i) => {
+      for (const at of [
+        [0, 0, 0],
+        [2.5, 1, 0.4],
+      ] as IsoStationProps["at"][])
+        for (const size of [undefined, [2.4, 1.6, 1.1]] as IsoStationProps["size"][])
+          for (const keyed of [false, true])
+            for (const unit of [16, 24, 44, 64]) {
+              const props: IsoStationProps = {
+                variant,
+                at,
+                size,
+                status: STATUSES[i],
+                key: keyed ? "st" : undefined,
+                label: { title: variant },
+              };
+              const station = isoStation(props);
+              const parts = flat(station);
+              const label = parts.find((p) => p.layer === 1)!;
+              const name = `${variant} at ${at} size ${size} ${keyed ? "keyed" : "unkeyed"} ${unit}`;
+              expect(label, name).toBeDefined();
+              // the label's point as drawn at this unit
+              const point = (label.render({ unit, pid: "f", offset: [0, 0, 0] }) as VNode).children.find(
+                (c): c is VNode => typeof c === "object" && !!c && c.key === "point",
+              )!;
+              const [px, py] = [Number(point.attrs.cx), Number(point.attrs.cy)];
+              const [x, y, z] = at!;
+              const [, d, hgt] = size ?? [2, 2, 1.3];
+              if (variant === "arm" || variant === "gate" || variant === "scanner") {
+                // on the top of one of its lamps
+                const on = lampsOf(
+                  parts.filter((p) => p !== label),
+                  unit,
+                ).some(([cx, cy, r]) => Math.abs(cx - px) < 0.1 && Math.abs(cy - r - py) < 0.1);
+                expect(on, name).toBe(true);
+                // over a gate, its box clears the boom raised, whatever the status, so it stays put as the boom swings
+                if (variant === "gate" && keyed) {
+                  const raised = flat(isoStation({ ...props, status: "running" })).find((p) => p.key === "st-boom")!;
+                  const [bx, by, bz] = raised.at;
+                  const [fw, fd] = raised.footprint;
+                  const top = Math.min(
+                    ...[
+                      [bx, by],
+                      [bx + fw, by],
+                      [bx, by + fd],
+                      [bx + fw, by + fd],
+                    ].map(([cx, cy]) => project([cx, cy, bz + raised.height!], unit)[1]),
+                  );
+                  const box = (label.render({ unit, pid: "f", offset: [0, 0, 0] }) as VNode).children.find(
+                    (c): c is VNode => typeof c === "object" && !!c && c.key === "box",
+                  )!;
+                  expect(Number(box.attrs.y) + Number(box.attrs.height), name).toBeLessThan(top);
+                }
+              } else {
+                // on the top of the left end of a press's crossbar (the station's width, 0.36 deep across its middle,
+                // 0.16 over its height), or at the far corner of a machine's top or a dock's pad
+                const want = (
+                  variant === "press"
+                    ? [x + 0.2, y + d / 2, z + hgt + 0.16]
+                    : [x + 0.2, y + 0.2, z + (variant === "dock" ? 0.22 : hgt)]
+                ) as [number, number, number];
+                const [wx, wy] = project(want, unit);
+                expect(Math.hypot(wx - px, wy - py), name).toBeLessThan(0.1);
+                expect(label.at, name).toEqual(want);
+              }
+            }
+    });
+  });
+
+  it("stands where FactoryFloor's label for the same station does", () => {
+    const stations: FloorStation[] = VARIANTS.map((variant, i) => ({
+      id: `s${i}`,
+      label: variant,
+      status: STATUSES[i],
+      variant,
+    }));
+    for (const unit of [16, 40]) {
+      const floor = (factoryFloor({ stations, layout: "line", unit }).parts.flat(9) as (IsoPart | null)[])
+        .filter((p): p is IsoPart => !!p)
+        .flatMap(flat);
+      for (const s of stations.filter((s) => ["arm", "scanner", "gate", "press"].includes(s.variant!))) {
+        const body = floor.find((p) => p.key === s.id)!;
+        const floorLabel = floor.find((p) => p.key === `${s.id}-label`)!;
+        // the station as the floor builds it, given a label of its own: its point is the floor's label's
+        const own = flat(
+          isoStation({
+            variant: s.variant,
+            status: s.status,
+            at: body.at,
+            size: [body.footprint[0], body.footprint[1], 1.3],
+            reverse: false,
+            label: { title: s.label },
+          }),
+        ).find((p) => p.layer === 1)!;
+        const point = (own.render({ unit, pid: "f", offset: [0, 0, 0] }) as VNode).children.find(
+          (c): c is VNode => typeof c === "object" && !!c && c.key === "point",
+        )!;
+        const [fx, fy] = project(floorLabel.at, unit);
+        if (s.variant === "arm") continue; // an arm on the floor stands where its belts meet it, not in the middle
+        expect(
+          Math.hypot(Number(point.attrs.cx) - fx, Number(point.attrs.cy) - fy),
+          `${s.variant} ${unit}`,
+        ).toBeLessThan(0.1);
+      }
+    }
   });
 });

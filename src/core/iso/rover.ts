@@ -2,7 +2,8 @@ import { STATUS_META, TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { drawBox, drawPlane } from "./parts";
 import { project, type Vec3 } from "./projection";
-import { routeMotion, routeTrack, type IsoRouteProps } from "./route";
+import { routeTrack } from "./iso-internal";
+import { routeMotion, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
 
 const INK = "var(--color-ink)";

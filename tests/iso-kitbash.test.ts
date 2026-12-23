@@ -1,5 +1,6 @@
 // Kitbashing a scene from the kit: a part's own label, and a FactoryFloor line standing on a floor of the app's.
 import { describe, expect, it } from "vitest";
+import { STATUS_META, TONE_VAR } from "../src/core/status";
 import { isoTank, isoTower, isoShed } from "../src/core/iso/buildings";
 import { factoryFloor } from "../src/core/iso/factory-floor";
 import { isoMast } from "../src/core/iso/mast";
@@ -7,7 +8,7 @@ import { isoFloor } from "../src/core/iso/parts";
 import { isoRack } from "../src/core/iso/rack";
 import { isoGroup, isoScene, type IsoChild, type IsoPart } from "../src/core/iso/scene";
 import { isoStation } from "../src/core/iso/station";
-import { toHtml } from "../src/core/vnode";
+import { toHtml, type VNode } from "../src/core/vnode";
 
 const html = (parts: IsoChild[]) => toHtml(isoScene({ extent: [8, 8, 3], label: "Site", parts }, "k"));
 /** The label among what stands apart from a part: the one in the overlay layer. */
@@ -63,6 +64,22 @@ describe("a part's own label", () => {
     expect(html([own])).toContain("var(--color-fail)");
     // a rack without a status: a label without one
     expect(html([parts.rack])).not.toContain('aria-hidden="true" style="color');
+  });
+
+  it("shows the status the part shows: idle where none is given, none on a rack without one", () => {
+    const glyph = (p: IsoPart) =>
+      (flagOf(p)!.render({ unit: 32, offset: [0, 0, 0], pid: "k" }) as VNode).children.find(
+        (c): c is VNode => typeof c === "object" && !!c && c.key === "glyph",
+      );
+    for (const [n, p] of Object.entries(parts)) {
+      if (n === "rack" || n === "shed") continue;
+      // a tank, a tower, a mast, a flat-roofed shed and the stations draw idle with no status: so do their labels
+      expect(glyph(p), n).toBeDefined();
+      expect(toHtml(glyph(p)!), n).toContain(`color:${TONE_VAR[STATUS_META.idle.tone]}`);
+    }
+    expect(glyph(parts.rack)).toBeUndefined();
+    // a rack given a status draws a beacon, and its label shows it
+    expect(glyph(isoRack({ at: [1, 1, 0], count: 3, status: "blocked", label: { title: "Store" } }))).toBeDefined();
   });
 
   it("with `select`, is the button for the part, and the part's body selects it too", () => {

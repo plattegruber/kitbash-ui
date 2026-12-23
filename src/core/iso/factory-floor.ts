@@ -6,6 +6,7 @@ import { COUNT_LAYER, isoLane, moreBox, pennantBox, type IsoLaneCrate } from "./
 import { isoAgent, isoConveyor, isoCrate, isoFloor, isoLabel, isoPipe, isoStack, type IsoLabelProps } from "./parts";
 import { add, ISO_COS, project, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
+import { labelPointAt, type LabelPoint } from "./part-label";
 import { isoStation, type IsoStationProps } from "./station";
 import type { IsoChild, IsoCtx, IsoPart, IsoSceneProps, ScreenBox } from "./scene";
 
@@ -212,37 +213,6 @@ function paints(station: IsoPart, code: string, unit: number): boolean {
   const has = (n: VChild): boolean =>
     typeof n === "object" && n !== null && ((n.tag === "text" && n.children[0] === code) || n.children.some(has));
   return has(station.render({ unit, pid: "", offset: [0, 0, 0] }));
-}
-
-/**
- * The top of a station's lamp, where its label's pole stands, for the stations whose pad or base leaves nothing at a
- * corner to point at: an arm's (over its turret: 0.08 in from its pedestal's far corner, 0.26 over its top, isoArm's),
- * a gate's (on its post) and a scanner's (on the near end of its arch), each 0.45 over what it is on, whose part
- * reaches 0.6 over that (isoStation's); up by the lamp's radius (drawBeacon's), so the point sits on the ball. A press's
- * stands on the left end of its crossbar instead: its lamp, on the right end, falls within a box's margin of a gate's
- * across the aisle of a U, where neither label's pole could pass clear of the other's box.
- */
-function lampTop(variant: FloorStation["variant"], station: IsoPart, id: string, unit: number): Vec3 | undefined {
-  const r = Math.round(Math.min(4.5, Math.max(2.5, unit * 0.14)) * 10) / 10 / unit;
-  const find = (k: string) => station.apart?.find((p) => p.key === `${id}-${k}`);
-  const on = (p: IsoPart | undefined, dx: number, dy: number): Vec3 | undefined =>
-    p && [p.at[0] + dx, p.at[1] + dy, p.at[2] + p.height! - 0.15 + r];
-  if (variant === "arm") {
-    const base = find("arm-base");
-    return base && [base.at[0] + 0.08, base.at[1] + 0.08, base.at[2] + base.height! + 0.26 + r];
-  }
-  if (variant === "gate") {
-    const post = find("post");
-    return on(post, post ? post.footprint[0] / 2 : 0, post ? post.footprint[1] / 2 : 0);
-  }
-  if (variant === "scanner") {
-    const arch = find("arch");
-    return on(arch, arch ? arch.footprint[0] / 2 : 0, arch ? arch.footprint[1] - 0.11 : 0);
-  }
-  // on the top of the left end of its crossbar, 0.6 under the top of its lamp
-  if (variant === "press")
-    return [station.at[0] + 0.2, station.at[1] + station.footprint[1] / 2, station.at[2] + station.height! - 0.6];
-  return undefined;
 }
 
 /**
@@ -616,10 +586,13 @@ export function factoryFloor({
 
   let labelDepth = -Infinity;
   const labels: { slot: number; depth: number; props: IsoLabelProps }[] = [];
+  /** Where each station's label stands when it is on the station's lamp or crossbar (isoStation's). */
+  const points: (LabelPoint | undefined)[] = [];
   const build = (codes: boolean) =>
     stations.map((s, i) => {
       const { row } = cell(i);
       const next = stations[i + 1];
+      const point = (at: LabelPoint | undefined) => (points[i] = at);
       return isoStation(
         {
           key: s.id,
@@ -637,6 +610,7 @@ export function factoryFloor({
         // nobody counts. A pad's strip turns where the line does, and its rollers turn as fast as its crates ride.
         kind(i) === "arm"
           ? {
+              point,
               pick: i > 0 ? beltEnds(beltFrom(i - 1))[1] : undefined,
               place: next ? beltEnds(beltFrom(i))[0] : undefined,
               // its base stands clear of the line tracked items glide along across its pad: inside the turn, if it has one
@@ -656,8 +630,8 @@ export function factoryFloor({
                 : undefined,
             }
           : kind(i) === "pad"
-            ? { turn: turnsOut(i) ? "out" : turnsInto(i) ? "in" : undefined, pace: runs[i]!.pace }
-            : undefined,
+            ? { point, turn: turnsOut(i) ? "out" : turnsInto(i) ? "in" : undefined, pace: runs[i]!.pace }
+            : { point },
       );
     });
   // The stations' numbers are painted on all of them or on none: where one has no room for its number at this unit
@@ -728,7 +702,8 @@ export function factoryFloor({
     // An arm's, a gate's or a scanner's label hangs from the top of its lamp, and a press's from its crossbar: their
     // pads and bases leave nothing at a corner to point at, and a pole standing there crosses nothing. Over a gate, its flag
     // clears the raised boom whatever its status, so the label stays put as the boom swings.
-    const lamp = lampTop(s.variant, station, s.id, unit);
+    const point = points[i];
+    const lamp = point && labelPointAt(point, unit);
     // Any other front-row label stands in front of the station; on a dock, behind the code painted at the pad's near
     // edge.
     const labelAt: Vec3 =

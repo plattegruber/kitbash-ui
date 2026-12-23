@@ -5,7 +5,9 @@
 import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { isoArm } from "./arm";
-import { drawBeacon, drawBox, isoCrate, withLabel, type IsoPartLabel } from "./parts";
+import { BEACON_POLE } from "./iso-internal";
+import { withLabel, type LabelPoint } from "./part-label";
+import { drawBeacon, drawBox, isoCrate, type IsoPartLabel } from "./parts";
 import { add, planeMatrix, project, ratio, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
@@ -105,6 +107,23 @@ interface StationHand {
   turn?: "in" | "out";
   /** World units a second: how fast the strip's rollers turn while the station runs. Default that of a belt's crates. */
   pace?: number;
+  /**
+   * Told where the station's label stands when it is on the lamp or the crossbar (see `Built`), or undefined:
+   * FactoryFloor stands its own label there.
+   */
+  point?: (at: LabelPoint | undefined) => void;
+}
+
+/**
+ * A station and the point its label stands on, for the stations whose pad or base leaves nothing at a corner to point
+ * at: the top of an arm's lamp (over its turret), a gate's (on its post) or a scanner's (on the near end of its arch),
+ * or a press's crossbar, on its left end. (Its lamp, on the right end, falls within a box's margin of a gate's across
+ * the aisle of a FactoryFloor's U, where neither label's pole could pass clear of the other's box.) Undefined for a
+ * machine and a dock, whose labels stand at a corner.
+ */
+interface Built {
+  body: IsoPart;
+  point?: LabelPoint;
 }
 
 /** An arm stands this far from what it picks and places when it can, and never further than it reaches (isoArm's). */
@@ -168,11 +187,13 @@ function armCentre(
  * and only a running station moves.
  */
 export function isoStation(props: IsoStationProps = {}, hand: StationHand = {}): IsoPart {
-  const { at = [0, 0, 0], size = [2, 2, 1.3], variant = "machine", label } = props;
-  const body = station(props, hand);
-  // its label stands at its far corner, as FactoryFloor's do: on the machine, or on a dock's pad
+  const { at = [0, 0, 0], size = [2, 2, 1.3], variant = "machine", status = "idle", label } = props;
+  const { body, point } = station(props, hand);
+  hand.point?.(point);
+  // its label stands where FactoryFloor's do: on its lamp or its crossbar, or at its far corner, on the machine or on a
+  // dock's pad
   const top = at[2] + (variant === "dock" ? PAD : size[2]);
-  return withLabel(body, label, [at[0] + 0.2, at[1] + 0.2, top], props.status);
+  return withLabel(body, label, point ?? [at[0] + 0.2, at[1] + 0.2, top], status);
 }
 
 function station(
@@ -189,7 +210,7 @@ function station(
   }: IsoStationProps = {},
   // FactoryFloor's: where its belts meet it (see `StationHand`)
   hand: StationHand = {},
-): IsoPart {
+): Built {
   const min = MIN_SIZE[variant];
   if (!(size[0] >= min[0] && size[1] >= min[1] && size[2] >= min[2]))
     throw new Error(`isoStation: \`size\` must be at least [${min.join(", ")}] for variant "${variant}"`);
@@ -210,6 +231,8 @@ function station(
   // stands back toward the far edge leaves it only the room right of its pedestal, which would hide it
   let codeFar = true,
     codeRoom = w - 0.2;
+  // on the top of the left end of a press's crossbar
+  let point: LabelPoint | undefined = variant === "press" ? [x + 0.2, y + d / 2, z + size[2] + 0.16] : undefined;
   if (variant === "arm") {
     const pick = hand.pick ?? [reverse ? x + w - 0.26 : x + 0.26, y + d / 2, z + PAD];
     const place = hand.place ?? [reverse ? x + 0.26 : x + w - 0.26, y + d / 2, z + PAD];
@@ -227,6 +250,9 @@ function station(
       depth,
       key: key && `${key}-arm`,
     });
+    // its lamp stands on its turret, 0.08 in from the pedestal's far corner and 0.26 over its top (isoArm's)
+    const base = arm[0];
+    point = { lamp: [base.at[0] + 0.08, base.at[1] + 0.08, base.at[2] + base.height! + 0.26] };
     // a crate standing still where it picks or places: it lifts the next off the one at its pick, and the one it puts
     // down lands on the one at its place and stays
     for (const [end, p] of [
@@ -238,7 +264,7 @@ function station(
         arm.push(isoCrate({ at: [p[0] - 0.18, p[1] - 0.18, p[2]], tone, depth, key: key && `${key}-${end}-stock` }));
     }
   }
-  return part(
+  const body = part(
     at,
     [size[0], size[1]],
     (ctx) => {
@@ -390,6 +416,7 @@ function station(
       apart: arm.length ? arm : undefined,
     },
   );
+  return { body, point };
 }
 
 /**
@@ -541,7 +568,7 @@ function padStation(
     key?: string;
   },
   { turn, pace = PACE }: StationHand,
-): IsoPart {
+): Built {
   const [x, y, z] = at;
   const [w, d, hgt] = size;
   const meta = STATUS_META[status];
@@ -601,6 +628,7 @@ function padStation(
   // the free corner of the pad for its code (see padCode): in front of the strip, or, where the line turns, in the
   // band the turn leaves clear (behind the strip when it turns toward the near edge), right of the machine
   const band = (d - width) / 2;
+  let point: LabelPoint | undefined;
   let codeAt: {
     room: [number, number] | ((unit: number) => [number, number]);
     right?: { end: (unit: number) => number; far?: boolean };
@@ -633,6 +661,9 @@ function padStation(
       barBottom = z + Math.max(PAD + STRIP + 0.05, Math.min(PAD + STRIP + CRATE + 0.04, inner - 0.24));
     const sweep = barTop - barBottom;
     const resting = status === "failed" || status === "blocked" ? barBottom : barTop;
+    // the lamp on the near end of the arch
+    const beacon: Vec3 = [ax + 0.28, y0 + span - POST / 2, z + hgt];
+    point = { lamp: [beacon[0], beacon[1], beacon[2] + BEACON_POLE] };
     const post = (py: number, k: string) =>
       piece(
         [ax, py, z + PAD],
@@ -703,7 +734,7 @@ function padStation(
                 ),
               },
             }),
-            drawBeacon(ctx, { at: [ax + 0.28, y0 + span - POST / 2, z + hgt], status }),
+            drawBeacon(ctx, { at: beacon, status }),
           );
         },
         "arch",
@@ -725,6 +756,20 @@ function padStation(
     const [hx, , hz] = g.hinge;
     const restH = hz - g.BOOM / 2 - (z + PAD);
     const boom = boomBox(g, open);
+    // the lamp on the post; a label on it clears the boom raised, whatever the status, so it stays put as it swings
+    const beacon: Vec3 = [g.px + g.POST / 2, g.py + g.POST / 2, z + PAD + g.postH];
+    const ball: Vec3 = [beacon[0], beacon[1], beacon[2] + BEACON_POLE];
+    const raised = boomBox(g, true);
+    // how far the raised boom's box reaches over the lamp's middle on screen, a unit at a time: its highest top corner
+    const [bx, by, bz] = raised.at;
+    const [bw, bd, bh] = raised.size;
+    const corners: Vec3[] = [
+      [bx, by, bz + bh],
+      [bx + bw, by, bz + bh],
+      [bx, by + bd, bz + bh],
+      [bx + bw, by + bd, bz + bh],
+    ];
+    point = { lamp: ball, clear: Math.max(...corners.map((c) => project(ball, 1)[1] - project(c, 1)[1])) };
     apart.push(
       piece(
         [hx - g.THICK / 2 - 0.06, g.restY - 0.12, z + PAD],
@@ -754,7 +799,7 @@ function padStation(
               left: "paper",
               right: "dense",
             }),
-            drawBeacon(ctx, { at: [g.px + g.POST / 2, g.py + g.POST / 2, z + PAD + g.postH], status }),
+            drawBeacon(ctx, { at: beacon, status }),
           ),
         "post",
       ),
@@ -777,7 +822,7 @@ function padStation(
       codeAt.right && { end: codeAt.right.end(unit), far: codeAt.right.far },
       codeAt.snug,
     );
-  return {
+  const body: IsoPart = {
     at,
     footprint: [w, d],
     // the pad, which the strip and the machine stand on
@@ -798,6 +843,7 @@ function padStation(
       }),
     apart,
   };
+  return { body, point };
 }
 
 /** The gate's boom, raised: how far it turns from lying across the belt. */
