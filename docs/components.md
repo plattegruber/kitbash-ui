@@ -188,7 +188,7 @@ const [w, d] = line.extent;
 `<FactoryFloor rovers={1} />` adds a cart shuttling along the aisle. A rover's `route` needs at least one waypoint
 (one means parked) and a pipe at least two points; fewer is an error that names the part.
 
-`FactoryFloor`'s station labels never overlap, at any `unit` and in either layout: where two would meet, the one on
+`FactoryFloor`'s station labels never overlap, at any `unit` from 12 up and in either layout: where two would meet, the one on
 the left stands on a taller pole, or hangs to the left of its pole where that keeps it lower. No pole runs through
 another label's point, pole or plate: a pole that cannot rise straight past one (in a U, a front-row label right under
 a back-row one) stops short of it or steps across before it rises. The labels never cover a station's code, and with
