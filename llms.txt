@@ -2339,7 +2339,8 @@ export interface FactoryFloorProps {
   floor?: boolean;
   /**
    * Pixels per world unit. Default 32. With `fit`, how large labels are against the machines: on a narrow container,
-   * a smaller unit (16–20) keeps them readable. Labels never overlap: where they would meet, their poles grow.
+   * a smaller unit (16–20) keeps them readable. From 4 up, labels never overlap: where they would meet, their poles
+   * grow.
    */
   unit?: number;
   /**

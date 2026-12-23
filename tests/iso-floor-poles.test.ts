@@ -2,6 +2,7 @@
 // 2px of another label's point, pole or box, and no two boxes meet (iso-floor-clearance.test.ts: what lies under them).
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FactoryFloorProps, type FloorItem, type FloorStation } from "../src/core/iso/factory-floor";
+import { LABEL_STEP_UP } from "../src/core/iso/iso-internal";
 import type { IsoPart } from "../src/core/iso/scene";
 import type { VNode } from "../src/core/vnode";
 
@@ -77,6 +78,33 @@ const MIXES: [name: string, of: (i: number) => FloorStation["variant"]][] = [
 const fill = (stations: FloorStation[]): FloorItem[] =>
   stations.flatMap((s) => Array.from({ length: 4 }, (_, k) => ({ id: `${s.id}-w${k}`, at: s.id })));
 
+/** What of the labels crosses on every floor of 1 to 12 stations, of every mix, in a line and a U, at these units. */
+function sweep(units: number[]): string[] {
+  const out: string[] = [];
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    for (const unit of units)
+      for (const [mix, variant] of MIXES)
+        for (const layout of ["u", "line"] as const)
+          for (const words of ["latin", "cjk"] as const) {
+            const stations = NAMES.slice(0, n).map((label, i): FloorStation => ({
+              id: `s${i}`,
+              label: words === "cjk" ? CJK[i % CJK.length] : label,
+              status: "running",
+              variant: variant(i),
+              detail: words === "cjk" ? WIDE[i % WIDE.length] : undefined,
+            }));
+            for (const items of [false, true]) {
+              const name = `${n} ${mix} in a ${layout} at ${unit}, ${words}${items ? ", with items" : ""}`;
+              for (const c of crossings(
+                { stations, layout, unit, selectable: true, items: items ? fill(stations) : undefined },
+                2,
+              ))
+                out.push(`${name}: ${c}`);
+            }
+          }
+  return out;
+}
+
 describe("FactoryFloor's labels", () => {
   it("keep their poles and points clear of each other's points, poles and boxes: the case reported", () => {
     // a U of mixed variants: the front row's s4 ran its pole straight up through s2's point and pole, 0.3px apart
@@ -91,30 +119,51 @@ describe("FactoryFloor's labels", () => {
       }
   });
 
-  it("keep their poles and points clear of each other's points, poles and boxes: at any unit, in a line or a U", () => {
-    const out: string[] = [];
-    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-      for (const unit of [12, 16, 20, 24, 32, 40, 48])
-        for (const [mix, variant] of MIXES)
-          for (const layout of ["u", "line"] as const)
-            for (const words of ["latin", "cjk"] as const) {
-              const stations = NAMES.slice(0, n).map((label, i): FloorStation => ({
-                id: `s${i}`,
-                label: words === "cjk" ? CJK[i % CJK.length] : label,
-                status: "running",
-                variant: variant(i),
-                detail: words === "cjk" ? WIDE[i % WIDE.length] : undefined,
-              }));
-              for (const items of [false, true]) {
-                const name = `${n} ${mix} in a ${layout} at ${unit}, ${words}${items ? ", with items" : ""}`;
-                for (const c of crossings(
-                  { stations, layout, unit, selectable: true, items: items ? fill(stations) : undefined },
-                  2,
-                ))
-                  // prettier-ignore
-                  out.push(`${name}: ${c}`);
-              }
-            }
+  it("keep their poles and points clear of each other's points, poles and boxes: from unit 12 up, in a line or a U", () => {
+    const out = sweep([12, 16, 20, 24, 32, 40, 48]);
     expect(out.length, out.slice(0, 30).join("\n")).toBe(0);
   }, 600_000);
+
+  it("keep their poles and points clear of each other's points, poles and boxes: below unit 12, down to 4", () => {
+    // where the labels stand far taller and wider than the stations under them, a pole hung first took the room
+    // another needed to step round the point over it (62 of 1,500 random floors at units 4–10)
+    const out = sweep([4, 4.5, 5, 5.64, 6, 7, 8, 9, 10, 11]);
+    expect(out.length, out.slice(0, 30).join("\n")).toBe(0);
+  }, 600_000);
+
+  it("keep their poles and points clear of each other's points, poles and boxes below unit 12: the cases reported", () => {
+    const line = (n: number, variant: (i: number) => FloorStation["variant"], extra: Partial<FloorStation> = {}) =>
+      NAMES.slice(0, n).map((label, i): FloorStation => ({ id: `s${i}`, label, status: "running", variant: variant(i), ...extra })); // prettier-ignore
+    // five scanners in a U at 7: the front row's s4 ran straight up through s0's point and pole, walled in by s3's
+    // pole, which had stepped 30 px left round s1's point
+    expect(crossings({ stations: line(5, () => "scanner"), layout: "u", unit: 7, selectable: true }, 2)).toEqual([]);
+    // five of the docs' mix at 8: s0's pole through the plate of the gate in front of it
+    expect(crossings({ stations: line(5, (i) => MIXED[i]), layout: "u", unit: 8, selectable: true }, 2)).toEqual([]);
+    // five docks at 5, nine of the mix at 4
+    expect(crossings({ stations: line(5, () => "dock"), layout: "u", unit: 5, selectable: true }, 2)).toEqual([]);
+    expect(crossings({ stations: line(9, (i) => MIXED[i]), layout: "u", unit: 4, selectable: true }, 2)).toEqual([]);
+    // the fuzzer's: seven docks with wide words and a queue, at 5.64
+    const docks = line(7, () => "dock", { detail: "ＷＯ－１０９３" }).map((s, i) => ({ ...s, label: i < 2 ? "ビルド検査工程" : s.label, queue: i === 6 ? 3 : undefined })); // prettier-ignore
+    expect(crossings({ stations: docks, layout: "u", unit: 5.64, selectable: true }, 2)).toEqual([]);
+  });
+
+  it("cannot all be kept clear below unit 4: two points stand within the first rise of a pole", () => {
+    // where the line of a U turns, a gate's lamp stands right under a dock's point, 11.4 px under it at unit 4: room
+    // for the pole's 6 px rise and its step under the point; at 3.7, none, however the labels hang
+    const v = ["machine", "gate", "press", "machine", "arm", "gate", "dock", "arm", "gate", "press", "press", "machine", "press", "gate", "scanner"] as const; // prettier-ignore
+    const stations = v.map((variant, i): FloorStation => ({ id: `s${i}`, label: NAMES[i % 12], status: "running", variant })); // prettier-ignore
+    const centre = (b: Box) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    const gap = (unit: number) => {
+      const ls = drawn({ stations, layout: "u", unit, selectable: true });
+      const [[dx, dock], [gx, gate]] = ["s6", "s8"].map((k) => centre(ls.find((l) => l.key === k)!.point[0]));
+      expect(Math.abs(gx - dx)).toBeLessThan(0.5);
+      return gate - dock;
+    };
+    // the pole's first rise, the half pixel of the step across it, the gap, and the radius of the point over it
+    const room = LABEL_STEP_UP + 0.5 + 2 + 2;
+    expect(gap(4)).toBeGreaterThan(room);
+    expect(gap(3.7)).toBeLessThan(room);
+    expect(crossings({ stations, layout: "u", unit: 4, selectable: true }, 2)).toEqual([]);
+    expect(crossings({ stations, layout: "u", unit: 3.7, selectable: true }, 2)).not.toEqual([]);
+  });
 });

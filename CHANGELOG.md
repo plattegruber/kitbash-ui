@@ -30,6 +30,9 @@ every input, three browsers) found 30 problems. These are the fixes.
     label now stands lower, on its other side, or on a pole that steps across (see `isoLabel`'s `step` under Added).
     A stepped label draws a `path` (key `step`) from its point, and its `leader` line starts 6 px above the point,
     where the step ends. Floors whose labels came within 2 px of no other label draw exactly as before.
+  - At units below 12, a floor whose labels could not all be kept clear now hangs every label to the right of its pole,
+    on poles that may step up to 120 px across, and the stack of labels can stand much taller. Floors whose labels
+    were all kept clear, and every floor from unit 12 up, draw as before.
   - In a scene whose `unit` differs from `factoryFloor`'s, codes, labels and counts follow the scene's unit, and codes
     may disappear. Pass the same `unit` to both to keep the old drawing.
   - Pinned snapshots of floors need re-pinning.
@@ -113,7 +116,13 @@ every input, three browsers) found 30 problems. These are the fixes.
     stand right under the back row's on screen, so with presses, scanners, arms or gates, and with some mixes of
     variants (seven or eight stations at units 16–24, or a wide CJK detail at 24), a front-row pole rose straight
     through the back-row label's point and pole, less than a pixel from it. Every label's pole and point now keep 2 px
-    from every other label's point, pole and plate, at units 12–48, in a line or a U, with Latin, CJK or emoji words.
+    from every other label's point, pole and plate, at units 4–48, in a line or a U, with Latin, CJK or emoji words.
+  - Below unit 12, a label's pole no longer runs through another label's point, pole or plate either. At units 4–10
+    the labels stand far taller and wider than the stations, and a pole that had stepped round the point over it could
+    take the room the next pole needed (62 of 1,500 random floors; five scanners in a U at `unit={7}`). Where that
+    happens, the poles are now swept from right to left, each stepped across just left of the one before it and hung
+    to its right. Below unit 4 no layout can keep them clear on every floor: where a U turns, a gate's lamp stands less
+    than a pole's first 6 px rise under the dock's point over it. The docs now name 4 as the floor.
   - Labels stay put as work arrives at or leaves a dock where the line turns, and as a station's status or load
     changes.
   - A pile's count no longer stands on a station's code, or on the station before its pile.
