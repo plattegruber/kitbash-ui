@@ -589,10 +589,15 @@ function padStation(
     key: name(pKey),
     render,
   });
-  // the scanner's arch keeps its posts clear of the strip; a small one has a narrow strip
+  // the scanner's arch keeps its posts clear of the strip, and the gate's post stands clear behind it (see
+  // `gateGeometry`): a small one has a narrow strip
   const POST = 0.22;
   const width =
-    variant === "scanner" ? Math.min(BELT, Math.max(0.1, d - 0.3 - 2 * POST - 0.04)) : Math.min(BELT, d - 0.1);
+    variant === "scanner"
+      ? Math.min(BELT, Math.max(0.1, d - 0.3 - 2 * POST - 0.04))
+      : variant === "gate"
+        ? Math.min(BELT, d - 2 * GATE_BEHIND)
+        : Math.min(BELT, d - 0.1);
   const strip = padStrip(at, size, width, reverse, turn);
   const { mid } = strip;
   const apart: IsoPart[] = strip.legs.map((leg, i) =>
@@ -757,7 +762,7 @@ function padStation(
             // stands at the code's top (its figures 7.75 px tall over a baseline 4 px in from the near edge)
             { room: (unit) => [ax - x + 0.15 - 6 / unit, d / 2 - 0.4], snug: true };
   } else {
-    const g = gateGeometry(at, size, mid);
+    const g = gateGeometry(at, size, mid, width);
     const open = status === "running" || status === "done";
     const [hx, , hz] = g.hinge;
     const restH = hz - g.BOOM / 2 - (z + PAD);
@@ -856,20 +861,29 @@ function padStation(
 const GATE_OPEN = 80;
 
 /**
+ * How far in from the pad's far edge the gate's strip starts, at least: the post stands 0.04 in, and a strip's height
+ * (and a little) in front of the post. A shallow gate has a narrow strip rather than a post the strip hides the foot of.
+ */
+const GATE_BEHIND = 0.04 + 0.22 + STRIP + 0.02;
+
+/**
  * Where the gate's pieces stand, from its far corner: the post behind the strip, the hinge on the post's far-x face
  * (so the raised boom stands behind the lamp, not over it), the boom from the hinge across the strip to the rest in
- * front of it, all about `mid` along x.
+ * front of it, all about `mid` along x. `width`: the strip's, across the pad's middle.
  */
-function gateGeometry([, y, z]: Vec3, [, d, hgt]: Vec3, mid: number) {
+function gateGeometry([, y, z]: Vec3, [, d, hgt]: Vec3, mid: number, width: number) {
   const POST = 0.22,
     BOOM = 0.2, // the boom's height: room for its fill to read
     THICK = 0.1, // and its thickness along x
     STUB = 0.14; // the counterweight behind the hinge
-  const beltY = y + (d - BELT) / 2;
-  // the post stands far enough behind the strip that the strip, a step up from the pad, hides none of its foot: the boom
-  // lies over the strip and behind the post, and the post is then free of the strip in the order
+  const beltY = y + (d - BELT) / 2,
+    stripY = y + (d - width) / 2;
+  // The post stands far enough behind the strip that the strip, a step up from the pad, hides none of its foot (the
+  // strip is narrowed to leave it the room, GATE_BEHIND). The boom lies over the strip and behind the post, so the post
+  // must be free of the strip in the order: in front of it, it would close a loop (post before strip, strip before
+  // boom, boom before post) that no order draws right.
   const px = mid - POST / 2,
-    py = Math.max(y + 0.04, beltY - POST - STRIP - 0.02);
+    py = Math.max(y + 0.04, stripY - POST - STRIP - 0.02);
   const postH = hgt * 0.62; // above the pad
   // the boom lies across a crate's middle: a crate on the strip would meet it
   const hinge: Vec3 = [px, py + POST / 2, z + PAD + 0.4];

@@ -126,7 +126,9 @@ export function routeMotion(
     );
     const path = `path("M${pts.join("L")}")`;
     const lag = `${(-(Number.isFinite(delay) ? delay : 0)).toFixed(3)}s`;
-    const vis = shownDuring(show, still, active, total * laps, lag, paused);
+    // `show` is in fractions of `laps` cycles: standing still (motion reduced, or stopped) it is at `still` of its own
+    // cycle, which is `still / laps` of the first lap
+    const vis = shownDuring(show, still / laps, active, total * laps, lag, paused);
     const style: StyleMap = {
       "offset-path": path,
       "offset-rotate": "0deg",

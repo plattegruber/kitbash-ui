@@ -10,6 +10,8 @@ import {
   isoCrane,
   isoFloor,
   isoGroup,
+  isoMast,
+  isoShed,
   isoStation,
   isoTower,
   isoConveyor,
@@ -893,6 +895,251 @@ describe("movers against movers", () => {
     expect(wrongOrders(worksScene({ run: "running", failing: true, stored: 5 }).parts)).toEqual([]);
     for (const blocked of [false, true])
       expect(wrongOrders(yardScene({ run: "running", blocked, load: 0.6, queue: 3 }).parts)).toEqual([]);
+  });
+});
+
+describe("loops in the order, and moments between samples", () => {
+  it("a loop in the order is broken inside itself: a cart far from a gate's pieces keeps its order with a worker", () => {
+    // a gate (the loop's own pieces at this depth, before 1.0.1) and two movers on other clocks; the loop breaker took
+    // the furthest of all that was left, the cart in front, and drew it before the worker behind it (t 8.68–10.05)
+    const parts = [
+      isoStation({ at: [0.6, 3.3, 0], size: [1.5, 1.4, 1.1], variant: "gate", status: "running", key: "gate" }),
+      isoAgent({
+        route: [
+          [2.4, 3.2, 0],
+          [5.9, 3.2, 0],
+          [5.9, 4.7, 0],
+          [2.4, 4.7, 0],
+        ],
+        loop: "circuit",
+        period: 12,
+        delay: 11.25,
+        key: "agent",
+      }),
+      isoRover({
+        route: [
+          [3.85, 5.2, 0],
+          [5.5, 5.2, 0],
+        ],
+        loop: "shuttle",
+        period: 8,
+        delay: 7.5,
+        key: "cart",
+        carrying: "info",
+      }),
+    ];
+    expect(wrongOrders(parts, 48, 0.05)).toEqual([]);
+  });
+
+  it("a loop a drone closes with a mast's rings is broken there: two carts far below keep their order", () => {
+    // the drone flies just over the rings' slab, behind the mast: mast before rings, rings before drone, drone before
+    // mast, a loop no order draws right. The loop breaker took the furthest of all that was left, wherever it stood,
+    // and drew one cart before the other, which stands behind it (with an arm by, whose links' orders give way first)
+    const parts = [
+      isoArm({ at: [1.6, 3.1, 0], status: "running", carrying: "info", period: 4, key: "arm" }),
+      isoMast({ at: [0.6, 0.7, 0], height: 2.8, facing: "x", status: "running", traffic: 0.7, key: "mast" }),
+      isoRover({
+        route: [
+          [5.9, 5.4, 0],
+          [1.05, 5.4, 0],
+        ],
+        loop: "shuttle",
+        period: 12,
+        delay: 6.75,
+        key: "cart0",
+      }),
+      isoRover({
+        variant: "drone",
+        route: [
+          [0.65, 2.8, 3.1],
+          [5.5, 2.8, 3.1],
+          [5.5, 0.25, 3.1],
+          [0.05, 0.25, 3.1],
+          [0.05, 2.35, 3.1],
+        ],
+        period: 6,
+        delay: 1.75,
+        key: "drone",
+      }),
+      isoRover({
+        route: [
+          [3.6, 6, 0],
+          [2.75, 6, 0],
+          [2.75, 4.1, 0],
+        ],
+        period: 12,
+        delay: 7.75,
+        key: "cart4",
+        carrying: "info",
+      }),
+    ];
+    expect(wrongOrders(parts, 48, 0.01).filter((w) => /^cart\S* \/ cart/.test(w))).toEqual([]);
+  });
+
+  it("a worker walking in front of a shallow gate is drawn over every piece of it", () => {
+    // depth 1.3–1.55: the post stood in front of the strip's back on screen and closed a loop with it and the boom
+    // (tests/iso-piece-loops.test.ts), which the loop breaker broke by drawing the worker before the rest and the boom
+    for (const depth of [1.3, 1.4, 1.55])
+      for (const status of ["blocked", "running"] as const) {
+        const gate = isoStation({ at: [2, 1, 0], size: [2, depth, 1.3], variant: "gate", status, key: "g" });
+        const walk = (y: number) =>
+          isoAgent({
+            route: [
+              [0, y, 0],
+              [6, y, 0],
+            ],
+            loop: "shuttle",
+            period: 4,
+            key: "a",
+          });
+        expect(wrongOrders([gate, walk(2.7)], 8, 0.05), `${depth} ${status}`).toEqual([]);
+        expect(wrongOrders([gate, walk(1 + depth + 0.3)], 8, 0.05), `${depth} ${status}`).toEqual([]);
+      }
+  });
+
+  it("two workers on one clock keep their order when movers on other clocks pass elsewhere", () => {
+    // with both drones the copies the workers were cut into closed a loop with the belt's crates (each order holding at
+    // some moment), and it was broken at the workers' own order, exact at a moment, rather than at a crate's against a
+    // worker, read from the space each sweeps (t 0.67–0.77 of every 6 s)
+    const parts = [
+      isoAgent({
+        route: [
+          [3.7, 0.4, 0],
+          [8.85, 0.4, 0],
+          [8.85, 5.55, 0],
+          [3.7, 5.55, 0],
+        ],
+        loop: "circuit",
+        period: 3,
+        delay: 2.75,
+        key: "agent0",
+      }),
+      isoAgent({
+        route: [
+          [2.35, 0.9, 0],
+          [7.75, 0.9, 0],
+          [7.75, 0.7, 0],
+        ],
+        loop: "shuttle",
+        period: 3,
+        delay: 1.75,
+        key: "agent3",
+      }),
+      isoConveyor({
+        points: [
+          [4.5, 1.55, 0],
+          [7.7, 1.55, 0],
+          [7.7, 4.75, 0],
+        ],
+        period: 5,
+        items: 3,
+        key: "belt",
+      }),
+      isoRover({
+        variant: "drone",
+        route: [
+          [1.65, 8.2, 3.3],
+          [8.3, 8.2, 3.3],
+          [8.3, 3.2, 3.3],
+        ],
+        loop: "shuttle",
+        period: 4,
+        delay: 3.25,
+        carrying: "info",
+        key: "drone5",
+      }),
+      isoRover({
+        variant: "drone",
+        route: [
+          [4.6, -0.3, 1.4],
+          [5.95, 6.25, 1.4],
+        ],
+        loop: "shuttle",
+        period: 5,
+        delay: 5,
+        carrying: "info",
+        key: "drone6",
+      }),
+    ];
+    expect(wrongOrders(parts, 12, 0.02).filter((w) => /^agent\S* \/ agent/.test(w))).toEqual([]);
+  });
+
+  it("a shuttle on a cycle four times a circuit's sees the circuit pass by between its own samples", () => {
+    // the circuit (4 s, followed over the shuttle's 16 s) turns a corner behind the shuttle for 15 ms; the shuttle's
+    // walk, a sample every 44 ms, missed it, and the two copies then on show were in no order (t 10.562–10.573)
+    const parts = [
+      isoRover({
+        route: [
+          [5.5, 0.4, 0],
+          [9.5, 0.4, 0],
+          [9.5, 2.5, 0],
+          [5.5, 2.5, 0],
+        ],
+        loop: "circuit",
+        period: 4,
+        delay: 0.75,
+        key: "cart0",
+        carrying: "info",
+      }),
+      isoRover({
+        route: [
+          [5.47, 2.55, 0],
+          [5.47, 8.33, 0],
+        ],
+        loop: "shuttle",
+        period: 8,
+        delay: 6.75,
+        key: "cart2",
+        carrying: "info",
+      }),
+    ];
+    expect(wrongOrders(parts, 16, 0.002)).toEqual([]);
+  });
+
+  it("with motion reduced, a mover followed over a longer cycle shows the copy for where it stands", () => {
+    // every animation ends at once: what shows is each copy's inline style. The copy shown was the one for `progress`
+    // laps cycles in (a cart parked behind a shed was drawn over its roof)
+    const visible = (p: IsoPart) => {
+      const style = /^<g[^>]*?style="([^"]*)"/.exec(toHtml(p.render(CTX)))?.[1] ?? "";
+      return !/visibility: ?hidden/.test(style);
+    };
+    for (let progress = 0; progress < 1; progress += 0.05) {
+      const shed = isoShed({ at: [6.5, 0.7, 0], size: [1.9, 1.7, 1], roof: "sawtooth", status: "idle", key: "shed" });
+      const cart = isoRover({
+        route: [
+          [6.15, 0.32, 0],
+          [8.78, 0.32, 0],
+          [8.78, 2.75, 0],
+          [6.15, 2.75, 0],
+        ],
+        period: 4,
+        delay: 3.75,
+        progress,
+        key: "cart",
+        carrying: "info",
+      });
+      // on a clock twice as long, crossing the cart's route: the cart is followed over two laps of its own
+      const partner = isoRover({
+        route: [
+          [4.5, 2.9, 0],
+          [7.75, 2.9, 0],
+          [7.75, 6.85, 0],
+          [4.5, 6.85, 0],
+        ],
+        period: 8,
+        delay: 3.75,
+        progress: 0.9,
+        key: "other",
+        carrying: "info",
+      });
+      const order = drawOrder([shed, cart, partner]);
+      const on = order.flatMap((p, k) => (/^cart(-\d+)?$/.test(p.key ?? "") && visible(p) ? [k] : []));
+      expect(on, `progress ${progress.toFixed(2)}`).toHaveLength(1);
+      const box = boxAt(cart, Math.min(1, progress + 1e-6));
+      const truth = clearOrder(box, boxOf(shed));
+      const drawn = on[0] < order.findIndex((p) => p.key === "shed") ? -1 : 1;
+      if (truth) expect(drawn, `progress ${progress.toFixed(2)}`).toBe(truth);
+    }
   });
 });
 

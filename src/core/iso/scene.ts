@@ -573,9 +573,12 @@ function followTravel(
   // and so does this one: each lap is a stretch of its own
   const ownLap = (f: number) =>
     own.jumps && own.laps > 1 ? Math.min(own.laps - 1, Math.floor(f * own.laps + 1e-9)) : 0;
+  // It is walked as finely as the partner that runs the most laps of its own in the cycle (a circuit of 4 s beside a
+  // shuttle of 16 s): that partner can pass it by between coarser samples, and the two copies then on show, one of which
+  // saw it and one not, would be in no order.
+  const samples = SAMPLES * Math.max(own.laps, ...partners.map((p) => p.laps ?? 1));
   // Over each stretch of its cycle (`chunks`), what it can meet: the near objects, other movers' spaces and partners
   // that stretch can overlap on screen. Against the rest it is free (0) at every moment of it, so they are not asked.
-  const samples = SAMPLES * own.laps;
   interface Active {
     near: number[];
     farNear: number[];
@@ -872,15 +875,21 @@ function orderObjects(nodes: Node[]): Node[] {
   const n = nodes.length;
   const waits = nodes.map(() => 0);
   const next = nodes.map((): number[] => []);
-  // the edges each node waits on that may give way, by the node they come from
+  // The edges each node waits on that may give way, by the node they come from, in the order they give way: those read
+  // from a loose part's box (`soft`); then those between copies of movers that keep no time with each other, read from
+  // the space each sweeps while shown, which hold if the two meet but may never be needed (`stranger`); then those
+  // between partners' copies, each read from a moment at which the two overlap (`copy`). Each list holds the ones before.
   const softFrom = nodes.map((): number[] => []);
-  // and, after those, the orders between copies of two movers: read from their stretches, not from one moment
+  const strangerFrom = nodes.map((): number[] => []);
   const copyFrom = nodes.map((): number[] => []);
   const edge = (first: number, second: number, soft = false) => {
     next[first].push(second);
     waits[second]++;
+    const [F, S] = [nodes[first], nodes[second]];
+    const copies = F.mover !== undefined && S.mover !== undefined;
     if (soft) softFrom[second].push(first);
-    if (soft || (nodes[first].mover !== undefined && nodes[second].mover !== undefined)) copyFrom[second].push(first);
+    if (soft || (copies && F.beside?.[S.mover!] === STRANGER)) strangerFrom[second].push(first);
+    if (soft || copies) copyFrom[second].push(first);
   };
   // an order read from a loose part's box along x or y (for a copy, from the space it sweeps)
   const loosely = (a: Node, b: Node) => {
@@ -917,25 +926,91 @@ function orderObjects(nodes: Node[]): Node[] {
         if (left.has(k)) pick = k;
       }
     else for (const k of left) if (waits[k] === 0 && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
-    // a loop: first let the orders read from a loose part's box give way, at the furthest node that waits on no other
-    if (pick < 0)
-      for (const k of left) {
-        const soft = softFrom[k].filter((f) => left.has(f)).length;
-        if (soft && waits[k] === soft && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
+    if (pick < 0) {
+      // A loop. It is broken inside itself: among the nodes of a loop that nothing else left waits for (a strongly
+      // connected part of what is left, with no order into it from outside), so no node is drawn ahead of an order
+      // from outside its loop. First the orders read from a loose part's box give way, at the furthest node that
+      // waits on no other; then those between copies of movers on other clocks; then those between partners' copies
+      // (a copy keeps its order against the objects it overlaps)
+      const loop = loopsLeft(left, next);
+      for (const from of [softFrom, strangerFrom, copyFrom]) {
+        for (const k of loop) {
+          let weak = 0;
+          for (const f of from[k]) if (left.has(f)) weak++;
+          if (weak && waits[k] === weak && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
+        }
+        if (pick >= 0) break;
       }
-    // then those between movers' copies: a copy keeps its order against the objects it overlaps
-    if (pick < 0)
-      for (const k of left) {
-        const weak = copyFrom[k].filter((f) => left.has(f)).length;
-        if (weak && waits[k] === weak && (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0)) pick = k;
-      }
-    // a cycle (three objects each partly in front of the next) has no right answer: take the furthest
-    if (pick < 0) for (const k of left) if (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0) pick = k;
+      // a cycle (three objects each partly in front of the next) has no right answer: take the furthest of it
+      if (pick < 0) for (const k of loop) if (pick < 0 || byDepth(nodes[k], nodes[pick]) < 0) pick = k;
+    }
     left.delete(pick);
     out.push(nodes[pick]);
     for (const k of next[pick]) if (--waits[k] === 0 && ranked && left.has(k)) ranked.push(k);
   }
   return out;
+}
+
+/**
+ * The nodes of the loops among those `left` (ordered by `next`) that nothing else left is drawn before: the strongly
+ * connected parts of what is left, of more than one node, with no order into them from outside. When no node left is
+ * free, there is at least one. Found by Tarjan's walk.
+ */
+function loopsLeft(left: Set<number>, next: number[][]): number[] {
+  const index = new Map<number, number>(),
+    low = new Map<number, number>(),
+    part = new Map<number, number>();
+  const stack: number[] = [],
+    onStack = new Set<number>();
+  let count = 0,
+    parts = 0;
+  for (const root of left) {
+    if (index.has(root)) continue;
+    const walk: [number, number][] = [[root, 0]];
+    index.set(root, count);
+    low.set(root, count++);
+    stack.push(root);
+    onStack.add(root);
+    while (walk.length) {
+      const top = walk[walk.length - 1];
+      const [v, e] = top;
+      if (e < next[v].length) {
+        top[1]++;
+        const w = next[v][e];
+        if (!left.has(w)) continue;
+        if (!index.has(w)) {
+          index.set(w, count);
+          low.set(w, count++);
+          stack.push(w);
+          onStack.add(w);
+          walk.push([w, 0]);
+        } else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, index.get(w)!));
+        continue;
+      }
+      walk.pop();
+      if (walk.length) {
+        const u = walk[walk.length - 1][0];
+        low.set(u, Math.min(low.get(u)!, low.get(v)!));
+      }
+      if (low.get(v) === index.get(v)) {
+        let w: number;
+        do {
+          w = stack.pop()!;
+          onStack.delete(w);
+          part.set(w, parts);
+        } while (w !== v);
+        parts++;
+      }
+    }
+  }
+  // a part is fed from outside when an order runs into it from another part
+  const fed = new Uint8Array(parts),
+    size = new Int32Array(parts);
+  for (const v of left) {
+    size[part.get(v)!]++;
+    for (const w of next[v]) if (left.has(w) && part.get(w) !== part.get(v)) fed[part.get(w)!] = 1;
+  }
+  return [...left].filter((v) => !fed[part.get(v)!] && size[part.get(v)!] > 1);
 }
 
 /** A heap of node indices, the furthest (by `byDepth`) on top. */

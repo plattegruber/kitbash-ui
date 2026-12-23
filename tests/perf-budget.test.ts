@@ -89,7 +89,9 @@ const TODAY: Record<string, Cost> = {
   "docs yard t40": { parts: 37, copies: 2, most: 1, keyframes: 0, bytes: 65857, poses: 1516, relates: 2636 },
   "docs works t40": { parts: 54, copies: 28, most: 8, keyframes: 26, bytes: 129053, poses: 8868, relates: 13242 },
   "docs site t40": { parts: 52, copies: 27, most: 4, keyframes: 24, bytes: 85954, poses: 9467, relates: 14033 },
-  "docs floor parts": { parts: 34, copies: 12, most: 5, keyframes: 9, bytes: 91028, poses: 5615, relates: 5999 },
+  // 1.0.1: a mover is walked as finely as the partner it keeps time with that runs the most laps of its own, so it sees
+  // that partner pass between its own samples (relates were 5999, poses 5615)
+  "docs floor parts": { parts: 34, copies: 12, most: 5, keyframes: 9, bytes: 91028, poses: 5663, relates: 7223 },
   "example floor t0": { parts: 60, copies: 4, most: 1, keyframes: 0, bytes: 222340, poses: 2952, relates: 4716 },
   "example yard t0": { parts: 16, copies: 0, most: 0, keyframes: 0, bytes: 48072, poses: 0, relates: 45 },
   "example floor t20": { parts: 60, copies: 3, most: 1, keyframes: 0, bytes: 259878, poses: 2198, relates: 4257 },
@@ -97,8 +99,8 @@ const TODAY: Record<string, Cost> = {
   // the line held (review full): nothing moves
   "example floor t200": { parts: 61, copies: 0, most: 0, keyframes: 0, bytes: 348032, poses: 0, relates: 1035 },
   "example yard t200": { parts: 16, copies: 0, most: 0, keyframes: 0, bytes: 49320, poses: 0, relates: 45 },
-  // the heaviest: `npm run perf` times this one
-  "nine cells": { parts: 541, copies: 503, most: 132, keyframes: 498, bytes: 1319163, poses: 48555, relates: 135398 },
+  // the heaviest: `npm run perf` times this one (1.0.1, walked as finely as its partners: poses were 48555, relates 135398)
+  "nine cells": { parts: 541, copies: 503, most: 132, keyframes: 498, bytes: 1319163, poses: 50099, relates: 138952 },
   // every lane is given every crate: about 10 KB of markup for each of the first crates, 5 KB from the 30th
   "U of 8, 30 items": { parts: 76, copies: 8, most: 1, keyframes: 0, bytes: 789849, poses: 6470, relates: 8232 },
 };
