@@ -1,7 +1,8 @@
 // @vitest-environment node
 //
-// The two shells must not drift: the same components under the same names, taking the same props, and every prop a
-// shell takes declared on a type the core exports (so `llms.txt`, which is built from the core, documents it).
+// The two shells must not drift: the same components under the same names, taking the same props from the same core
+// types (required or optional alike), and every prop a shell takes declared on a type the core exports (so
+// `llms.txt`, which is built from the core, documents it).
 //
 // How: one TypeScript program (the compiler API, with the repo's tsconfig) over the core barrel, the React barrel
 // and every Svelte component. A Svelte component's props are the type annotation on its `$props()` call, which in
@@ -54,7 +55,8 @@ const IDIOMS: Record<Shell, Record<string, string>> = {
  * What drifts, each with why (nothing today). Keys: `component <shell> <Name>` (a component one shell lacks), `only <shell>
  * <Name>.<prop>` (a prop one shell takes and the other does not), `native <shell> <Name>.<prop>` (the shell takes it
  * only as a DOM attribute, the other as a kit prop), `local <Name>.<prop> (<shells>)` (declared in the shell, not on
- * an exported core type, so llms.txt does not list it).
+ * an exported core type, so llms.txt does not list it), `type <Name>.<prop>` (both shells take it, from different core
+ * types or one of them optional only).
  */
 const KNOWN: Record<string, string> = {};
 
@@ -75,6 +77,10 @@ interface Prop {
   exported: boolean;
   /** the first declaration in the shell's own folder, as file:line */
   local?: string;
+  /** the core interfaces and aliases that declare it, as file#Name: both shells must take it from the same ones */
+  owners: Set<string>;
+  /** whether it may be left out */
+  optional: boolean;
 }
 type Props = Map<string, Prop>;
 
@@ -150,14 +156,17 @@ function propsOf(type: ts.Type, shell: Shell): Props {
   const out: Props = new Map();
   for (const member of type.isUnion() ? type.types : [type]) {
     for (const sym of checker.getPropertiesOfType(checker.getApparentType(member))) {
-      const prop = out.get(sym.name) ?? { origins: new Set(), exported: false };
+      const prop = out.get(sym.name) ?? { origins: new Set(), exported: false, owners: new Set(), optional: false };
       out.set(sym.name, prop);
+      if (sym.flags & ts.SymbolFlags.Optional) prop.optional = true;
       for (const d of sym.declarations ?? []) {
         const file = resolve(d.getSourceFile().fileName);
         if (file.startsWith(coreDir)) {
           prop.origins.add("core");
           const owner = ownerOf(d);
           if (owner && exportedCore.has(owner)) prop.exported = true;
+          const ownerName = owner && (owner as ts.InterfaceDeclaration | ts.TypeAliasDeclaration).name.text;
+          prop.owners.add(`${rel(file)}#${ownerName ?? "?"}`);
         } else if (file.startsWith(shellDir[shell])) {
           prop.origins.add("shell");
           const { line } = d.getSourceFile().getLineAndCharacterOfPosition(d.getStart());
@@ -223,8 +232,14 @@ function findDrift(): Map<string, string> {
   const found = new Map<string, string>();
   const allowed: Record<Shell, Record<string, string>> = { react: REACT_ONLY, svelte: SVELTE_ONLY };
   for (const shell of SHELLS) {
-    for (const name of [...components[shell].keys(), ...helpers[shell]]) {
-      if (!components[otherOf(shell)].has(name) && !(name in allowed[shell]))
+    // a component must be a component in the other shell too; a helper, exported there in some form
+    const other = otherOf(shell);
+    for (const name of components[shell].keys()) {
+      if (!components[other].has(name) && !(name in allowed[shell]))
+        found.set(`component ${shell} ${name}`, `src/${shell}/index.ts`);
+    }
+    for (const name of helpers[shell]) {
+      if (!components[other].has(name) && !helpers[other].includes(name) && !(name in allowed[shell]))
         found.set(`component ${shell} ${name}`, `src/${shell}/index.ts`);
     }
   }
@@ -240,6 +255,15 @@ function findDrift(): Map<string, string> {
         else if (!there.origins.has("core") && !there.origins.has("shell"))
           found.set(`native ${other} ${name}.${prop}`, at);
       }
+    }
+    // the same name is not enough: each shell takes the prop from the same core type, and leaves it out alike
+    for (const [prop, r] of kitProps(props.react, "react")) {
+      const s = props.svelte.get(prop);
+      if (!s || !s.origins.has("core") || !r.origins.has("core")) continue;
+      const [a, b] = [[...r.owners].sort().join(" & "), [...s.owners].sort().join(" & ")];
+      if (a !== b) found.set(`type ${name}.${prop}`, `react from ${a}, svelte from ${b}`);
+      else if (r.optional !== s.optional)
+        found.set(`type ${name}.${prop}`, `optional in ${r.optional ? "react" : "svelte"} only`);
     }
     const local = new Map<string, Shell[]>();
     for (const shell of SHELLS) {
@@ -285,6 +309,10 @@ describe("shell parity", () => {
 
   it("gives each component the same props in both shells", () => {
     expect([...unknown("only "), ...unknown("native ")]).toEqual([]);
+  });
+
+  it("takes each shared prop from the same core type in both shells, required or optional alike", () => {
+    expect(unknown("type ")).toEqual([]);
   });
 
   it("declares every prop a shell takes on a type the core exports, so llms.txt documents it", () => {
