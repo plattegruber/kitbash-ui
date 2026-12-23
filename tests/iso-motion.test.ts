@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { shareLegs } from "../src/core/iso/iso-internal";
 import { attachMotion } from "../src/core/iso/motion";
 
@@ -9,6 +9,71 @@ const fake = (playState: string, iterations: number, startTime: number | null) =
   startTime,
   effect: { getTiming: () => ({ iterations }) },
 });
+
+/**
+ * A stand-in for a CSS loop that keeps time as a browser's does, on the page's clock (in jsdom, `performance.now()`,
+ * which is what attachMotion reads there): its current time runs from its start time at its rate, and a pause holds it.
+ */
+function clockLoop(
+  target: Element | null,
+  {
+    name = "iso-route",
+    duration = 4000,
+    delay = 0,
+    direction = "normal",
+    playState = "running",
+    startTime = 0,
+  }: {
+    name?: string;
+    duration?: number;
+    delay?: number;
+    direction?: string;
+    playState?: string;
+    startTime?: number;
+  } = {},
+) {
+  let state = playState,
+    start = startTime,
+    rate = 1,
+    frozen = 0;
+  const clock = () => performance.now();
+  const timing = { iterations: Infinity, duration, delay, direction };
+  const loop = {
+    animationName: name,
+    timing,
+    effect: { target, getTiming: () => timing },
+    get playState() {
+      return state;
+    },
+    set playState(next: string) {
+      if (next === "paused" && state !== "paused") frozen = loop.currentTime;
+      if (next === "running" && state === "paused" && rate) start = clock() - frozen / rate;
+      state = next;
+    },
+    get startTime() {
+      return start;
+    },
+    set startTime(t: number) {
+      start = t;
+    },
+    get currentTime(): number {
+      return state === "paused" || !rate ? frozen : (clock() - start) * rate;
+    },
+    set currentTime(t: number) {
+      if (state === "paused" || !rate) frozen = t;
+      else start = clock() - t / rate;
+    },
+    get playbackRate() {
+      return rate;
+    },
+    set playbackRate(r: number) {
+      const at = loop.currentTime;
+      rate = r;
+      loop.currentTime = at;
+    },
+  };
+  return loop;
+}
 
 describe("attachMotion", () => {
   it("puts running loops on the page's clock and leaves one-off and paused motion alone", () => {
@@ -38,38 +103,37 @@ describe("attachMotion", () => {
     root.remove();
   });
 
-  it("holds a paused loop at the page's time it paused, and puts one a renderer remade while paused back there", async () => {
+  it("holds a paused loop where it stood, and puts one a renderer remade while paused back there", async () => {
+    // the page's clock, which stands still within a frame
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
     const root = document.createElement("div");
     document.body.append(root);
     const crate = document.createElement("span"),
       other = document.createElement("span");
     root.append(crate, other);
-    const loop = (target: Element, playState: string) => ({
-      playState,
-      startTime: 0 as number | null,
-      currentTime: 0,
-      animationName: "iso-route",
-      effect: { target, getTiming: () => ({ iterations: Infinity }) },
-    });
-    const list = [loop(crate, "running"), loop(other, "running")];
+    const list = [clockLoop(crate), clockLoop(other)];
     Object.assign(root, { getAnimations: () => list });
     const off = attachMotion(root);
-    // the belt stops: both pause, at the moment they stood
+    page += 20;
+    // the belt stops: both pause, where they stood
     list.forEach((a) => (a.playState = "paused"));
     root.append(document.createElement("i"));
     await new Promise((r) => setTimeout(r));
     const at = list[0].currentTime;
+    expect(at).toBe(1020);
     expect(list[1].currentTime).toBe(at);
     // later the renderer moves the crate: its animation starts again, paused at 0, and is put back
-    await new Promise((r) => setTimeout(r, 20));
-    list[0] = loop(crate, "paused");
+    page += 20;
+    list[0] = clockLoop(crate, { playState: "paused" });
     root.insertBefore(crate, null);
     await new Promise((r) => setTimeout(r));
     expect(list[0].currentTime).toBe(at);
-    // the belt runs again: back on the page's clock, and a later stop holds the new moment
+    // the belt runs again, and a later stop holds the new place: both together
     list.forEach((a) => (a.playState = "running"));
     root.append(document.createElement("i"));
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r));
+    page += 20;
     list.forEach((a) => (a.playState = "paused"));
     root.append(document.createElement("i"));
     await new Promise((r) => setTimeout(r));
@@ -77,6 +141,7 @@ describe("attachMotion", () => {
     expect(list[1].currentTime).toBe(list[0].currentTime);
     off();
     root.remove();
+    clock.mockRestore();
   });
 
   /** A gliding element, as a lane draws a crate, with a stand-in for `animate` that records each glide. */
@@ -614,9 +679,158 @@ describe("attachMotion", () => {
     root.remove();
   });
 
+  it("a crate that names its place stands in its new place at once when only the drawing moved under it", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const { el, played } = glider();
+    el.setAttribute("data-place", "ship 0");
+    root.append(el);
+    const off = attachMotion(root);
+    // another unit, or a station added before it: the same place, somewhere else on screen
+    el.style.transform = "translate(30px, 15px)";
+    await settle();
+    expect(played).toHaveLength(0);
+    // sent on: it glides
+    el.setAttribute("data-place", "ship 1");
+    el.style.transform = "translate(50px, 25px)";
+    await settle();
+    expect(played.map(({ frames }) => frames)).toEqual([
+      [{ transform: "translate(30px, 15px)" }, { transform: "translate(50px, 25px)" }],
+    ]);
+    // the layout moves while it glides: the glide gives way, and it stands where it rests now
+    el.style.transform = "translate(40px, 20px)";
+    await settle();
+    expect(played).toHaveLength(1);
+    expect(played[0].anim.playState).toBe("idle");
+    off();
+    root.remove();
+  });
+
   it("does nothing where there are no animations to read", () => {
     const off = attachMotion(document.createElement("div"));
     expect(typeof off).toBe("function");
     off();
+  });
+});
+
+describe("attachMotion over time", () => {
+  const settle = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+  const scene = (list: ReturnType<typeof clockLoop>[]) => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => list });
+    return root;
+  };
+  /** Where a loop is in its cycle of `cycle` ms: its current time less its delay. */
+  const place = (a: ReturnType<typeof clockLoop>, cycle: number) =>
+    (((a.currentTime - a.timing.delay) % cycle) + cycle) % cycle;
+
+  it("puts loops on the page's clock when they start with nothing changed under it (shown from a hidden box)", async () => {
+    const list: ReturnType<typeof clockLoop>[] = [];
+    const root = scene(list);
+    const off = attachMotion(root);
+    // a closed Collapsible opens: the browser starts the scene's loops, and nothing under the scene changes
+    const child = root.appendChild(document.createElement("span"));
+    await settle();
+    list.push(clockLoop(child, { startTime: 3000 }), clockLoop(child, { name: "iso-press", startTime: 3000 }));
+    child.dispatchEvent(new Event("animationstart", { bubbles: true }));
+    expect(list.map((a) => a.startTime)).toEqual([0, 0]);
+    off();
+    root.remove();
+  });
+
+  it("puts loops on the page's clock when reduced motion is turned off", async () => {
+    const listeners: (() => void)[] = [];
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: (_: string, fn: () => void) => listeners.splice(listeners.indexOf(fn), 1),
+    }));
+    const list: ReturnType<typeof clockLoop>[] = [];
+    const root = scene(list);
+    const off = attachMotion(root);
+    // the loops were one-offs while motion was reduced; now they loop again, from when they were made
+    list.push(clockLoop(null, { startTime: 551 }));
+    listeners.forEach((fn) => fn());
+    expect(list[0].startTime).toBe(0);
+    off();
+    expect(listeners).toHaveLength(0);
+    vi.unstubAllGlobals();
+    root.remove();
+  });
+
+  it("leaves a paused loop it never saw run where its part put it (a crane's `progress`)", async () => {
+    // a stopped crane, drawn from the moment of its travel at which it stands at its `progress`
+    const trolley = clockLoop(null, { name: "iso-travel", duration: 5000, delay: -2500, playState: "paused" });
+    const root = scene([trolley]);
+    await settle(10);
+    const off = attachMotion(root);
+    expect(trolley.currentTime).toBe(0);
+    off();
+    root.remove();
+  });
+
+  it("holds a loop that stops where it stood, though its part draws it stopped with another delay", async () => {
+    const cart = document.createElement("span"),
+      copy = document.createElement("span");
+    const list = [clockLoop(cart, { duration: 18000 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle(30);
+    // the line stops: the cart's loop pauses, now drawn from the moment at which it would park; and the scene makes
+    // another copy of the cart, paused, from the same moment
+    const at = place(list[0], 18000);
+    list[0].playState = "paused";
+    list[0].timing.delay = -4500;
+    list.push(clockLoop(copy, { duration: 18000, delay: -4500, playState: "paused" }));
+    root.append(copy);
+    await settle();
+    expect(place(list[0], 18000)).toBeCloseTo(at, 0);
+    expect(place(list[1], 18000)).toBeCloseTo(at, 0);
+    // never before the start of its first cycle, where it would not be drawn at all
+    expect(list[0].currentTime).toBeGreaterThanOrEqual(0);
+    off();
+    root.remove();
+  });
+
+  it("sets a held loop off from where it stood, and brings it back onto the page's clock without a jump", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const cart = document.createElement("span");
+    const list = [clockLoop(cart, { duration: 4000 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    const stood = place(list[0], 4000);
+    // 300 ms later the line runs again
+    page += 300;
+    list[0].playState = "running";
+    list[0].startTime = 12345;
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 4000)).toBe(stood);
+    // it gains on the clock, at no more than three times its pace, and keeps where it is going
+    expect(list[0].playbackRate).toBeGreaterThan(1);
+    expect(list[0].playbackRate).toBeLessThanOrEqual(3);
+    page += 350;
+    const halfway = place(list[0], 4000);
+    expect(halfway).toBeGreaterThan(stood + 350);
+    // in a while it is on the page's clock again, at its own pace, where it had got to
+    page += 350;
+    const there = place(list[0], 4000);
+    await settle(800);
+    expect(list[0].startTime).toBe(0);
+    expect(list[0].playbackRate).toBe(1);
+    expect(place(list[0], 4000)).toBeCloseTo(there, 6);
+    expect(there).toBe(page % 4000);
+    off();
+    root.remove();
+    clock.mockRestore();
   });
 });

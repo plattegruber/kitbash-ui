@@ -98,8 +98,10 @@ describe("without the new props, the drawings are exactly as before", () => {
       // lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be hatched and a
       // neutral solid face to be in shade (--color-shade), the codes to be painted on every station or none, and a
       // scanner's code to sit snug in its corner, clear of its arch's near post; and when a label's plate began to be as
-      // wide as its title's letters measure, where that is wider than 6.9 px a letter
-      "459ba20bdb04d07344e69c09fb7d60b118c4d56299c7996242493f6e1f0387da",
+      // wide as its title's letters measure, where that is wider than 6.9 px a letter; and when each crate on show began
+      // to name where it rests (`data-place`, its station and place in the row), so that attachMotion glides it only
+      // when that changes (without those attributes the markup is the same as it was)
+      "9e5ef5c74ad79566449c0b54040331b8f5a54592c5b83dbeb899b1065f7365ef",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

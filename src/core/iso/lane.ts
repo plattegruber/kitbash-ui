@@ -40,6 +40,12 @@ export interface IsoLaneCrate {
    * height on the way rises off the floor as its move starts, or comes down onto it as its move ends.
    */
   at: Vec3;
+  /**
+   * Where it rests, named (a station and a place in its row): it glides only when this changes. When only `at` changes
+   * (the drawing moved under it: another unit, a station added before it), it stands in its new place at once, as
+   * `attachMotion` plays it. Default: it glides whenever `at` changes.
+   */
+  place?: string;
   /** The axis it travels last, i.e. the direction of the belt it arrives on. Default "x". */
   arrive?: "x" | "y";
   /**
@@ -294,6 +300,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
             // where its line changes rows, its moves along x and y are legs run one after another (see `attachMotion`),
             // which share the move's time by how far each goes
             "data-leg": via !== undefined || undefined,
+            "data-place": c.place,
             style: {
               transform: shift(project([xa, 0, 0], unit)),
               transition: only ? `${slideA}, visibility 1ms linear ${shown ? show : hide}ms` : slideA,

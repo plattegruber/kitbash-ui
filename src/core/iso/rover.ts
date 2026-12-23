@@ -38,10 +38,22 @@ const DRONE = { body: 0.3, reach: 0.62, H: 0.2 };
  * aisle drive lanes of their own: offset their routes across it by at least a mover's width and a margin (a cart is
  * 0.46 wide, an agent 0.38), as FactoryFloor does for its rovers, or they drive through each other.
  */
-export function isoRover(props: IsoRoverProps): IsoPart {
+export function isoRover(
+  props: IsoRoverProps,
+  /**
+   * Stopped (its status is not running), stand where it was when it stopped, and set off from there when it runs
+   * again, rather than at `progress`: its motion pauses, held by this object (as a stopped belt's crates are), and
+   * `attachMotion` brings it back onto the page's clock without a jump. FactoryFloor holds its carts this way. Until it
+   * has been seen running it stands where `progress` puts it.
+   */
+  { held }: { held?: object } = {},
+): IsoPart {
   const { variant = "cart", status = "running", carrying, depth, key } = props;
-  const motion = routeMotion(props, "isoRover");
   const meta = STATUS_META[status];
+  const hold = held !== undefined && !meta.active;
+  const motion = routeMotion(hold ? { ...props, status: "running" } : props, "isoRover", {
+    held: hold ? held : undefined,
+  });
   const drone = variant === "drone";
 
   /** The box it fills with its centre at `p`, heading along `heading`. */

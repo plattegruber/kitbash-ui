@@ -82,9 +82,14 @@ const watchFocus = (svg, prefix, ms) =>
       // where each crate was when focus last started on one, to tell which have moved since
       let last = new Map(crates().map((b) => [b.dataset.select, x(b)]));
       let on = null;
+      // Rows keep the order crates arrived in: one that has just moved has arrived at the back of a row, and waits.
+      // The second in a row (`data-place` "<station> 1") moves up when the first leaves; take each such in turn.
+      let turn = 0;
       const start = () => {
         const all = crates();
-        (all.filter((b) => Math.abs(x(b) - (last.get(b.dataset.select) ?? 0)) > 2).at(-1) ?? all.at(-1))?.focus();
+        const next = all.filter((b) => / 1$/.test(b.getAttribute("data-place") ?? ""));
+        const moved = all.filter((b) => Math.abs(x(b) - (last.get(b.dataset.select) ?? 0)) > 2);
+        (next.length ? next[turn++ % next.length] : (moved.at(-1) ?? all.at(-1)))?.focus();
         on = where();
       };
       start();

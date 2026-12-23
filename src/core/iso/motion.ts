@@ -3,10 +3,17 @@
 // on their own clock: two carts at once, or none. And a transition is lost when its element is moved: a renderer that
 // keeps a lane's crates in depth order moves a crate in the same update that sends it along the belt, so the crate
 // would jump instead of gliding. attachMotion pins every looping animation under `root` to the document's clock, so
-// where a part is in its cycle depends only on the time and its own `delay`, and plays every glide itself, from where
-// the element is at that moment.
+// where a part is in its cycle depends only on the time and its own `delay`, however the loop came to run (an update,
+// a scene shown from a hidden box, reduced motion turned off), and plays every glide itself, from where the element is
+// at that moment. A loop its part pauses (a stopped belt, cart or trolley) stands where it stopped, and set going
+// again it catches up with the clock instead of jumping to it.
 
 import { shareLegs } from "./iso-internal";
+
+/** How much faster than its pace a loop that runs again may go to gain back the time it stood. */
+const CATCH_UP = 3;
+/** ms: the least time a loop that runs again takes to come back onto the page's clock. */
+const CATCH_MIN = 700;
 
 /** The transitions of an element's inline style, by property: duration, delay and easing. */
 type Glide = { duration: number; delay: number; easing: string };
@@ -72,9 +79,11 @@ function carry(el: Element, prop: string, running: Animation, from: string, to: 
 }
 
 /**
- * Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and its
- * glides smooth however the renderer updates them. Shells call it from an effect; without a shell, call it once on the
- * element you render scenes into. Returns a cleanup function.
+ * Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock (a stopped
+ * mover held where it stopped, and brought back onto the clock without a jump when it runs again), and its glides
+ * smooth however the renderer updates them (a crate that names its place, `data-place`, glides only when that changes).
+ * Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a
+ * cleanup function.
  */
 export function attachMotion(root: Element): () => void {
   if (typeof root.getAnimations !== "function" || typeof MutationObserver === "undefined") return () => {};
@@ -91,6 +100,8 @@ export function attachMotion(root: Element): () => void {
   const playing = new WeakMap<Element, Map<string, Animation>>();
   // when the move of each mover (an element and the gliders it holds) began, as if it had begun fresh: see retarget
   const began = new WeakMap<Element, number>();
+  // where each mover that names it rests (`data-place`), as last seen
+  const places = new WeakMap<Element, string>();
   const gliders = () => root.querySelectorAll<Glider>('[style*="transition"]');
   const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   // an easing token's value, read once: easings do not change with the theme, and each read after the page has
@@ -126,6 +137,11 @@ export function attachMotion(root: Element): () => void {
     type Item = { el: Glider; prop: string; g: Glide; from: string; to: string };
     const items: Item[] = [];
     const written = new Map<Glider, Map<string, Glide>>();
+    // a mover that names where it rests (`data-place`, a lane's crate) and rests there still has not moved: what
+    // changed is the drawing under it (another unit, a station added), so it stands in its new place at once
+    const place = mover.getAttribute("data-place");
+    const stays = place !== null && places.get(mover) === place;
+    if (place !== null) places.set(mover, place);
     for (const el of els) {
       const before = seen.get(el);
       const props = readTransition(el.style.getPropertyValue("transition"), resolve);
@@ -136,6 +152,14 @@ export function attachMotion(root: Element): () => void {
         const was = before.get(prop),
           to = el.style.getPropertyValue(prop);
         if (was === undefined || was === to || !g.duration) continue;
+        if (stays) {
+          playing.get(el)?.get(prop)?.cancel();
+          playing.get(el)?.delete(prop);
+          el.getAnimations?.()
+            .filter((a) => (a as CSSTransition).transitionProperty === prop)
+            .forEach((a) => a.cancel());
+          continue;
+        }
         // where it glides from: part way along a glide still playing, else where it rested
         const running = playing.get(el)?.get(prop);
         const from =
@@ -221,26 +245,161 @@ export function attachMotion(root: Element): () => void {
     });
     movers.forEach((els, mover) => retarget(mover, els));
   };
-  // A paused loop (a stopped belt's crates) holds the page's time at which it paused, kept for each element and
-  // animation: a copy the renderer moves or makes while it is paused starts its animation again, and is put back to
-  // the same moment, so it stands where its siblings do rather than at the start of its cycle.
+  // A loop's place in its cycle is its current time less its delay. A paused loop (a stopped belt's crates, a parked
+  // cart, a crane's trolley) holds the place where it stopped, kept for each element and animation: a copy the
+  // renderer moves or makes while it is paused starts its animation again, and is put back there, so it stands where
+  // its siblings do rather than at the start of its cycle. A part may draw a stopped loop with another delay (one that
+  // puts a part that never ran where its `progress` says): the place it stopped at is read with the delay it ran by.
+  // One that was never seen running keeps its own place.
   const held = new WeakMap<Element, Map<string, number>>();
+  /** The delay each running loop was last seen with. */
+  const ran = new WeakMap<Animation, number>();
+  // A held loop that runs again sets off from where it stood and gains on the page's clock (or lets it come round, if
+  // that is sooner) until it is back on it: no jump. Every loop of its element keeps one pace, so a mover's copies and
+  // the stretches they show in keep together; a copy the renderer makes as it sets off joins its siblings (by the
+  // loop's name and timing).
+  type Catch = { from: number; at: number; rate: number; until: number };
+  const catching = new WeakMap<Element, Catch>();
+  const catchBy = new Map<string, Catch>();
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const delayOf = (a: Animation) => Number(a.effect?.getTiming().delay ?? 0);
+  const nameOf = (a: Animation) => (a as CSSAnimation).animationName ?? "";
+  const signature = (a: Animation) => {
+    const g = a.effect?.getTiming();
+    return `${nameOf(a)} ${g?.duration} ${g?.delay} ${g?.direction}`;
+  };
+  // a current time for `a` at the same place in its cycle as `t`, and never before its start (a loop with a negative
+  // delay given a negative time would stand before its first cycle, where it is not drawn at all)
+  const cycleOf = (a: Animation) => {
+    const g = a.effect?.getTiming();
+    return (Number(g?.duration) || 0) * (String(g?.direction ?? "").includes("alternate") ? 2 : 1);
+  };
+  const ahead = (a: Animation, t: number) => {
+    const cycle = cycleOf(a);
+    return t >= 0 || !(cycle > 0) ? t : t + Math.ceil(-t / cycle) * cycle;
+  };
+  /** How to set off from `from` (a current time) at time `t` and come back onto the page's clock. */
+  const catchUp = (from: number, loops: Animation[], t: number): Catch | null => {
+    // the longest cycle among its loops (an alternating one goes there and back), which the others fit
+    const cycle = Math.max(...loops.map(cycleOf));
+    if (!(cycle > 0)) return null;
+    const behind = (((t - from) % cycle) + cycle) % cycle;
+    if (behind < 1 || cycle - behind < 1) return null;
+    // gain on the clock at up to CATCH_UP times its pace, or stand until it comes round: whichever is sooner
+    const gain = behind / (CATCH_UP - 1),
+      wait = cycle - behind;
+    const take = Math.max(CATCH_MIN, Math.min(gain, wait));
+    const rate = gain <= wait ? 1 + behind / take : 1 - wait / take;
+    const plan = { from, at: t, rate, until: t + take };
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      sync();
+    }, take + 20);
+    timers.add(timer);
+    return plan;
+  };
+  // A loop joins its catch-up once, set to where the catch-up has got to; after that the browser runs it. (One that
+  // was paused a moment ago starts a frame later than asked: put back on the plan's time each look, it would jump.)
+  const following = new WeakMap<Animation, Catch>();
+  const follow = (a: Animation, plan: Catch, t: number) => {
+    if (a.playbackRate !== plan.rate) a.playbackRate = plan.rate;
+    if (following.get(a) === plan) return;
+    following.set(a, plan);
+    const want = ahead(a, plan.from + plan.rate * (t - plan.at));
+    if (Math.abs((Number(a.currentTime) || 0) - want) > 0.5) a.currentTime = want;
+  };
+  /** Where a catch-up has got to on `el`: the time of its loop with the longest cycle, as the browser runs it. */
+  const reached = (plan: Catch, mine: Animation[], t: number) => {
+    const on = mine.filter((a) => following.get(a) === plan && a.playState === "running");
+    if (!on.length) return plan.from + plan.rate * (t - plan.at);
+    return Number(on.reduce((a, b) => (cycleOf(b) > cycleOf(a) ? b : a)).currentTime) || 0;
+  };
   const sync = () => {
-    // one moment for all that paused since the last look: they paused together
-    const moment = now();
+    const t = now();
+    for (const [key, plan] of catchBy) if (t >= plan.until) catchBy.delete(key);
+    // only loops: a one-off (a crate gliding, a stamp landing) should play from when it starts
+    const loops = new Map<Element, Animation[]>();
     for (const a of root.getAnimations({ subtree: true })) {
-      // only loops: a one-off (a crate gliding, a stamp landing) should play from when it starts
       if (a.effect?.getTiming().iterations !== Infinity) continue;
-      const el = (a.effect as KeyframeEffect | null)?.target;
-      const name = (a as CSSAnimation).animationName ?? "";
-      if (a.playState === "running") {
-        held.get(el!)?.delete(name);
-        if (a.startTime !== 0) a.startTime = 0;
-      } else if (a.playState === "paused" && el) {
-        const mine = held.get(el) ?? new Map<string, number>();
-        held.set(el, mine);
-        if (!mine.has(name)) mine.set(name, moment);
-        if (a.currentTime !== mine.get(name)) a.currentTime = mine.get(name)!;
+      const el = (a.effect as KeyframeEffect | null)?.target ?? root;
+      loops.set(el, [...(loops.get(el) ?? []), a]);
+    }
+    // what stopped, held where it stands; and what runs again, setting off from there
+    const hold = (el: Element, a: Animation, place: number) => {
+      const keep = held.get(el) ?? new Map<string, number>();
+      held.set(el, keep);
+      if (!keep.has(nameOf(a))) keep.set(nameOf(a), place);
+      const at = ahead(a, keep.get(nameOf(a))! + delayOf(a));
+      if (a.currentTime !== at) a.currentTime = at;
+    };
+    // where the loops that stopped just now stand, by their name and timing: a copy the renderer makes as its mover
+    // stops stands with its siblings
+    const stopped = new Map<string, number>();
+    const fresh: [Element, Animation][] = [];
+    // A catch-up ends a little after its time (a timer is late, a frame is long), a little past the clock: what is
+    // left is caught up the same way, at a pace too close to its own to see, rather than jumped.
+    const renewed = new Map<Catch, Catch | null>();
+    const renew = (plan: Catch, running: Animation[]) => {
+      if (!renewed.has(plan)) {
+        const next = catchUp(reached(plan, running, t), running, t);
+        renewed.set(plan, next);
+        if (next) for (const b of running) catchBy.set(signature(b), next);
+      }
+      return renewed.get(plan) ?? undefined;
+    };
+    for (const [el, mine] of loops) {
+      let plan = catching.get(el);
+      if (plan && mine.some((a) => a.playState === "paused")) catching.delete(el);
+      else if (plan && t >= plan.until) {
+        const next = renew(
+          plan,
+          mine.filter((a) => a.playState === "running"),
+        );
+        if (next) catching.set(el, next);
+        else catching.delete(el);
+      }
+      plan = catching.get(el);
+      const places = held.get(el);
+      for (const a of mine) {
+        const name = nameOf(a);
+        if (a.playState === "paused") {
+          if (a.playbackRate !== 1) a.playbackRate = 1;
+          const was = ran.get(a);
+          if (places?.has(name)) hold(el, a, places.get(name)!);
+          else if (was === undefined) fresh.push([el, a]);
+          else {
+            const place = (Number(a.currentTime) || 0) - was;
+            hold(el, a, place);
+            stopped.set(signature(a), place);
+          }
+        } else if (a.playState === "running" && !plan && places?.has(name)) {
+          const running = mine.filter((b) => b.playState === "running");
+          plan = catchUp(places.get(name)! + delayOf(a), running, t) ?? undefined;
+          if (plan) {
+            catching.set(el, plan);
+            for (const b of running) catchBy.set(signature(b), plan);
+          }
+        }
+      }
+    }
+    for (const [el, a] of fresh) hold(el, a, stopped.get(signature(a)) ?? (Number(a.currentTime) || 0) - delayOf(a));
+    // what runs: on the page's clock, or on its way back to it
+    for (const [el, mine] of loops) {
+      let plan = catching.get(el);
+      for (const a of mine) {
+        if (a.playState !== "running") continue;
+        held.get(el)?.delete(nameOf(a));
+        // a copy made as its mover sets off
+        if (!plan && !ran.has(a)) {
+          plan = catchBy.get(signature(a));
+          if (plan) catching.set(el, plan);
+        }
+        ran.set(a, delayOf(a));
+        if (plan) follow(a, plan, t);
+        else if (a.startTime !== 0 || a.playbackRate !== 1) {
+          if (a.playbackRate !== 1) a.playbackRate = 1;
+          a.startTime = 0;
+        }
       }
     }
   };
@@ -257,5 +416,20 @@ export function attachMotion(root: Element): () => void {
     attributes: true,
     attributeFilter: ["style", "class"],
   });
-  return () => watch.disconnect();
+  // Loops the browser starts with nothing changed under root: a scene shown from a hidden box (a closed Collapsible, a
+  // pane), or reduced motion turned off. Those of one frame start together: the first to start syncs them all.
+  let synced = NaN;
+  const started = () => {
+    const t = now();
+    if (t !== synced) ((synced = t), sync());
+  };
+  root.addEventListener("animationstart", started);
+  const reduced = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+  reduced?.addEventListener?.("change", sync);
+  return () => {
+    watch.disconnect();
+    root.removeEventListener("animationstart", started);
+    reduced?.removeEventListener?.("change", sync);
+    timers.forEach(clearTimeout);
+  };
 }
