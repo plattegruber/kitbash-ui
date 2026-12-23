@@ -35,6 +35,15 @@ export interface ChartModel {
 /** Every chart is a pure function of its props and the environment. */
 export type ChartFn<P> = (props: P, env: ChartEnv) => ChartModel;
 
+/** The `Chart` host's props: it measures the width, tracks the pointer and renders what `chart` returns. */
+export interface ChartOptions<P> {
+  /** The chart function to host: one of the kit's (`trendChart`, `sparkline` …) or a `ChartFn` of your own. */
+  chart: ChartFn<P>;
+  /** What `chart` is called with, besides the environment the host measures. */
+  props: P;
+  class?: string;
+}
+
 /** Classes for the hover readout bubble shared by all charts. */
 export const CHART_TIP_CLASS =
   "num pointer-events-none absolute z-10 rounded-xs bg-ink px-1.5 py-1 text-[11px] leading-4 whitespace-nowrap text-paper";

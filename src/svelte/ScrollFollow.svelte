@@ -3,14 +3,11 @@
   // put it in an AppFrame with scroll={false}. Pass the element (bind:element) to scrollToEnd to bring the reader back.
   import { untrack, type Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
-  import { attachFollow, followClass, type FollowOptions } from "../core/ui/follow";
+  import { attachFollow, followClass, type ScrollFollowOptions } from "../core/ui/follow";
 
-  interface Props extends FollowOptions, Omit<HTMLAttributes<HTMLDivElement>, "class"> {
-    /** Names the region for assistive technology. */
-    label?: string;
+  interface Props extends ScrollFollowOptions, Omit<HTMLAttributes<HTMLDivElement>, "class"> {
     /** The scroll container itself (bindable). */
     element?: HTMLDivElement;
-    class?: string;
     children?: Snippet;
   }
   let {

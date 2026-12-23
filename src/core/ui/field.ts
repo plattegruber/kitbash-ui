@@ -1,5 +1,6 @@
 import { cn } from "../cn";
 import { h, type VNode } from "../vnode";
+import type { SlashCommand } from "./commands";
 import { showMarks } from "./marks";
 import { describeWith } from "./tooltip";
 
@@ -28,6 +29,10 @@ export interface InputSuggestOptions {
 export interface TextareaOptions extends Omit<InputOptions, "size" | "width"> {
   /** Grows with its text, from one line (the height of an Input) to about nine, then scrolls. No drag handle. */
   autosize?: boolean;
+  /** Commands offered when the reader types "/" at the start or after a space: a list above the box. */
+  commands?: SlashCommand[];
+  /** A command was taken from the list: its `/label ` is in the box already. */
+  onCommand?: (id: string) => void;
 }
 
 /** The frame every text control draws: radius, hairline, surface, and the hairline answering the pointer. */
@@ -90,7 +95,11 @@ export function suggestionList(id: string, values: readonly string[]): VNode {
 export const suggestionsId = (base: string) => `${base}-suggestions`;
 
 /** Classes for a native `<textarea>`. With `autosize` give it `rows={1}`, which is what it falls back to. */
-export function textareaClass({ invalid, autosize, class: className }: TextareaOptions = {}) {
+export function textareaClass({
+  invalid,
+  autosize,
+  class: className,
+}: Pick<TextareaOptions, "invalid" | "autosize" | "class"> = {}) {
   return cn(
     CONTROL,
     "px-2.5 text-sm leading-5",
@@ -120,6 +129,7 @@ export interface CheckboxOptions {
   checked?: boolean;
   /** Called with whether the box is now ticked, each time the reader changes it. */
   onChange?: (checked: boolean) => void;
+  class?: string;
 }
 
 /** Classes for a checkbox built on `<label><input type="checkbox">`. The mark is a drawn tick, not a colour change alone. */

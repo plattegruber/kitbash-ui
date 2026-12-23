@@ -3,7 +3,6 @@
   // working. It keeps the mistakes of each question's form and what the reader expanded, and starts over when another
   // transcript is handed to it. It does not scroll: put it in a ScrollFollow, or use Chat for the whole frame.
   import { untrack } from "svelte";
-  import type { ChatAnswer } from "../core/chat/chat-model";
   import {
     attachChat,
     chatThread,
@@ -13,21 +12,11 @@
     heldInvalid,
     threadHeld,
     type ChatThreadHeld,
-    type ChatThreadProps,
+    type ChatThreadOptions,
   } from "../core/chat/chat-thread";
   import View from "./View.svelte";
 
-  interface Props extends Omit<ChatThreadProps, "idPrefix" | "errors" | "expanded" | "cache"> {
-    /** The reader answered a question. Hand it to the store (`chat.answer(id, answer)`). Leave it out only where nothing asks. */
-    onAnswer?: (questionId: string, answer: ChatAnswer) => void;
-    /** Opens a link or a question's page for the reader, in place of the browser. Throw or reject: not opened. */
-    onOpen?: (href: string) => void | Promise<void>;
-    /** Copies text for the reader, in place of the page's clipboard. Throw or reject: not copied. */
-    onCopy?: (text: string) => void | Promise<void>;
-    /** The composer's text area, if there is one: where focus goes after the last question is answered. */
-    composer?: () => HTMLElement | null;
-  }
-  let { items, onAnswer, onOpen, onCopy, composer, ...props }: Props = $props();
+  let { items, onAnswer, onOpen, onCopy, composer, ...props }: ChatThreadOptions = $props();
   const id = $props.id();
   const cache = createThreadCache();
   // What is held follows the transcript: kept while it continues, started over when another stands in its place.

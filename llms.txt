@@ -102,6 +102,14 @@ export interface ChartModel {
 }
 
 export type ChartFn<P> = (props: P, env: ChartEnv) => ChartModel;
+
+export interface ChartOptions<P> {
+  /** The chart function to host: one of the kit's (`trendChart`, `sparkline` …) or a `ChartFn` of your own. */
+  chart: ChartFn<P>;
+  /** What `chart` is called with, besides the environment the host measures. */
+  props: P;
+  class?: string;
+}
 ```
 
 ## src/core/charts/load-matrix.ts
@@ -707,6 +715,8 @@ export interface ChatComposerOptions<Slot = unknown> extends Omit<ComposerStateO
   /**
    * The text, when you hold it yourself (Svelte: bindable): `onChange` is how it changes. A new value replaces the
    * text, with the caret kept where it was while the reader is in the box. Leave it out and the box holds the text.
+   * In Svelte, bind it (`bind:value`): passed one way, a parent that works it out again on a re-render puts its value
+   * back over what the reader has typed since.
    */
   value?: string;
   /** The text the box starts with, when it holds the text itself. Read once: a new value later changes nothing. */
@@ -1273,6 +1283,13 @@ export interface ChatQuestionProps {
   class?: string;
 }
 
+export interface ChatQuestionOptions extends Omit<ChatQuestionProps, "idPrefix" | "errors"> {
+  /** The reader answered. Hand it to the store (`chat.answer(id, answer)`); the card changes when `question` does. */
+  onAnswer: (questionId: string, answer: ChatAnswer) => void;
+  /** Opens a question's page for the reader, in place of a new window. Throw or reject: not opened. */
+  onOpen?: (href: string) => void | Promise<void>;
+}
+
 export interface AnswerEvent {
   /** A click's count: 2 for the second click of a double click. */
   detail?: number;
@@ -1459,6 +1476,17 @@ export interface ChatThreadProps {
   class?: string;
 }
 
+export interface ChatThreadOptions extends Omit<ChatThreadProps, "idPrefix" | "errors" | "expanded" | "cache"> {
+  /** The reader answered a question. Hand it to the store (`chat.answer(id, answer)`). Leave it out only where nothing asks. */
+  onAnswer?: (questionId: string, answer: ChatAnswer) => void;
+  /** Opens a link or a question's page for the reader, in place of the browser. Throw or reject: not opened. */
+  onOpen?: (href: string) => void | Promise<void>;
+  /** Copies text for the reader, in place of the page's clipboard. Throw or reject: not copied. */
+  onCopy?: (text: string) => void | Promise<void>;
+  /** The composer's text area, if there is one: where focus goes after the last question is answered. */
+  composer?: () => HTMLElement | null;
+}
+
 export interface ChatHandlers {
   /** The transcript's items as they are now (`() => state.items`): a form is read against its question's fields. */
   items(): ChatItem[];
@@ -1552,7 +1580,8 @@ export interface ChatOptions<Slot = unknown> {
   /**
    * The composer's text, when your app holds it (Svelte: bindable): the box shows it, and a new value replaces the
    * text (write a transcript into it, and the caret stays where the reader had it). Every change comes back through
-   * `onDraftChange`. Leave it out and the box holds the text.
+   * `onDraftChange`. Leave it out and the box holds the text. In Svelte, bind it (`bind:draft`): passed one way, a
+   * parent that works it out again on a re-render puts its value back over what the reader has typed since.
    */
   draft?: string;
   /** The text the composer starts with, when the box holds the text itself. Read once: a new value later changes nothing. */
@@ -2152,7 +2181,7 @@ export interface IsoTankProps {
   radius?: number;
   /** From its foot to the top of its lid, more than 0. Default 1.6. */
   height?: number;
-  /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
+  /** 0–1: how full the tank is, shown in the sight glass. Its fill, not a severity or a `Status`. Omit for a tank without one. */
   level?: number;
   /** Default "idle". Its wash and sight glass take the status tone; an idle tank is drawn plain. */
   status?: Status;
@@ -2203,7 +2232,7 @@ export interface IsoCraneProps {
   at?: Vec3;
   /** Distance between the two end frames, along `axis`. */
   span: number;
-  /** The axis the span runs along: its beam lies along it, and its trolley travels along it. Default "x". */
+  /** The line the span runs along (as a belt's or a rack's `axis`): its beam lies along it, and its trolley travels along it. Default "x". */
   axis?: "x" | "y";
   /** Footprint across the span. Default 1.4. */
   width?: number;
@@ -2218,7 +2247,7 @@ export interface IsoCraneProps {
   carrying?: Tone;
   /** Seconds for the trolley to cross the span, a finite number more than 0. Default 5. */
   period?: number;
-  /** 0–1 trolley position while it is not travelling. */
+  /** 0–1: the fraction of the span at which a stopped trolley stands (any status but running). Not a share of work done. */
   progress?: number;
   key?: string;
 }
@@ -2429,7 +2458,7 @@ export interface IsoMastProps {
   status?: Status;
   /** 0–1: the share of its capacity being served while running. Picks how many rings run, one to three. */
   traffic?: number;
-  /** Which way the dish points: towards +x or towards +y. Default "x". */
+  /** Where the dish points: towards +x or towards +y. Not an `axis` (the line a belt, crane or rack runs along). Default "x". */
   facing?: "x" | "y";
   /** Short reference painted on the plinth. Left out where it does not fit, so keep it to two or three letters. */
   code?: string;
@@ -2581,7 +2610,7 @@ export interface IsoStackProps {
 export interface IsoConveyorProps {
   /** World position of the belt's far-bottom corner. Its z lifts the belt off the floor, for one others pass under. */
   at?: Vec3;
-  /** Axis of travel. */
+  /** The line the belt runs along, as a crane's or a rack's `axis` (a mast's `facing` is where its dish points). Default "x". */
   axis?: "x" | "y";
   /** Belt length in world units. */
   length: number;
@@ -2723,7 +2752,7 @@ export type IsoPlaneName = "top" | "left" | "right";
 export interface IsoRackProps {
   /** Far-bottom corner. The rack is 0.62 deep. */
   at?: Vec3;
-  /** Which way its long side runs. Default "x". */
+  /** The line its long side runs along, as a belt's or a crane's `axis` (a mast's `facing` is where its dish points). Default "x". */
   axis?: "x" | "y";
   /** Slots along its length, 0.5 each, at least 1: the rack is `bays` × 0.5 + 0.08 long. Default 3. */
   bays?: number;
@@ -2786,7 +2815,7 @@ export interface IsoRouteProps {
   period?: number;
   /** Seconds into the trip to start at, so several movers on one route are spread out. */
   delay?: number;
-  /** 0–1 position along the route while it is not moving. */
+  /** 0–1: the fraction of the route at which a stopped mover stands (any status but running). Not a share of work done. */
   progress?: number;
   /** Paint the route on the floor as a dashed lane, under everything but the floor and its zones (a drone's: under its path). */
   track?: boolean;
@@ -3099,7 +3128,10 @@ export interface AgentCardProps {
 - `attentionPrimary` — Pure helper: the index of the card that holds the view's primary action, the first that waits on its owner (`blocked`, or what `waits` says), or -1 when none does: then no card has a primary and the view's own (a composer's Send) keeps it.
 
 ```ts
-export interface AttentionCardOptions extends Omit<CollapsibleOptions, "title" | "detail" | "actions"> {
+export interface AttentionCardOptions<
+  Content = unknown,
+  Lead = Content | ((lead: AttentionLead) => Content),
+> extends Omit<CollapsibleOptions<Content>, "title" | "detail" | "actions"> {
   /** Where the thing stands, drawn as a lamp (shape and colour) before the title and read with it. */
   status: Status;
   /** What needs the owner, in a line. It may be someone else's words: marks that reorder letters are written out. */
@@ -3112,6 +3144,13 @@ export interface AttentionCardOptions extends Omit<CollapsibleOptions, "title" |
    * another question already holds it.
    */
   primary?: boolean;
+  /** Under the detail, shown closed or open: model, branch, counts (`Badge`s). */
+  badges?: Content;
+  /**
+   * Beside the title, pressable while the body is closed. Given the variant of the leading action: `"primary"` on the
+   * card that holds the view's one (`primary`), else `"secondary"`.
+   */
+  actions?: Lead;
 }
 
 export type AttentionLead = "primary" | "secondary";
@@ -3272,8 +3311,11 @@ export interface CheckItemOptions {
   checked?: boolean;
   /** Called with whether the row is now ticked, each time the reader changes it. */
   onChange?: (checked: boolean) => void;
-  /** Opens the title's link in the app's own way (a router): called with the target on an ordinary click. */
-  onOpen?: (href: string) => void;
+  /**
+   * Opens the title's link in the app's own way (a router): called with the target on an ordinary click. Throw or
+   * reject: not opened, and nothing else happens.
+   */
+  onOpen?: (href: string) => void | Promise<void>;
   class?: string;
 }
 
@@ -3327,6 +3369,8 @@ export interface CodeBlockProps {
   class?: string;
 }
 
+export interface CodeBlockOptions extends CodeBlockProps, Pick<CopyHandlers, "onCopy"> {}
+
 export interface CodeActionButton {
   label: string;
   icon?: IconName;
@@ -3354,9 +3398,12 @@ export interface CollapsibleOptions<Content = unknown> {
   detail?: Content;
   /** Beside the title, outside the toggle: they stay visible and pressable while the body is closed. */
   actions?: Content;
-  /** Called with the state the reader asked for. When `open` is set, apply it there: the component follows the prop. */
+  /** Called with the state the reader asked for. When `open` is set, a press is a request: apply it here, and the component follows the prop. */
   onOpenChange?: (open: boolean) => void;
-  /** Whether the body is shown. Pass it with `onOpenChange` to control it; leave it out and the component keeps its own state. */
+  /**
+   * Whether the body is shown. Pass it with `onOpenChange` to control it (Svelte: or bind it, `bind:open`); leave it out
+   * and the component keeps its own state.
+   */
   open?: boolean;
   /** Open at first, then left to the reader. Ignored when `open` is set. Default false. */
   defaultOpen?: boolean;
@@ -3591,7 +3638,7 @@ export interface DiffProps {
 ## src/core/ui/disclosure.ts
 
 - `DISCLOSURE` — Classes for a section that opens and closes, on native `<details>` and `<summary>` (the browser provides the keyboard, the state and find-in-page). Put the `chevron` (the `chevron-right` icon) first inside the summary.
-- `disclosure` — A section that opens and closes, drawn by a view: native `<details>`, the chevron first in the summary, then the `summary` (`data-part="summary"`), then the children in the body (`data-part="body"`). `open: true` is a request, not a state: the renderers open the element when it appears and never close it, so a reader who opened or closed it keeps what they chose while the view is drawn again. For a disclosure an app controls, use the shell component. Restyle the parts from `class`: `[&_[data-part=body]]:pl-0`.
+- `disclosure` — A section that opens and closes, drawn by a view: native `<details>`, the chevron first in the summary, then the `summary` (`data-part="summary"`, as in the shells), then the children in the body (`data-part="body"`). `open: true` is a request, not a state: the renderers open the element when it appears and never close it, so a reader who opened or closed it keeps what they chose while the view is drawn again. For a disclosure an app controls, use the shell component. Restyle the parts from `class`: `[&_[data-part=body]]:pl-0`.
 - `isSummaryPress` — Whether a click that reached a `<summary>` is a press on the row itself. It is not when it landed on a control placed inside the summary (a link, a button), or when a handler has already cancelled it. A shell that answers the press itself, instead of leaving it to the browser, asks this first.
 
 ```ts
@@ -3600,10 +3647,13 @@ export interface DisclosureOptions<Content = unknown> {
   summary: Content;
   /**
    * Called with the new state when the reader (or the browser: find-in-page, a `name` group) opens or closes it. When
-   * `open` is set, apply it there: the element follows the prop.
+   * `open` is set, a press is a request: apply it here, and the element follows the prop.
    */
   onOpenChange?: (open: boolean) => void;
-  /** Whether it is open. Pass it with `onOpenChange` to control it; leave it out and the element keeps its own state. */
+  /**
+   * Whether it is open. Pass it with `onOpenChange` to control it (Svelte: or bind it, `bind:open`); leave it out and
+   * the element keeps its own state.
+   */
   open?: boolean;
   /** Open at first, then left to the reader. Ignored when `open` is set. */
   defaultOpen?: boolean;
@@ -3652,6 +3702,7 @@ export interface EmptyStateProps {
 - `EXTERNAL_LINK` — Classes for a text link that leaves the page, the `external` icon after its text. It gives way in a row that is short of room (a header beside a `Select`): in prose its text wraps, and styled as chrome (`label`, on the link or around it) it stays one line and is cut short with an ellipsis.
 - `externalLinkParts` — What an external link is made of. `handled` is true when the app opens it itself (`onOpen`): it then opens outside the page, not in a tab of this browser.
 - `isPlainClick` — Whether a click on a link is an ordinary one (the main button, no modifier key, not already cancelled): the one an `onOpen` handler takes over. Any other (a new-tab or new-window click, a download) stays the browser's.
+- `openLink` — Hand `href` to an app's link opener (`onOpen`). One that throws or rejects means not opened: it goes no further, so a click handler that calls this never throws and leaves no rejection unhandled.
 - `attachLinks` — Make the links inside `root` (rendered Markdown) open through `on.onOpen`, so an app needs no click handler of its own at the document. It takes an ordinary click (`isPlainClick`) on a link inside `root` and nothing else: a click someone already cancelled, a new-tab click and a link inside the page (`#…`) stay as they are. When it opens a link it cancels the click, so a handler further out that skips `defaultPrevented` clicks does not open it again. Reads `on.onOpen` when the click happens, so a shell attaches once and keeps the handler current. Returns a cleanup function.
 
 ```ts
@@ -3660,6 +3711,12 @@ export interface ExternalLinkOptions {
   href: string;
   /** The app's own link schemes to keep as links (`["tower"]` keeps `tower://run/42`), passed to `safeHref`. */
   schemes?: readonly string[];
+  /**
+   * Opens the link in the app's own way (Electron's `shell.openExternal`, Tauri's opener) instead of the browser:
+   * called with the checked target on an ordinary click. It stays a link, so a middle click or a new-tab click and
+   * assistive technology still treat it as one. Throw or reject: not opened, and nothing else happens.
+   */
+  onOpen?: (href: string) => void | Promise<void>;
   class?: string;
 }
 
@@ -3728,6 +3785,10 @@ export interface InputSuggestOptions {
 export interface TextareaOptions extends Omit<InputOptions, "size" | "width"> {
   /** Grows with its text, from one line (the height of an Input) to about nine, then scrolls. No drag handle. */
   autosize?: boolean;
+  /** Commands offered when the reader types "/" at the start or after a space: a list above the box. */
+  commands?: SlashCommand[];
+  /** A command was taken from the list: its `/label ` is in the box already. */
+  onCommand?: (id: string) => void;
 }
 
 export interface CheckboxOptions {
@@ -3735,6 +3796,7 @@ export interface CheckboxOptions {
   checked?: boolean;
   /** Called with whether the box is now ticked, each time the reader changes it. */
   onChange?: (checked: boolean) => void;
+  class?: string;
 }
 
 export interface FieldOptions {
@@ -3800,6 +3862,12 @@ export interface FollowOptions {
   threshold?: number;
   /** While this returns true, new content does not move the reader (they are answering a question, say). Following resumes at the next change after it returns false. */
   hold?: () => boolean;
+}
+
+export interface ScrollFollowOptions extends FollowOptions {
+  /** Names the region for assistive technology. Left out, it is a plain scroll container (still focusable, to scroll). */
+  label?: string;
+  class?: string;
 }
 ```
 
@@ -3870,7 +3938,11 @@ export interface IdentityPlateProps {
 - `INPUT_GROUP` — Classes for an input group: one frame around a bare control and the things attached to it (a leading icon, a unit, a trailing button). The frame takes the focus ring when the control has focus, dims when the control is disabled and turns into a well when it is `readonly`; a button in an addon keeps its own ring and disabled look. A press anywhere else in the frame goes to the control (`pressInputGroup`).
 
 ```ts
-export interface InputGroupOptions {
+export interface InputGroupOptions<Content = unknown> {
+  /** Shown before the control: an icon, a prefix. */
+  start?: Content;
+  /** Shown after the control: a unit, a `Kbd`, a button. */
+  end?: Content;
   /** Draws the frame in the fail tone. Also set `aria-invalid` on the control inside. */
   invalid?: boolean;
   /** `md` (default) is as tall as an Input, 36px; `sm` is 28px, as a small Input. */
@@ -3983,6 +4055,7 @@ export interface LogLine {
   id: string | number;
   /** Preformatted timestamp, e.g. "14:02:11". */
   time?: string;
+  /** What kind of line it is, in a log's own words (a `tool` call is not a severity): not a `Status`, and drawn in its tone. */
   level?: "info" | "ok" | "warn" | "fail" | "tool";
   /** Who emitted it: agent or station name. */
   source?: string;
@@ -4498,6 +4571,11 @@ export interface SchemaFormProps {
   label?: string;
   class?: string;
 }
+
+export interface SchemaFormOptions extends Omit<SchemaFormProps, "idPrefix"> {
+  /** A base for the ids of the controls. Left out, one that is unique in the page is made. */
+  idPrefix?: string;
+}
 ```
 
 ## src/core/ui/segmented.ts
@@ -4570,6 +4648,7 @@ export type HitBox = [left: number, top: number, right: number, bottom: number];
 export type Verdict = "pass" | "fail" | "rework" | "hold";
 
 export interface StampProps {
+  /** The call an inspection made, in the stamp's own words (`pass`, `fail`, `rework`, `hold`): not a `Status`. */
   verdict: Verdict;
   /** Small line under the verdict: who/what made the call, e.g. "QA-2 · 14:02". */
   by?: string;
@@ -4660,6 +4739,7 @@ export interface SwitchOptions {
   checked?: boolean;
   /** Called with whether the switch is now on, each time the reader flips it. */
   onChange?: (checked: boolean) => void;
+  class?: string;
 }
 ```
 
@@ -4713,6 +4793,12 @@ export interface TabPanelOptions {
 export type TagCheck = (value: string, values: readonly string[]) => string | null | undefined | false;
 
 export interface TagInputOptions extends InputOptions {
+  /** The list. Pass it with `onChange` to control it (Svelte: or bind it); leave it out and the field keeps its own, from `defaultValue`. */
+  value?: readonly string[];
+  /** The list the field starts with, when it keeps its own. */
+  defaultValue?: readonly string[];
+  /** Called with the whole list whenever a value joins or leaves it. */
+  onChange?: (values: string[]) => void;
   /** Called for each value before it joins the list. Return a sentence to refuse it: it stays in the box, with the sentence under it. */
   check?: TagCheck;
 }

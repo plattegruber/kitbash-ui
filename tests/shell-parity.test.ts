@@ -15,8 +15,8 @@
 // shell's own folder, or in a package (React's and Svelte's DOM attribute types, React Aria): "native", left out of
 // the comparison, since passing native attributes through is each framework's own business.
 //
-// What drifts today is in KNOWN, one line each, so the test passes; an entry that is no longer needed fails the
-// test, so the list only shrinks. It runs in about 5 s (building the program is nearly all of it).
+// Nothing drifts today, so KNOWN is empty. A drift that has to stay for a while goes there, one line with why; an
+// entry that is no longer needed fails the test, so the list only shrinks. It runs in about 5 s (building the program is nearly all of it).
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
@@ -51,47 +51,12 @@ const IDIOMS: Record<Shell, Record<string, string>> = {
 };
 
 /**
- * What drifts today, each with why. Keys: `component <shell> <Name>` (a component one shell lacks), `only <shell>
+ * What drifts, each with why (nothing today). Keys: `component <shell> <Name>` (a component one shell lacks), `only <shell>
  * <Name>.<prop>` (a prop one shell takes and the other does not), `native <shell> <Name>.<prop>` (the shell takes it
  * only as a DOM attribute, the other as a kit prop), `local <Name>.<prop> (<shells>)` (declared in the shell, not on
  * an exported core type, so llms.txt does not list it).
  */
-const KNOWN: Record<string, string> = {
-  "local AttentionCard.actions (react, svelte)":
-    "slot given the lead's variant, declared in each shell: not on AttentionCardOptions",
-  "local AttentionCard.badges (react, svelte)": "slot declared in each shell: not on AttentionCardOptions",
-  "local Chart.chart (react, svelte)":
-    "the chart host's props are written inline in each shell: there is no core ChartOptions",
-  "local Chart.props (react, svelte)":
-    "the chart host's props are written inline in each shell: there is no core ChartOptions",
-  "local ChatQuestion.onAnswer (react, svelte)":
-    "each shell adds it beside ChatQuestionProps; QuestionHandlers is the controller's",
-  "local ChatQuestion.onOpen (react, svelte)":
-    "each shell adds it beside ChatQuestionProps; QuestionHandlers is the controller's",
-  "local ChatThread.composer (react, svelte)": "each shell adds it beside ChatThreadProps: on no core type",
-  "local ChatThread.onAnswer (react, svelte)":
-    "each shell adds it beside ChatThreadProps; ChatHandlers is the controller's",
-  "local ChatThread.onCopy (react, svelte)":
-    "each shell adds it beside ChatThreadProps; ChatHandlers is the controller's",
-  "local ChatThread.onOpen (react, svelte)":
-    "each shell adds it beside ChatThreadProps; ChatHandlers is the controller's",
-  "local CodeBlock.onCopy (react, svelte)":
-    "each shell redeclares it beside CodeBlockProps instead of taking CopyHandlers'",
-  "local ExternalLink.onOpen (react, svelte)":
-    "each shell redeclares it beside ExternalLinkOptions instead of extending LinkHandlers",
-  "local InputGroup.end (react, svelte)": "slot declared in each shell: not on InputGroupOptions",
-  "local InputGroup.start (react, svelte)": "slot declared in each shell: not on InputGroupOptions",
-  "local SchemaForm.idPrefix (react, svelte)":
-    "each shell omits the core's required idPrefix and redeclares it optional",
-  "local ScrollFollow.label (react, svelte)":
-    "each shell adds it beside FollowOptions: there is no ScrollFollowOptions",
-  "local TagInput.defaultValue (react, svelte)": "the list value is declared in each shell: not on TagInputOptions",
-  "local TagInput.onChange (react, svelte)": "the list value is declared in each shell: not on TagInputOptions",
-  "local TagInput.value (react, svelte)": "the list value is declared in each shell: not on TagInputOptions",
-  "local Textarea.commands (react, svelte)": "each shell adds it beside TextareaOptions: on no core type",
-  "local Textarea.onCommand (react, svelte)":
-    "each shell adds it beside TextareaOptions; CommandHandlers is the controller's",
-};
+const KNOWN: Record<string, string> = {};
 
 type Shell = "react" | "svelte";
 const SHELLS: Shell[] = ["react", "svelte"];

@@ -48,9 +48,20 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
   `draft` of `undefined` no longer empties the box; pass `""` to empty it.
 - **`ChatComposer`**: remove any `stop` prop (it did nothing; React passed it to the `<textarea>`). Stop shows when
   there is an `onStop`.
-- **`LinkHandlers.onOpen`** (and `Markdown`'s `onOpen`) is typed `(href) => void | Promise<void>`, like the chat's.
-  An arrow that returns a value (`(href) => (opened = href)`) no longer type-checks: write
-  `(href) => void (opened = href)`.
+- **`LinkHandlers.onOpen`** (and the `onOpen` of `Markdown`, `ExternalLink` and `CheckItem`) is typed
+  `(href) => void | Promise<void>`, like the chat's. An arrow that returns a value (`(href) => (opened = href)`) no
+  longer type-checks: write `(href) => void (opened = href)`.
+- **Svelte `Disclosure`, `Collapsible` and `AttentionCard` given `open` one way** (`open={x}`, not bound) no longer
+  open or close by themselves: a press is a request, as in React. `onOpenChange` is told, and the component follows
+  `open` as the parent has it. Apply the change there (`onOpenChange={(next) => (x = next)}`), or bind it
+  (`bind:open={x}`), which works as before; a function binding can still refuse the change.
+- **`Disclosure`'s summary text is `data-part="summary"`** (was `label`), named for its prop as a `Panel`'s title is
+  `title`, and as `disclosure()` already drew it. Change a `[&_[data-part=label]]` restyle on a `Disclosure` to
+  `[&_[data-part=summary]]`. (`label` stays what it is in the chat's disclosures: the word "Thought" or "Plan".)
+- **Svelte `Tooltip` requires its trigger** (`children`), as React's does: svelte-check names a `Tooltip` without one.
+- **React `ScrollFollowProps` is a type alias** over the core's `ScrollFollowOptions`: `interface X extends
+ScrollFollowProps` still works, declaration merging does not. `AttentionCardOptions` and `InputGroupOptions` take a
+  `Content` type parameter (and `AttentionCardOptions` a second, `Lead`, for `actions`); left out it is `unknown`.
 - **No longer exported from the core** (the kit's internal plumbing): `ISO_COS`, `ISO_SIN`, `add`, `ratio`,
   `shownDuring`, `visibilityFrames`, `shareLegs`, `MotionLeg`, `mastRings`, `moreBox`, `pennantBox`, `COUNT_LAYER`,
   `FLOOR_SLOTS`, `wrapLayer`, `routeAround`, `critterPlanParts`, `CRITTER_COLOUR`, `critterCtx`, `CritterCtxInit`,
@@ -63,9 +74,13 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
   `CollapsibleOptions`, `ItemGroupOptions`, `DialogOptions`, `TabsOptions` (and `TabList`, `Tab`, `TabPanel`),
   `TooltipOptions`, `TextureOptions`, `AppFrameOptions`, `DividerOptions`, `PaneOptions`, `DisclosureOptions`,
   `CheckboxOptions`, `SwitchOptions`, `RadioGroupOptions.onChange`, `SegmentedOptions.onChange`, `CheckItemOptions`,
-  `ToasterOptions`, `ChatOptions`, `ChatComposerOptions`, `DataTableHandlers`, `WorkOrderListHandlers` and
-  `MenuHandlers` (`attachMenu(root, handlers)` takes one). A slot typed `Content` takes a `ReactNode` in React and a
-  string or `Snippet` in Svelte. React `Tabs` documents its shared props and still forwards React Aria's others.
+  `ToasterOptions`, `ChatOptions`, `ChatComposerOptions`, `ChatQuestionOptions`, `ChatThreadOptions`,
+  `ChartOptions` (React `ChartProps<P>`), `CodeBlockOptions`, `SchemaFormOptions`, `ScrollFollowOptions`,
+  `AttentionCardOptions.badges` and `actions`, `ExternalLinkOptions.onOpen`, `InputGroupOptions.start` and `end`,
+  `TagInputOptions.value`, `defaultValue` and `onChange`, `TextareaOptions.commands` and `onCommand`, `class` on
+  `CheckboxOptions` and `SwitchOptions`, `DataTableHandlers`, `WorkOrderListHandlers` and `MenuHandlers`
+  (`attachMenu(root, handlers)` takes one). A slot typed `Content` takes a `ReactNode` in React and a string or
+  `Snippet` in Svelte. React `Tabs` documents its shared props and still forwards React Aria's others.
 - **`Chat` `defaultDraft`**: the text the composer starts with when the box holds its text itself, like
   `ChatComposer`'s `defaultValue`.
 - **`FactoryFloor` `label`**: the scene's accessible name. Without it the floor still names itself from its stations.
@@ -75,6 +90,12 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
   and `Meter`, `StatOptions.unit`, `TagInputHandlers.check`, `STATUS_META`, `badgeTextClass`, `BUTTON_CONTENT_CLASS`,
   `statClass`, `BoardCard.tags` and `selected`.
 - `tooltipDelayMs(openDelay)` turns a tooltip's delay in seconds into the milliseconds a timer takes.
+- `openLink(onOpen, href)` hands a link to an app's opener the way the kit's links do: one that throws or rejects
+  means not opened, and goes no further.
+- Doc comments that say what a word means where it is not a `Status`: `LogLine.level` and `StampProps.verdict` are the
+  component's own vocabulary; a route's and an `isoCrane`'s `progress` is where a stopped mover stands along its way;
+  an `isoTank`'s `level` is its fill (0–1); `axis` (the line a belt, a crane or a rack runs along) is not a mast's
+  `facing` (where its dish points). `ChatOptions.draft` and `ChatComposerOptions.value` say to bind them in Svelte.
 
 ### Fixed
 
@@ -83,7 +104,10 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
   string as well as a snippet.
 - A `draft` (or `ChatComposer` `value`) the app stops passing leaves the box as it is in both shells; Svelte used to
   fall back to what the reader had typed before.
-- A link opener that throws or rejects no longer escapes the click; the link is simply not opened.
+- A link opener that throws or rejects no longer escapes the click; the link is simply not opened. This now holds
+  for `ExternalLink` and a `CheckItem`'s title in both shells too.
+- Svelte `AttentionCard` `actions` and `badges` and `InputGroup` `start` and `end` take a plain string as well as a
+  snippet, as they take any `ReactNode` in React. `actions` may still be a snippet given the lead's variant.
 - A toast with a duration longer than a browser timer can hold (`duration: Infinity`) stays until dismissed, as `0`
   does; it used to vanish at once.
 - `llms.txt` lists only what the core's barrel exports: no names you could not import (the critter-parts constants

@@ -1,24 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps } from "react";
-import {
-  attachCommands,
-  commandBoxAttrs,
-  commandList,
-  COMMANDS,
-  COMMANDS_CLOSED,
-  type SlashCommand,
-} from "../core/ui/commands";
+import { attachCommands, commandBoxAttrs, commandList, COMMANDS, COMMANDS_CLOSED } from "../core/ui/commands";
 import { textareaClass, type TextareaOptions } from "../core/ui/field";
 import { render, type ReactProps } from "./view";
 
-export type TextareaProps = ReactProps<TextareaOptions> &
-  ComponentProps<"textarea"> & {
-    /** Commands offered when the reader types "/" at the start or after a space: a list above the box. */
-    commands?: SlashCommand[];
-    /** A command was taken from the list: its `/label ` is in the box already. */
-    onCommand?: (id: string) => void;
-  };
+export type TextareaProps = ReactProps<TextareaOptions> & ComponentProps<"textarea">;
 /**
  * A native `<textarea>`. With `autosize` it starts one line tall and grows with its text. With `commands`, typing "/"
  * lists them above the box: the arrow keys move, Enter or Tab takes one, Escape closes the list and keeps the text.

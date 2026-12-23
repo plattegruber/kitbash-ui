@@ -8,13 +8,7 @@ import { render, type ReactProps } from "./view";
 
 export type TagInputProps = ReactProps<TagInputOptions> &
   InputSuggestOptions &
-  Omit<ComponentProps<"input">, "size" | "width" | "type" | "value" | "defaultValue" | "onChange" | "children"> & {
-    /** The list. Pass it with `onChange` to control it; leave it out and the field keeps its own, from `defaultValue`. */
-    value?: readonly string[];
-    defaultValue?: readonly string[];
-    /** Called with the whole list whenever a value joins or leaves it. */
-    onChange?: (values: string[]) => void;
-  };
+  Omit<ComponentProps<"input">, "size" | "width" | "type" | "value" | "defaultValue" | "onChange" | "children">;
 /**
  * A field for a short list of values: repositories, channels, model names. Enter, a comma, a pasted list or leaving the
  * field adds what is typed; a value that `check` refuses stays in the box with the reason under it. With a `name` the

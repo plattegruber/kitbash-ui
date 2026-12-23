@@ -8,17 +8,9 @@
   import { attachTagInput, TAG_INPUT, tagChips, type TagInputOptions } from "../core/ui/tag-input";
   import View from "./View.svelte";
 
-  interface Props
-    extends
-      TagInputOptions,
-      InputSuggestOptions,
-      Omit<HTMLInputAttributes, "class" | "size" | "width" | "type" | "value" | "defaultValue" | "children"> {
-    /** The list. Pass it with `onChange` or bind it; leave it out and the field keeps its own, from `defaultValue`. */
-    value?: readonly string[];
-    defaultValue?: readonly string[];
-    /** Called with the whole list whenever a value joins or leaves it. */
-    onChange?: (values: string[]) => void;
-  }
+  type Props = TagInputOptions &
+    InputSuggestOptions &
+    Omit<HTMLInputAttributes, "class" | "size" | "width" | "type" | "value" | "defaultValue" | "children">;
   let {
     value = $bindable(),
     defaultValue,

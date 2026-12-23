@@ -10,6 +10,13 @@ export interface FollowOptions {
   hold?: () => boolean;
 }
 
+/** The `ScrollFollow` component's props: the controller's, and the region's name. */
+export interface ScrollFollowOptions extends FollowOptions {
+  /** Names the region for assistive technology. Left out, it is a plain scroll container (still focusable, to scroll). */
+  label?: string;
+  class?: string;
+}
+
 /** The slack `isPinnedToBottom` allows; a different `threshold` shifts the measurement by the difference. */
 const PIN_SLACK = 24;
 /** What a follower lets the helpers below tell it. */

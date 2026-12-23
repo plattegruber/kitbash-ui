@@ -303,6 +303,17 @@ export interface ChatQuestionProps {
   class?: string;
 }
 
+/**
+ * The `ChatQuestion` component's props: the card's, less what the component keeps itself (its ids and the form's
+ * mistakes), and the handlers that make it answer.
+ */
+export interface ChatQuestionOptions extends Omit<ChatQuestionProps, "idPrefix" | "errors"> {
+  /** The reader answered. Hand it to the store (`chat.answer(id, answer)`); the card changes when `question` does. */
+  onAnswer: (questionId: string, answer: ChatAnswer) => void;
+  /** Opens a question's page for the reader, in place of a new window. Throw or reject: not opened. */
+  onOpen?: (href: string) => void | Promise<void>;
+}
+
 /** The id of a card's title: what names the card and its form. */
 const titleId = (idPrefix: string, id: string) => `${idPrefix}-${id}-title`;
 

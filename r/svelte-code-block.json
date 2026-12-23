@@ -14,7 +14,7 @@
       "path": "src/svelte/CodeBlock.svelte",
       "type": "registry:file",
       "target": "kitbash/svelte/CodeBlock.svelte",
-      "content": "<script lang=\"ts\">\n  import { attachCopy, codeBlock, type CodeBlockProps } from \"../core/ui/code-block\";\n  import View from \"./View.svelte\";\n\n  // `onCopy` is called with the text after the copy button put it on the clipboard.\n  let { onCopy, ...props }: CodeBlockProps & { onCopy?: (text: string) => void } = $props();\n  let el: HTMLDivElement;\n  $effect(() => attachCopy(el, { onCopy: (text) => onCopy?.(text) }));\n</script>\n\n<div bind:this={el} class=\"contents\"><View node={codeBlock(props)} /></div>\n"
+      "content": "<script lang=\"ts\">\n  import { attachCopy, codeBlock, type CodeBlockOptions } from \"../core/ui/code-block\";\n  import View from \"./View.svelte\";\n\n  let { onCopy, ...props }: CodeBlockOptions = $props();\n  let el: HTMLDivElement;\n  $effect(() => attachCopy(el, { onCopy: (text) => onCopy?.(text) }));\n</script>\n\n<div bind:this={el} class=\"contents\"><View node={codeBlock(props)} /></div>\n"
     }
   ]
 }

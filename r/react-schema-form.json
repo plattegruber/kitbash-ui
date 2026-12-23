@@ -14,7 +14,7 @@
       "path": "src/react/schema-form.tsx",
       "type": "registry:file",
       "target": "kitbash/react/schema-form.tsx",
-      "content": "\"use client\";\n\nimport { useId } from \"react\";\nimport { schemaForm, type SchemaFormProps as CoreSchemaFormProps } from \"../core/ui/schema-form\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type SchemaFormProps = Omit<ReactProps<CoreSchemaFormProps>, \"idPrefix\"> & {\n  /** A base for the ids of the controls. Left out, one that is unique in the page is made. */\n  idPrefix?: string;\n};\n/**\n * The fields of a form an agent asks for, as native, uncontrolled controls. Put it in your own `<form noValidate>`,\n * read it on submit with `readSchemaForm(form, fields)`, and pass the `errors` that gives back in here.\n */\nexport function SchemaForm({ className, idPrefix, ...p }: SchemaFormProps) {\n  const id = useId();\n  return render(schemaForm({ ...p, idPrefix: idPrefix ?? id, class: className }));\n}\n"
+      "content": "\"use client\";\n\nimport { useId } from \"react\";\nimport { schemaForm, type SchemaFormOptions } from \"../core/ui/schema-form\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type SchemaFormProps = ReactProps<SchemaFormOptions>;\n/**\n * The fields of a form an agent asks for, as native, uncontrolled controls. Put it in your own `<form noValidate>`,\n * read it on submit with `readSchemaForm(form, fields)`, and pass the `errors` that gives back in here.\n */\nexport function SchemaForm({ className, idPrefix, ...p }: SchemaFormProps) {\n  const id = useId();\n  return render(schemaForm({ ...p, idPrefix: idPrefix ?? id, class: className }));\n}\n"
     }
   ]
 }

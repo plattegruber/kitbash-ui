@@ -13,6 +13,7 @@ export const DISCLOSURE = {
     "flex cursor-default list-none items-center gap-2 rounded-xs py-1 text-sm leading-5 text-ink outline-none select-none focus-visible:focus-ring [&::-webkit-details-marker]:hidden",
   /** Points right when closed and turns down when its own `<details>` is open. */
   chevron: "text-ink-2 transition-transform duration-150 ease-snap [details[open]>summary>&]:rotate-90",
+  /** Around the summary text: `data-part="summary"`, named for the prop, as a `Panel`'s title is `title`. */
   label: "min-w-0 flex-1",
   /** Indented to line up with the summary text. */
   body: "pt-1.5 pb-1 pl-5",
@@ -27,10 +28,13 @@ export interface DisclosureOptions<Content = unknown> {
   summary: Content;
   /**
    * Called with the new state when the reader (or the browser: find-in-page, a `name` group) opens or closes it. When
-   * `open` is set, apply it there: the element follows the prop.
+   * `open` is set, a press is a request: apply it here, and the element follows the prop.
    */
   onOpenChange?: (open: boolean) => void;
-  /** Whether it is open. Pass it with `onOpenChange` to control it; leave it out and the element keeps its own state. */
+  /**
+   * Whether it is open. Pass it with `onOpenChange` to control it (Svelte: or bind it, `bind:open`); leave it out and
+   * the element keeps its own state.
+   */
   open?: boolean;
   /** Open at first, then left to the reader. Ignored when `open` is set. */
   defaultOpen?: boolean;
@@ -47,7 +51,7 @@ export interface DisclosureProps {
 
 /**
  * A section that opens and closes, drawn by a view: native `<details>`, the chevron first in the summary, then the
- * `summary` (`data-part="summary"`), then the children in the body (`data-part="body"`). `open: true` is a request,
+ * `summary` (`data-part="summary"`, as in the shells), then the children in the body (`data-part="body"`). `open: true` is a request,
  * not a state: the renderers open the element when it appears and never close it, so a reader who opened or closed
  * it keeps what they chose while the view is drawn again. For a disclosure an app controls, use the shell component.
  * Restyle the parts from `class`: `[&_[data-part=body]]:pl-0`.

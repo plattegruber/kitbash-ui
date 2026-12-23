@@ -13,15 +13,13 @@
   import type { HTMLAttributes } from "svelte/elements";
   import { INPUT_GROUP, pressInputGroup, type InputGroupOptions } from "../core/ui/input-group";
 
-  interface Props extends InputGroupOptions, Omit<HTMLAttributes<HTMLDivElement>, "class"> {
-    /** Shown before the control: an icon, a prefix. */
-    start?: Snippet;
-    /** Shown after the control: a unit, a Kbd, a button. */
-    end?: Snippet;
+  interface Props extends InputGroupOptions<string | Snippet>, Omit<HTMLAttributes<HTMLDivElement>, "class"> {
     children?: Snippet;
   }
   let { start, end, invalid, size, width, class: className, children, onmousedown, ...rest }: Props = $props();
 </script>
+
+{#snippet content(part: string | Snippet)}{#if typeof part === "string"}{part}{:else}{@render part()}{/if}{/snippet}
 
 <!-- A press on the frame or a plain addon goes to the control; your own handler runs first and can cancel it. -->
 <div
@@ -32,7 +30,7 @@
   }}
   class={INPUT_GROUP.root({ invalid, size, width, class: className })}
 >
-  {#if start}<span data-part="addon" class={INPUT_GROUP.addon}>{@render start()}</span>{/if}
+  {#if start}<span data-part="addon" class={INPUT_GROUP.addon}>{@render content(start)}</span>{/if}
   {@render children?.()}
-  {#if end}<span data-part="addon" class={INPUT_GROUP.addon}>{@render end()}</span>{/if}
+  {#if end}<span data-part="addon" class={INPUT_GROUP.addon}>{@render content(end)}</span>{/if}
 </div>

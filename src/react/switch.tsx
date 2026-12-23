@@ -3,7 +3,7 @@
 import { type ComponentProps } from "react";
 import { SWITCH, type SwitchOptions } from "../core/ui/switch";
 
-export type SwitchProps = Omit<ComponentProps<"input">, "type" | "onChange" | "checked"> & SwitchOptions;
+export type SwitchProps = Omit<ComponentProps<"input">, "type" | "onChange" | "checked"> & Omit<SwitchOptions, "class">;
 export function Switch({ className, children, onChange, ...props }: SwitchProps) {
   return (
     <label className={SWITCH.root(className)}>

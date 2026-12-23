@@ -624,12 +624,18 @@ describe("svelte bind:value", () => {
 describe.each(SHELLS)("%s InputGroup", (shell) => {
   // `onmousedown` is handed each shell's own event: React's wrapper, Svelte's native one
   type Press = { preventDefault(): void; currentTarget: EventTarget | null };
-  type Props = { bare?: boolean; invalid?: boolean; size?: "sm" | "md"; onmousedown?: (e: Press) => void };
+  type Props = {
+    bare?: boolean;
+    unit?: string;
+    invalid?: boolean;
+    size?: "sm" | "md";
+    onmousedown?: (e: Press) => void;
+  };
   const setup = (props: Props = {}) => {
     const mounted =
       shell === "react"
         ? react(
-            ({ bare, onmousedown, ...p }: Props) => (
+            ({ bare, unit, onmousedown, ...p }: Props) => (
               <InputGroup
                 id="amount"
                 data-testid="group"
@@ -637,7 +643,7 @@ describe.each(SHELLS)("%s InputGroup", (shell) => {
                 onMouseDown={onmousedown}
                 {...p}
                 start={bare ? undefined : <span>$</span>}
-                end={bare ? undefined : <button type="button">Go</button>}
+                end={bare ? undefined : (unit ?? <button type="button">Go</button>)}
               >
                 <input className={inputGroupControlClass()} name="amount" />
               </InputGroup>
@@ -676,6 +682,11 @@ describe.each(SHELLS)("%s InputGroup", (shell) => {
     expect(tokens(group)).not.toContain("border-line");
     set({ invalid: false, size: "sm" });
     expect(tokens(group)).toEqual(expect.arrayContaining(["border-line", "min-h-7"]));
+  });
+  it("takes plain text as an addon, as well as markup", () => {
+    const { group } = setup({ unit: "USD" });
+    expect(group.lastElementChild!.getAttribute("data-part")).toBe("addon");
+    expect(group.lastElementChild!.textContent).toBe("USD");
   });
   it("renders no empty addon", () => {
     const { group } = setup({ bare: true });
