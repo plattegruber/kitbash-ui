@@ -4,7 +4,13 @@
 import { isoArm } from "../../src/core/iso/arm";
 import { isoShed, isoTank, isoTower } from "../../src/core/iso/buildings";
 import { isoCrane } from "../../src/core/iso/crane";
-import { factoryFloor, placeItems, type FactoryFloorProps, type FloorStation } from "../../src/core/iso/factory-floor";
+import {
+  arrivalOrder,
+  factoryFloor,
+  placeItems,
+  type FactoryFloorProps,
+  type FloorStation,
+} from "../../src/core/iso/factory-floor";
 import { isoLane, type IsoLaneProps } from "../../src/core/iso/lane";
 import { isoMast } from "../../src/core/iso/mast";
 import {
@@ -596,6 +602,36 @@ ok("labelWidth", "nothing, and signs from another font", () => {
   labelWidth("ビルド待ち 🚀", 0);
   return [];
 });
+ok("arrivalOrder", "no earlier render, no items, new and gone items, shared ids, entries that are not items", () => {
+  arrivalOrder([], [{ id: "a", at: "x" }]);
+  arrivalOrder([{ id: "a", at: "x" }]);
+  arrivalOrder(
+    [
+      { id: "a", at: "y" },
+      { id: "b", at: "x" },
+    ],
+    [
+      { id: "b", at: "x" },
+      { id: "c", at: "x" },
+    ],
+  );
+  arrivalOrder(
+    [
+      { id: "a", at: "x" },
+      { id: "a", at: "y" },
+    ],
+    [{ id: "a", at: "x" }],
+  );
+  arrivalOrder([any(null), { id: "a", at: "x" }], [{ id: "a", at: "x" }, any(null)]);
+  return [];
+});
+// an entry that is not an item reaches factoryFloor, which names it, however the rows were ordered
+no("factoryFloor", "items[0]", "items with a null, after an earlier render", () => [
+  factoryFloor({
+    stations: [{ id: "x", label: "X", status: "running" }],
+    items: arrivalOrder([any(null)], [{ id: "a", at: "x" }]),
+  }),
+]);
 ok("placeItems", "no stations, and more items than places", () => {
   placeItems([{ id: "a", at: "x" }], []);
   placeItems(

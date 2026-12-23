@@ -195,13 +195,16 @@ function cutLine(points: Vec3[], from: number, to: number): Vec3[] {
  * `items` through it on every update; calling `factoryFloor` yourself, do the same, keeping what it returns. Pure.
  */
 export function arrivalOrder(items: FloorItem[], before?: FloorItem[]): FloorItem[] {
+  if (!before?.length || !Array.isArray(items)) return items;
+  // an entry that is not an item is left for factoryFloor to name, and two items with one id cannot be told apart
+  // from one render to the next: as they are
+  if (!items.every((item) => item && typeof item === "object")) return items;
   const ids = new Set(items.map((item) => item.id));
-  // two items with one id cannot be told apart from one render to the next: as they are
-  if (!before?.length || ids.size !== items.length) return items;
+  if (ids.size !== items.length) return items;
   const now = new Map(items.map((item) => [item.id, item]));
   const kept = new Set<string>();
   const stayed = before.flatMap((was) => {
-    const item = now.get(was.id);
+    const item = was && now.get(was.id);
     if (!item || item.at !== was.at || kept.has(item.id)) return [];
     kept.add(item.id);
     return [item];

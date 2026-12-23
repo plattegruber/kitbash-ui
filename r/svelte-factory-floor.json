@@ -15,7 +15,7 @@
       "path": "src/svelte/FactoryFloor.svelte",
       "type": "registry:file",
       "target": "kitbash/svelte/FactoryFloor.svelte",
-      "content": "<script lang=\"ts\">\n  // A whole production line drawn from a `stations` array. With onSelect, stations and items are buttons.\n  import { factoryFloor, type FactoryFloorProps } from \"../core/iso/factory-floor\";\n  import type { SelectHandlers } from \"../core/ui/selectable\";\n  import IsoScene from \"./IsoScene.svelte\";\n\n  let { onSelect, ...props }: Omit<FactoryFloorProps, \"selectable\"> & SelectHandlers = $props();\n</script>\n\n<IsoScene {...factoryFloor({ ...props, selectable: !!onSelect })} {onSelect} />\n"
+      "content": "<script lang=\"ts\">\n  // A whole production line drawn from a `stations` array. With onSelect, stations and items are buttons.\n  import { arrivalOrder, factoryFloor, type FactoryFloorProps, type FloorItem } from \"../core/iso/factory-floor\";\n  import type { SelectHandlers } from \"../core/ui/selectable\";\n  import IsoScene from \"./IsoScene.svelte\";\n\n  let { onSelect, ...props }: Omit<FactoryFloorProps, \"selectable\"> & SelectHandlers = $props();\n  // the items in order of arrival at their stations, from one update to the next\n  let order: FloorItem[] | undefined;\n  const items = $derived((order = props.items && arrivalOrder(props.items, order)));\n</script>\n\n<IsoScene {...factoryFloor({ ...props, items, selectable: !!onSelect })} {onSelect} />\n"
     }
   ]
 }

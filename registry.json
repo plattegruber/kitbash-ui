@@ -187,6 +187,7 @@
       "registryDependencies": [
         "@kitbash/core",
         "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
         "@kitbash/core-iso-math",
         "@kitbash/core-part-label"
       ],
@@ -627,6 +628,7 @@
       "registryDependencies": [
         "@kitbash/core",
         "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
         "@kitbash/core-iso-math"
       ],
       "files": [
@@ -1630,6 +1632,7 @@
       "registryDependencies": [
         "@kitbash/core",
         "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
         "@kitbash/core-iso-math",
         "@kitbash/core-part-label"
       ],

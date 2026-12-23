@@ -7,8 +7,125 @@ an app that already uses Kitbash; read them before you pull.
 
 ## Unreleased
 
-Entries for the next release go here, under Added, Fixed and Upgrade notes (see AGENTS.md, "Adding or changing a
-component", step 7).
+A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, labels at every unit, motion across updates,
+every input, three browsers) found 30 problems. These are the fixes.
+
+### Upgrade notes
+
+- **Depth order.**
+  - `isoStation({ variant: "gate" })` with a depth below about 1.62 now draws a narrower strip: 0.38 at depth 1.3,
+    widening to the full 0.7 at 1.62. The post, boom, rest and lamp stay where they were. Deeper gates, including
+    FactoryFloor's, are unchanged.
+  - In scenes with movers on several clocks, a copy may now be drawn at a different place in the order where a loop
+    used to be broken. The keys of copies are unchanged.
+- **FactoryFloor labels**, with or without `items`:
+  - Labels may stand taller or lower, or hang left of their pole (`side: "left"`). On every floor they keep clear of
+    the codes, and each label's place allows for its widest default second line.
+  - With `items`, they also keep clear of every place work can rest, whether or not anything rests there. At units
+    16–20, with eight or more stations, the stack of poles can be much taller.
+  - Counts may move. The crew at a turned-into scanner, gate or arm stands 0.8 out instead of 0.3.
+  - A label's plate still narrows to its own words, so a left-hung plate's left edge moves with them while its pole
+    stays put.
+  - In a scene whose `unit` differs from `factoryFloor`'s, codes, labels and counts follow the scene's unit, and codes
+    may disappear. Pass the same `unit` to both to keep the old drawing.
+  - Pinned snapshots of floors need re-pinning.
+- **FactoryFloor rows follow arrival order.** An app that relied on the order of `items` to set a crate's place in its
+  row (to put urgent work first, say) will see crates keep their places instead. Call `arrivalOrder` yourself, or sort
+  after it, if you need another order. Crates on show carry a new `data-place` attribute, so markup tests of a floor
+  with `items` change.
+- **Stopped movers.**
+  - A stopped FactoryFloor's carts are now paused movers rather than still parts at parking. They are drawn where they
+    stopped, and the scene may draw more than one copy of a cart.
+  - A stopped `isoCrane` trolley now carries a paused `iso-travel` animation and a base transform at `progress`,
+    instead of a static translate. It draws in the same place, give or take a subpixel. Under reduced motion a running
+    crane's trolley stands at `progress`.
+  - Reduced motion now also sets `transition-delay: 0s`, so delayed transitions in a scene happen at once.
+- **Inputs that used to draw something now throw:**
+  - a negative `isoFloor` `size`, an `isoCrane` `width` ≤ 0, an `isoLane` `size` ≤ 0, an `isoScene` `unit` ≤ 0 or a
+    negative `extent`;
+  - a `FloorStation.queue` that is negative or not finite;
+  - a `FloorStation.label`, a `title` or a `detail` that is not a string, or an item with no `id`;
+  - any status, tone, fill, variant or axis word outside its vocabulary;
+  - an `isoStack` whose `count` and `max` are both Infinity.
+
+  Map server data onto `Status` (and the other vocabularies) at the edge of your app. Shares and counts that were
+  already safe draw as before: a NaN `load`, `level`, `progress` or `traffic`, rack `bays`/`count`, tower `floors`,
+  belt `items`, `rovers`, and an `isoStack` `count` or `max` that is NaN or Infinity.
+
+- **Same ids.** `FactoryFloor` with `onSelect`, or a `selected` that is not null, throws if a station id equals an item
+  id. Prefix one of them (`"stage-2"`, `"job-2"`).
+- **Error texts changed:** `isoZone` `size`; `isoStation` `size` (now "must be finite and at least …"); `isoCrane`
+  `span`; `isoConveyor` `length`/`period`; `isoArm` `at`/`pick`/`place`. New errors end with `(got <value>)`.
+- **Themes on an inner element.** To restyle the light theme of an inner element that carries `data-theme`, set your
+  `--bl-*` values on `:root, [data-theme="light"]`, not on `:root` alone. A `--color-*` you re-point yourself (which
+  docs/theming.md advises against) applies on the page but not inside such an element.
+- **Wide details.** A label whose `detail` has CJK, Hangul, full-width, emoji or other non-Latin signs now has a wider
+  plate, which in FactoryFloor can raise the label's pole. Labels with only Latin, Greek or Cyrillic details draw
+  exactly as before.
+
+### Added
+
+- `isoRover` takes an optional second argument, `{ held }`, for a cart of your own that should stop where it stands
+  and catch up with the page's clock when it starts again.
+- `arrivalOrder(items, before)`: the pure helper FactoryFloor uses to keep each station's row in the order crates
+  arrived, for an app that draws with `factoryFloor()` directly.
+- `IsoLaneCrate.place`: a lane's crate can name where it rests (drawn as `data-place`); it glides only when that
+  changes.
+- A theme set on an inner element now themes everything inside it: `createTheme({ root: panel })`, or `data-theme` on
+  any element, gives a dark panel in a light page or a light panel in a dark page, nested too, charts, scenes and
+  critters included. Give that element a ground (`bg-paper` or `bg-surface`). The `dark:` variant and `tx-grain` still
+  follow any dark ancestor (docs/theming.md).
+
+### Fixed
+
+- **Depth order with roaming movers.**
+  - When the draw order has a loop with no right answer (three things each partly in front of the next, such as a
+    drone skimming a mast's rings), the scene now breaks it among those pieces only. Movers elsewhere in the scene no
+    longer jump ahead of things they stand behind.
+  - When a loop runs through movers' copies, the scene gives way first on the order between movers on different
+    clocks, and only then between movers that keep time. Two workers on one clock no longer swap places for a moment
+    when unrelated drones are added.
+  - A mover that shares a clock with one running more laps of the shared cycle is now checked as often as that one, so
+    a brief pass between them is no longer drawn in the wrong order.
+  - With `prefers-reduced-motion`, an `isoRover`, a roaming `isoAgent` or a belt's crate whose cycle is shared with a
+    mover on another clock now shows the copy for where its `progress` puts it. A cart parked behind a shed is no
+    longer drawn on its roof.
+  - An `isoStation` with `variant: "gate"` and a depth of 1.3 to about 1.6 no longer draws its post or rest over a
+    worker or cart passing in front.
+- **FactoryFloor labels, counts and crews.**
+  - With `items`, station labels no longer hide the work queued or resting at a station, or take its clicks. This
+    includes the back row of a U at units 16–24 and the work on a front-row dock.
+  - Labels no longer cover a station's code. A label that would need a taller pole hangs to the left of it instead,
+    where that keeps it lower.
+  - Labels stay put as work arrives at or leaves a dock where the line turns, and as a station's status or load
+    changes.
+  - A pile's count no longer stands on a station's code, or on the station before its pile.
+  - Where the line turns into a scanner, a gate or an arm, its crew no longer stands on the station's code or on the
+    queue's pile.
+  - `factoryFloor()`'s parts placed in an `IsoScene` at a different `unit` are drawn for that unit: codes on all
+    stations or none, labels and counts placed for it. Before, the guide's yard at `unit={22}` painted every code but 02.
+- **Motion over time.**
+  - A scene shown from a hidden box (a closed Collapsible, a pane), or one whose reader turns reduced motion off, now
+    runs its loops on the page's clock, in step with the rest of the page (`attachMotion`).
+  - A stopped mover stops where it is: a belt's crates, FactoryFloor's carts (`rovers`) and an `isoCrane`'s trolley.
+    Set going again, it catches up with the page's clock over a moment rather than jumping.
+  - FactoryFloor keeps each station's row in the order crates arrived, whatever order `items` comes in, so a later
+    crate no longer cuts in front of waiting ones.
+  - Crates resting at a station stay in place when `unit` changes, a station is added or removed, or the line turns
+    into a U.
+  - With reduced motion, a crate sent on lands where it goes in one change instead of hopping through the stations on
+    its way.
+- **Inputs.** Iso parts throw an error that names the part and the prop when they cannot draw what they are given.
+  Before, they drew NaN or Infinity, drew a broken shape, threw a bare TypeError, or hung the tab (an `isoFloor` or a
+  scanner given an Infinity size). Errors name nested props (`label.status`, `crates[2].at`, `stations[1].status`,
+  `items[0].id`), and an `isoConveyor` with a bad `width` or `at` names that prop, not `route`.
+- **Same ids.** `FactoryFloor` framed both a station and an item that shared an id, and reported the same id for both;
+  where the reader selects, it now throws an error naming the id.
+- **Wide text.** `isoLabel` measures its `detail` sign by sign, as it already measured its `title`. A detail in CJK,
+  Hangul, full-width characters or emoji now stays inside its plate and inside the scene's frame; before, it ran up to
+  30 px past the plate. This covers a part's own `label` and `FactoryFloor` station labels.
+- **Docs.** The large scenes scroll sideways inside their panel on a phone instead of shrinking their labels to 4–5
+  px, and a station or crate reached with the keyboard is scrolled into view.
 
 ## 1.0.0 (2026-12-23)
 
