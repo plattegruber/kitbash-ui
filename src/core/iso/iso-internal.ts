@@ -116,6 +116,18 @@ function checkWord<T extends string>(
     throw new Error(`${part}: \`${prop}\` must be one of ${words.join(", ")} (got ${given(value)})`);
 }
 
+/**
+ * What a stopped mover is held by (`isoRover`'s `held`): an object, the same one for every mover that stops with it, as
+ * the scene compares them by identity. Null is as not given. A number or a string would make movers that stopped apart
+ * keep time with each other (NaN with none, not even itself).
+ */
+function checkHeld(part: string, held: unknown): void {
+  if (held != null && typeof held !== "object" && typeof held !== "function")
+    throw new Error(
+      `${part}: \`held\` must be an object, the one each mover that stops with it is held by (got ${given(held)})`,
+    );
+}
+
 /** A `Status`: one of the six words. */
 const checkStatus = (part: string, prop: string, value: unknown): void =>
   checkWord<Status>(part, prop, value, STATUSES);
@@ -337,6 +349,7 @@ export {
   beaconRadius,
   checkAxis,
   checkFill,
+  checkHeld,
   checkLabel,
   checkNumber,
   checkNumbers,

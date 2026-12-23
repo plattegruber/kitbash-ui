@@ -6,8 +6,10 @@
 // once, where each mover stands (its `progress`, the copy shown by its inline visibility). Each scene in the seed
 // ranges below was clean once these were fixed: a loop broken by moving a far-off mover ahead of its order, a gate
 // whose pieces closed a loop, a walk too coarse to see a partner pass, and the copy a lapped mover shows when motion is
-// reduced.
+// reduced. Movers held where they stopped (a stopped cart, a stopped belt's crates, a stopped FactoryFloor) are checked
+// where they stand before they have run and wherever they could have stopped.
 import { describe, expect, it } from "vitest";
+import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
 import {
   drawOrder,
   isoAgent,
@@ -94,7 +96,7 @@ function clearOrder(a: IsoBox, b: IsoBox): -1 | 0 | 1 | null {
 }
 
 /** One random building, machine or still part at `at`. */
-function building(r: Rand, at: Vec3, kind: string, k: number, periods: number[]): IsoChild {
+function building(r: Rand, at: Vec3, kind: string, k: number, periods: number[], held = false): IsoChild {
   const status = pick(r, ["running", "idle", "blocked", "running"] as const);
   const key = `${kind}${k}`;
   const period = pick(r, periods);
@@ -165,7 +167,7 @@ function building(r: Rand, at: Vec3, kind: string, k: number, periods: number[])
         at: [at[0], at[1], r() < 0.2 ? 1 : 0],
         axis: pick(r, ["x", "y"] as const),
         length: round(2 + r() * 2.5),
-        status: "running",
+        status: held && r() < 0.5 ? "idle" : "running",
         period,
         items: 2,
         key,
@@ -178,7 +180,7 @@ function building(r: Rand, at: Vec3, kind: string, k: number, periods: number[])
           [at[0] + a, at[1] + 0.35, 0],
           [at[0] + a, at[1] + 0.35 + b, 0],
         ],
-        status: "running",
+        status: held && r() < 0.5 ? "idle" : "running",
         period,
         items: 3,
         key,
@@ -220,14 +222,14 @@ const KINDS = [
  * or meet another mover. A mast's rings claim a slab in front of its dish that other parts keep out of (AGENTS.md):
  * movers keep half a unit clear of it. Null when no mover fits.
  */
-function scene(seed: number, { hug, movers: most }: { hug: boolean; movers: number }) {
+function scene(seed: number, { hug, movers: most, held = false }: { hug: boolean; movers: number; held?: boolean }) {
   const r = random(seed);
   const [W, D] = [6 + Math.floor(r() * 9), 6 + Math.floor(r() * 5)];
   const periods = [4, 6, 8, 12];
   const placed: { space: IsoBox; part: IsoChild }[] = [];
   for (let k = 0, tries = 0, n = 3 + Math.floor(r() * 8); k < n && tries < 200; tries++) {
     const at: Vec3 = [round(r() * (W - 2)), round(r() * (D - 2)), 0];
-    const part = building(r, at, pick(r, KINDS), k, periods);
+    const part = building(r, at, pick(r, KINDS), k, periods, held);
     const space = flat([part]).map(spaceOf).reduce(join);
     if (space.max[0] > W + 0.5 || space.max[1] > D + 0.5) continue;
     if (placed.some((p) => meets(p.space, space, 0.35, [0, 1]))) continue;
@@ -297,10 +299,15 @@ function scene(seed: number, { hug, movers: most }: { hug: boolean; movers: numb
       key: `${kind}${k}`,
     };
     const carrying = r() < 0.5 ? ("info" as const) : undefined;
+    // stopped where it stood, held by an object of its own (as FactoryFloor holds its carts)
+    const hold = held && kind !== "agent" && r() < 0.6;
+    const rover = { ...props, variant: kind === "drone" ? ("drone" as const) : ("cart" as const), carrying };
     const part =
       kind === "agent"
         ? isoAgent(props)
-        : isoRover({ ...props, variant: kind === "drone" ? "drone" : "cart", carrying });
+        : hold
+          ? isoRover({ ...rover, status: "idle" }, { held: {} })
+          : isoRover(rover);
     if (!part.travel) continue;
     let bad = false;
     for (let s = 0; s <= 400 && !bad; s++) {
@@ -308,6 +315,10 @@ function scene(seed: number, { hug, movers: most }: { hug: boolean; movers: numb
       bad = still.some((o) => meets(o.space, b, o.margin));
     }
     // nor another mover, at any moment of the cycle they share
+    // a held mover stands anywhere on its route: it keeps clear of every other mover's, wherever that one is
+    const anywhere = (p: IsoPart) => !!p.travel!.clock?.held;
+    if (!bad && movers.some((o) => (anywhere(o) || anywhere(part)) && meets(spaceOf(o), spaceOf(part), 0.02)))
+      bad = true;
     if (!bad && movers.length) {
       const cycles = [part, ...movers].map((p) => p.travel!.clock!.seconds);
       const gcd = (a: number, b: number): number => (b < 1e-6 ? a : gcd(b, a % b));
@@ -380,7 +391,12 @@ function drawn(input: IsoChild[]) {
 }
 
 /** With motion: at `steps` moments over `seconds`, the copies on show drawn out of order (with each other, with still objects). */
-function wrongInMotion(input: IsoChild[], seconds: number, steps: number): string[] {
+/**
+ * `placeOf`: where a held mover stopped, a fraction of its cycle; attachMotion holds each of its loops there. Without
+ * it, a held mover has not run: each of its paused loops stands at its own delay (the copy shown is the one its
+ * visibility's delay picks, which must agree with where its route's delay puts it).
+ */
+function wrongInMotion(input: IsoChild[], seconds: number, steps: number, placeOf?: (m: IsoPart) => number): string[] {
   const { movers, copies, still } = drawn(input);
   const timed = copies.map((c) => ({ ...c, time: timing(c.part) }));
   const wrong = new Set<string>();
@@ -392,8 +408,19 @@ function wrongInMotion(input: IsoChild[], seconds: number, steps: number): strin
     const on = timed.flatMap((c) => {
       const clock = c.mover.travel!.clock;
       if (!clock) return [{ c, box: boxOf(c.mover) }];
-      const f = frac(clock.seconds, c.time?.delay ?? clock.delay);
-      const g = c.time ? frac(c.time.seconds, c.time.delay) : f;
+      const f = !clock.held
+        ? frac(clock.seconds, c.time?.delay ?? clock.delay)
+        : placeOf
+          ? placeOf(c.mover)
+          : clock.delay / clock.seconds;
+      const g =
+        clock.held && placeOf
+          ? f
+          : !c.time
+            ? f
+            : clock.held
+              ? c.time.delay / c.time.seconds
+              : frac(c.time.seconds, c.time.delay);
       const show = c.time?.show;
       // a moment at a cut (written to 0.001%) is not judged
       if (show?.some(([a, b]) => Math.abs(g - a) < 3e-5 || Math.abs(g - b) < 3e-5)) {
@@ -401,6 +428,9 @@ function wrongInMotion(input: IsoChild[], seconds: number, steps: number): strin
         return [];
       }
       if (show && !show.some(([a, b]) => g >= a && g < b)) return [];
+      // a held mover's copy on show is the one for where it stands (its paused loops agree)
+      if (clock.held && show && !show.some(([a, b]) => f >= a - 3e-5 && f < b + 3e-5))
+        wrong.add(`${c.part.key} shown at ${f.toFixed(3)}, outside its stretches`);
       const pose = c.mover.travel!.pose(f);
       if (pose.hidden) {
         wrong.add(`${c.part.key} shown while hidden`);
@@ -414,13 +444,24 @@ function wrongInMotion(input: IsoChild[], seconds: number, steps: number): strin
       const mine = on.filter((x) => x.c.mover === m).length;
       if (mine > 1) wrong.add(`${m.key}: ${mine} copies on show`);
       // and one where it stands then: a mover never blinks out
-      if (!mine && !m.travel!.pose(frac(clock.seconds, clock.delay)).hidden) wrong.add(`${m.key}: no copy on show`);
+      const at = !clock.held ? frac(clock.seconds, clock.delay) : placeOf ? placeOf(m) : clock.delay / clock.seconds;
+      if (!mine && !m.travel!.pose(at).hidden) wrong.add(`${m.key}: no copy on show`);
     }
     for (let i = 0; i < on.length; i++) {
       const A = on[i];
       for (let j = i + 1; j < on.length; j++) {
         const B = on[j];
         if (A.c.mover === B.c.mover) continue;
+        // a held mover keeps time only with those held by the same object: against any other, the scene orders it only
+        // where one stays wholly on one side of all the space the other's route takes up
+        const [ha, hb] = [A.c.mover.travel?.clock?.held, B.c.mover.travel?.clock?.held];
+        if ((ha || hb) && ha !== hb) {
+          const [sa, sb] = [
+            A.c.mover.travel ? spaceOf(A.c.mover) : A.box,
+            B.c.mover.travel ? spaceOf(B.c.mover) : B.box,
+          ];
+          if (!clearOrder(sa, B.box) && !clearOrder(A.box, sb)) continue;
+        }
         const r = clearOrder(A.box, B.box);
         if ((r === -1 && A.c.index > B.c.index) || (r === 1 && A.c.index < B.c.index))
           wrong.add(`${A.c.part.key} / ${B.c.part.key} at ${t.toFixed(2)}`);
@@ -442,7 +483,7 @@ function wrongInMotion(input: IsoChild[], seconds: number, steps: number): strin
 function wrongReduced(input: IsoChild[]): string[] {
   const { movers, copies, still } = drawn(input);
   const wrong: string[] = [];
-  for (const m of movers.filter((m) => m.travel!.clock && !m.travel!.clock.held)) {
+  for (const m of movers.filter((m) => m.travel!.clock)) {
     const on = copies.filter((c) => {
       if (c.mover !== m) return false;
       const style = /^<g[^>]*?style="([^"]*)"/.exec(toHtml(c.part.render(CTX)))?.[1] ?? "";
@@ -495,4 +536,88 @@ describe("random scenes, drawn in order", () => {
         expect(out).toEqual([]);
       },
     );
+});
+
+/** Where each held mover stands had it run and stopped at `t`: movers held by one object stopped together. */
+const stoppedAt = (t: number) => {
+  const apart = new Map<object, number>();
+  return (m: IsoPart) => {
+    const c = m.travel!.clock!;
+    if (!apart.has(c.held!)) apart.set(c.held!, apart.size * 2.71);
+    return ((((t + apart.get(c.held!)! + c.delay) / c.seconds) % 1) + 1) % 1;
+  };
+};
+
+describe("random scenes with stopped movers held where they stood, drawn in order", () => {
+  for (const { from, to, hug, movers } of [
+    { from: 1, to: 50, hug: true, movers: 5 },
+    { from: 1, to: 30, hug: false, movers: 4 },
+  ])
+    it(`seeds ${from}–${to}${hug ? ", round and over the parts" : ""}`, { timeout: 120_000 }, () => {
+      const out: string[] = [];
+      let held = 0;
+      for (let seed = from; seed <= to; seed++) {
+        const s = scene(seed, { hug, movers: 1 + (seed % movers), held: true });
+        if (!s || !flat(s.parts).some((p) => p.travel?.clock?.held)) continue;
+        held++;
+        const steps = Math.max(60, Math.round(s.seconds * 5));
+        for (const [when, placeOf] of [
+          ["before it ran", undefined],
+          ...[0.3, 1.7, 5.1].map((t) => [`stopped at ${t} s`, stoppedAt(t)] as const),
+        ] as const) {
+          const wrong = wrongInMotion(s.parts, s.seconds, steps, placeOf);
+          if (wrong.length) out.push(`seed ${seed}, ${when}: ${wrong.slice(0, 3).join("; ")}`);
+        }
+        const reduced = wrongReduced(s.parts);
+        if (reduced.length) out.push(`seed ${seed}, reduced: ${reduced.slice(0, 3).join("; ")}`);
+      }
+      expect(held).toBeGreaterThan((to - from) / 2);
+      expect(out).toEqual([]);
+    });
+
+  it("a stopped FactoryFloor: its carts and its belts' crates, before they ran and wherever they stopped", () => {
+    const out: string[] = [];
+    const VARIANTS: FloorStation["variant"][] = [
+      "dock",
+      "press",
+      "machine",
+      "scanner",
+      "gate",
+      "arm",
+      "dock",
+      "machine",
+    ];
+    for (const n of [2, 3, 5, 8])
+      for (const layout of ["line", "u"] as const)
+        for (const rovers of [1, 3])
+          for (const mixed of [false, true]) {
+            const stations = Array.from({ length: n }, (_, i): FloorStation => ({
+              id: `s${i}`,
+              label: `S${i}`,
+              status: i % 3 === 0 ? "blocked" : "idle",
+              variant: mixed ? VARIANTS[i] : "machine",
+            }));
+            const { parts } = factoryFloor({
+              stations,
+              layout,
+              rovers,
+              title: "Line A",
+              items: [{ id: "a", at: "s1" }],
+            });
+            const name = `${n} ${layout}, ${rovers} rovers${mixed ? ", mixed" : ""}`;
+            expect(flat(parts as IsoChild[]).filter((p) => p.travel?.clock?.held).length, name).toBeGreaterThanOrEqual(
+              rovers,
+            );
+            for (const [when, placeOf] of [
+              ["before it ran", undefined],
+              ...[0.4, 3.3, 7.1, 12.2, 20.3].map((t) => [`stopped at ${t} s`, stoppedAt(t)] as const),
+            ] as const) {
+              const wrong = wrongInMotion(parts as IsoChild[], 12, 1, placeOf);
+              if (wrong.length) out.push(`${name}, ${when}: ${wrong.slice(0, 3).join("; ")}`);
+            }
+            const reduced = wrongReduced(parts as IsoChild[]);
+            if (reduced.length) out.push(`${name}, reduced: ${reduced.slice(0, 3).join("; ")}`);
+          }
+    expect(out).toEqual([]);
+  }, 120_000);
 });

@@ -340,6 +340,18 @@ no("isoLane", "crates[0].status", "crate status error", () =>
 );
 no("isoLane", "crates[0].more", "crate more Infinity", () => lane({ crates: [{ id: "a", at: [0, 0, 0], more: I }] }));
 no("isoLane", "crates[1]", "a crate null", () => lane({ crates: any([{ id: "a", at: [0, 0, 0] }, null]) }));
+ok("isoLane", "a crate's place, and its place null, as if not given", () =>
+  lane({
+    crates: [
+      { id: "a", at: [0.4, 0.3, 0], place: "build 0" },
+      { id: "b", at: [0.8, 0.3, 0], place: any(null) },
+    ],
+  }),
+);
+for (const place of [{}, N, 3])
+  no("isoLane", "crates[0].place", `crate place ${String(place)}`, () =>
+    lane({ crates: [{ id: "a", at: [0.4, 0.3, 0], place: any(place) }] }),
+  );
 ok("isoLane", "a crate's cross null, as if not given", () =>
   lane({ crates: [{ id: "a", at: [0.4, 0.3, 0], cross: any(null) }] }),
 );
@@ -404,6 +416,18 @@ no("isoRover", "loop", "loop pingpong", () => isoRover({ route, loop: any("pingp
 no("isoRover", "route", "route NaN", () => isoRover({ route: [[0, N, 0]] }));
 no("isoRover", "route", "route with a null waypoint", () => isoRover({ route: any([[0, 0, 0], null]) }));
 no("isoRover", "period", "period Infinity", () => isoRover({ route, period: I }));
+// held: an object, compared by identity; null as not given
+ok("isoRover", "held by an object, stopped and running; held null, as if not given", () =>
+  (["idle", "running"] as const).flatMap((status) => [
+    isoRover({ route, status }, { held: route }),
+    isoRover({ route, status }, { held: any(null) }),
+  ]),
+);
+for (const held of [N, 0, "line", true])
+  no("isoRover", "held", `held ${String(held)}`, () => isoRover({ route, status: "idle" }, { held: any(held) }));
+// a status from another vocabulary is named where the rover is held too (it was looked up first: a TypeError)
+no("isoRover", "status", "status moving, held", () => isoRover({ route, status: any("moving") }, { held: {} }));
+no("myPart", "held", "routeMotion held NaN", () => (routeMotion({ route }, "myPart", { held: any(N) }), []));
 
 /* ── isoRack, isoShed, isoTank, isoTower, isoMast ──────────────────────────── */
 
@@ -626,12 +650,12 @@ ok("arrivalOrder", "no earlier render, no items, new and gone items, shared ids,
   return [];
 });
 // an entry that is not an item reaches factoryFloor, which names it, however the rows were ordered
-no("factoryFloor", "items[0]", "items with a null, after an earlier render", () => [
-  factoryFloor({
+no("factoryFloor", "items[0]", "items with a null, after an earlier render", () => ({
+  scene: factoryFloor({
     stations: [{ id: "x", label: "X", status: "running" }],
     items: arrivalOrder([any(null)], [{ id: "a", at: "x" }]),
   }),
-]);
+}));
 ok("placeItems", "no stations, and more items than places", () => {
   placeItems([{ id: "a", at: "x" }], []);
   placeItems(

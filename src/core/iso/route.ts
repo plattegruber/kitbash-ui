@@ -7,7 +7,7 @@ import { STATUS_META, type Status } from "../status";
 import { h, type VNode, type StyleMap } from "../vnode";
 import { add, ratio } from "./iso-math";
 import { project, type Vec3 } from "./projection";
-import { checkStatus, checkWord, hash, pct, shownDuring } from "./iso-internal";
+import { checkHeld, checkStatus, checkWord, hash, pct, shownDuring } from "./iso-internal";
 import type { IsoCtx, IsoSpan } from "./scene";
 
 export interface IsoRouteProps {
@@ -75,7 +75,9 @@ export function routeMotion(
    */
   { held }: { held?: object } = {},
 ): IsoRouteMotion {
-  const paused = held !== undefined;
+  checkHeld(name, held);
+  // null, as not given
+  const paused = held != null;
   if (!Array.isArray(route) || !route.length) throw new Error(`${name}: \`route\` needs at least one waypoint`);
   // by index, so that a waypoint that is not a list (null, a hole in the route) is named, not a TypeError
   for (let i = 0; i < route.length; i++)
@@ -192,7 +194,7 @@ export function routeMotion(
       children,
     );
   };
-  const clock = active ? { seconds: total, delay: lagBy, held } : undefined;
+  const clock = active ? { seconds: total, delay: lagBy, held: paused ? held : undefined } : undefined;
   return { active, point, still, clock, carrier, ground };
 }
 

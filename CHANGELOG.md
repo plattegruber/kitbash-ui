@@ -61,12 +61,16 @@ every input, three browsers) found 30 problems. These are the fixes.
   docs/theming.md advises against) applies on the page but not inside such an element.
 - **Wide details.** A label whose `detail` has CJK, Hangul, full-width, emoji or other non-Latin signs now has a wider
   plate, which in FactoryFloor can raise the label's pole. Labels with only Latin, Greek or Cyrillic details draw
-  exactly as before.
+  exactly as before, unless the detail holds combining marks (an accent written as a second sign), joined emoji or a
+  flag: those count as the one sign they draw, so the plate may be slightly narrower.
 
 ### Added
 
 - `isoRover` takes an optional second argument, `{ held }`, for a cart of your own that should stop where it stands
-  and catch up with the page's clock when it starts again.
+  and catch up with the page's clock when it starts again. `held` is an object (null is as not given). Carts held by
+  one object are ordered against each other as if they stood where their `progress` puts them, so share one only
+  between carts whose `delay` is their `progress` of the cycle (as `setRouteStatus` leaves a circuit's); otherwise give
+  each its own, as FactoryFloor does.
 - `arrivalOrder(items, before)`: the pure helper FactoryFloor uses to keep each station's row in the order crates
   arrived, for an app that draws with `factoryFloor()` directly.
 - `IsoLaneCrate.place`: a lane's crate can name where it rests (drawn as `data-place`); it glides only when that
@@ -118,7 +122,8 @@ every input, three browsers) found 30 problems. These are the fixes.
 - **Inputs.** Iso parts throw an error that names the part and the prop when they cannot draw what they are given.
   Before, they drew NaN or Infinity, drew a broken shape, threw a bare TypeError, or hung the tab (an `isoFloor` or a
   scanner given an Infinity size). Errors name nested props (`label.status`, `crates[2].at`, `stations[1].status`,
-  `items[0].id`), and an `isoConveyor` with a bad `width` or `at` names that prop, not `route`.
+  `items[0].id`), and an `isoConveyor` with a bad `width` or `at` names that prop, not `route`. The new inputs are
+  checked too: an `isoRover`'s `held` that is not an object, and a lane crate's `place` that is not a string.
 - **Same ids.** `FactoryFloor` framed both a station and an item that shared an id, and reported the same id for both;
   where the reader selects, it now throws an error naming the id.
 - **Wide text.** `isoLabel` measures its `detail` sign by sign, as it already measured its `title`. A detail in CJK,

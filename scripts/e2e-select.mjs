@@ -61,9 +61,10 @@ const where = (svg) =>
 /**
  * Watches focus in a running floor from inside the page, every 20 ms, for `ms`: it starts on a crate (ids beginning
  * `prefix`), one about to move or the last one seen to move, and starts again on another a second after the one it is
- * on has moved, or after 7.5 s if it has not. Wrong: focus on the page or outside the drawing, or focus gone from a
- * crate that is still a button there. `holds`: how often the drawing itself held focus, for a crate that could not
- * take it yet (hidden as it passes through a machine). `moves`: how often a focused crate moved.
+ * on has moved, or after 7.5 s if it has not. Wrong: focus on the page or outside the drawing, focus gone to another
+ * crate while its own is still a button there, or the drawing holding focus for a crate whose button has been drawn
+ * for more than a few samples. `holds`: how often the drawing itself held focus, for a crate that could not take it
+ * yet (hidden on its new lane as it passes through a machine). `moves`: how often a focused crate moved.
  */
 const watchFocus = (svg, prefix, ms) =>
   svg.evaluate(
@@ -71,6 +72,9 @@ const watchFocus = (svg, prefix, ms) =>
       const crates = () => [...svg.querySelectorAll(`[data-select^="${prefix}"][role="button"]`)];
       const button = (id) => svg.querySelector(`[data-select="${CSS.escape(id)}"][role="button"]`);
       const x = (b) => b.getBoundingClientRect().x;
+      // whether a crate's button can take focus: a crate sent on is a button on its new lane at once, hidden there
+      // until it comes into view, and attachSelect lets the drawing hold focus meanwhile
+      const drawn = (b) => getComputedStyle(b).visibility !== "hidden";
       const where = () => {
         const a = document.activeElement;
         if (!a || a === document.body) return "page";
@@ -79,6 +83,8 @@ const watchFocus = (svg, prefix, ms) =>
       };
       const wrong = [];
       let [moves, holds] = [0, 0];
+      // samples in a row the drawing has held focus while the crate's button was drawn; where focus was the last one
+      let [late, before] = [0, null];
       // where each crate was when focus last started on one, to tell which have moved since
       let last = new Map(crates().map((b) => [b.dataset.select, x(b)]));
       let on = null;
@@ -101,10 +107,19 @@ const watchFocus = (svg, prefix, ms) =>
         const now = where();
         if (now === "page" || now === "outside") wrong.push(now);
         else if (now !== on) {
-          if (now === "drawing") holds++;
-          if (on !== "drawing" && button(on)) wrong.push(`${on} to ${now}`);
-          if (now !== "drawing") on = now;
+          const own = on !== "drawing" ? button(on) : null;
+          if (now !== "drawing") {
+            if (own) wrong.push(`${on} to ${now}`);
+            on = now;
+          } else {
+            if (before !== "drawing") holds++;
+            // a frame or two to take focus back once the crate comes into view; longer is focus lost
+            late = own && drawn(own) ? late + 1 : 0;
+            if (late > 5) wrong.push(`${on} to drawing`);
+          }
         }
+        if (now !== "drawing") late = 0;
+        before = now;
         const b = on && on !== "drawing" ? button(on) : null;
         if (b && Math.abs(x(b) - (last.get(on) ?? 0)) > 2) [moves, stirred] = [moves + 1, true];
         if ((stirred && i - since >= 50) || i - since >= 375) {

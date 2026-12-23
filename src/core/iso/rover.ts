@@ -2,7 +2,7 @@ import { STATUS_META, TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { drawBox, drawPlane } from "./parts";
 import { project, type Vec3 } from "./projection";
-import { checkTone, checkWord, routeTrack } from "./iso-internal";
+import { checkHeld, checkStatus, checkTone, checkWord, routeTrack } from "./iso-internal";
 import { routeMotion, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
 
@@ -44,15 +44,20 @@ export function isoRover(
    * Stopped (its status is not running), stand where it was when it stopped, and set off from there when it runs
    * again, rather than at `progress`: its motion pauses, held by this object (as a stopped belt's crates are), and
    * `attachMotion` brings it back onto the page's clock without a jump. FactoryFloor holds its carts this way. Until it
-   * has been seen running it stands where `progress` puts it.
+   * has been seen running it stands where `progress` puts it. The scene orders movers held by one object against each
+   * other as if they stood where their `progress` puts them: share an object only between carts whose `delay` is their
+   * `progress` of the cycle, or give each its own, as FactoryFloor does. Null is as not given.
    */
   { held }: { held?: object } = {},
 ): IsoPart {
   const { variant = "cart", status = "running", carrying, depth, key } = props;
   checkWord("isoRover", "variant", variant, ["cart", "drone"]);
   if (carrying !== undefined) checkTone("isoRover", "carrying", carrying);
+  // before its status is looked up: a word from another vocabulary is named, not a TypeError
+  checkStatus("isoRover", "status", status);
+  checkHeld("isoRover", held);
   const meta = STATUS_META[status];
-  const hold = held !== undefined && !meta.active;
+  const hold = held != null && !meta.active;
   const motion = routeMotion(hold ? { ...props, status: "running" } : props, "isoRover", {
     held: hold ? held : undefined,
   });

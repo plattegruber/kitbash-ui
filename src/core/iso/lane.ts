@@ -14,6 +14,7 @@ import {
   checkNumbers,
   checkPoint,
   checkStatus,
+  checkText,
   moreBox,
   morePlace,
 } from "./iso-internal";
@@ -150,7 +151,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
     const crate = crates[i];
     if (typeof crate !== "object" || crate === null)
       throw new Error(`isoLane: \`crates[${i}]\` must be a crate ({ id, at }) (got ${String(crate)})`);
-    const { at: p, status, more, moreShift, cross } = crate;
+    const { at: p, status, more, moreShift, cross, place } = crate;
     if (!(p?.length === 3 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])))
       checkPoint("isoLane", `crates[${i}].at`, p);
     if (status !== undefined && !Object.hasOwn(CRATE_LOOK, status))
@@ -158,6 +159,8 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
     if (more !== undefined && !(more >= 0 && more < Infinity)) checkNumber("isoLane", `crates[${i}].more`, more, 0);
     if (moreShift !== undefined) checkNumbers("isoLane", `crates[${i}].moreShift`, moreShift, 2);
     if (cross != null && !Number.isFinite(cross.x)) checkNumber("isoLane", `crates[${i}].cross.x`, cross.x);
+    // a name, compared as written: an object would name every place alike ("[object Object]"), so none would glide
+    if (place != null) checkText("isoLane", `crates[${i}].place`, place);
   }
   // A pile's count stands over everything but the labels, in a part of its own drawn by the lane the pile rests in: no
   // lane drawing the pile's crates over again, and nothing in front of the pile, ever covers it. It stands past the edge
