@@ -107,6 +107,8 @@ try {
     for (const [width, height] of [
       [2560, 1440],
       [1920, 1080],
+      // a common laptop: the widest breakpoint, but not yet room for the board's third column
+      [1536, 864],
       [1440, 900],
       [1024, 768],
       [390, 844],
@@ -138,6 +140,37 @@ try {
             return wrong.join("; ");
           },
         );
+      }
+      if (width >= 1024) {
+        await check(`${width}×${height}: every figure fits its cell, and no row of figures ends in a gap`, async () => {
+          const wrong = await page.locator("#figures [data-part=value]").evaluateAll((values) =>
+            values.flatMap((v) => {
+              const row = v.parentElement;
+              return row.scrollWidth > row.clientWidth + 1 ? [row.textContent.trim()] : [];
+            }),
+          );
+          if (wrong.length) return `overflowing: ${wrong.join(" | ")}`;
+          // each row of a StatRow is full: the cells' count is a multiple of the columns shown
+          const gaps = await page.locator("#figures [data-part=grid]").evaluateAll((grids) =>
+            grids.flatMap((g) => {
+              const across = getComputedStyle(g).gridTemplateColumns.split(" ").length;
+              return g.children.length % across ? [`${g.children.length} in rows of ${across}`] : [];
+            }),
+          );
+          return gaps.join("; ");
+        });
+      }
+      if (width >= 1440) {
+        await check(`${width}×${height}: the line is drawn large enough to read`, async () => {
+          const line = await box(page, "#line svg");
+          return line.width >= 600 ? "" : `the line is ${Math.round(line.width)}px wide`;
+        });
+        await check(`${width}×${height}: the crew's names are not cut short`, async () => {
+          const cut = await page
+            .locator("#crew [data-part=name]")
+            .evaluateAll((names) => names.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+          return cut.length ? `cut: ${cut.join(", ")}` : "";
+        });
       }
       if (width >= 1920) {
         await check(`${width}×${height}: the crew starts above the fold`, async () => {

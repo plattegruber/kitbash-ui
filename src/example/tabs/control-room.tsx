@@ -53,7 +53,7 @@ import {
   WorkOrderList,
   YieldGauge as YieldGaugeBase,
 } from "@/react";
-import { useWidth, type Width } from "../media";
+import { useMedia, useWidth, type Width } from "../media";
 import { crewPose, focusOf, parseSel, picked, selArg, type Focus, type Selection } from "../selection";
 import {
   LIMITS,
@@ -101,6 +101,7 @@ const YieldGauge = memo(YieldGaugeBase, same);
 type Select = (id: string) => void;
 const stageLabel = (id: StageId) => STAGES.find((s) => s.id === id)!.label;
 const tokensText = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
+const NEWLINE = String.fromCharCode(10);
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 /** The address that inspects what a drawing or a list reported ("#418", "smith-a", "test", "yard:budget"). */
 const inspect = (id: string) => href("control-room", selArg(picked(id)));
@@ -142,7 +143,11 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
   useEffect(() => setSaid(announce(sel, sim)), [topic]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const phone = width === "sm";
-  const wide = width === "2xl";
+  // the widest board: a column of its own for what needs you, the tests and the yard, and the two figure panels side
+  // by side, each wide enough for its three figures in a row (StatRow goes three across at 42rem)
+  const roomy = useMedia("(min-width: 113rem)");
+  // wide enough for the log to stand beside the line, so neither leaves room unused around it
+  const beside = useMedia("(min-width: 90rem)");
   const live = lineStatus(sim) === "running";
   const needs = <NeedsYou sim={sim} decide={decide} act={act} />;
   const tests = <Tests runs={sim.runs.slice(-60)} failing={sim.orders.filter((o) => o.status === "failed").length} />;
@@ -152,7 +157,7 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
       crew={crew}
       selected={focus.yard ?? (sel?.kind === "agent" && sel.id === "foreman" ? "tower" : undefined)}
       select={select}
-      narrow={wide || phone}
+      narrow={roomy || phone}
     />
   );
   const inspector = <Inspector sim={sim} crew={crew} sel={sel} select={select} act={act} decide={decide} />;
@@ -160,13 +165,13 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
   const crewPanel = <Crew sim={sim} crew={crew} sel={sel} chat={chat} />;
   const stuckPanel = <Stuck sim={sim} focus={focus} select={select} phone={phone} />;
   const log = (beside: boolean) => <Log lines={sim.log.slice(-40)} live={live} beside={beside} />;
-  // widest: the log stands beside the line, as tall as it; narrower, under it beside the table
-  const middle = wide ? (
+  // wide: the log stands beside the line, as tall as it; narrower, under it beside the table
+  const middle = beside ? (
     <>
       <div className="flex gap-3">
-        <div className="min-w-0 flex-1">{line}</div>
+        <div className="w-full max-w-3xl min-w-0">{line}</div>
         {/* the log takes the line's height and scrolls inside it, rather than growing the row */}
-        <div className="relative w-96 shrink-0">
+        <div className="relative min-w-96 flex-1">
           <div className="absolute inset-0 flex">{log(true)}</div>
         </div>
       </div>
@@ -195,8 +200,8 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
         <Pane label="The board">
           <div className="flex flex-col gap-3 p-3">
             {phone ? needs : null}
-            <Figures figures={figures(sim)} />
-            {wide ? (
+            <Figures figures={figures(sim)} together={!roomy} />
+            {roomy ? (
               <div className="flex gap-3">
                 <div className="flex w-80 shrink-0 flex-col gap-3">
                   {needs}
@@ -209,8 +214,8 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
               middle
             )}
             <section aria-label="Over time" className="grid gap-3 md:grid-cols-2">
-              {wide ? null : <YardPanel>{yard}</YardPanel>}
-              {wide ? null : tests}
+              {roomy ? null : <YardPanel>{yard}</YardPanel>}
+              {roomy ? null : tests}
               <OverTime spendByDay={sim.spendByDay} budget={sim.budget} cycle={sim.cycle.slice(-30)} />
             </section>
           </div>
@@ -218,7 +223,7 @@ export function ControlRoom({ sim, act, decide, arg, chat }: TabProps) {
         <Pane label="Inspector" collapsed={phone}>
           {phone ? null : (
             <div className="flex flex-col gap-3 p-3">
-              {wide ? null : needs}
+              {roomy ? null : needs}
               <InspectorPanel sim={sim} sel={sel} clear={clear}>
                 {inspector}
               </InspectorPanel>
@@ -351,100 +356,117 @@ function HowCounted({ what, text }: { what: string; text: string }) {
   );
 }
 
-const Figures = memo(function Figures({ figures: f }: { figures: FigureSet }) {
+/**
+ * The six figures: flow, then you and cost. Side by side when each panel can hold its three in a row; narrower, one
+ * panel holds all six, so no row ends in an empty cell.
+ */
+const Figures = memo(function Figures({ figures: f, together }: { figures: FigureSet; together: boolean }) {
   const review = LIMITS.review ?? 5;
+  const flowText = [
+    `- **Shipped today**: pull requests merged today so far. The line is the last 30 days; today is not over, so it is not compared. The 29 days before it shipped ${f.shippedMean.toFixed(1)} a day.`,
+    `- **Idea → merged**: minutes from filed to merged, the median of the last 30 shipped orders, against the median of the 30 before them. The slowest of those 30 (p95) took ${duration(f.p95)}.`,
+    "- **First pass**: test runs that passed on the first try (not failed, not reworked), of the last 60 runs. The same window everywhere it is shown; the tick is the 90% target.",
+  ];
+  const costText = [
+    `- **Waiting on you**: pull requests at your gate. At ${review} the line holds until you review one.`,
+    `- **Spent today**: today's spend on every agent. At the last hour's burn, ${money(f.burn)}/h, the daily cap is reached ${f.capIn}.`,
+    "- **All-in per PR**: everything the fleet spent today (night shift, chat, retries, work still open) ÷ pull requests shipped today, against the mean of the 29 days before. An order's own cost, in the inspector, is only the minutes worked on it.",
+  ];
+  const flow = [
+    <Stat key="shipped" label="Shipped today" value={String(f.shipped)} unit="PRs">
+      <Sparkline data={f.shippedByDay} label="Pull requests shipped per day, last 30 days" />
+    </Stat>,
+    <Stat
+      key="cycle"
+      label="Idea → merged"
+      value={duration(f.p50)}
+      unit="p50"
+      delta={f.p50Before ? f.p50 / f.p50Before - 1 : undefined}
+      lowerIsBetter
+    >
+      <Sparkline data={f.recent} tone="info" label="Minutes from idea to merged, last 30 orders" />
+    </Stat>,
+    <Stat key="fp" label="First pass" value={`${Math.round(f.fp * 100)}%`} unit="last 60 runs">
+      <Meter
+        label="First-pass yield"
+        hideLabel
+        value={f.fp}
+        target={0.9}
+        valueLabel="target 90%"
+        tone={f.fp < 0.9 ? "warn" : "ok"}
+      />
+    </Stat>,
+  ];
+  const cost = [
+    <Stat key="waiting" label="Waiting on you" value={String(f.waiting)} unit={`of ${review}`}>
+      <Meter
+        label="Review queue"
+        hideLabel
+        valueLabel={f.waiting ? `oldest ${duration(f.oldest)}` : "empty"}
+        value={f.waiting / review}
+        tone={f.waiting >= review ? "warn" : "info"}
+      />
+    </Stat>,
+    <Stat key="spent" label="Spent today" value={money(f.spend)} unit={`of $${f.budget}`}>
+      <Meter
+        label="Today's budget"
+        hideLabel
+        value={Math.min(1, f.spend / f.budget)}
+        valueLabel={f.capped ? "cap reached" : f.capIn === "paused" ? "paused" : `cap ${f.capIn}`}
+        tone={f.spend / f.budget > 0.85 ? "warn" : "info"}
+        active={f.running}
+      />
+    </Stat>,
+    <Stat
+      key="perPR"
+      label="All-in per PR"
+      value={money(f.perPR)}
+      delta={f.perPR / Math.max(0.01, f.perPRBefore) - 1}
+      lowerIsBetter
+    >
+      <Sparkline
+        data={f.perPRByDay}
+        format={(v) => money(v)}
+        label="All-in spend per shipped pull request, last 30 days"
+      />
+    </Stat>,
+  ];
+  if (together)
+    return (
+      <section id="figures" aria-label="The fleet in six numbers">
+        <Panel
+          level={3}
+          code="K-01"
+          title="Flow, you and cost · today"
+          flush
+          actions={<HowCounted what="the figures" text={[...flowText, ...costText].join(NEWLINE)} />}
+        >
+          <StatRow columns={3}>
+            {flow}
+            {cost}
+          </StatRow>
+        </Panel>
+      </section>
+    );
   return (
-    <section id="figures" aria-label="The fleet in six numbers" className="grid gap-3 lg:grid-cols-2">
+    <section id="figures" aria-label="The fleet in six numbers" className="grid grid-cols-2 gap-3">
       <Panel
         level={3}
         code="K-01"
         title="Flow · today"
         flush
-        actions={
-          <HowCounted
-            what="the flow figures"
-            text={[
-              `- **Shipped today**: pull requests merged today so far. The line is the last 30 days; today is not over, so it is not compared. The 29 days before it shipped ${f.shippedMean.toFixed(1)} a day.`,
-              `- **Idea → merged**: minutes from filed to merged, the median of the last 30 shipped orders, against the median of the 30 before them. The slowest of those 30 (p95) took ${duration(f.p95)}.`,
-              "- **First pass**: test runs that passed on the first try (not failed, not reworked), of the last 60 runs. The same window everywhere it is shown; the tick is the 90% target.",
-            ].join("\n")}
-          />
-        }
+        actions={<HowCounted what="the flow figures" text={flowText.join(NEWLINE)} />}
       >
-        <StatRow columns={3}>
-          <Stat label="Shipped today" value={String(f.shipped)} unit="PRs">
-            <Sparkline data={f.shippedByDay} label="Pull requests shipped per day, last 30 days" />
-          </Stat>
-          <Stat
-            label="Idea → merged"
-            value={duration(f.p50)}
-            unit="p50"
-            delta={f.p50Before ? f.p50 / f.p50Before - 1 : undefined}
-            lowerIsBetter
-          >
-            <Sparkline data={f.recent} tone="info" label="Minutes from idea to merged, last 30 orders" />
-          </Stat>
-          <Stat label="First pass" value={`${Math.round(f.fp * 100)}%`} unit="last 60 runs">
-            <Meter
-              label="First-pass yield"
-              hideLabel
-              value={f.fp}
-              target={0.9}
-              valueLabel="target 90%"
-              tone={f.fp < 0.9 ? "warn" : "ok"}
-            />
-          </Stat>
-        </StatRow>
+        <StatRow columns={3}>{flow}</StatRow>
       </Panel>
       <Panel
         level={3}
         code="K-02"
         title="You and cost · today"
         flush
-        actions={
-          <HowCounted
-            what="the figures on you and cost"
-            text={[
-              `- **Waiting on you**: pull requests at your gate. At ${review} the line holds until you review one.`,
-              `- **Spent today**: today's spend on every agent. At the last hour's burn, ${money(f.burn)}/h, the daily cap is reached ${f.capIn}.`,
-              "- **All-in per PR**: everything the fleet spent today (night shift, chat, retries, work still open) ÷ pull requests shipped today, against the mean of the 29 days before. An order's own cost, in the inspector, is only the minutes worked on it.",
-            ].join("\n")}
-          />
-        }
+        actions={<HowCounted what="the figures on you and cost" text={costText.join(NEWLINE)} />}
       >
-        <StatRow columns={3}>
-          <Stat label="Waiting on you" value={String(f.waiting)} unit={`of ${review}`}>
-            <Meter
-              label="Review queue"
-              hideLabel
-              valueLabel={f.waiting ? `oldest ${duration(f.oldest)}` : "empty"}
-              value={f.waiting / review}
-              tone={f.waiting >= review ? "warn" : "info"}
-            />
-          </Stat>
-          <Stat label="Spent today" value={money(f.spend)} unit={`of $${f.budget}`}>
-            <Meter
-              label="Today's budget"
-              hideLabel
-              value={Math.min(1, f.spend / f.budget)}
-              valueLabel={f.capped ? "cap reached" : f.capIn === "paused" ? "paused" : `cap ${f.capIn}`}
-              tone={f.spend / f.budget > 0.85 ? "warn" : "info"}
-              active={f.running}
-            />
-          </Stat>
-          <Stat
-            label="All-in per PR"
-            value={money(f.perPR)}
-            delta={f.perPR / Math.max(0.01, f.perPRBefore) - 1}
-            lowerIsBetter
-          >
-            <Sparkline
-              data={f.perPRByDay}
-              format={(v) => money(v)}
-              label="All-in spend per shipped pull request, last 30 days"
-            />
-          </Stat>
-        </StatRow>
+        <StatRow columns={3}>{cost}</StatRow>
       </Panel>
     </section>
   );
@@ -579,7 +601,7 @@ function LinePanel({ sim, focus, select, phone }: { sim: FactoryState; focus: Fo
       }
     >
       {/* the drawing fills the width; past this one it would push what follows off the screen */}
-      <div className="mx-auto w-full max-w-3xl 2xl:max-w-5xl">
+      <div className="mx-auto w-full max-w-3xl">
         <LineScene
           stations={stations(sim)}
           items={floorItems(sim)}
@@ -730,36 +752,39 @@ function Crew({ sim, crew, sel, chat }: { sim: FactoryState; crew: Agent[]; sel?
   ];
   return (
     <Panel id="crew" level={3} code="C-01" title="The crew · today">
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
-        {cards.map((c) => (
-          <li key={c.name} className="min-w-0">
-            {/* the selection lives in the address: each card is a link to it (AgentCard has no href of its own) */}
-            <a
-              href={c.to}
-              aria-current={c.current ? "true" : undefined}
-              className="block rounded-sm outline-none focus-visible:focus-ring"
-            >
-              {/* the link's name; the card stays readable inside it */}
-              <span className="sr-only">Inspect {c.name}</span>
-              <AgentCard
-                name={c.name}
-                role={c.role}
-                status={c.status}
-                task={c.task}
-                progress={c.progress}
-                meta={c.meta}
-                figure={critter({
-                  name: c.name,
-                  status: c.status,
-                  pose: c.pose,
-                  kind: "human" in c ? "human" : undefined,
-                  frame: "plate",
-                })}
-              />
-            </a>
-          </li>
-        ))}
-      </ul>
+      {/* as many cards across as the panel has room for, wherever it stands */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @4xl:grid-cols-4">
+          {cards.map((c) => (
+            <li key={c.name} className="min-w-0">
+              {/* the selection lives in the address: each card is a link to it (AgentCard has no href of its own) */}
+              <a
+                href={c.to}
+                aria-current={c.current ? "true" : undefined}
+                className="block rounded-sm outline-none focus-visible:focus-ring"
+              >
+                {/* the link's name; the card stays readable inside it */}
+                <span className="sr-only">Inspect {c.name}</span>
+                <AgentCard
+                  name={c.name}
+                  role={c.role}
+                  status={c.status}
+                  task={c.task}
+                  progress={c.progress}
+                  meta={c.meta}
+                  figure={critter({
+                    name: c.name,
+                    status: c.status,
+                    pose: c.pose,
+                    kind: "human" in c ? "human" : undefined,
+                    frame: "plate",
+                  })}
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </Panel>
   );
 }
@@ -907,14 +932,38 @@ function Inspector(p: InspectorProps) {
   return <div className="flex flex-col gap-3">{body}</div>;
 }
 
-/** Shipped orders as the queue draws them: done, and how long ago. */
-const shippedItems = (sim: FactoryState, list: Shipped[]): WorkOrder[] =>
-  list.map((s) => ({
-    id: `#${s.n}`,
-    title: s.title,
-    status: "done",
-    age: duration(sim.tick - s.tick),
-  }));
+/**
+ * Shipped orders in the inspector, newest first: a table, so a title wraps in the narrow pane instead of being cut
+ * short. Every one is done, so no status is drawn.
+ */
+function ShippedTable({
+  sim,
+  list,
+  label,
+  select,
+}: {
+  sim: FactoryState;
+  list: Shipped[];
+  label: string;
+  select: Select;
+}) {
+  return (
+    <DataTable
+      label={label}
+      columns={[
+        { id: "n", label: "PR" },
+        { id: "title", label: "Title" },
+        // wide enough for "4h 16m" on one line
+        { id: "ago", label: "Ago", numeric: true, width: "w-20" },
+      ]}
+      rows={list.map((s) => ({
+        id: `#${s.n}`,
+        cells: { n: `#${s.n}`, title: s.title, ago: duration(sim.tick - s.tick) },
+      }))}
+      onSelect={select}
+    />
+  );
+}
 
 /** A few log lines, time then who and what. Not a live region: the board's one log is G-01. */
 const logItems = (lines: LogLine[], source = true) =>
@@ -964,7 +1013,12 @@ function LineToday({ sim, crew, select }: { sim: FactoryState; crew: Agent[]; se
         ]}
       />
       <Divider label="Shipped last" />
-      <WorkOrderList items={shippedItems(sim, [...sim.shipped].reverse().slice(0, 5))} onSelect={select} />
+      <ShippedTable
+        sim={sim}
+        list={[...sim.shipped].reverse().slice(0, 5)}
+        label="The last five pull requests shipped, newest first"
+        select={select}
+      />
     </>
   );
 }
@@ -1202,9 +1256,11 @@ function YardDetail({ sim, crew, act, select, id }: InspectorProps & { id: "hall
           ]}
         />
         <Divider label="Builds in the store" />
-        <WorkOrderList
-          items={shippedItems(sim, [...sim.shipped].reverse().slice(0, Math.min(full, STORE_SLOTS)))}
-          onSelect={select}
+        <ShippedTable
+          sim={sim}
+          list={[...sim.shipped].reverse().slice(0, Math.min(full, STORE_SLOTS))}
+          label="Builds in the store, newest first"
+          select={select}
         />
       </>
     );
@@ -1220,7 +1276,14 @@ function YardDetail({ sim, crew, act, select, id }: InspectorProps & { id: "hall
           ]}
         />
         <Meter label="Traffic" value={Math.min(1, hour.length / 4)} valueLabel={`${hour.length} of 4 an hour`} />
-        {hour.length ? <WorkOrderList items={shippedItems(sim, [...hour].reverse())} onSelect={select} /> : null}
+        {hour.length ? (
+          <ShippedTable
+            sim={sim}
+            list={[...hour].reverse()}
+            label="Shipped in the last hour, newest first"
+            select={select}
+          />
+        ) : null}
       </>
     );
   }

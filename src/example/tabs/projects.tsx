@@ -50,7 +50,7 @@ export function Projects({ sim, arg }: TabProps) {
     title: o.task.title,
     status: o.status,
     column: o.stage,
-    age: `${sim.tick - o.born}m`,
+    age: duration(sim.tick - o.born),
     progress: o.status === "running" ? o.progress : undefined,
     tags: [o.task.kind],
     href: o.stage === "review" ? href("review", o.n) : undefined,
