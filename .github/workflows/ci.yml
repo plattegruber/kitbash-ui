@@ -12,11 +12,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A run takes as long as its slowest job, about 12 minutes. The checks that need a browser each have a job of their
+  # own beside `check`: in one job, one after the other, they took 26 minutes and more, and the job's limit cut runs
+  # short.
   check:
+    # Everything that needs no browser: types, the rules, the tests, formatting, the registry and the build. About 5
+    # minutes.
     runs-on: ubuntu-latest
-    # a full run takes about 18 minutes, most of it the accessibility audit, the chat end to end, the screenshots and
-    # the performance budget
-    timeout-minutes: 28
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,17 +41,59 @@ jobs:
         run: npm run registry:consumer
       - name: Build
         run: npx vite build
-      # the Chromium build Playwright pins: the screenshot baselines are made with the same one
-      - name: Browser for the audits and screenshots
-        id: browser
+
+  a11y:
+    # axe in Chromium on every page, in both themes, one page at a time. About 11 minutes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Browser for the audit
         run: npx playwright install --with-deps chromium
       - name: Accessibility audit (axe, both themes)
         run: npm run a11y
+
+  e2e:
+    # The chat on both docs pages with the scripted agent, then the controls, selection in drawings, motion across
+    # updates and the example app. About 12 minutes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Browser for the end to end scripts
+        run: npx playwright install --with-deps chromium
       - name: Chat end to end (both docs pages, scripted agent)
         run: npm run e2e
-      # runs even when the audit or the chat failed: what each finds is independent
+
+  visual:
+    # What the core draws, and what it costs: the screenshots and the performance budget. About 5 minutes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # the production build the performance budget measures
+      - name: Build
+        run: npx vite build
+      # the Chromium build Playwright pins: the screenshot baselines are made with the same one
+      - name: Browser for the screenshots and the budget
+        id: browser
+        run: npx playwright install --with-deps chromium
       - name: Screenshots of the drawn components (iso kit, charts, critters; both themes, both shells)
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: npm run visual
       # time, robustly: the heaviest scene in Node as a ratio to a reference workload run beside it, and the production
       # build of the example's Control Room and the docs page in Chromium 4× slowed (time to the first scene, the longest
@@ -56,7 +101,8 @@ jobs:
       # What scenes cost in work (parts, copies, keyframes, markup, comparisons) is counted exactly by `npm test`.
       # Bounded: a page gets 60 s to show its first scene (5 times the slowest seen on a busy machine) and each run two
       # minutes in all; a page that fails is not run again, so two hung pages cost about 5 minutes. The step's own
-      # timeout stops runs that are each slow but pass, and keeps the job inside its 28 minutes.
+      # timeout stops runs that are each slow but pass, and keeps the job inside its 15 minutes.
+      # Runs even when a screenshot differs: what each finds is independent.
       - name: Performance budget (scene time, first scene, long tasks, frames; 4× slower)
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         timeout-minutes: 7
@@ -76,7 +122,7 @@ jobs:
 
   browsers:
     # The built site in Firefox and WebKit (Safari's engine): every page in both themes and with reduced motion, its
-    # drawings, motion, the keyboard on a factory floor and the docs' chat. About 5 minutes, beside the check job.
+    # drawings, motion, the keyboard on a factory floor and the docs' chat. About 5 minutes.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -100,7 +146,7 @@ jobs:
 
   install:
     # Kitbash installed with the shadcn CLI into fresh Vite + React, Next.js and SvelteKit apps, each built, served and
-    # loaded in Chromium (server HTML, hydration, motion). About 5 minutes, beside the check job.
+    # loaded in Chromium (server HTML, hydration, motion). About 5 minutes.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
