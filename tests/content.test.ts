@@ -15,7 +15,7 @@ import { attachCopy, CODE_INLINE_CLASS, codeBlock, type CopyHandlers } from "../
 import { cursor, CURSOR_CLASS } from "../src/core/ui/cursor";
 import { diff, diffLines, diffStat, type DiffHunk } from "../src/core/ui/diff";
 import { DISCLOSURE, disclosure, isSummaryPress } from "../src/core/ui/disclosure";
-import { DIVIDER, dividerClass } from "../src/core/ui/divider";
+import { DIVIDER } from "../src/core/ui/divider";
 import { EMPTY_STATE, emptyState } from "../src/core/ui/empty-state";
 import { icon, ICONS, type IconName } from "../src/core/ui/icon";
 import { identityPlate } from "../src/core/ui/identity-plate";
@@ -1196,8 +1196,8 @@ describe("recipes", () => {
     expect(press(null)).toBe(false);
   });
   it("divider: a hairline, with or without a caption", () => {
-    expect(dividerClass().split(" ")).toEqual(expect.arrayContaining(["h-px", "bg-line"]));
-    expect(dividerClass({ class: "bg-ink" }).split(" ")).not.toContain("bg-line");
+    expect(DIVIDER.rule().split(" ")).toEqual(expect.arrayContaining(["h-px", "bg-line"]));
+    expect(DIVIDER.rule("bg-ink").split(" ")).not.toContain("bg-line");
     expect(DIVIDER.root().split(" ")).toEqual(expect.arrayContaining(["before:bg-line", "after:bg-line"]));
     expect(DIVIDER.label.split(" ")).toContain("label");
   });

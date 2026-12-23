@@ -4,18 +4,8 @@ import { type HTMLAttributes, type ReactNode } from "react";
 import { PANEL, type PanelOptions } from "../core/ui/panel";
 import { type ReactProps } from "./view";
 
-export interface PanelProps extends ReactProps<PanelOptions>, Omit<HTMLAttributes<HTMLElement>, "title" | "className"> {
-  /** Short uppercase heading. */
-  title?: ReactNode;
-  /** Drawing-sheet style reference shown before the title, e.g. "A-02". */
-  code?: string;
-  /** Right-aligned header slot for buttons, badges or a status lamp. */
-  actions?: ReactNode;
-  /** Bottom-edge slot under a rule: totals, a legend, the panel's own actions. */
-  footer?: ReactNode;
-  /** Heading level of the title, to fit the page outline. Default 3. */
-  level?: 2 | 3 | 4 | 5;
-}
+export interface PanelProps
+  extends ReactProps<PanelOptions<ReactNode>>, Omit<HTMLAttributes<HTMLElement>, "title" | "className"> {}
 export function Panel({
   title,
   code,

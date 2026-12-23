@@ -5,8 +5,6 @@
   import { PANES, type PaneOptions } from "../core/ui/panes";
 
   interface Props extends PaneOptions, Omit<HTMLAttributes<HTMLElement>, "class"> {
-    /** Names the pane: it becomes a region landmark. */
-    label?: string;
     children?: Snippet;
   }
   let { label, scroll = true, collapsed, class: className, children, ...rest }: Props = $props();

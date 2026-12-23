@@ -8,17 +8,10 @@
   import type { HTMLAttributes } from "svelte/elements";
   import { focusRevealed, ITEM_GROUP, itemGroupFold, itemGroupIds, type ItemGroupOptions } from "../core/ui/item-group";
 
-  interface Props extends ItemGroupOptions, Omit<HTMLAttributes<HTMLDivElement>, "class" | "title"> {
-    /** The heading. */
-    title: string | Snippet;
-    items: T[];
-    /** Draws one item; it is placed in the group's `<li>`. */
-    item: Snippet<[T, number]>;
-    /** A stable key for each item. Default: its index. */
-    itemKey?: (item: T, index: number) => unknown;
-    /** Called with the state the reader asked for. */
-    onExpandedChange?: (expanded: boolean) => void;
-  }
+  interface Props
+    extends
+      ItemGroupOptions<T, string | Snippet, Snippet<[T, number]>>,
+      Omit<HTMLAttributes<HTMLDivElement>, "class" | "title"> {}
   let {
     title,
     items,

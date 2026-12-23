@@ -3,12 +3,20 @@
   let {
     open,
     defaultOpen,
-    onToggle,
+    onOpenChange,
     rich = false,
-  }: { open?: boolean; defaultOpen?: boolean; onToggle?: (open: boolean) => void; rich?: boolean } = $props();
+  }: { open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; rich?: boolean } = $props();
 </script>
 
 {#snippet richSummary()}<b>Ran</b> 3 commands{/snippet}
-<Disclosure summary={rich ? richSummary : "Thinking"} {open} {defaultOpen} {onToggle} name="steps" id="d1" class="mt-2">
+<Disclosure
+  summary={rich ? richSummary : "Thinking"}
+  {open}
+  {defaultOpen}
+  {onOpenChange}
+  name="steps"
+  id="d1"
+  class="mt-2"
+>
   <p>Body text</p>
 </Disclosure>

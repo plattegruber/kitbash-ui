@@ -228,6 +228,42 @@ describe("svelte Tooltip", () => {
     flushSync();
     expect(button.getAttribute("aria-describedby")).toBe(el.querySelector('[role="tooltip"]')!.id);
   });
+  it("takes markup as its content (a snippet), as React takes a ReactNode", () => {
+    const { el } = svelte(TooltipField, { rich: true });
+    const tip = el.querySelector('[role="tooltip"]')!;
+    expect(tip.querySelector("kbd")?.textContent).toBe("R");
+    expect(tip.textContent).toBe("Shortcut: R");
+  });
+  it("opens on hover after openDelay, in seconds (0.3 by default), and at once on focus", () => {
+    vi.useFakeTimers();
+    cleanups.push(() => vi.useRealTimers());
+    const { el, set } = svelte(TooltipField);
+    const wrap = el.querySelector('[role="presentation"]')!;
+    const tip = el.querySelector('[role="tooltip"]')!;
+    const hover = (ms: number) => {
+      wrap.dispatchEvent(new Event("pointerenter"));
+      vi.advanceTimersByTime(ms);
+      flushSync();
+    };
+    const shown = () => !tip.classList.contains("hidden");
+    hover(299);
+    expect(shown()).toBe(false);
+    hover(300);
+    expect(shown()).toBe(true);
+    wrap.dispatchEvent(new Event("pointerleave"));
+    flushSync();
+    set({ openDelay: 1 });
+    hover(999);
+    expect(shown()).toBe(false);
+    vi.advanceTimersByTime(1);
+    flushSync();
+    expect(shown()).toBe(true);
+    wrap.dispatchEvent(new Event("pointerleave"));
+    el.querySelector("#first")!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    vi.advanceTimersByTime(0);
+    flushSync();
+    expect(shown()).toBe(true);
+  });
 });
 
 describe("keys", () => {

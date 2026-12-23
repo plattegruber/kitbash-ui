@@ -1,21 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type HTMLAttributes, type Key, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { focusRevealed, ITEM_GROUP, itemGroupFold, itemGroupIds, type ItemGroupOptions } from "../core/ui/item-group";
 import { type ReactProps } from "./view";
 
-export type ItemGroupProps<T> = ReactProps<ItemGroupOptions> &
-  Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
-    /** The heading. */
-    title: ReactNode;
-    items: T[];
-    /** Draws one item; it is placed in the group's `<li>`. */
-    item: (item: T, index: number) => ReactNode;
-    /** A stable key for each item. Default: its index. */
-    itemKey?: (item: T, index: number) => Key;
-    /** Called with the state the reader asked for. When `expanded` is set, apply it there: the component follows the prop. */
-    onExpandedChange?: (expanded: boolean) => void;
-  };
+export type ItemGroupProps<T> = ReactProps<ItemGroupOptions<T, ReactNode, (item: T, index: number) => ReactNode>> &
+  Omit<HTMLAttributes<HTMLDivElement>, "title">;
 /**
  * A heading with a count over a list that folds after `limit` items (default 3), with a "Show N more" button that
  * becomes "Show fewer". Unfolding moves focus to the first item it revealed; folding leaves it on the button. With

@@ -2,14 +2,13 @@
   // Hover/focus hint. Wrap a focusable trigger (a Button, a link); the hint is linked to it with aria-describedby.
   import type { Snippet } from "svelte";
   import { cn } from "../core/cn";
-  import { TOOLTIP_CLASS, describeWith } from "../core/ui/tooltip";
+  import { TOOLTIP_CLASS, describeWith, tooltipDelayMs, type TooltipOptions } from "../core/ui/tooltip";
 
-  let {
-    content,
-    delay = 300,
-    class: className,
-    children,
-  }: { content: string; delay?: number; class?: string; children?: Snippet } = $props();
+  interface Props extends TooltipOptions<string | Snippet> {
+    /** The trigger: a Kitbash `Button` or any focusable element. */
+    children?: Snippet;
+  }
+  let { content, openDelay, class: className, children }: Props = $props();
   const id = $props.id();
   let open = $state(false);
   let host: HTMLSpanElement;
@@ -48,7 +47,7 @@
   bind:this={host}
   role="presentation"
   class="relative inline-flex"
-  onpointerenter={() => show(delay)}
+  onpointerenter={() => show(tooltipDelayMs(openDelay))}
   onpointerleave={hide}
   onfocusin={() => show(0)}
   onfocusout={hide}
@@ -65,6 +64,6 @@
       className,
     )}
   >
-    {content}
+    {#if typeof content === "string"}{content}{:else}{@render content()}{/if}
   </span>
 </span>

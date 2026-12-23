@@ -1,5 +1,5 @@
 import { STATUS_META, TONE_VAR, type Status } from "../status";
-import { SELECT_CLASS, selectArea, selectButton } from "../ui/selectable";
+import { SELECTABLE_CLASS, selectArea, selectButton } from "../ui/selectable";
 import { statusGlyph } from "../ui/status-lamp";
 import { h } from "../vnode";
 import { clamp, type ChartFn, emptyChart } from "./kit";
@@ -284,7 +284,7 @@ export const taskGraph: ChartFn<TaskGraphProps> = ({ nodes, label, selected, sel
                     href: n.href,
                     "aria-label": name,
                     "aria-current": chosen ? "true" : undefined,
-                    class: SELECT_CLASS,
+                    class: SELECTABLE_CLASS,
                   }
                 : { key: "press", ...selectButton(n.id, name, chosen) },
               selectArea(p.x, p.y, nodeW, nodeH),

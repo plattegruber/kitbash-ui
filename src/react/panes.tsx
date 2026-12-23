@@ -22,11 +22,7 @@ export function Panes({ columns, className, style, children, ...props }: PanesPr
   );
 }
 
-export type PaneProps = ReactProps<PaneOptions> &
-  HTMLAttributes<HTMLElement> & {
-    /** Names the pane: it becomes a region landmark. */
-    label?: string;
-  };
+export type PaneProps = ReactProps<PaneOptions> & HTMLAttributes<HTMLElement>;
 /** One region of `Panes`. It scrolls on its own and the keyboard can scroll it (`scroll`, default true). */
 export function Pane({ label, scroll = true, collapsed, className, children, ...props }: PaneProps) {
   const Tag = label ? "section" : "div";

@@ -12,15 +12,8 @@
   import { icon } from "../core/ui/icon";
   import View from "./View.svelte";
 
-  interface Props extends CollapsibleOptions, Omit<HTMLAttributes<HTMLDivElement>, "class" | "title"> {
-    /** The heading: what the toggle says. */
-    title: string | Snippet;
-    /** Beside the title, outside the toggle: they stay visible and pressable while the body is closed. */
-    actions?: Snippet;
-    /** Under the header, shown closed or open: a line of context, badges. */
-    detail?: string | Snippet;
-    /** Called with the state the reader asked for. */
-    onOpenChange?: (open: boolean) => void;
+  interface Props
+    extends CollapsibleOptions<string | Snippet>, Omit<HTMLAttributes<HTMLDivElement>, "class" | "title"> {
     children?: Snippet;
   }
   let {
@@ -47,9 +40,11 @@
   }
 </script>
 
+{#snippet content(part: string | Snippet)}{#if typeof part === "string"}{part}{:else}{@render part()}{/if}{/snippet}
+
 {#snippet titleText()}
   <span data-part="title" class={COLLAPSIBLE.title}>
-    {#if typeof title === "string"}{title}{:else}{@render title()}{/if}
+    {@render content(title)}
   </span>
 {/snippet}
 
@@ -74,11 +69,11 @@
         </span>
       {/if}
     </svelte:element>
-    {#if actions}<div data-part="actions" class={COLLAPSIBLE.actions}>{@render actions()}</div>{/if}
+    {#if actions}<div data-part="actions" class={COLLAPSIBLE.actions}>{@render content(actions)}</div>{/if}
   </div>
   {#if detail}
     <div data-part="detail" class={COLLAPSIBLE.detail}>
-      {#if typeof detail === "string"}{detail}{:else}{@render detail()}{/if}
+      {@render content(detail)}
     </div>
   {/if}
   {#if children}

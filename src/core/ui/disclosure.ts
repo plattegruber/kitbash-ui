@@ -18,8 +18,19 @@ export const DISCLOSURE = {
   body: "pt-1.5 pb-1 pl-5",
 };
 
-export interface DisclosureOptions {
-  /** Whether it is open. Pass it with `onToggle` to control it; leave it out and the element keeps its own state. */
+/**
+ * The Disclosure component's props (for the view function, see `DisclosureProps`). `Content` is what the summary
+ * accepts; each shell narrows it (React `ReactNode`, Svelte `string | Snippet`).
+ */
+export interface DisclosureOptions<Content = unknown> {
+  /** The row that is always visible. */
+  summary: Content;
+  /**
+   * Called with the new state when the reader (or the browser: find-in-page, a `name` group) opens or closes it. When
+   * `open` is set, apply it there: the element follows the prop.
+   */
+  onOpenChange?: (open: boolean) => void;
+  /** Whether it is open. Pass it with `onOpenChange` to control it; leave it out and the element keeps its own state. */
   open?: boolean;
   /** Open at first, then left to the reader. Ignored when `open` is set. */
   defaultOpen?: boolean;

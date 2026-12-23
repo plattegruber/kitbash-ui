@@ -2,18 +2,9 @@
   // A modal on the native <dialog>: the browser provides the focus trap, Escape and the inert page behind.
   import type { Snippet } from "svelte";
   import { buttonClass } from "../core/ui/button";
-  import { DIALOG, isBackdropClick, type DialogSide } from "../core/ui/dialog";
+  import { DIALOG, isBackdropClick, type DialogOptions } from "../core/ui/dialog";
 
-  interface Props {
-    open: boolean;
-    /** Called on Escape, a backdrop click or the close button. Set `open` to false in response. */
-    onClose: () => void;
-    title: string;
-    /** Buttons for the bottom edge, primary action last. */
-    footer?: Snippet;
-    /** `right` = a full-height sheet (full width on a phone); `bottom` = a phone sheet. Default "center". */
-    side?: DialogSide;
-    class?: string;
+  interface Props extends DialogOptions<string | Snippet> {
     children?: Snippet;
   }
   let { open, onClose, title, footer, side, class: className, children }: Props = $props();
@@ -50,5 +41,9 @@
     </button>
   </header>
   <div data-part="body" class={DIALOG.body}>{@render children?.()}</div>
-  {#if footer}<footer data-part="footer" class={DIALOG.footer}>{@render footer()}</footer>{/if}
+  {#if footer}
+    <footer data-part="footer" class={DIALOG.footer}>
+      {#if typeof footer === "string"}{footer}{:else}{@render footer()}{/if}
+    </footer>
+  {/if}
 </dialog>

@@ -1,12 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
-  import { TABS } from "../core/ui/tabs";
+  import { TABS, type TabListOptions } from "../core/ui/tabs";
 
-  interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "class"> {
-    /** Names the set of tabs for assistive technology. */
-    label?: string;
-    class?: string;
+  interface Props extends TabListOptions, Omit<HTMLAttributes<HTMLDivElement>, "class"> {
     children?: Snippet;
   }
   let { label, class: className, children, ...rest }: Props = $props();

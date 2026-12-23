@@ -8,6 +8,15 @@ const TEXTURE_CLASS: Record<TextureKind, string> = {
   cross: "tx-cross",
   dots: "tx-dots",
 };
+/** A Texture's props: a block filled with one texture, hidden from assistive technology. */
+export interface TextureOptions {
+  /** Which texture: `hatch` in progress, `hatch-dense` the same, denser, `cross` scrap, `dots` waiting. */
+  kind: TextureKind;
+  /** The colour the texture is drawn in. Default `neutral`. */
+  tone?: Tone;
+  class?: string;
+}
+
 /** Classes for a textured fill (legend swatch, empty state). hatch = in progress · cross = scrap · dots = waiting. */
 export function textureClass(kind: TextureKind, tone: Tone = "neutral", className?: string) {
   return cn(TEXTURE_CLASS[kind], TONE_TEXT[tone], className);

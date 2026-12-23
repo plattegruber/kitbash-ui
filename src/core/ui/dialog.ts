@@ -3,7 +3,19 @@ import { cn } from "../cn";
 /** Where a dialog sits: centred, a full-height sheet on the right edge, or a sheet rising from the bottom edge. */
 export type DialogSide = "center" | "right" | "bottom";
 
-export interface DialogOptions {
+/**
+ * A Dialog's props. `Content` is what the footer accepts; each shell narrows it (React `ReactNode`, Svelte
+ * `string | Snippet`).
+ */
+export interface DialogOptions<Content = unknown> {
+  /** Whether the dialog is shown (modal). */
+  open: boolean;
+  /** Called on Escape, a backdrop click or the close button. Set `open` to false in response. */
+  onClose: () => void;
+  /** The heading, which also names the dialog. */
+  title: string;
+  /** Buttons for the bottom edge, primary action last. */
+  footer?: Content;
   /** `right` = a full-height sheet (full width on a phone); `bottom` = a phone sheet. Default "center". */
   side?: DialogSide;
   class?: string;
@@ -22,7 +34,7 @@ const DIALOG_SIDE: Record<DialogSide, string> = {
  * The header and footer stay in view and the body scrolls. `root` takes `{ side, class }`, or a class string.
  */
 export const DIALOG = {
-  root: (options?: DialogOptions | string) => {
+  root: (options?: Pick<DialogOptions, "side" | "class"> | string) => {
     const { side = "center", class: className } = typeof options === "string" ? { class: options } : (options ?? {});
     return cn(
       "max-w-none flex-col overflow-hidden border-edge bg-surface p-0 text-ink shadow-plate backdrop:bg-ink/45 open:flex open:animate-enter",

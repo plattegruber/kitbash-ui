@@ -19,13 +19,13 @@ export interface SelectHandlers {
   onSelect?: (id: string) => void;
 }
 
-/** Classes for the element a reader focuses to select something. Its focus ring is drawn by `SELECT_RING_CLASS`. */
-export const SELECT_CLASS = "group/select cursor-pointer outline-none";
+/** Classes for the element a reader focuses to select something. Its focus ring is drawn by `SELECTABLE_RING_CLASS`. */
+export const SELECTABLE_CLASS = "group/select cursor-pointer outline-none";
 /**
  * Classes for the focus ring drawn inside a selectable element: shown while it has keyboard focus. Draw it in
  * `var(--color-info)`, 2px, just outside the shape, as `focus-ring` does for HTML.
  */
-export const SELECT_RING_CLASS = "pointer-events-none opacity-0 group-focus-visible/select:opacity-100";
+export const SELECTABLE_RING_CLASS = "pointer-events-none opacity-0 group-focus-visible/select:opacity-100";
 
 /**
  * Attributes for the one element a reader focuses and activates to select `id`: a button named `label`, marked
@@ -39,7 +39,7 @@ export function selectButton(id: string, label: string, selected = false, classN
     tabindex: 0,
     "aria-label": label,
     "aria-current": selected ? "true" : undefined,
-    class: cn(SELECT_CLASS, className),
+    class: cn(SELECTABLE_CLASS, className),
   };
 }
 
@@ -62,7 +62,7 @@ export function selectArea(x: number, y: number, width: number, height: number):
       fill: "none",
       stroke: "var(--color-info)",
       "stroke-width": 2,
-      class: SELECT_RING_CLASS,
+      class: SELECTABLE_RING_CLASS,
     }),
   ];
 }
