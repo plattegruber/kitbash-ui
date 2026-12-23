@@ -1,6 +1,6 @@
 import { TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { checkNumber, checkNumbers, checkPoint } from "./iso-internal";
+import { checkNumber, checkNumbers, checkPoint, raisedForms } from "./iso-internal";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { type Vec3 } from "./projection";
 
@@ -1768,14 +1768,20 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
   // a part drawn beside the group's siblings, moved with it (flatten has already brought each child's own `apart`
   // parts into the list, so it keeps none). A key of its own is made the group's: two of one machine in a scene would
   // otherwise give two labels one key
-  const moved = (p: IsoPart, own = true): IsoPart => ({
-    ...p,
-    key: !own || p.key === undefined ? p.key : `${key ?? at.join(",")}/${p.key}`,
-    at: add(p.at, at),
-    render: (ctx) => p.render(shift(ctx)),
-    screen: p.screen && ((ctx) => p.screen!(shift(ctx))),
-    apart: undefined,
-  });
+  const moved = (p: IsoPart, own = true): IsoPart => {
+    const out: IsoPart = {
+      ...p,
+      key: !own || p.key === undefined ? p.key : `${key ?? at.join(",")}/${p.key}`,
+      at: add(p.at, at),
+      render: (ctx) => p.render(shift(ctx)),
+      screen: p.screen && ((ctx) => p.screen!(shift(ctx))),
+      apart: undefined,
+    };
+    // (moved, a marking keeps what it becomes raised, for a group round this one that stands on something)
+    const raised = raisedForms.get(p);
+    if (raised) raisedForms.set(out, moved(raised, own));
+    return out;
+  };
   const travels = (p: IsoPart) => p.layer === 0 && !!p.travel && p.depth === undefined;
   const objects = all
     .filter((p) => p.layer === 0 && !travels(p))
@@ -1809,7 +1815,10 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
     const swept = travelBox(p.travel!);
     if (swept) round = union(round!, swept);
   }
-  const layered = [...all.filter((p) => p.layer !== 0).map((p) => moved(p)), ...roamers];
+  // a marking on the floor that belongs to what stands on it (an arm's ring), standing on something with the group: a
+  // flat part on its top, sorted with the objects, not under what the group stands on
+  const lift = (p: IsoPart) => (at[2] !== 0 && raisedForms.get(p)) || p;
+  const layered = [...all.filter((p) => p.layer !== 0).map((p) => moved(lift(p))), ...roamers];
   const top = height ?? (round && Number.isFinite(round.max[2]) ? round.max[2] : undefined);
   const corner: Vec3 = size || !round ? at : add(at, round.min);
   return {
