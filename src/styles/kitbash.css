@@ -226,7 +226,9 @@
  * Colour comes from `currentColor`, so `text-signal tx-hatch` gives an orange hatch.
  * Each repeating gradient says `in srgb`. A color-mix() stop is not a legacy colour, so without it the gradient
  * interpolates in oklab, and Firefox paints a repeating gradient in any space but sRGB as a stripe or two.
- * Between a colour and transparent the space changes nothing else.
+ * Between a colour and transparent the space changes nothing else. The plain declaration before each is for engines
+ * that know neither `in srgb` nor color-mix() (Safari before 16.2, Chrome before 111, Firefox before 127): the same
+ * stripes at full strength. Tailwind's own fallback keeps `in srgb`, which those engines drop.
  */
 /* Uneven ink on a rubber stamp: full strength at the upper left, thinner towards the edges. */
 @utility stamp-ink {
@@ -234,6 +236,7 @@
 }
 
 @utility tx-hatch {
+  background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 6px);
   background-image: repeating-linear-gradient(
     in srgb -45deg,
     color-mix(in srgb, currentColor 55%, transparent) 0 1px,
@@ -241,6 +244,7 @@
   );
 }
 @utility tx-hatch-dense {
+  background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 3.5px);
   background-image: repeating-linear-gradient(
     in srgb -45deg,
     color-mix(in srgb, currentColor 70%, transparent) 0 1px,
@@ -248,6 +252,9 @@
   );
 }
 @utility tx-cross {
+  background-image:
+    repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 6px);
   background-image:
     repeating-linear-gradient(
       in srgb -45deg,
@@ -266,6 +273,7 @@
 }
 /* A moving hatch: the universal "work is happening here" fill. */
 @utility tx-belt {
+  background-image: repeating-linear-gradient(-45deg, currentColor 0 2px, transparent 2px 8px);
   background-image: repeating-linear-gradient(
     in srgb -45deg,
     color-mix(in srgb, currentColor 60%, transparent) 0 2px,
