@@ -55,7 +55,8 @@ aliases: TypeScript names each one that an app still uses. If your app still imp
 - **Parts return their separate pieces.** Spread each into `parts` as before; code that counts parts, or reads a
   piece from a part's markup, should look again:
   - `isoCrane` returns five parts (two frames, the trolley, the beam and the lamp). Its load hangs from a fixed
-    clearance, its bottom 0.85 over the floor (it was 0.72 at the default height).
+    clearance, its bottom 0.92 over the floor (it was 0.72 at the default height), clear of a cart and a walking
+    `isoAgent`.
   - `isoTower` returns its cab in `apart`. Walk `apart` if you walk a tower's parts.
   - A straight `isoConveyor`'s crates are in the belt's `apart`, and its `height` no longer includes them.
   - `isoStation` `dock` is a pad (0.22 high) with its strip and lamp in `apart`. The strip and the dock's bed are at
@@ -173,10 +174,10 @@ aliases: TypeScript names each one that an app still uses. If your app still imp
 
 #### Critters
 
-- **Critters are tinted by default.** Each name is dealt one of six body tints. For the plain look, pin
-  `traits={{ tint: "plain" }}`, or pass a kit without tints (`kit={{ ...CRITTER_KIT, tints: [] }}`). In the dark theme
-  critters are lit bodies in a dark line rather than a cream line on near-black; set the `--color-critter-*` tokens to
-  change it.
+- **If you followed `main` and used critters** (new in 1.0; see Added), they are now tinted by default: each name is
+  dealt one of six body tints. For the plain look, pin `traits={{ tint: "plain" }}`, or pass a kit without tints
+  (`kit={{ ...CRITTER_KIT, tints: [] }}`). In the dark theme critters are lit bodies in a dark line rather than a
+  cream line on near-black; set the `--color-critter-*` tokens to change it.
 
 #### Theme and CSS
 
@@ -211,11 +212,12 @@ aliases: TypeScript names each one that an app still uses. If your app still imp
   (`DIALOG.root({ side })`) may no longer type-check: type it as `Pick<DialogOptions, "side" | "class">`, or drop the
   annotation. `ItemGroup` `itemKey` returns a string or a number. `AttentionCardOptions` and `InputGroupOptions` take
   a `Content` type parameter (`AttentionCardOptions` a second, `Lead`, for `actions`); left out it is `unknown`.
-- **No longer exported from the core** (the kit's plumbing): `ISO_COS`, `ISO_SIN`, `add`, `ratio`, `shownDuring`,
-  `visibilityFrames`, `shareLegs`, `MotionLeg`, `mastRings`, `moreBox`, `pennantBox`, `COUNT_LAYER`, `FLOOR_SLOTS`,
-  `wrapLayer`, `routeAround`, `critterPlanParts`, `CRITTER_COLOUR`, `critterCtx`, `CritterCtxInit`, `TOUCH_HOLD_MS`.
-  To draw a part of your own use `project`, `planeMatrix`, `silhouette` and the `draw*` helpers. In installed source
-  they are still in `iso/iso-math.ts`, `iso/iso-internal.ts` and `critter/critter-internal.ts`.
+- **No longer exported from the core** (the kit's plumbing): `ISO_COS`, `ISO_SIN`, `add`, `visibilityFrames`,
+  `FLOOR_SLOTS`, `wrapLayer`, `routeAround` and `TOUCH_HOLD_MS`; if you followed `main`, also `ratio`, `shownDuring`,
+  `shareLegs`, `MotionLeg`, `mastRings`, `moreBox`, `pennantBox`, `COUNT_LAYER`, `critterPlanParts`,
+  `CRITTER_COLOUR`, `critterCtx` and `CritterCtxInit`, which were exported for a while. To draw a part of your own
+  use `project`, `planeMatrix`, `silhouette` and the `draw*` helpers. In installed source they are still in
+  `iso/iso-math.ts`, `iso/iso-internal.ts` and `critter/critter-internal.ts`.
 
 #### Tooling
 
@@ -265,8 +267,8 @@ aliases: TypeScript names each one that an app still uses. If your app still imp
   - `isoShed({ roof: "flat" })`: a flat roof with fans per bay that spin while the shed runs.
 - **`label`** on `isoShed`, `isoTank`, `isoTower`, `isoRack`, `isoMast` and `isoStation`
   (`{ title, detail?, status?, select? }`): a flag on the part's own top, showing its status unless you give one. With
-  `select` the flag is the part's button. A building states its drawn footprint and height for anything else you stand
-  on it.
+  `select` the flag is the part's button, and a click on the part selects it too. A building states its drawn
+  footprint and height for anything else you stand on it.
 - **Routes:** `setRouteStatus(props, status)` changes a rover's or an agent's status and keeps its place (stopping, it
   stands where it is; starting, it sets off from there), under reduced motion too; pass `{ reduced }` as its fourth
   argument for an app with its own motion switch. `track` paints the route on the floor as a dashed lane.
@@ -471,6 +473,8 @@ aliases: TypeScript names each one that an app still uses. If your app still imp
 - React scenes (`IsoScene`, `FactoryFloor`, `TaskGraph`) attach their motion and selection before the first paint, so
   a scene mounted from a timer no longer shows a frame out of phase.
 - The React renderer writes `colSpan` and `rowSpan`, so an empty `DataTable` no longer warns in development.
+- A Svelte `ChatComposer` whose `value` the app stops passing leaves the box as it is; it used to fall back to what
+  the reader had typed before.
 - Svelte slots take a plain string as well as a snippet where React takes any `ReactNode`: `Panel` `actions` and
   `footer`, `Collapsible` `actions`, `AppFrame` `bar`/`aside`/`dock`, `Dialog` `footer`, `AttentionCard` `actions`
   and `badges`, `InputGroup` `start` and `end`, `ChatComposer` `start` and `end`, `Chat` `composerStart` and
