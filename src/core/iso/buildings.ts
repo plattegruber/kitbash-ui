@@ -6,7 +6,8 @@
  */
 import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
-import { drawBeacon, drawBox, drawPlane, drawPolygon, withLabel, type IsoPartLabel } from "./parts";
+import { withLabel } from "./part-label";
+import { drawBeacon, drawBox, drawPlane, drawPolygon, type IsoPartLabel } from "./parts";
 import { ISO_COS, add, project, ratio, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
 
@@ -285,7 +286,7 @@ export function isoShed({
     to = w - 0.27;
   const mid = to > from ? (from + to) / 2 : w / 2;
   const onRoof = flat ? top + rise : top + rise * ((mid % bw) / bw || 1);
-  return withLabel({ ...hall, apart: stack ? [stack, lamp] : [lamp] }, label, [x + mid, y + 0.2, onRoof], given);
+  return withLabel({ ...hall, apart: stack ? [stack, lamp] : [lamp] }, label, [x + mid, y + 0.2, onRoof], status);
 }
 
 export interface IsoTankProps {
@@ -400,7 +401,7 @@ export function isoTank({
     },
   };
   // its label stands in the middle of its lid
-  return withLabel(tank, label, [at[0] + radius, at[1] + radius, at[2] + height], given);
+  return withLabel(tank, label, [at[0] + radius, at[1] + radius, at[2] + height], status);
 }
 
 export interface IsoTowerProps {
@@ -535,5 +536,5 @@ export function isoTower({
     },
   };
   // its label stands on the cab's roof at its right corner, clear of the mast in the middle
-  return withLabel(tower, label, [x + w - 0.1, y + 0.1, z + hgt], given);
+  return withLabel(tower, label, [x + w - 0.1, y + 0.1, z + hgt], status);
 }

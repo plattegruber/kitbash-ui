@@ -1,6 +1,7 @@
 import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
-import { drawBeacon, drawBox, withLabel, type IsoPartLabel } from "./parts";
+import { withLabel } from "./part-label";
+import { drawBeacon, drawBox, type IsoPartLabel } from "./parts";
 import { ISO_COS, ISO_SIN, add, planeMatrix, project, ratio, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
@@ -218,7 +219,7 @@ export function isoMast({
   };
   // its label stands on the top of its lamp
   const top = P(BASE / 2, BASE / 2, z + height + 0.5);
-  if (status !== "running") return withLabel(mast, label, top, given);
+  if (status !== "running") return withLabel(mast, label, top, status);
 
   // the rings, in a slab just in front of the dish: drawn after anything behind the mast's face, so a drone flying
   // past at the dish's height sorts against them, not against the slim mast
@@ -251,5 +252,5 @@ export function isoMast({
         ),
       ),
   };
-  return withLabel({ ...mast, apart: [slab] }, label, top, given);
+  return withLabel({ ...mast, apart: [slab] }, label, top, status);
 }

@@ -1,9 +1,10 @@
 import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
-import { selectArea, selectButton, selectTarget } from "../ui/selectable";
+import { selectArea, selectButton } from "../ui/selectable";
 import { statusGlyph } from "../ui/status-lamp";
 import { h, type VInput, type VNode } from "../vnode";
 import { add, planeMatrix, project, type IsoPlaneName, type Vec3 } from "./projection";
-import { routeMotion, routeTrack, type IsoRouteProps } from "./route";
+import { BEACON_POLE, beaconRadius, routeTrack } from "./iso-internal";
+import { routeMotion, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoSpan } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -777,14 +778,12 @@ export interface IsoBeaconProps {
  * Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`.
  * The lamp is 4.5 px across its radius from a unit of 32 up, and smaller in a compact scene, down to 2.5.
  */
-export function drawBeacon(ctx: IsoCtx, { at, status, height = 0.45 }: IsoBeaconProps): VNode {
+export function drawBeacon(ctx: IsoCtx, { at, status, height = BEACON_POLE }: IsoBeaconProps): VNode {
   const meta = STATUS_META[status];
   const [bx, by] = project(add(ctx.offset, at), ctx.unit);
   const ty = by - height * ctx.unit;
   const color = TONE_VAR[meta.tone];
-  // the lamp follows the scale of the scene down to 2.5 px, so a compact one is not a field of balls bigger than its
-  // crates; from a unit of 32 up it is 4.5
-  const r = Math.round(Math.min(4.5, Math.max(2.5, ctx.unit * 0.14)) * 10) / 10;
+  const r = beaconRadius(ctx.unit);
   return h(
     "g",
     null,
@@ -816,7 +815,7 @@ export function drawBeacon(ctx: IsoCtx, { at, status, height = 0.45 }: IsoBeacon
 /** A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still. */
 export function isoBeacon(props: IsoBeaconProps): IsoPart {
   return part(props.at, [0, 0], (ctx) => drawBeacon(ctx, props), {
-    height: (props.height ?? 0.45) + 0.15,
+    height: (props.height ?? BEACON_POLE) + 0.15,
     depth: props.depth,
     key: props.key,
   });
@@ -939,19 +938,6 @@ export function isoLabel({
  * the part's unless you give one; with `select`, a click on the part selects it too.
  */
 export type IsoPartLabel = Omit<IsoLabelProps, "at" | "key">;
-
-/**
- * `part` with its label at `top`, the point of the part the label refers to, and with `select`, its body (and what
- * stands apart from it, but for what travels) a target that selects the same id. `status` is the part's, as given.
- */
-export function withLabel(part: IsoPart, label: IsoPartLabel | undefined, top: Vec3, status?: Status): IsoPart {
-  if (!label) return part;
-  const id = label.select;
-  const target = (p: IsoPart): IsoPart =>
-    id === undefined || p.travel ? p : { ...p, render: (ctx) => h("g", selectTarget(id), p.render(ctx)) };
-  const flag = isoLabel({ ...label, status: label.status ?? status, at: top, key: part.key && `${part.key}-label` });
-  return { ...target(part), apart: [...(part.apart ?? []).map(target), flag] };
-}
 
 export interface IsoPipeProps {
   /** World points the line passes through, in order of flow. At least two. */

@@ -6,7 +6,7 @@
 import { STATUS_META, type Status } from "../status";
 import { h, type VNode, type StyleMap } from "../vnode";
 import { add, project, ratio, type Vec3 } from "./projection";
-import type { IsoCtx, IsoPart, IsoSpan } from "./scene";
+import type { IsoCtx, IsoSpan } from "./scene";
 
 export interface IsoRouteProps {
   /** Waypoints in world units (the mover's centre, on the ground or at a height). It travels them in order. One waypoint = parked there. */
@@ -182,43 +182,6 @@ export function routeMotion(
   };
   const clock = active ? { seconds: total, delay: Number.isFinite(delay) ? delay : 0, held } : undefined;
   return { active, point, still, clock, carrier, ground };
-}
-
-/**
- * The route painted on the floor: a dashed line along it, under where it climbs, closed for a circuit. A marking, as a
- * zone is: it does not move. Null for a route of one waypoint, or without `track`.
- */
-export function routeTrack({ route, loop = "circuit", track }: IsoRouteProps, key?: string): IsoPart | null {
-  if (!track || !route || route.length < 2) return null;
-  const ground = route.map((p): Vec3 => [p[0], p[1], 0]);
-  const min = [0, 1].map((k) => Math.min(...ground.map((p) => p[k])));
-  const max = [0, 1].map((k) => Math.max(...ground.map((p) => p[k])));
-  const points = (ctx: IsoCtx) => ground.map((p) => project(add(ctx.offset, p), ctx.unit));
-  return {
-    at: [min[0], min[1], 0],
-    footprint: [max[0] - min[0], max[1] - min[1]],
-    height: 0,
-    layer: -1,
-    key,
-    render: (ctx) =>
-      h("path", {
-        d: `${points(ctx)
-          .map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
-          .join("")}${loop === "circuit" && route.length > 2 ? "Z" : ""}`,
-        fill: "none",
-        stroke: "var(--color-ink-3)",
-        "stroke-width": 1.5,
-        "stroke-dasharray": "6 5",
-        "stroke-linejoin": "round",
-        "stroke-linecap": "round",
-      }),
-    screen: (ctx) => {
-      const pts = points(ctx);
-      const xs = pts.map(([x]) => x),
-        ys = pts.map(([, y]) => y);
-      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    },
-  };
 }
 
 /** The page's clock, in seconds: the one `attachMotion` keeps every loop on (the document's timeline). */

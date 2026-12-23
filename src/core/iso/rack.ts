@@ -1,6 +1,7 @@
 import type { Status, Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { drawBeacon, drawBox, withLabel, type IsoPartLabel } from "./parts";
+import { withLabel } from "./part-label";
+import { drawBeacon, drawBox, type IsoPartLabel } from "./parts";
 import { add, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
