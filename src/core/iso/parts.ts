@@ -777,6 +777,7 @@ function beltCrates({
         },
         copy: (show, _look, copyKey, laps) => crate(show, copyKey, laps),
         clock: motion.clock,
+        still: motion.still,
         lapped: true,
       },
     });
@@ -1383,6 +1384,7 @@ export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...wa
       },
       copy: (show, _look, copyKey, laps) => copy(show, copyKey, laps),
       clock: motion.clock,
+      still: motion.still,
       lapped: true,
     },
   };

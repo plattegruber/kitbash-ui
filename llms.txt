@@ -2259,7 +2259,7 @@ export interface IsoCraneProps {
 
 ## src/core/iso/factory-floor.ts
 
-- `arrivalOrder` — `items` in the order they came to their stations, which is the order of each station's row: the items still at the station they were at in `before` (what this returned last time) keep their order, and each that has come to a station since, or is new, joins the back of its row, in the order of `items`. So a crate that arrives never cuts in front of those waiting, whatever order the app keeps its list in (by id, by creation). The FactoryFloor shells pass `items` through it on every update; calling `factoryFloor` yourself, do the same, keeping what it returns. Pure.
+- `arrivalOrder` — `items` in the order they came to their stations, which is the order of each station's row: the items still at the station they were at in `before` (what this returned last time) keep their order, and each that has come to a station since, or is new, joins the back of its row, in the order of `items`. So a crate that arrives never cuts in front of those waiting, whatever order the app keeps its list in (by id, by creation). The FactoryFloor shells pass `items` through it on every update; calling `factoryFloor` yourself, do the same, keeping what it returns. Pure: it returns copies of the items, so an app may move an item by changing it in place (a Svelte `$state` list).
 - `placeItems` — Decide where each tracked item sits at its station. Up to four stand in a row in arrival order (or as many as `slots` gives that station, by its index). Beyond that the last place is a pile: its top crate carries the count of those under it (`more`) and the rest are `hidden`. The highlighted item and the selected one always get a place in the row, so neither the one being followed nor the reader's choice is ever buried; the row stays in arrival order. Items at an unknown station are dropped.
 - `factoryFloor` — A whole production line from data: one station per stage, belts between them, queues in front, workers alongside. A belt runs when the station it feeds is running; an `arm` station, and the strip across a `scanner`, `gate` or `dock`, hands on only what reaches it, and what cannot go on stays where it lands. Everything else derives from each station's `status`. Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
 
@@ -2278,7 +2278,7 @@ export interface FloorStation {
   load?: number;
   /** Units of work waiting in front of this station. */
   queue?: number;
-  /** Workers currently assigned here. */
+  /** Workers currently assigned here. At most three are drawn: for a larger crew, say how many in `detail`. */
   agents?: number;
   /** Overrides the label's second line (by default the load, or the status; "Needs you" at a blocked gate). */
   detail?: string;
@@ -2441,7 +2441,7 @@ export interface IsoLaneCrate {
   /**
    * Draws "+N" above it: how many more crates are piled in the same spot, on a halo in the surface colour. The lane it
    * rests in draws the count in a part of its own (in its `apart`, at layer 0.5), over every object and under the
-   * labels.
+   * labels. In a `selectable` lane a click on the count selects this crate.
    */
   more?: number;
   /**
@@ -2454,7 +2454,11 @@ export interface IsoLaneCrate {
    * the pile, such as a label.
    */
   moreShift?: [number, number];
-  /** Buried in a pile. It keeps its place, so it can glide out when its turn comes, but draws nothing. */
+  /**
+   * Buried in a pile. It keeps its place, so it can glide out when its turn comes, but draws nothing there. The last
+   * crate buried in one spot (in the order of `crates`, which FactoryFloor keeps in order of arrival) is drawn under
+   * the crate on top until its glide there is done: one sent to a pile travels to it, then goes into it.
+   */
   hidden?: boolean;
   /** Framed in ink: the item the reader chose. */
   selected?: boolean;
@@ -3045,6 +3049,13 @@ export interface IsoTravel {
    * differently are ordered both ways.
    */
   clock?: { seconds: number; delay: number; held?: object; ran?: number };
+  /**
+   * Where it stands while it runs with motion reduced (every animation ends at once): a fraction 0–1 of its cycle, the
+   * one its copies' still styles put it at (a rover's `progress`). Leave it out where that is where its clock has it at
+   * the page's time 0 (`delay` ÷ `seconds`). Movers on one clock that stand apart otherwise than their clocks put them
+   * are ordered against each other there too.
+   */
+  still?: number;
 }
 
 export type ScreenBox = [number, number, number, number];

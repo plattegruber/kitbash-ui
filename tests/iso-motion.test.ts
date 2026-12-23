@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { shareLegs } from "../src/core/iso/iso-internal";
 import { attachMotion } from "../src/core/iso/motion";
 
@@ -278,9 +278,12 @@ describe("attachMotion", () => {
     els.reduce((outer, inner) => (outer.append(inner), inner));
     return { els, played };
   };
-  /** The page's clock, set by the test. */
-  const clock = (at: number) =>
+  /** The page's clock, set by the test, and the time with it (a clock behind the time has stood: see attachMotion). */
+  const clock = (at: number) => {
     Object.defineProperty(document, "timeline", { value: { currentTime: at }, configurable: true });
+    vi.spyOn(performance, "now").mockReturnValue(at);
+  };
+  afterEach(() => vi.restoreAllMocks());
 
   it("a glide sent on while it moves carries on at once, at its speed, instead of waiting out its delay again", async () => {
     const root = document.createElement("div");
@@ -329,6 +332,35 @@ describe("attachMotion", () => {
     await settle();
     window.getComputedStyle = real;
     expect(played[2].timing).toMatchObject({ delay: 0, easing: "cubic-bezier(0.45, 0, 0.55, 1)" });
+    off();
+    root.remove();
+    Reflect.deleteProperty(document, "timeline");
+  });
+
+  // Firefox stops the page's clock while nothing on the page animates, and it jumps to the time once something does: a
+  // glide timed from where the clock stood would be over before it shows, and the crate would land at once.
+  it("starts a glide at the time when the page's clock stood while nothing animated", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const {
+      els: [el],
+      played,
+    } = crate([{ delay: 230, duration: 460 }]);
+    root.append(el);
+    clock(1000);
+    const off = attachMotion(root);
+    // 3 s on, the clock still reads 1000
+    vi.spyOn(performance, "now").mockReturnValue(4000);
+    el.style.transform = "translate(100px, 0px)";
+    await settle();
+    expect(played[0].anim.startTime).toBe(4000);
+    // a clock a frame behind the time is the clock as it runs: a glide is timed by it
+    clock(5000);
+    vi.spyOn(performance, "now").mockReturnValue(5016);
+    el.style.transform = "translate(0px, 0px)";
+    await settle();
+    expect(played[1].anim.startTime).toBe(5000);
     off();
     root.remove();
     Reflect.deleteProperty(document, "timeline");
@@ -716,6 +748,8 @@ describe("attachMotion", () => {
 
 describe("attachMotion over time", () => {
   const settle = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+  // a page's clock a test set (most go by the time alone, as a page whose clock is the time)
+  afterEach(() => void Reflect.deleteProperty(document, "timeline"));
   const scene = (list: ReturnType<typeof clockLoop>[]) => {
     const root = document.createElement("div");
     document.body.append(root);
@@ -1261,6 +1295,220 @@ describe("attachMotion over time", () => {
     ]);
     off();
     root.remove();
+    clock.mockRestore();
+  });
+
+  // WebKit: a CSS loop whose start a script set (the page's clock), paused by its style, takes its time from the start
+  // the browser gave it once the pause takes effect, unless a script has set its time since.
+  const webkitLoop = (target: Element, options: Parameters<typeof clockLoop>[1] & { startTime: number }) => {
+    const loop = clockLoop(target, options);
+    const [state, time] = [
+      Object.getOwnPropertyDescriptor(loop, "playState")!,
+      Object.getOwnPropertyDescriptor(loop, "currentTime")!,
+    ];
+    let pending = false;
+    Object.defineProperty(loop, "playState", {
+      get: state.get,
+      set(next: string) {
+        if (next === "paused" && loop.playState !== "paused") pending = true;
+        state.set!.call(loop, next);
+      },
+    });
+    Object.defineProperty(loop, "currentTime", {
+      get: time.get,
+      set(t: number) {
+        pending = false;
+        time.set!.call(loop, t);
+      },
+    });
+    /** The pause takes effect (the browser's next frame). */
+    const paint = () => {
+      if (pending) time.set!.call(loop, performance.now() - options.startTime);
+      pending = false;
+    };
+    return Object.assign(loop, { paint });
+  };
+  it("holds a loop where it stopped in a browser that would put it back by the start it gave it (WebKit)", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const cart = copyOf("k:a");
+    // the browser started its loop at 600, and the page's clock is put on it
+    const list = [webkitLoop(cart, { duration: 8000, startTime: 600 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    expect(list[0].startTime).toBe(0);
+    page += 1500;
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    list[0].paint();
+    expect(place(list[0], 8000)).toBe(2500);
+    // and it sets off again from there
+    page += 500;
+    list[0].playState = "running";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 8000)).toBe(2500);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  // A catch-up is its mover's own. A held mover that sets off can cut another mover's copies otherwise (a cart doing its
+  // rounds under the drone that sets off), so that the other's loops are new in that update: they stay on the page's
+  // clock, though their timing (name, period, delay) is the same as the loops that set off.
+  it("leaves a running mover on the clock when one with the same timing sets off and its copies are made anew", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const [cart, drone] = [copyOf("k:cart"), copyOf("k:drone")];
+    // the cart runs; the drone never ran, and stands where its `progress` puts it
+    const list = [
+      clockLoop(cart, { duration: 8000 }),
+      clockLoop(drone, { duration: 8000, delay: -5600, playState: "paused" }),
+    ];
+    const root = scene(list);
+    root.append(cart, drone);
+    const off = attachMotion(root);
+    await settle();
+    page += 1500;
+    // the drone sets off, with the cart's period and delay; the cart's copy is made anew, its loop on a clock of its own
+    const again = copyOf("k:cart");
+    [list[1].playState, list[1].timing.delay, list[1].startTime] = ["running", 0, page];
+    list[0] = clockLoop(again, { duration: 8000, startTime: page });
+    cart.replaceWith(again);
+    await settle();
+    expect(list[1].playbackRate).not.toBe(1);
+    expect([list[0].startTime, list[0].playbackRate]).toEqual([0, 1]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  // A mover that is not held (an arm's load, a cart without `held`) is drawn standing without a loop while stopped, and
+  // runs on the clock as soon as its line runs again: it is not one of the line's movers already running, which a held
+  // mover of the line would join on the clock at once.
+  it("sets a stopped mover off from where it stood when a mover of its line that is not held runs again with it", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const [crate, load] = [copyOf("k:crate", "k:load"), copyOf("k:load", "k:load")];
+    const list = [clockLoop(crate, { duration: 4000 }), clockLoop(load, { duration: 4000 })];
+    const root = scene(list);
+    root.append(crate, load);
+    const off = attachMotion(root);
+    await settle();
+    page += 20;
+    // they stop: the crate is held where it is, the load drawn standing
+    list[0].playState = "paused";
+    list.splice(1, 1);
+    root.append(document.createElement("i"));
+    await settle();
+    const stood = place(list[0], 4000);
+    expect(stood).toBe(1020);
+    page += 1500;
+    list[0].playState = "running";
+    list.push(clockLoop(load, { duration: 4000, startTime: page }));
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 4000)).toBe(stood);
+    expect(list[0].playbackRate).toBeGreaterThan(1);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  // Some browsers stop the document's clock while nothing on the page animates (headless Firefox), and a timer can fire
+  // a little before the clock reaches its time. A mover that stands still to let the clock come round (a rate-0
+  // catch-up) is the only thing moving then: it must come back onto the clock all the same.
+  it("brings a mover that stands for the clock back onto it though the page's clock stops while nothing animates", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const cart = copyOf("k:a");
+    const list = [clockLoop(cart, { duration: 4000 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    // 3 s later it runs again: 3 s behind on a 4 s cycle, it stands for the clock to come round, 1 s
+    page += 3000;
+    [list[0].playState, list[0].startTime] = ["running", 12345];
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list[0].playbackRate).toBe(0);
+    // the page's clock stops 400 ms in, and its timer finds it short of its time
+    page += 400;
+    await settle(1300);
+    expect([list[0].startTime, list[0].playbackRate]).toEqual([0, 1]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("sets a mover that stands for the clock off again when its timer fires before the page's clock reaches its time", async () => {
+    // the page's clock runs at half the pace of the timers: each timer finds it short of its time
+    const t0 = Date.now();
+    let base = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => base + (Date.now() - t0) / 2);
+    const cart = copyOf("k:a");
+    const list = [clockLoop(cart, { duration: 4000 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    base += 3000;
+    [list[0].playState, list[0].startTime] = ["running", 12345];
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list[0].playbackRate).toBe(0);
+    // its stand ends 2 s from now by the timers, and it moves again
+    await settle(2600);
+    expect(list[0].playbackRate).toBeGreaterThanOrEqual(1);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("sets a stopped mover off from where it stood when the page's clock stood while nothing animated", async () => {
+    // Firefox: nothing else on the page animates while the cart stands, so the page's clock stands too
+    let [page, timeline] = [1000, 1000];
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    Object.defineProperty(document, "timeline", {
+      value: {
+        get currentTime() {
+          return timeline;
+        },
+      },
+      configurable: true,
+    });
+    const cart = copyOf("k:a");
+    const list = [clockLoop(cart, { duration: 4000 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    page = timeline = 1020;
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 4000)).toBe(1020);
+    // 2 s later it runs again, 2 s behind the clock: it sets off from where it stood and gains on it, at three times
+    // its pace, rather than taking the clock's stale reading for the time and landing 2 s on at once
+    page += 2000;
+    list[0].playState = "running";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 4000)).toBe(1020);
+    expect(list[0].playbackRate).toBe(3);
+    off();
+    root.remove();
+    Reflect.deleteProperty(document, "timeline");
     clock.mockRestore();
   });
 

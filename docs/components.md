@@ -203,15 +203,18 @@ const [w, d] = line.extent;
 
 `FactoryFloor`'s station labels never overlap, at any `unit` from 4 up and in either layout: where two would meet, the
 one on the left stands on a taller pole, or hangs to the left of its pole where that keeps it lower. No pole runs
-through another label's point, pole or plate: a pole that cannot rise straight past one (in a U, a front-row label
-right under a back-row one) stops short of it or steps across before it rises. At a small unit, where the labels stand
-far taller and wider than the stations, the poles may step further across, each left of the one to its right, and
-the labels stack high over the line. Below 4 that cannot hold on every floor: where a U turns, a gate's lamp can stand
-less than a pole's first rise under the dock's point over it, so no pole could get past. The labels never cover a
-station's code, and with `items` they keep clear of every place work rests (a queue, a pile, a dock), whether any rests
-there or not, so they stand still as work moves. With `fit` in a narrow container, a smaller `unit` (16–20) keeps them
-readable against the machines. The labels, the codes and the piles' counts are laid out for the `unit` of the scene
-that draws them: `factoryFloor()`'s parts in a scene of your own at another `unit` look as they would at that one.
+through another label's point, pole or plate: a pole that cannot rise straight past one (in a U, a front-row label right
+under a back-row one) stops short of it or steps across before it rises. At a small unit, where the labels stand far
+taller and wider than the stations, the poles may step further across, each left of the one to its right, and the labels
+stack high over the line. Below 4 this is not promised: from about 3.7 down it cannot hold on every floor (where a U
+turns, a gate's lamp can stand less than a pole's first rise under the dock's point over it, so no pole could get past),
+and 4 leaves a margin over that. The labels never cover a station's code or its crew (`agents`), and with `items` they
+keep clear of every place work rests (a queue, a pile, a dock), whether any rests there or not, so they stand still as
+work moves, and as the crews start and stop. Each label takes the room of the widest words its second line can show (by
+default its status, or its load, or "Needs you" at a blocked gate), so the scene's frame stands still as they change,
+and with `fit` the drawing keeps its scale. With `fit` in a narrow container, a smaller `unit` (16–20) keeps them
+readable against the machines. The labels, the codes and the piles' counts are laid out for the `unit` of the scene that
+draws them: `factoryFloor()`'s parts in a scene of your own at another `unit` look as they would at that one.
 
 ### A scene larger than its panel
 

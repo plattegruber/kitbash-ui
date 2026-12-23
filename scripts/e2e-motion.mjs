@@ -1,18 +1,23 @@
 // End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on
 // the page's clock however a scene comes to run (shown from a hidden box, reduced motion turned off), a FactoryFloor's
-// cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump, resting crates stay
-// in place (no hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns
-// into a U), with motion reduced a crate sent on lands where it goes in one change, carts on one circuit (held by one
-// object or each by its own) are drawn in order with each other before they have run, wherever they stop at once (and
-// stay there through an update) and while they come onto the clock the first time they set off, and a stopped drone
-// whose every copy an update makes anew stays where it stopped.
-// Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
+// cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump (a belt too, and a
+// crate's glide, where nothing else on the page moves, which stops Firefox's clock), resting crates stay in place (no
+// hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns into a U),
+// with motion reduced a crate sent on lands where it goes in one change, a crate sent to a full station's pile travels
+// there before it goes into it, carts on one circuit (held by one object or each by its own) are drawn in order with
+// each other before they have run, wherever they stop at once (and stay there through an update) and while they come
+// onto the clock the first time they set off, and a stopped drone whose every copy an update makes anew stays where it
+// stopped.
+// Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
+// `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
-import { chromium } from "playwright";
+import * as playwright from "playwright";
 import { createServer } from "vite";
 
 const SHELLS = ["react", "svelte"];
+const ENGINE = process.env.ENGINE || "chromium";
+if (!["chromium", "firefox", "webkit"].includes(ENGINE)) throw new Error(`ENGINE: no engine called ${ENGINE}`);
 
 const freePort = () =>
   new Promise((resolve, reject) => {
@@ -28,8 +33,14 @@ const port = await freePort();
 const server = await createServer({ server: { port, strictPort: true, host: "127.0.0.1" }, logLevel: "error" });
 await server.listen();
 const executablePath =
-  process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH) ? process.env.CHROMIUM_PATH : undefined;
-const browser = await chromium.launch(executablePath ? { executablePath } : undefined);
+  ENGINE === "chromium" && process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH)
+    ? process.env.CHROMIUM_PATH
+    : undefined;
+const browser = await playwright[ENGINE].launch({
+  executablePath,
+  // Firefox takes a page that a script opens again and again with no click for a bounce tracker: not this page's
+  firefoxUserPrefs: ENGINE === "firefox" ? { "privacy.bounceTrackingProtection.mode": 0 } : undefined,
+});
 
 let failed = 0;
 let passed = 0;
@@ -93,9 +104,21 @@ const PROBES = () => {
   window.belt = () =>
     [...box().querySelectorAll('[style*="offset-path"]')].map((el) => (shown(el) ? middle(el) : null));
   /** Where a tracked crate shows: its copies inside the windows of their lanes. */
-  window.crate = (id) => {
+  window.crate = (id) => window.seen([...box().querySelectorAll(`g[data-select="${CSS.escape(id)}"]`)]);
+  /**
+   * Where the failed crate shows (the only one, by its cross texture), buried in a pile or not: its copies that are on
+   * show and not faded out.
+   */
+  window.failed = () =>
+    window.seen(
+      [...box().querySelectorAll("[clip-path] > g > g > g")]
+        .filter((z) => z.querySelector('[fill*="-cross-"]') && Number(getComputedStyle(z).opacity) > 0)
+        .map((z) => z.parentElement.parentElement),
+    );
+  /** Where the crates `els` (each its outer move) show: their copies inside the windows of their lanes. */
+  window.seen = (els) => {
     const out = [];
-    for (const el of box().querySelectorAll(`g[data-select="${CSS.escape(id)}"]`)) {
+    for (const el of els) {
       const lid = el.firstElementChild?.firstElementChild;
       if (!lid || !shown(el)) continue;
       const m = lid.getScreenCTM();
@@ -164,9 +187,11 @@ const PROBES = () => {
       }, at);
       const frame = (time) => {
         // `pre`: read before the change was made (a frame's time can be earlier than the change it already shows)
-        out.push({ t: changed === null ? time - t0 - at : time - changed, v: read(), pre: changed === null });
+        out.push({ time, v: read(), pre: changed === null });
         if (performance.now() - t0 < ms) requestAnimationFrame(frame);
-        else resolve(out);
+        // every frame's time from the change, those before it too: from when it was asked for instead, a timer that
+        // runs late (a busy machine) would shorten the step across the change, and its speed would read as a hop
+        else resolve(out.map(({ time, ...rest }) => ({ t: time - changed, ...rest })));
       };
       requestAnimationFrame(frame);
     });
@@ -357,6 +382,61 @@ for (const shell of SHELLS) {
     if (back.speed > 0.3) return `setting off, its crates hopped (${back.at})`;
   });
 
+  // Firefox stops the page's clock while nothing on the page animates: what starts then goes by the time, not by where
+  // the clock stood (a belt would set off ahead by the time it stood, a crate's glide be over before it shows).
+  await check(
+    `${shell}: with nothing else moving, a belt sets off from where it stood and a crate glides`,
+    async () => {
+      const page = await open(shell);
+      /** Show `then` before any frame is asked for, and read `what` every frame for `ms`: [{ t, v }], t from the change. */
+      const quiet = (what, ms, then) =>
+        page.evaluate(
+          ([what, ms, then]) =>
+            new Promise((resolve) => {
+              const read = new Function(`return ${what}`);
+              const out = [{ t: 0, v: read() }];
+              window.motion.show(then);
+              const changed = performance.now();
+              const frame = (time) => {
+                out.push({ t: Math.max(1, time - changed), v: read() });
+                if (performance.now() - changed < ms) requestAnimationFrame(frame);
+                else resolve(out);
+              };
+              requestAnimationFrame(frame);
+            }),
+          [what, ms, then],
+        );
+      await show(page, { kind: "belt", status: "running" });
+      await wait(page, 1000);
+      await show(page, { kind: "belt", status: "idle" });
+      await wait(page, 1500);
+      const go = await quiet("window.belt()", 600, { kind: "belt", status: "running" });
+      const stations = ["intake", "build", "test", "ship"].map((id) => station(id, "idle", "machine"));
+      const floor = (at) => ({ kind: "floor", floor: { stations, items: [{ id: "A", at, status: "idle" }] } });
+      await show(page, floor("build"));
+      await wait(page, 1500);
+      const sent = await quiet('window.crate("A")', 1500, floor("test"));
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      let worst = { speed: 0, at: null };
+      for (let i = 1; i < go.length; i++)
+        go[i].v.forEach((c, k) => {
+          const p = go[i - 1].v[k];
+          if (!c || !p) return;
+          const d = dist(p, c);
+          const speed = d / (go[i].t - go[i - 1].t);
+          // (one that comes round to the start of the belt has gone a belt's length, which is no hop)
+          if (d >= 4 && d < 150 && speed > worst.speed)
+            worst = { speed, at: `${Math.round(go[i].t)} ms, ${d.toFixed(0)} px` };
+        });
+      if (worst.speed > 0.3) return `setting off, the belt's crates hopped (${worst.at})`;
+      const [start, end] = [sent[0].v, sent.at(-1).v];
+      if (!Array.isArray(start) || !Array.isArray(end) || dist(start, end) < 20) return "the crate was not sent on";
+      const between = sent.filter((s) => Array.isArray(s.v) && dist(s.v, start) > 1 && dist(s.v, end) > 1);
+      if (between.length < 5) return `the crate glided in ${between.length} frames: it landed at once`;
+    },
+  );
+
   await check(`${shell}: with motion reduced, a crate sent on lands where it goes in one change`, async () => {
     const page = await open(shell, { reducedMotion: "reduce" });
     const stations = [
@@ -384,6 +464,40 @@ for (const shell of SHELLS) {
     if (between.length) return `it stood on its way at ${between[0].v.join(",")}, ${Math.round(between[0].t)} ms in`;
     const late = seen.find((s) => s.t > 60 && (!Array.isArray(s.v) || dist(s.v, end) > 1));
     if (late) return `it was not at its end ${Math.round(late.t)} ms after it was sent`;
+  });
+
+  await check(`${shell}: a crate sent to a full station's pile travels there, then goes into it`, async () => {
+    const page = await open(shell);
+    const stations = ["intake", "build", "test", "ship"].map((id) => station(id, "running"));
+    // Test's row holds four: P4 on top of its pile, P5 under it; X, failed, waits at Build
+    const floor = (at) => ({
+      stations,
+      layout: "line",
+      unit: 40,
+      items: [...[1, 2, 3, 4, 5].map((k) => ({ id: `P${k}`, at: "test" })), { id: "X", at, status: "failed" }],
+    });
+    await show(page, { kind: "floor", floor: floor("build") });
+    await wait(page, 900);
+    const seen = await page.evaluate((s) => window.watch('[window.failed(), window.crate("P4")]', 1400, s), {
+      kind: "floor",
+      floor: floor("test"),
+    });
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    const start = seen.filter((s) => s.pre).at(-1)?.v[0];
+    const pile = seen.at(-1).v[1];
+    if (!Array.isArray(start) || !Array.isArray(pile)) return "X at Build, or the pile's top crate, was not on show";
+    // on its way out of Build's queue it shows, then passes through Build (between the lanes' windows), and comes out
+    // into Test's pile, where it shows until its move is done
+    const gone = seen.find((s) => !s.pre && s.t > 30 && s.t < 250 && !Array.isArray(s.v[0]));
+    if (gone) return `it went from sight ${Math.round(gone.t)} ms after it was sent, before it reached Build`;
+    if (!seen.some((s) => !s.pre && s.t < 450 && Array.isArray(s.v[0]) && dist(s.v[0], start) > 10))
+      return "it was not seen on its way";
+    const last = seen.filter((s) => Array.isArray(s.v[0])).at(-1);
+    if (last.t < 450 || dist(last.v[0], pile) > 1.5)
+      return `it was last seen ${Math.round(last.t)} ms after it was sent, ${dist(last.v[0], pile).toFixed(0)} px from the pile`;
+    const end = seen.filter((s) => s.t > 1000);
+    if (end.some((s) => Array.isArray(s.v[0]))) return "it was still on show over the pile 1 s after it was sent";
   });
 
   // Carts on one circuit, held by one object or each by one of its own (a line that stops at once stops them all).
@@ -503,7 +617,8 @@ for (const shell of SHELLS) {
               [spec("running"), stopAfter ?? 3200],
             );
             const before = frames.filter((x) => x.pre).at(-1)?.v;
-            let first = null;
+            let first = null,
+              next = null;
             for (const { t, v, pre } of frames) {
               if (pre || t < 0) continue;
               const mine = running.map((d) => v.filter((c) => c.delay === d));
@@ -513,7 +628,8 @@ for (const shell of SHELLS) {
                 continue;
               }
               const [a, b] = mine.map((m) => m[0]);
-              first ??= [a.f, b.f];
+              if (!first) first = { t, f: [a.f, b.f] };
+              else next ??= { t, f: [a.f, b.f] };
               const off = Math.abs(((b.f - a.f - apart + 1.5) % 1) - 0.5);
               if (off > 0.004) {
                 problems.push(`${name}: ${Math.round(t)} ms in, they stood ${(b.f - a.f).toFixed(3)} apart`);
@@ -532,7 +648,13 @@ for (const shell of SHELLS) {
             if (Array.isArray(before) && first) {
               const was = held.map((d) => before.find((c) => c.delay === d)?.f);
               const need = Math.abs(((convoy[1][1] - convoy[0][1] - apart + 1.5) % 1) - 0.5) / 2;
-              const moved = first.map((f, k) => Math.abs(((f - was[k] + 1.5) % 1) - 0.5));
+              // where they were as they set off: the first frame after, less the way they have gone since (a busy
+              // machine draws that frame late), as the frame after that has them going
+              const turn = (d) => ((d + 1.5) % 1) - 0.5;
+              const set = first.f.map((f, k) =>
+                next && next.t > first.t ? f - turn(next.f[k] - f) * (first.t / (next.t - first.t)) : f,
+              );
+              const moved = set.map((f, k) => Math.abs(turn(f - was[k])));
               if (moved.some((m) => m > need + 0.03))
                 problems.push(`${name}: they moved ${moved.map((m) => m.toFixed(3))} of the cycle as they set off`);
             }
@@ -583,7 +705,12 @@ for (const shell of SHELLS) {
       await show(page, null);
       await show(page, spec("running", from));
       await wait(page, 900);
-      await show(page, spec("idle", from));
+      // stopped well away from its progress (where the clock has it could be there too)
+      const running = -Math.round(1.3 * 1000);
+      if ((await page.evaluate(([d, f, s]) => window.showAt(d, f, s), [running, 0.2, spec("idle", from)])) === null) {
+        problems.push(`${from} to ${to}: it never came to 0.2 of its cycle`);
+        continue;
+      }
       await wait(page, 200);
       const stood = await where();
       await show(page, spec("idle", to));
@@ -602,5 +729,5 @@ for (const shell of SHELLS) {
 
 await browser.close();
 await server.close();
-console.log(`\n${passed} passed, ${failed} failed`);
+console.log(`\n${ENGINE}: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

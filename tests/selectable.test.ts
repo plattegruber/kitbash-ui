@@ -106,8 +106,11 @@ describe("without the new props, the drawings are exactly as before", () => {
       // and when each crate on show began to name where it rests (`data-place`, its station and place in the row), so
       // that attachMotion glides it only when that changes; and when each copy of a mover began to name its mover
       // (`data-mover`), so that attachMotion keeps where a stopped one stands when every copy of it is made anew (the
-      // drawing is otherwise the same to the byte)
-      "f803ee1cf0192b7edd5b5d35e7f00bfaf334100b460a6238480368c7295e29ff",
+      // drawing is otherwise the same to the byte); and when the last crate buried in a pile began to be drawn, under
+      // the one on top (buried crates first in their spot), fading out as its glide there ends, and every crate on show
+      // to name that fade in its height's transition (`opacity`), so that one sent to a full station travels to its
+      // pile before it goes into it (here no count selects: this floor is not selectable)
+      "cc5915edbeedbe58f63dea53bcb74f0144b2d29fc397d0a61d6853864bae466f",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

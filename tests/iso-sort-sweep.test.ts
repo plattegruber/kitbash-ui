@@ -545,6 +545,7 @@ function wrongInMotion(
 function wrongReduced(input: IsoChild[]): string[] {
   const { movers, copies, still } = drawn(input);
   const wrong: string[] = [];
+  const shown: { m: IsoPart; index: number; key: string; box: IsoBox }[] = [];
   for (const m of movers.filter((m) => m.travel!.clock)) {
     const on = copies.filter((c) => {
       if (c.mover !== m) return false;
@@ -563,7 +564,19 @@ function wrongReduced(input: IsoChild[]): string[] {
       if ((r === -1 && on[0].index > o.index) || (r === 1 && on[0].index < o.index))
         wrong.push(`${on[0].part.key} / ${o.p.key ?? o.index}`);
     }
+    shown.push({ m, index: on[0].index, key: on[0].part.key ?? String(on[0].index), box });
   }
+  // and against each other, each where it stands: movers that keep time with each other (one cycle, both held or
+  // neither) always; others only where one stays wholly on one side of all the space the other's route takes up
+  for (let i = 0; i < shown.length; i++)
+    for (let j = i + 1; j < shown.length; j++) {
+      const [A, B] = [shown[i], shown[j]];
+      const [ca, cb] = [A.m.travel!.clock!, B.m.travel!.clock!];
+      const partners = Math.abs(ca.seconds - cb.seconds) < 1e-9 && !ca.held === !cb.held;
+      if (!partners && !clearOrder(spaceOf(A.m), B.box) && !clearOrder(A.box, spaceOf(B.m))) continue;
+      const r = clearOrder(A.box, B.box);
+      if ((r === -1 && A.index > B.index) || (r === 1 && A.index < B.index)) wrong.push(`${A.key} / ${B.key}`);
+    }
   return wrong;
 }
 
@@ -620,6 +633,43 @@ const stoppedAt = (t: number) => {
     return ((((t + apart.get(c.held!)! + c.delay) / c.seconds) % 1) + 1) % 1;
   };
 };
+
+describe("with motion reduced, movers on one clock where each stands", () => {
+  // With motion reduced each mover stands where its `progress` puts it, which can put two on one clock apart otherwise
+  // than their delays do. Movers that never met as they ran were drawn in any order there: a drone over a cart went
+  // behind it, and only its mark on the floor showed.
+  it("a drone over a cart, neither given a progress", () => {
+    const cart = isoRover({
+      key: "cart",
+      route: [
+        [0.5, 3, 0],
+        [3.5, 3, 0],
+      ],
+      period: 4,
+      delay: 3,
+    });
+    const drone = isoRover({ key: "drone", variant: "drone", route: [[2.5, 5, 1.85], [2.5, 1, 1.85]], period: 4, delay: 0.5 }); // prettier-ignore
+    expect(wrongReduced([cart, drone])).toEqual([]);
+    expect(wrongReduced([drone, cart])).toEqual([]);
+    // and as they run, unchanged
+    expect(wrongInMotion([cart, drone], 4, 240)).toEqual([]);
+  });
+
+  // A cart stopped on a corner shows the copy for the moments that start there, facing the next leg, which is longer
+  // along it. Ordered as it stood facing the last leg, the cart in front along x went behind the one beside it.
+  it("carts standing on a corner, facing the next leg", () => {
+    const a = isoRover({ key: "a", route: [[1.3, 1.4, 0], [3, 1.4, 0], [3, 3.1, 0]], loop: "shuttle", period: 4, delay: 7.2, progress: 0.5 }); // prettier-ignore
+    const b = isoRover({ key: "b", route: [[2, 1.9, 0], [2.5, 1.9, 0], [2.5, 2.4, 0]], loop: "shuttle", period: 4, delay: 0.2, progress: 0.5 }); // prettier-ignore
+    expect(wrongReduced([a, b])).toEqual([]);
+    expect(wrongReduced([b, a])).toEqual([]);
+    expect(wrongInMotion([a, b], 8, 240)).toEqual([]);
+    // and one on a lap of the other's cycle (4 s round a square, 8 s out and back)
+    const c = isoRover({ key: "c", route: [[6.5, 0.9, 0], [8.02, 0.9, 0], [8.02, 2.42, 0], [6.5, 2.42, 0]], period: 4, delay: 2, progress: 0.75 }); // prettier-ignore
+    const d = isoRover({ key: "d", route: [[0.5, 5.1, 0], [6.7, 5.1, 0], [6.7, 2.65, 0]], loop: "shuttle", period: 4, delay: 0.5, progress: 0.9, carrying: "info" }); // prettier-ignore
+    expect(wrongReduced([c, d])).toEqual([]);
+    expect(wrongReduced([d, c])).toEqual([]);
+  });
+});
 
 describe("random scenes with stopped movers held where they stood, drawn in order", () => {
   for (const { from, to, hug, movers } of [

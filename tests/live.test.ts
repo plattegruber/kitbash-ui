@@ -108,6 +108,18 @@ describe("stations", () => {
   it("makes a many-job workflow's jobs the stations", () => {
     expect(stagesOf(rec.jobs[run(62, "Pages").id]).map((s) => s.key)).toEqual(["build", "deploy"]);
   });
+
+  it("gives each stage a key of its own, also where a repeated name meets one that ends in a number", () => {
+    const job = rec.jobs[run(62, "Pages").id][0];
+    const named = (...names: string[]) => names.map((name, i) => ({ ...job, id: i + 1, name }));
+    // a FactoryFloor throws on two stations with one id
+    expect(stagesOf(named("Build", "Build", "Build 2", "Build")).map((s) => s.key)).toEqual([
+      "build",
+      "build-2",
+      "build-2-2",
+      "build-3",
+    ]);
+  });
 });
 
 describe("the recording as lines", () => {

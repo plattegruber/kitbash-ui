@@ -370,6 +370,13 @@ function lagTogether(movers: { behind: number; cycle: number }[], cycle: number)
   return best;
 }
 
+/**
+ * A marking on the floor that belongs to what stands on it (an arm's ring), and the flat part in the object layer to
+ * draw in its place where that stands raised off the floor: a group standing on something (`isoGroup` with an `at`
+ * above 0) puts it there, and in the ground layer it would be painted under what the group stands on.
+ */
+const raisedForms = new WeakMap<IsoPart, IsoPart>();
+
 /** How many crates a station shows side by side. The last place becomes a pile when more are waiting. */
 const FLOOR_SLOTS = 4;
 
@@ -403,6 +410,7 @@ export {
   morePlace,
   pct,
   pennantBox,
+  raisedForms,
   routeTrack,
   shareLegs,
   shownDuring,
