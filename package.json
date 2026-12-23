@@ -1,6 +1,6 @@
 {
   "name": "kitbash",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "A UI library for software development factories: a framework-free core with React and Svelte shells. 2D controls, textured charts and composable isometric scenes.",
