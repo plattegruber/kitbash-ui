@@ -338,6 +338,38 @@ function pennantBox(unit: number): ScreenBox {
 
 /* ── FactoryFloor and isoMast ────────────────────────────────────────────── */
 
+/**
+ * How far behind the page's clock movers that set off together run while they come back onto it, all by the same
+ * time, so that each stands where the clock had it that long ago and they keep the order they are drawn in. Each is
+ * `behind` its clock where it stands (ms, on a cycle of its own of `cycle` ms); the lag (0 to `cycle`, the cycle they
+ * all keep) moves the one that has to move the most as little as it can, and is the least lag of those that do.
+ */
+function lagTogether(movers: { behind: number; cycle: number }[], cycle: number): number {
+  if (!movers.length || !(cycle > 0)) return 0;
+  const wrap = (v: number, m: number) => ((v % m) + m) % m;
+  const off = (lag: number) =>
+    Math.max(
+      ...movers.map(({ behind, cycle: c }) => {
+        const d = wrap(lag - behind, c);
+        return Math.min(d, c - d);
+      }),
+    );
+  // the best lag is where a mover stands, or halfway between two of them (each where its clock comes round in `cycle`)
+  const marks = movers.flatMap(({ behind, cycle: c }) =>
+    Array.from({ length: Math.max(1, Math.round(cycle / c)) }, (_, k) => wrap(behind + k * c, cycle)),
+  );
+  const halves = marks.flatMap((a, i) =>
+    marks.slice(i + 1).flatMap((b) => [wrap((a + b) / 2, cycle), wrap((a + b) / 2 + cycle / 2, cycle)]),
+  );
+  let best = 0,
+    least = Infinity;
+  for (const lag of [...marks, ...halves].sort((a, b) => a - b)) {
+    const v = off(lag);
+    if (v < least - 1e-6) [best, least] = [lag, v];
+  }
+  return best;
+}
+
 /** How many crates a station shows side by side. The last place becomes a pile when more are waiting. */
 const FLOOR_SLOTS = 4;
 
@@ -365,6 +397,7 @@ export {
   checkTone,
   checkWord,
   hash,
+  lagTogether,
   mastRings,
   moreBox,
   morePlace,

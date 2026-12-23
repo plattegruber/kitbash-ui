@@ -69,8 +69,10 @@ describe("without the new props, the drawings are exactly as before", () => {
       // the top of its lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be
       // hatched and a neutral solid face to be in shade (--color-shade), the codes to be painted on every station or
       // none, and a scanner's code to sit snug in its corner, clear of its arch's near post; and when a label's plate
-      // began to be as wide as its title's letters measure, where that is wider than 6.9 px a letter
-      "813751def25de3b38df70096e8d68a48672f60ff1a05864be023c8fe6e03e333",
+      // began to be as wide as its title's letters measure, where that is wider than 6.9 px a letter; and when each
+      // copy of a mover began to name its mover (`data-mover`), so that attachMotion keeps where a stopped one stands
+      // when every copy of it is made anew (the drawing is otherwise the same to the byte)
+      "2885c1983d10b9c3d0ba8587bc43a64012d06cca9fefd3d4899c12a48e381f25",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
@@ -102,8 +104,10 @@ describe("without the new props, the drawings are exactly as before", () => {
       // labels began to keep clear of every place work rests (and of the codes), whether any rests there or not, a
       // label began to hang to the left of its pole where that keeps it lower, and a pile's count to keep off the codes;
       // and when each crate on show began to name where it rests (`data-place`, its station and place in the row), so
-      // that attachMotion glides it only when that changes
-      "633023942b6db45861ecb42babbb212f299cf90322be9324e0f9c31886e68415",
+      // that attachMotion glides it only when that changes; and when each copy of a mover began to name its mover
+      // (`data-mover`), so that attachMotion keeps where a stopped one stands when every copy of it is made anew (the
+      // drawing is otherwise the same to the byte)
+      "f803ee1cf0192b7edd5b5d35e7f00bfaf334100b460a6238480368c7295e29ff",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

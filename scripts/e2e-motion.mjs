@@ -2,8 +2,10 @@
 // the page's clock however a scene comes to run (shown from a hidden box, reduced motion turned off), a FactoryFloor's
 // cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump, resting crates stay
 // in place (no hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns
-// into a U), with motion reduced a crate sent on lands where it goes in one change, and carts held by one object are
-// drawn in order with each other before they have run and wherever they stop (and stay there through an update).
+// into a U), with motion reduced a crate sent on lands where it goes in one change, carts on one circuit (held by one
+// object or each by its own) are drawn in order with each other before they have run, wherever they stop at once (and
+// stay there through an update) and while they come onto the clock the first time they set off, and a stopped drone
+// whose every copy an update makes anew stays where it stopped.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
@@ -130,7 +132,7 @@ const PROBES = () => {
       if (!a || !shown(el)) return [];
       const { delay, duration } = a.effect.getTiming();
       const f = ((((Number(a.currentTime) - delay) / duration) % 1) + 1) % 1;
-      return [{ delay: Math.round(delay), f, index }];
+      return [{ delay: Math.round(delay), f, index, path: getComputedStyle(el).offsetPath }];
     });
   /** Show `then` once the copy on show whose route loop has `delay` reaches `from` (to `from` + 0.03) of its cycle. */
   window.showAt = (delay, from, then) =>
@@ -384,84 +386,218 @@ for (const shell of SHELLS) {
     if (late) return `it was not at its end ${Math.round(late.t)} ms after it was sent`;
   });
 
+  // Carts on one circuit, held by one object or each by one of its own (a line that stops at once stops them all).
+  for (const own of [false, true])
+    await check(
+      `${shell}: carts held by ${own ? "objects of their own" : "one object"} are drawn in order, before they ran and wherever they stopped`,
+      async () => {
+        const page = await open(shell);
+        const problems = [];
+        // where they stand, read from their loops: each cart's one copy on show, and its order against the other's
+        const judge = async (convoy, when, delays) => {
+          const on = await page.evaluate(() => window.carriers());
+          const mine = delays.map((d) => on.filter((c) => c.delay === d));
+          if (mine.some((m) => m.length !== 1))
+            return problems.push(`${when}: ${mine.map((m) => m.length)} copies on show`);
+          const [a, b] = mine.map((m) => m[0]);
+          const truth = await page.evaluate(([c, fa, fb]) => window.convoyTruth(c, 0, 1, fa, fb), [convoy, a.f, b.f]);
+          if (truth === null)
+            return problems.push(`${when}: the carts stand in each other (${a.f.toFixed(3)}, ${b.f.toFixed(3)})`);
+          if ((truth === -1 && a.index > b.index) || (truth === 1 && a.index < b.index))
+            problems.push(`${when}: drawn in the wrong order at ${a.f.toFixed(3)} and ${b.f.toFixed(3)} of the cycle`);
+          return [a.f, b.f];
+        };
+        const PERIOD = 8;
+        // delay and progress that put the carts apart differently: before they run, and once they have run and stopped
+        for (const convoy of [
+          [
+            [0, 0],
+            [4, 0.1],
+          ],
+          [
+            [0, 0.3],
+            [2, 0.05],
+          ],
+        ]) {
+          const name = convoy.map(([d, p]) => `${d}/${p}`).join(" and ");
+          const held = convoy.map(([, p]) => -Math.round(p * PERIOD * 1000));
+          const running = convoy.map(([d]) => -Math.round(d * 1000));
+          const spec = (status) => ({ kind: "convoy", convoy, status, own });
+          await show(page, null);
+          await show(page, spec("idle"));
+          await wait(page, 300);
+          const fresh = await judge(convoy, `${name}, before they ran`, held);
+          if (Array.isArray(fresh) && fresh.some((f, k) => Math.abs(f - convoy[k][1]) > 0.002))
+            problems.push(
+              `${name}: before they ran, they stood at ${fresh.map((f) => f.toFixed(3))}, not at their progress`,
+            );
+          // set off, they come onto their clocks over a moment or two, as one
+          await show(page, spec("running"));
+          await wait(page, 3500);
+          // stopped at moments all round the cycle, the cart in front of the other there and behind it here
+          for (let k = 0; k < 16; k++) {
+            await show(page, spec("running"));
+            const from = k / 16;
+            const at = await page.evaluate(([d, f, s]) => window.showAt(d, f, s), [running[0], from, spec("idle")]);
+            if (at === null) {
+              problems.push(`${name}: the first cart never came to ${from} of its cycle`);
+              continue;
+            }
+            await wait(page, 150);
+            const stood = await judge(convoy, `${name}, stopped at ${at.toFixed(3)}`, held);
+            // where each stood when they stopped: as far apart as their delays put them
+            const apart = (convoy[1][0] - convoy[0][0]) / PERIOD;
+            if (Array.isArray(stood) && Math.abs(((stood[1] - stood[0] - apart + 1.5) % 1) - 0.5) > 0.005)
+              problems.push(
+                `${name}, stopped at ${at.toFixed(3)}: they stood ${(stood[1] - stood[0]).toFixed(3)} apart`,
+              );
+            // an update while they stand cuts their copies otherwise (a box inside the circuit): they stay where they are
+            if (k % 4 === 1 && Array.isArray(stood)) {
+              await show(page, { ...spec("idle"), inner: true });
+              await wait(page, 150);
+              const still = await judge(convoy, `${name}, stopped at ${at.toFixed(3)}, a box added`, held);
+              if (Array.isArray(still) && still.some((f, n) => Math.abs(((f - stood[n] + 1.5) % 1) - 0.5) > 0.002))
+                problems.push(
+                  `${name}, stopped at ${at.toFixed(3)}: a box added, they moved to ${still.map((f) => f.toFixed(3))}`,
+                );
+            }
+          }
+        }
+        await page.close();
+        if (page.errors.length) return page.errors[0];
+        if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;
+      },
+    );
+
+  // Set off for the first time, carts whose `progress` puts them apart otherwise than their clocks do came onto the
+  // clock each at a pace of its own, and stood apart as no drawing has them until both were on it (2.7 s on 8 s).
   await check(
-    `${shell}: carts held by one object are drawn in order, before they ran and wherever they stopped`,
+    `${shell}: carts set off for the first time keep their order, running and stopped on the way`,
     async () => {
       const page = await open(shell);
       const problems = [];
-      // where they stand, read from their loops: each cart's one copy on show, and its order against the other's
-      const judge = async (convoy, when, delays) => {
-        const on = await page.evaluate(() => window.carriers());
-        const mine = delays.map((d) => on.filter((c) => c.delay === d));
-        if (mine.some((m) => m.length !== 1))
-          return problems.push(`${when}: ${mine.map((m) => m.length)} copies on show`);
-        const [a, b] = mine.map((m) => m[0]);
-        const truth = await page.evaluate(([c, fa, fb]) => window.convoyTruth(c, 0, 1, fa, fb), [convoy, a.f, b.f]);
-        if (truth === null)
-          return problems.push(`${when}: the carts stand in each other (${a.f.toFixed(3)}, ${b.f.toFixed(3)})`);
-        if ((truth === -1 && a.index > b.index) || (truth === 1 && a.index < b.index))
-          problems.push(`${when}: drawn in the wrong order at ${a.f.toFixed(3)} and ${b.f.toFixed(3)} of the cycle`);
-        return [a.f, b.f];
-      };
       const PERIOD = 8;
-      // delay and progress that put the carts apart differently: before they run, and once they have run and stopped
-      for (const convoy of [
-        [
-          [0, 0],
-          [4, 0.1],
-        ],
-        [
-          [0, 0.3],
-          [2, 0.05],
-        ],
-      ]) {
-        const name = convoy.map(([d, p]) => `${d}/${p}`).join(" and ");
-        const held = convoy.map(([, p]) => -Math.round(p * PERIOD * 1000));
-        const running = convoy.map(([d]) => -Math.round(d * 1000));
-        const spec = (status) => ({ kind: "convoy", convoy, status });
-        await show(page, null);
-        await show(page, spec("idle"));
-        await wait(page, 300);
-        const fresh = await judge(convoy, `${name}, before they ran`, held);
-        if (Array.isArray(fresh) && fresh.some((f, k) => Math.abs(f - convoy[k][1]) > 0.002))
-          problems.push(
-            `${name}: before they ran, they stood at ${fresh.map((f) => f.toFixed(3))}, not at their progress`,
-          );
-        // set off, they come onto their clocks over a moment or two, each from where it stood
-        await show(page, spec("running"));
-        await wait(page, 3500);
-        // stopped at moments all round the cycle, the cart in front of the other there and behind it here
-        for (let k = 0; k < 16; k++) {
-          await show(page, spec("running"));
-          const from = k / 16;
-          const at = await page.evaluate(([d, f, s]) => window.showAt(d, f, s), [running[0], from, spec("idle")]);
-          if (at === null) {
-            problems.push(`${name}: the first cart never came to ${from} of its cycle`);
-            continue;
-          }
-          await wait(page, 150);
-          const stood = await judge(convoy, `${name}, stopped at ${at.toFixed(3)}`, held);
-          // where each stood when they stopped: as far apart as their delays put them
-          const apart = (convoy[1][0] - convoy[0][0]) / PERIOD;
-          if (Array.isArray(stood) && Math.abs(((stood[1] - stood[0] - apart + 1.5) % 1) - 0.5) > 0.005)
-            problems.push(`${name}, stopped at ${at.toFixed(3)}: they stood ${(stood[1] - stood[0]).toFixed(3)} apart`);
-          // an update while they stand cuts their copies otherwise (a box inside the circuit): they stay where they are
-          if (k % 4 === 1 && Array.isArray(stood)) {
-            await show(page, { ...spec("idle"), inner: true });
-            await wait(page, 150);
-            const still = await judge(convoy, `${name}, stopped at ${at.toFixed(3)}, a box added`, held);
-            if (Array.isArray(still) && still.some((f, n) => Math.abs(((f - stood[n] + 1.5) % 1) - 0.5) > 0.002))
-              problems.push(
-                `${name}, stopped at ${at.toFixed(3)}: a box added, they moved to ${still.map((f) => f.toFixed(3))}`,
+      for (const own of [false, true])
+        for (const convoy of [
+          [
+            [0, 0],
+            [4, 0.1],
+          ],
+          [
+            [0, 0.3],
+            [2, 0.05],
+          ],
+        ])
+          for (const stopAfter of [null, 500, 1300]) {
+            const name = `${convoy.map(([d, p]) => `${d}/${p}`).join(" and ")}${own ? ", held apart" : ""}`;
+            const running = convoy.map(([d]) => -Math.round(d * 1000));
+            const held = convoy.map(([, p]) => -Math.round(p * PERIOD * 1000));
+            const apart = (convoy[1][0] - convoy[0][0]) / PERIOD;
+            const spec = (status) => ({ kind: "convoy", convoy, status, own });
+            await show(page, null);
+            await show(page, spec("idle"));
+            await wait(page, 300);
+            // each frame after it sets off: its two copies on show, as far apart as their clocks put them, in order
+            const frames = await page.evaluate(
+              ([then, ms]) => window.watch("window.carriers()", ms, then),
+              [spec("running"), stopAfter ?? 3200],
+            );
+            const before = frames.filter((x) => x.pre).at(-1)?.v;
+            let first = null;
+            for (const { t, v, pre } of frames) {
+              if (pre || t < 0) continue;
+              const mine = running.map((d) => v.filter((c) => c.delay === d));
+              if (mine.some((m) => m.length !== 1)) {
+                if (t > 40)
+                  problems.push(`${name}: ${mine.map((m) => m.length)} copies on show ${Math.round(t)} ms in`);
+                continue;
+              }
+              const [a, b] = mine.map((m) => m[0]);
+              first ??= [a.f, b.f];
+              const off = Math.abs(((b.f - a.f - apart + 1.5) % 1) - 0.5);
+              if (off > 0.004) {
+                problems.push(`${name}: ${Math.round(t)} ms in, they stood ${(b.f - a.f).toFixed(3)} apart`);
+                break;
+              }
+              const truth = await page.evaluate(
+                ([c, fa, fb]) => window.convoyTruth(c, 0, 1, fa, fb),
+                [convoy, a.f, b.f],
               );
+              if ((truth === -1 && a.index > b.index) || (truth === 1 && a.index < b.index)) {
+                problems.push(`${name}: ${Math.round(t)} ms in, drawn in the wrong order`);
+                break;
+              }
+            }
+            // and moved to that spacing as they set off, each by no more than half of what their two spacings differ by
+            if (Array.isArray(before) && first) {
+              const was = held.map((d) => before.find((c) => c.delay === d)?.f);
+              const need = Math.abs(((convoy[1][1] - convoy[0][1] - apart + 1.5) % 1) - 0.5) / 2;
+              const moved = first.map((f, k) => Math.abs(((f - was[k] + 1.5) % 1) - 0.5));
+              if (moved.some((m) => m > need + 0.03))
+                problems.push(`${name}: they moved ${moved.map((m) => m.toFixed(3))} of the cycle as they set off`);
+            }
+            if (stopAfter === null) continue;
+            // stopped on their way back onto the clock: as far apart as their clocks put them, in order
+            await show(page, spec("idle"));
+            await wait(page, 150);
+            const on = await page.evaluate(() => window.carriers());
+            const mine = held.map((d) => on.filter((c) => c.delay === d));
+            if (mine.some((m) => m.length !== 1)) {
+              problems.push(`${name}, stopped after ${stopAfter} ms: ${mine.map((m) => m.length)} copies on show`);
+              continue;
+            }
+            const [a, b] = mine.map((m) => m[0]);
+            if (Math.abs(((b.f - a.f - apart + 1.5) % 1) - 0.5) > 0.004)
+              problems.push(`${name}, stopped after ${stopAfter} ms: they stood ${(b.f - a.f).toFixed(3)} apart`);
+            const truth = await page.evaluate(([c, fa, fb]) => window.convoyTruth(c, 0, 1, fa, fb), [convoy, a.f, b.f]);
+            if ((truth === -1 && a.index > b.index) || (truth === 1 && a.index < b.index))
+              problems.push(`${name}, stopped after ${stopAfter} ms: drawn in the wrong order`);
           }
-        }
-      }
       await page.close();
       if (page.errors.length) return page.errors[0];
       if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;
     },
   );
+
+  // A drone alone is drawn as one copy; round a tall box, as several: every one of its copies is new (their keys
+  // change), so none is left to take where it stood from.
+  await check(`${shell}: a stopped drone whose every copy an update makes anew stays where it stopped`, async () => {
+    const page = await open(shell);
+    const problems = [];
+    const PERIOD = 8;
+    const convoy = [[1.3, 0.6]];
+    const held = -Math.round(0.6 * PERIOD * 1000);
+    const spec = (status, inner = false) => ({ kind: "convoy", convoy, status, drone: true, inner });
+    // (its mark on the floor rides the route on the ground: the drone's copies are those on the other path)
+    const where = async () => {
+      const all = (await page.evaluate(() => window.carriers())).filter((c) => c.delay === held);
+      const y = (c) => Number(/M\s*[-\d.]+[ ,]+([-\d.]+)/.exec(c.path)?.[1]);
+      const ground = Math.max(...all.map(y));
+      const air = all.filter((c) => y(c) < ground);
+      return air.length === 1 ? air[0].f : `${air.length} copies on show`;
+    };
+    for (const [from, to] of [
+      [false, true],
+      [true, false],
+    ]) {
+      await show(page, null);
+      await show(page, spec("running", from));
+      await wait(page, 900);
+      await show(page, spec("idle", from));
+      await wait(page, 200);
+      const stood = await where();
+      await show(page, spec("idle", to));
+      await wait(page, 200);
+      const now = await where();
+      if (typeof stood !== "number" || typeof now !== "number") problems.push(`${from} to ${to}: ${stood}, ${now}`);
+      else if (Math.abs(((now - stood + 1.5) % 1) - 0.5) > 0.002)
+        problems.push(`the box ${to ? "added" : "taken away"}, it moved from ${stood.toFixed(3)} to ${now.toFixed(3)}`);
+      else if (Math.abs(stood - 0.6) < 0.01) problems.push(`it stopped at its progress, which proves nothing`);
+    }
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;
+  });
 }
 
 await browser.close();

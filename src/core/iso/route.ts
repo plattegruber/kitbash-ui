@@ -70,8 +70,9 @@ export function routeMotion(
   name: string,
   /**
    * Hold it where it is in its cycle (a stopped belt's crates): its animations pause, and its clock says it is held by
-   * this object, so the scene keeps time between it and only the movers held by the same one (they paused together).
-   * Until `attachMotion` has seen it run, it stands where `progress` puts it; one that stops stays where it stood.
+   * this object, so the scene keeps time between it and the movers held by the same one (they paused together), and
+   * takes those held by others to have stopped at the same moment, wherever neither stays on one side of the other's
+   * route. Until `attachMotion` has seen it run, it stands where `progress` puts it; one that stops stays where it stood.
    */
   { held }: { held?: object } = {},
 ): IsoRouteMotion {
