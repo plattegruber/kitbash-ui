@@ -224,6 +224,9 @@
  *   hatch  → in progress / provisional      cross → rejected / scrap
  *   dots   → waiting / capacity              grain → physical surface
  * Colour comes from `currentColor`, so `text-signal tx-hatch` gives an orange hatch.
+ * Each repeating gradient says `in srgb`. A color-mix() stop is not a legacy colour, so without it the gradient
+ * interpolates in oklab, and Firefox paints a repeating gradient in any space but sRGB as a stripe or two.
+ * Between a colour and transparent the space changes nothing else.
  */
 /* Uneven ink on a rubber stamp: full strength at the upper left, thinner towards the edges. */
 @utility stamp-ink {
@@ -232,22 +235,30 @@
 
 @utility tx-hatch {
   background-image: repeating-linear-gradient(
-    -45deg,
+    in srgb -45deg,
     color-mix(in srgb, currentColor 55%, transparent) 0 1px,
     transparent 1px 6px
   );
 }
 @utility tx-hatch-dense {
   background-image: repeating-linear-gradient(
-    -45deg,
+    in srgb -45deg,
     color-mix(in srgb, currentColor 70%, transparent) 0 1px,
     transparent 1px 3.5px
   );
 }
 @utility tx-cross {
   background-image:
-    repeating-linear-gradient(-45deg, color-mix(in srgb, currentColor 55%, transparent) 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(45deg, color-mix(in srgb, currentColor 55%, transparent) 0 1px, transparent 1px 6px);
+    repeating-linear-gradient(
+      in srgb -45deg,
+      color-mix(in srgb, currentColor 55%, transparent) 0 1px,
+      transparent 1px 6px
+    ),
+    repeating-linear-gradient(
+      in srgb 45deg,
+      color-mix(in srgb, currentColor 55%, transparent) 0 1px,
+      transparent 1px 6px
+    );
 }
 @utility tx-dots {
   background-image: radial-gradient(color-mix(in srgb, currentColor 60%, transparent) 0.8px, transparent 1.2px);
@@ -256,7 +267,7 @@
 /* A moving hatch: the universal "work is happening here" fill. */
 @utility tx-belt {
   background-image: repeating-linear-gradient(
-    -45deg,
+    in srgb -45deg,
     color-mix(in srgb, currentColor 60%, transparent) 0 2px,
     transparent 2px 8px
   );
