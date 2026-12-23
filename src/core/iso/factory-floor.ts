@@ -1464,10 +1464,13 @@ export function factoryFloor({
   };
   /**
    * What depends on the unit the scene draws at, which may not be this one (the line's parts in a scene of the app's,
-   * at a unit of its own): whether the stations are numbered, where each label stands, and where each pile's count
-   * does. Worked out once a unit.
+   * at a unit of its own): whether the stations are numbered, where each label stands, the space each takes on screen,
+   * and where each pile's count does. Worked out once a unit.
    */
-  const layouts = new Map<number, { codes: boolean; labels: IsoPart[]; crates: IsoLaneCrate[] }>();
+  const layouts = new Map<
+    number,
+    { codes: boolean; labels: IsoPart[]; sized: IsoPart[][]; crates: IsoLaneCrate[] }
+  >();
   const layoutAt = (unit: number) => {
     let layout = layouts.get(unit);
     if (layout) return layout;
@@ -1481,9 +1484,13 @@ export function factoryFloor({
       keptAt(unit, codes),
       labels.map((l) => l.details),
     );
+    const placed = props.map((p, k) => ({ ...p, rise: hung.rise[k], side: hung.side[k], step: hung.step[k] }));
     layout = {
       codes: codes.length > 0,
-      labels: props.map((p, k) => isoLabel({ ...p, rise: hung.rise[k], side: hung.side[k], step: hung.step[k] })),
+      labels: placed.map((p) => isoLabel(p)),
+      // each label as it stands with each of the words it is sized for: its space on screen is the widest of them, so
+      // the scene's frame (and with `fit`, the drawing's scale) stands still as its second line changes
+      sized: placed.map((p, k) => labels[k].details.map((detail) => isoLabel({ ...p, detail }))),
       crates: crates(countsAt(unit, [...hung.boxes, ...codes])),
     };
     layouts.set(unit, layout);
@@ -1496,7 +1503,15 @@ export function factoryFloor({
       ...isoLabel(props),
       depth,
       render: (ctx) => layoutAt(ctx.unit).labels[k].render(ctx),
-      screen: (ctx) => layoutAt(ctx.unit).labels[k].screen!(ctx),
+      screen: (ctx) => {
+        const boxes = layoutAt(ctx.unit).sized[k].map((l) => l.screen!(ctx));
+        return [
+          Math.min(...boxes.map((b) => b[0])),
+          Math.min(...boxes.map((b) => b[1])),
+          Math.max(...boxes.map((b) => b[2])),
+          Math.max(...boxes.map((b) => b[3])),
+        ];
+      },
     };
     if (!items) return (parts[slot] = label);
     const pole = (c: VChild) =>

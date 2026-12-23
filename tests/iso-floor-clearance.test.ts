@@ -338,6 +338,53 @@ describe("FactoryFloor's labels", () => {
         for (const load of [0.05, 0.5, 1]) expect(of("running", load), `${n} at ${unit}, load ${load}`).toEqual(loaded);
       }
   });
+
+  it("keep the scene's frame where it was as statuses change, the load ticks and work moves", () => {
+    // the frame round the drawing and, with `fit`, its scale
+    const frame = (props: FactoryFloorProps) => {
+      const svg = isoScene(factoryFloor(props), "f");
+      return `${svg.attrs.viewBox} ${svg.attrs.width}`;
+    };
+    // the case reported: Intake, a gate at the right end, going from blocked to running at 20 narrowed its plate from
+    // "Needs you" to "Running" and the frame with it, by 12px: the drawing grew and the page under it moved by 16px
+    const reported = (status: FloorStation["status"]): FactoryFloorProps => ({
+      fit: true,
+      unit: 20,
+      stations: [
+        { id: "a", label: "Lint", status: "done" },
+        { id: "b", label: "Build", status: "queued", variant: "arm", load: 0.5 },
+        { id: "c", label: "Unit tests", status: "failed", load: 0.5 },
+        { id: "d", label: "Intake", status, variant: "gate" },
+      ],
+      items: [{ id: "W1", at: "b" }],
+    });
+    for (const status of ["running", "idle", "queued", "failed", "done"] as const)
+      expect(frame(reported(status)), status).toBe(frame(reported("blocked")));
+    // every station's status, its load and the work, on floors whose labels at either end set the frame (a label hung
+    // left of its pole at the left end, too)
+    const STATUSES = ["idle", "queued", "running", "blocked", "failed", "done"] as const;
+    for (const unit of [12, 16, 20, 24, 32, 48])
+      for (const n of [1, 2, 4, 5, 8, 12])
+        for (const variants of ["machine", MIXED] as const)
+          for (const layout of ["u", "line"] as const) {
+            const stations = lineOf(n, variants).map((s, i) => ({
+              ...s,
+              label: i === n - 1 ? "Notify" : s.label,
+              status: STATUSES[i % 6],
+              load: i % 3 === 2 ? 0.25 : undefined,
+            }));
+            const items = fill(stations, 2);
+            const name = `${n} ${variants === "machine" ? "machines" : "mixed"} in a ${layout} at ${unit}`;
+            const base = frame({ stations, items, layout, unit, fit: true });
+            const changed = (to: (s: FloorStation, i: number) => Partial<FloorStation>) =>
+              frame({ stations: stations.map((s, i) => ({ ...s, ...to(s, i) })), items, layout, unit, fit: true });
+            for (const status of STATUSES) expect(changed(() => ({ status })), `${name}, all ${status}`).toBe(base);
+            for (const load of [0, 0.05, 1])
+              expect(changed((s) => ({ load: s.load === undefined ? undefined : load })), `${name}, load ${load}`).toBe(base); // prettier-ignore
+            const moved = items.map((it, k) => ({ ...it, at: stations[(k * 7) % n].id }));
+            expect(frame({ stations, items: moved, layout, unit, fit: true }), `${name}, work moved`).toBe(base);
+          }
+  }, 120_000);
 });
 
 describe("FactoryFloor's piles' counts", () => {
