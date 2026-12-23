@@ -2,7 +2,7 @@ import { formatPercent } from "../format";
 import { STATUS_META, type Status, type Tone } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h, type VChild, type VNode } from "../vnode";
-import { COUNT_LAYER, FLOOR_SLOTS, moreBox, pennantBox } from "./iso-internal";
+import { COUNT_LAYER, FLOOR_SLOTS, checkNumber, checkStatus, checkWord, moreBox, pennantBox } from "./iso-internal";
 import { isoLane, type IsoLaneCrate } from "./lane";
 import {
   isoAgent,
@@ -269,6 +269,36 @@ function raiseLabels(
   return { rise, boxes: flags.map(({ x0, x1, top, bottom }, i): Box => [x0, top - rise[i], x1, bottom - rise[i]]) };
 }
 
+const VARIANTS = ["machine", "press", "scanner", "arm", "dock", "gate"] as const;
+
+/**
+ * Throw unless the line can be drawn from what it is given, naming the prop (`stations[2].status`): data that reached
+ * it unmapped, a word from another vocabulary, a count that is not a number.
+ */
+function checkFloor({
+  stations,
+  layout,
+  items,
+  unit,
+}: Pick<FactoryFloorProps, "stations" | "layout" | "items" | "unit">) {
+  if (!Array.isArray(stations)) throw new Error("factoryFloor: `stations` must be a list of stations, in line order");
+  if (layout !== undefined) checkWord("factoryFloor", "layout", layout, ["line", "u"]);
+  checkNumber("factoryFloor", "unit", unit, 0, true);
+  stations.forEach((s, i) => {
+    const at = `stations[${i}]`;
+    if (typeof s?.label !== "string")
+      throw new Error(`factoryFloor: \`${at}.label\` must be a string (got ${typeof s?.label})`);
+    checkStatus("factoryFloor", `${at}.status`, s.status);
+    if (s.variant !== undefined) checkWord("factoryFloor", `${at}.variant`, s.variant, VARIANTS);
+    if (s.queue !== undefined) checkNumber("factoryFloor", `${at}.queue`, s.queue, 0);
+  });
+  if (items === undefined) return;
+  if (!Array.isArray(items)) throw new Error("factoryFloor: `items` must be a list of tracked items");
+  items.forEach((item, i) => {
+    if (item?.status !== undefined) checkStatus("factoryFloor", `items[${i}].status`, item.status);
+  });
+}
+
 /**
  * A whole production line from data: one station per stage, belts between them, queues in front, workers
  * alongside. A belt runs when the station it feeds is running; an `arm` station, and the strip across a `scanner`,
@@ -292,6 +322,7 @@ export function factoryFloor({
   label,
   class: className,
 }: FactoryFloorProps): IsoSceneProps {
+  checkFloor({ stations, layout, items, unit });
   // without its floor, no title is painted, and the carts need not start past one
   const title = floor ? named : undefined;
   const n = stations.length;

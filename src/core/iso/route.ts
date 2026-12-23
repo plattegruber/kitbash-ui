@@ -7,7 +7,7 @@ import { STATUS_META, type Status } from "../status";
 import { h, type VNode, type StyleMap } from "../vnode";
 import { add, ratio } from "./iso-math";
 import { project, type Vec3 } from "./projection";
-import { hash, pct, shownDuring } from "./iso-internal";
+import { checkStatus, checkWord, hash, pct, shownDuring } from "./iso-internal";
 import type { IsoCtx, IsoSpan } from "./scene";
 
 export interface IsoRouteProps {
@@ -77,6 +77,8 @@ export function routeMotion(
     throw new Error(`${name}: every waypoint in \`route\` must be three finite numbers [x, y, z]`);
   if (!(period > 0 && Number.isFinite(period)))
     throw new Error(`${name}: \`period\` must be a finite number of seconds, more than 0`);
+  checkStatus(name, "status", status);
+  checkWord(name, "loop", loop, ["circuit", "shuttle", "once"]);
   const active = STATUS_META[status].active && route.length > 1;
   // The whole cycle as one closed path: a shuttle goes out and back.
   const cycle =
@@ -219,6 +221,8 @@ export function setRouteStatus<P extends Partial<IsoRouteProps>>(
   { reduced = reducedMotion() }: RouteStatusOptions = {},
 ): P & { status: Status } {
   const { route, loop = "circuit", period = 8, delay = 0, progress } = props;
+  checkStatus("setRouteStatus", "status", status);
+  if (props.status !== undefined) checkStatus("setRouteStatus", "props.status", props.status);
   const was = STATUS_META[props.status ?? "running"].active,
     will = STATUS_META[status].active;
   const total = (loop === "shuttle" ? 2 : 1) * period;

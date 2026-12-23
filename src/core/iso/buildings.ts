@@ -8,6 +8,7 @@ import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
 import { withLabel } from "./part-label";
 import { drawBeacon, drawBox, drawPlane, drawPolygon, type IsoPartLabel } from "./parts";
+import { checkLabel, checkPoint, checkStatus, checkWord } from "./iso-internal";
 import { ISO_COS, add, ratio } from "./iso-math";
 import { project, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
@@ -71,6 +72,10 @@ export function isoShed({
   key,
 }: IsoShedProps = {}): IsoPart {
   const status = given ?? "idle";
+  checkPoint("isoShed", "at", at);
+  checkStatus("isoShed", "status", status);
+  checkWord("isoShed", "roof", roofKind, ["sawtooth", "flat"]);
+  if (label) checkLabel("isoShed", label, "label.");
   const [x, y, z] = at;
   const [w, d, hgt] = size;
   // room for a door, a roof tooth and the chimney's foot
@@ -332,6 +337,9 @@ export function isoTank({
   if (!(height > 0 && Number.isFinite(height)))
     throw new Error("isoTank: `height` must be a finite number more than 0");
   const status = given ?? "idle";
+  checkPoint("isoTank", "at", at);
+  checkStatus("isoTank", "status", status);
+  if (label) checkLabel("isoTank", label, "label.");
   const tank: IsoPart = {
     at,
     footprint: [radius * 2, radius * 2],
@@ -454,6 +462,9 @@ export function isoTower({
   key,
 }: IsoTowerProps = {}): IsoPart {
   const status = given ?? "idle";
+  checkPoint("isoTower", "at", at);
+  checkStatus("isoTower", "status", status);
+  if (label) checkLabel("isoTower", label, "label.");
   const [x, y, z] = at;
   const [w, d, hgt] = size;
   // room for a shaft under its cab

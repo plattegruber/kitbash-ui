@@ -3,6 +3,7 @@
  * the barrel, so llms.txt does not offer them either. It imports nothing from parts.ts, which imports it, and only
  * types from the other files that import it.
  */
+import { STATUSES, TONE_VAR, type Status, type Tone } from "../status";
 import { h } from "../vnode";
 import { add, ratio } from "./iso-math";
 import { project, type Vec3 } from "./projection";
@@ -57,6 +58,94 @@ function routeTrack({ route, loop = "circuit", track }: IsoRouteProps, key?: str
       return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     },
   };
+}
+
+/* ── Checking what a part is given ───────────────────────────────────────── */
+
+// A part that cannot draw what it is given throws an error that names the part and the prop (AGENTS.md), before it
+// draws anything: a NaN or an Infinity would otherwise reach the markup, or run a loop that never ends, and a word
+// from another vocabulary would fail on a lookup with a bare TypeError. These take the part's name, the prop's name as
+// the caller knows it (`size`, `stations[2].status`) and the value given, and return nothing.
+
+const TONES = Object.keys(TONE_VAR) as Tone[];
+const NUMBERS = ["", "one", "two", "three"];
+
+/** What was given, for an error: short, and quoted where it is a string. */
+const given = (value: unknown) => {
+  const text =
+    typeof value === "string" ? JSON.stringify(value) : Array.isArray(value) ? `[${value.join(", ")}]` : String(value);
+  return text.length > 40 ? `${text.slice(0, 39)}…` : text;
+};
+
+/** A finite number, at least `min` (or more than it, with `above`). */
+function checkNumber(part: string, prop: string, value: unknown, min = -Infinity, above = false, unit = ""): void {
+  if (typeof value === "number" && Number.isFinite(value) && (above ? value > min : value >= min)) return;
+  const bound = min === -Infinity ? "" : above ? `, more than ${min}` : `, at least ${min}`;
+  throw new Error(`${part}: \`${prop}\` must be a finite number${unit}${bound} (got ${given(value)})`);
+}
+
+/**
+ * `n` finite numbers: a point (`[x, y, z]`, the default names) or a size, none less than `min` (or more than it, with
+ * `above`).
+ */
+function checkNumbers(
+  part: string,
+  prop: string,
+  value: unknown,
+  n: 2 | 3,
+  { min = -Infinity, above = false, names = n === 3 ? "[x, y, z]" : "[x, y]" } = {},
+): void {
+  if (
+    Array.isArray(value) &&
+    value.length === n &&
+    value.every((v) => typeof v === "number" && Number.isFinite(v) && (above ? v > min : v >= min))
+  )
+    return;
+  const bound = min === -Infinity ? "" : above ? `, each more than ${min}` : `, none less than ${min}`;
+  throw new Error(`${part}: \`${prop}\` must be ${NUMBERS[n]} finite numbers ${names}${bound} (got ${given(value)})`);
+}
+
+/** A point in the world: three finite numbers. */
+const checkPoint = (part: string, prop: string, value: unknown) => checkNumbers(part, prop, value, 3);
+
+/** One of `words`. */
+function checkWord<T extends string>(
+  part: string,
+  prop: string,
+  value: unknown,
+  words: readonly T[],
+): asserts value is T {
+  if (!words.includes(value as T))
+    throw new Error(`${part}: \`${prop}\` must be one of ${words.join(", ")} (got ${given(value)})`);
+}
+
+/** A `Status`: one of the six words. */
+const checkStatus = (part: string, prop: string, value: unknown): void =>
+  checkWord<Status>(part, prop, value, STATUSES);
+/** A `Tone`: one of the six colour roles. */
+const checkTone = (part: string, prop: string, value: unknown): void => checkWord<Tone>(part, prop, value, TONES);
+/** An `IsoFill`. */
+const FILLS = ["paper", "tint", "solid", "hatch", "dense", "cross", "dots"] as const;
+const checkFill = (part: string, prop: string, value: unknown): void => checkWord(part, prop, value, FILLS);
+/** A line along x or along y: a belt's, a crane's or a rack's `axis`, a mast's `facing`. */
+const checkAxis = (part: string, prop: string, value: unknown): void => checkWord(part, prop, value, ["x", "y"]);
+
+/**
+ * Throw unless a label can be drawn: `isoLabel`'s, or a part's `label` (its props then named `label.status` and so on,
+ * after the part, with `prefix` "label.").
+ */
+function checkLabel(
+  part: string,
+  { title, status, rise, side }: { title?: unknown; status?: unknown; rise?: unknown; side?: unknown },
+  prefix = "",
+): void {
+  if (typeof title !== "string")
+    throw new Error(
+      `${part}: \`${prefix}title\` must be a string (got ${title === undefined ? "none" : given(title)})`,
+    );
+  if (status !== undefined) checkStatus(part, `${prefix}status`, status);
+  if (rise !== undefined) checkNumber(part, `${prefix}rise`, rise);
+  if (side !== undefined) checkWord(part, `${prefix}side`, side, ["left", "right"]);
 }
 
 /* ── Routes: showing a copy of a mover only during its stretches ─────────── */
@@ -239,6 +328,15 @@ export {
   MORE_LIFT,
   PENNANT,
   beaconRadius,
+  checkAxis,
+  checkFill,
+  checkLabel,
+  checkNumber,
+  checkNumbers,
+  checkPoint,
+  checkStatus,
+  checkTone,
+  checkWord,
   hash,
   mastRings,
   moreBox,

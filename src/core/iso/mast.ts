@@ -1,6 +1,6 @@
 import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
-import { mastRings } from "./iso-internal";
+import { checkAxis, checkLabel, checkPoint, checkStatus, mastRings } from "./iso-internal";
 import { withLabel } from "./part-label";
 import { drawBeacon, drawBox, type IsoPartLabel } from "./parts";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
@@ -102,6 +102,10 @@ export function isoMast({
   const status = given ?? "idle";
   if (!(Number.isFinite(height) && height >= 1.5))
     throw new Error("isoMast: `height` must be a finite number of at least 1.5 world units");
+  checkPoint("isoMast", "at", at);
+  checkStatus("isoMast", "status", status);
+  checkAxis("isoMast", "facing", facing);
+  if (label) checkLabel("isoMast", label, "label.");
   const [x, y, z] = at;
   const alongX = facing !== "y";
   const meta = STATUS_META[status];

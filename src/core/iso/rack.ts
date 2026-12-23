@@ -2,6 +2,7 @@ import type { Status, Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { withLabel } from "./part-label";
 import { drawBeacon, drawBox, type IsoPartLabel } from "./parts";
+import { checkAxis, checkLabel, checkPoint, checkStatus, checkTone } from "./iso-internal";
 import { add } from "./iso-math";
 import { project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
@@ -78,6 +79,11 @@ export function isoRack({
   depth,
   key,
 }: IsoRackProps): IsoPart {
+  checkPoint("isoRack", "at", at);
+  checkAxis("isoRack", "axis", axis);
+  checkTone("isoRack", "tone", tone);
+  if (status !== undefined) checkStatus("isoRack", "status", status);
+  if (label) checkLabel("isoRack", label, "label.");
   if (stacker && !(period > 0 && Number.isFinite(period)))
     throw new Error("isoRack: `period` must be a finite number of seconds, more than 0");
   // a bay or level count that is not a number falls back to the default, as one missing would; one that is not whole

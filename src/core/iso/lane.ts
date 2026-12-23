@@ -5,7 +5,18 @@ import { h } from "../vnode";
 import { drawBox, type IsoFill } from "./parts";
 import { ISO_COS, add } from "./iso-math";
 import { project, silhouette, type Vec3 } from "./projection";
-import { COUNT_LAYER, LANE_CRATE, MORE_LIFT, PENNANT, moreBox, morePlace } from "./iso-internal";
+import {
+  COUNT_LAYER,
+  LANE_CRATE,
+  MORE_LIFT,
+  PENNANT,
+  checkNumber,
+  checkNumbers,
+  checkPoint,
+  checkStatus,
+  moreBox,
+  morePlace,
+} from "./iso-internal";
 import type { IsoPart, ScreenBox } from "./scene";
 
 const STEP = 230; // ms: the short first leg of a move; the main leg takes twice as long (690 ms in all)
@@ -124,6 +135,20 @@ export interface IsoLaneProps {
  * is then visible on both and hidden in between, so it goes into a machine and comes out the other side.
  */
 export function isoLane({ at, size, height = 1.3, crates, only, selectable, depth, key }: IsoLaneProps): IsoPart {
+  checkPoint("isoLane", "at", at);
+  checkNumbers("isoLane", "size", size, 2, { min: 0, above: true, names: "[w, d]" });
+  checkNumber("isoLane", "height", height, 0);
+  if (!Array.isArray(crates)) throw new Error("isoLane: `crates` must be a list (every tracked crate on the floor)");
+  // every lane of a floor is given the same list: a quick look at each crate, and the prop named only for one that fails
+  for (let i = 0; i < crates.length; i++) {
+    const { at: p, status, more, moreShift } = crates[i];
+    if (!(p?.length === 3 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])))
+      checkPoint("isoLane", `crates[${i}].at`, p);
+    if (status !== undefined && !Object.hasOwn(CRATE_LOOK, status))
+      checkStatus("isoLane", `crates[${i}].status`, status);
+    if (more !== undefined && !(more >= 0 && more < Infinity)) checkNumber("isoLane", `crates[${i}].more`, more, 0);
+    if (moreShift !== undefined) checkNumbers("isoLane", `crates[${i}].moreShift`, moreShift, 2);
+  }
   // A pile's count stands over everything but the labels, in a part of its own drawn by the lane the pile rests in: no
   // lane drawing the pile's crates over again, and nothing in front of the pile, ever covers it. It stands past the edge
   // of the lane's volume if need be (on the open side of a pile at the end of a belt or a pad there is little of it),

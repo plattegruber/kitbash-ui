@@ -10,7 +10,7 @@ import { drawBeacon, drawBox } from "./parts";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { planeMatrix, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
-import { shownDuring } from "./iso-internal";
+import { checkStatus, checkTone, shownDuring } from "./iso-internal";
 
 const INK = "var(--color-ink)";
 const SURFACE = "var(--color-surface)";
@@ -147,6 +147,8 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
  * it carries. `isoArm` makes each a part.
  */
 function armDrawing({ at = [0, 0, 0], pick, place, status = "running", carrying, period = 4, delay = 0 }: IsoArmProps) {
+  checkStatus("isoArm", "status", status);
+  if (carrying !== undefined) checkTone("isoArm", "carrying", carrying);
   if (!(period > 0 && Number.isFinite(period)))
     throw new Error("isoArm: `period` must be a finite number of seconds, more than 0");
   for (const [name, p] of [

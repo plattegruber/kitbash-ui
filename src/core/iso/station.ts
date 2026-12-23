@@ -5,7 +5,7 @@
 import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { isoArm } from "./arm";
-import { BEACON_POLE } from "./iso-internal";
+import { BEACON_POLE, checkLabel, checkPoint, checkStatus, checkWord } from "./iso-internal";
 import { withLabel, type LabelPoint } from "./part-label";
 import { drawBeacon, drawBox, isoCrate, type IsoPartLabel } from "./parts";
 import { add, ratio } from "./iso-math";
@@ -68,6 +68,8 @@ const MIN_SIZE: Record<NonNullable<IsoStationProps["variant"]>, Vec3> = {
   // the post behind the belt and the rest in front of it, and the boom above a crate
   gate: [0.8, 1.3, 0.9],
 };
+
+const VARIANTS = Object.keys(MIN_SIZE) as NonNullable<IsoStationProps["variant"]>[];
 
 /**
  * A station's code, stencilled on the top of its pad in the near left corner, for the stations whose machine leaves
@@ -194,6 +196,11 @@ function armCentre(
  */
 export function isoStation(props: IsoStationProps = {}, hand: StationHand = {}): IsoPart {
   const { at = [0, 0, 0], size = [2, 2, 1.3], variant = "machine", status = "idle", label } = props;
+  // before anything is drawn: an arm station's arm would otherwise name itself in the error
+  checkPoint("isoStation", "at", at);
+  checkWord("isoStation", "variant", variant, VARIANTS);
+  checkStatus("isoStation", "status", status);
+  if (label) checkLabel("isoStation", label, "label.");
   const { body, point } = station(props, hand);
   hand.point?.(point);
   // its label stands where FactoryFloor's do: on its lamp or its crossbar, or at its far corner, on the machine or on a
@@ -218,8 +225,9 @@ function station(
   hand: StationHand = {},
 ): Built {
   const min = MIN_SIZE[variant];
-  if (!(size[0] >= min[0] && size[1] >= min[1] && size[2] >= min[2]))
-    throw new Error(`isoStation: \`size\` must be at least [${min.join(", ")}] for variant "${variant}"`);
+  // finite, too: a scanner draws its strip's rollers one by one
+  if (!(size?.length === 3 && size.every((v, k) => v >= min[k] && Number.isFinite(v))))
+    throw new Error(`isoStation: \`size\` must be finite and at least [${min.join(", ")}] for variant "${variant}"`);
   const [x, y, z] = at;
   const [w, d] = size;
   // A pad that work rides across (scanner, gate, dock): the pad, and apart from it the strip crates ride and each piece

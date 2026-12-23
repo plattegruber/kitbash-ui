@@ -4,7 +4,20 @@ import { statusGlyph } from "../ui/status-lamp";
 import { h, type VInput, type VNode } from "../vnode";
 import { add } from "./iso-math";
 import { planeMatrix, project, type IsoPlaneName, type Vec3 } from "./projection";
-import { BEACON_POLE, beaconRadius, routeTrack } from "./iso-internal";
+import {
+  BEACON_POLE,
+  beaconRadius,
+  checkAxis,
+  checkFill,
+  checkLabel,
+  checkNumber,
+  checkNumbers,
+  checkPoint,
+  checkStatus,
+  checkTone,
+  checkWord,
+  routeTrack,
+} from "./iso-internal";
 import { routeMotion, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoSpan } from "./scene";
 
@@ -157,10 +170,23 @@ export function drawBox(
   );
 }
 
+/** Throw unless a box's `at`, `tone` and faces can be drawn: isoBox's, and a floor's. */
+function checkBox(name: string, { at, tone, top, left, right }: Omit<IsoBoxProps, "size">) {
+  if (at !== undefined) checkPoint(name, "at", at);
+  if (tone !== undefined) checkTone(name, "tone", tone);
+  for (const [face, fill] of [
+    ["top", top],
+    ["left", left],
+    ["right", right],
+  ] as const)
+    if (fill !== undefined) checkFill(name, face, fill);
+}
+
 /** The basic solid. Everything else in the kit is made of these. */
 export function isoBox(props: IsoBoxProps): IsoPart {
   if (!(props.size?.length === 3 && props.size.every((v) => v >= 0 && Number.isFinite(v))))
     throw new Error("isoBox: `size` must be three finite numbers, none less than 0");
+  checkBox("isoBox", props);
   return part(props.at ?? [0, 0, 0], [props.size[0], props.size[1]], (ctx) => drawBox(ctx, props), {
     height: props.size[2],
     depth: props.depth,
@@ -221,6 +247,11 @@ export interface IsoFloorProps {
 
 /** The ground slab. Always drawn first. The grid is the same one you position parts on. */
 export function isoFloor({ at = [0, 0, 0], size, grid = "grid", thickness = 0.18, title }: IsoFloorProps): IsoPart {
+  checkPoint("isoFloor", "at", at);
+  // a finite size: one grid line per unit of an infinite one would never end
+  checkNumbers("isoFloor", "size", size, 2, { min: 0, names: "[w, d]" });
+  checkNumber("isoFloor", "thickness", thickness, 0);
+  checkWord("isoFloor", "grid", grid, ["grid", "dots", "none"]);
   const [w, d] = size;
   return part(
     at,
@@ -292,7 +323,11 @@ export interface IsoZoneProps {
 /** A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor. */
 export function isoZone({ at = [0, 0, 0], size, fill = "dots", tone = "neutral", title, key }: IsoZoneProps): IsoPart {
   const [w, d] = size ?? [];
-  if (!(w > 0 && d > 0)) throw new Error("isoZone: `size` must be two numbers more than 0 [w, d]");
+  if (!(w > 0 && d > 0 && Number.isFinite(w) && Number.isFinite(d)))
+    throw new Error("isoZone: `size` must be two finite numbers more than 0 [w, d]");
+  checkPoint("isoZone", "at", at);
+  checkWord("isoZone", "fill", fill, ["dots", "hatch", "cross"]);
+  checkTone("isoZone", "tone", tone);
   return part(
     at,
     size,
@@ -368,6 +403,9 @@ const drawCrate = (ctx: IsoCtx, { at = [0, 0, 0], size = CRATE, tone = "signal",
 export function isoCrate(props: IsoCrateProps = {}): IsoPart {
   const s = props.size ?? CRATE;
   if (!(s > 0 && Number.isFinite(s))) throw new Error("isoCrate: `size` must be a finite number more than 0");
+  if (props.at !== undefined) checkPoint("isoCrate", "at", props.at);
+  if (props.tone !== undefined) checkTone("isoCrate", "tone", props.tone);
+  if (props.fill !== undefined) checkFill("isoCrate", "fill", props.fill);
   return part(props.at ?? [0, 0, 0], [s, s], (ctx) => drawCrate(ctx, props), {
     height: s,
     depth: props.depth,
@@ -392,6 +430,11 @@ export interface IsoStackProps {
 
 /** A pile of waiting work on a pallet: queue depth you can see from across the room. */
 export function isoStack({ at = [0, 0, 0], count, max = 12, tone = "info", depth, key }: IsoStackProps): IsoPart {
+  checkPoint("isoStack", "at", at);
+  // a count to draw that many crates (none for one under 1), up to `max`, which may be Infinity: at most `count` then
+  checkNumber("isoStack", "count", count);
+  if (!(max >= 0)) throw new Error(`isoStack: \`max\` must be a number, at least 0 (got ${max})`);
+  checkTone("isoStack", "tone", tone);
   return part(
     at,
     [0.92, 0.92],
@@ -533,8 +576,11 @@ function conveyorPath({
   crateFill = "tint",
   key,
 }: IsoConveyorPathProps): IsoPart[] {
-  const running = STATUS_META[status].active;
   if (!points || points.length < 2) throw new Error("isoConveyor: `points` needs at least two points");
+  points.forEach((p, i) => checkPoint("isoConveyor", `points[${i}]`, p));
+  checkBelt({ width, height, status, tone, crateFill });
+  if (period !== undefined) checkNumber("isoConveyor", "period", period, 0, true, " of seconds");
+  const running = STATUS_META[status].active;
   const legs = points.slice(1).map((b, i) => {
     const a = points[i];
     const dx = b[0] - a[0],
@@ -683,6 +729,21 @@ function beltCrates({
   return parts;
 }
 
+/** Throw unless what a belt is given, straight or along `points`, can be drawn. */
+function checkBelt({
+  width,
+  height,
+  status,
+  tone,
+  crateFill,
+}: Required<Pick<IsoConveyorProps, "width" | "height" | "status" | "tone" | "crateFill">>) {
+  checkNumber("isoConveyor", "width", width, 0, true);
+  checkNumber("isoConveyor", "height", height, 0);
+  checkStatus("isoConveyor", "status", status);
+  checkTone("isoConveyor", "tone", tone);
+  checkFill("isoConveyor", "crateFill", crateFill);
+}
+
 /** `pace`: how fast the rollers' surface moves, in world units a second; by default that of the crates. */
 function straightConveyor(
   {
@@ -702,9 +763,13 @@ function straightConveyor(
   }: IsoConveyorProps,
   pace?: number,
 ): IsoPart {
+  checkPoint("isoConveyor", "at", at);
+  checkAxis("isoConveyor", "axis", axis);
+  // a finite length: its rollers are drawn one by one
+  checkNumber("isoConveyor", "length", length, 0, true);
+  checkNumber("isoConveyor", "period", period, 0, true, " of seconds");
+  checkBelt({ width, height, status, tone, crateFill });
   const running = STATUS_META[status].active;
-  if (!(length > 0) || !(period > 0 && Number.isFinite(period)))
-    throw new Error(`isoConveyor: \`${length > 0 ? "period" : "length"}\` must be more than 0`);
   const alongX = axis === "x";
   // the run a crate rides, from 0.2 inside its start to 0.2 inside its end, as on a belt given by `points` (where an
   // arm picks and places); a belt too short to carry one carries none. Crates ride far enough apart never to overlap
@@ -872,6 +937,9 @@ export function drawBeacon(ctx: IsoCtx, { at, status, height = BEACON_POLE }: Is
 
 /** A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still. */
 export function isoBeacon(props: IsoBeaconProps): IsoPart {
+  checkPoint("isoBeacon", "at", props.at);
+  checkStatus("isoBeacon", "status", props.status);
+  if (props.height !== undefined) checkNumber("isoBeacon", "height", props.height, 0);
   return part(props.at, [0, 0], (ctx) => drawBeacon(ctx, props), {
     height: (props.height ?? BEACON_POLE) + 0.15,
     depth: props.depth,
@@ -910,6 +978,8 @@ export function isoLabel({
   selected,
   key,
 }: IsoLabelProps): IsoPart {
+  checkLabel("isoLabel", { title, status, rise, side });
+  checkPoint("isoLabel", "at", at);
   const glyph = status ? 14 : 0;
   // the title's plate grows for wide letters (MW…) and signs from another font, as floor and zone titles are measured
   const w = Math.max(title.length * 6.9, labelWidth(title, 11), (detail?.length ?? 0) * 6.1) + 14 + glyph;
@@ -1023,6 +1093,7 @@ export function isoPipe(props: IsoPipeProps): IsoPart {
   if (!points || points.length < 2) throw new Error("isoPipe: `points` needs at least two points");
   if (!points.every((p) => p.length === 3 && p.every(Number.isFinite)))
     throw new Error("isoPipe: every point in `points` must be three finite numbers [x, y, z]");
+  checkTone("isoPipe", "tone", tone);
   if (points.some((p) => p[2] > 0)) return overheadPipe(props);
   // the line through the points on screen, and its arrowhead at the end: a fixed size whatever the unit
   const line = (ctx: IsoCtx) => {
@@ -1207,6 +1278,8 @@ function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
  * routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46).
  */
 export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...walk }: IsoAgentProps = {}): IsoPart {
+  checkPoint("isoAgent", "at", at);
+  checkStatus("isoAgent", "status", status);
   const s = AGENT;
   const height = s + 0.2 + 0.3; // hovering, with its antenna
   if (!walk.route) return part(at, [s, s], (ctx) => drawAgent(ctx, at, status), { height, depth, key });
