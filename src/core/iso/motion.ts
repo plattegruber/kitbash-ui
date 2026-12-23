@@ -7,9 +7,9 @@
 // a scene shown from a hidden box, reduced motion turned off), and plays every glide itself, from where the element is
 // at that moment. A loop its part pauses (a stopped belt, cart or trolley) stands where it stopped, and set going
 // again it catches up with the clock instead of jumping to it. The scene names each copy's mover (`data-mover`), so a
-// stopped one stands where it stood however its copies are made anew, and the movers it draws in order with each other
-// on one clock (`data-line`), which set off as one: each as far behind its clock as the others, so that their order
-// holds all the way back onto it.
+// stopped one stands where it stood however its copies are made anew, and the movers on one clock whose order with
+// each other turns on how far apart they are (`data-line`), which set off as one: each as far behind its clock as the
+// others, so that their order holds all the way back onto it.
 
 import { lagTogether, shareLegs } from "./iso-internal";
 
@@ -83,10 +83,10 @@ function carry(el: Element, prop: string, running: Animation, from: string, to: 
 
 /**
  * Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock (a stopped
- * mover held where it stopped, and brought back onto the clock without a jump when it runs again; movers the scene
- * draws in order with each other, `data-line`, come back as one, so one that stood apart from the others otherwise
- * than its clock puts it steps to that spacing as it sets off), and its glides smooth however the renderer updates them
- * (a crate that names its place, `data-place`, glides only when that changes).
+ * mover held where it stopped, and brought back onto the clock without a jump when it runs again; movers on one clock
+ * whose order with each other turns on how far apart they are, `data-line`, come back as one, so one that stood apart
+ * from the others otherwise than its clock puts it steps to that spacing as it sets off), and its glides smooth however
+ * the renderer updates them (a crate that names its place, `data-place`, glides only when that changes).
  * Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a
  * cleanup function.
  */
@@ -283,10 +283,19 @@ export function attachMotion(root: Element): () => void {
   const lookOf = (el: Element, a: Animation) =>
     `${signature(a)} ${(el.getAttribute("style") ?? "").replace(/(^|;)\s*(visibility|animation)\s*:[^;]*/g, "")}`;
   // The mover a loop's element draws, as the scene names it (`data-mover`), and the line of movers it is drawn in order
-  // with (`data-line`): they set off as one.
+  // with (`data-line`): they set off as one. A name is a scene's own: scenes rendered into one element (as without a
+  // shell) are told apart by their place among its scenes, which an update that makes them anew keeps.
+  let scenes: Map<Element, number> | null = null;
+  const sceneOf = (on: Element) => {
+    let svg = on.closest("svg");
+    for (let up = svg?.parentElement?.closest("svg"); up && root.contains(up); up = up.parentElement?.closest("svg"))
+      svg = up;
+    scenes ??= new Map([...root.querySelectorAll("svg:not(svg svg)")].map((e, k) => [e, k]));
+    return (svg && scenes.get(svg)) ?? 0;
+  };
   const tag = (el: Element, name: string) => {
     const on = el.closest(`[${name}]`);
-    return on && root.contains(on) ? on.getAttribute(name) : null;
+    return on && root.contains(on) ? `${sceneOf(on)} ${on.getAttribute(name)}` : null;
   };
   // a current time for `a` at the same place in its cycle as `t`, and never before its start (a loop with a negative
   // delay given a negative time would stand before its first cycle, where it is not drawn at all)
@@ -359,6 +368,7 @@ export function attachMotion(root: Element): () => void {
     (plan ? plan.from + plan.rate * (Math.min(t, plan.until) - plan.at) + Math.max(0, t - plan.until) : t) - delay;
   const sync = () => {
     const t = now();
+    scenes = null;
     for (const [key, plan] of catchBy) if (t >= plan.until) catchBy.delete(key);
     // only loops: a one-off (a crate gliding, a stamp landing) should play from when it starts
     const loops = new Map<Element, Animation[]>();
@@ -468,9 +478,14 @@ export function attachMotion(root: Element): () => void {
       else lineOf.set(line, [...(lineOf.get(line) ?? []), s]);
     }
     for (const [line, set] of lineOf) {
+      // the others of its line that run already: other movers, not the parts of its own that loop on their own (a
+      // drone's rotors spin whether it flies or not)
+      const setting = new Set(set.map((s) => tag(s.el, "data-mover")));
       const mates = [...loops].filter(
         ([el, mine]) =>
-          !set.some((s) => s.el === el) && tag(el, "data-line") === line && mine.some((a) => a.playState === "running"),
+          tag(el, "data-line") === line &&
+          !setting.has(tag(el, "data-mover")) &&
+          mine.some((a) => a.playState === "running"),
       );
       // the cycle they all keep: the longest, if the others fit it (a lapped line's copies show over it)
       const cycles = set.map((s) => longest(s.running));

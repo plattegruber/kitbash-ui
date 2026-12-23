@@ -2497,7 +2497,7 @@ export interface IsoMastProps {
 
 ## src/core/iso/motion.ts
 
-- `attachMotion` — Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock (a stopped mover held where it stopped, and brought back onto the clock without a jump when it runs again; movers the scene draws in order with each other, `data-line`, come back as one, so one that stood apart from the others otherwise than its clock puts it steps to that spacing as it sets off), and its glides smooth however the renderer updates them (a crate that names its place, `data-place`, glides only when that changes). Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
+- `attachMotion` — Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock (a stopped mover held where it stopped, and brought back onto the clock without a jump when it runs again; movers on one clock whose order with each other turns on how far apart they are, `data-line`, come back as one, so one that stood apart from the others otherwise than its clock puts it steps to that spacing as it sets off), and its glides smooth however the renderer updates them (a crate that names its place, `data-place`, glides only when that changes). Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
 
 ## src/core/iso/parts.ts
 

@@ -1427,9 +1427,24 @@ function sortParts(parts: IsoChild[]): Node[] {
   };
   const line = new Map(movers.map((m) => [m.i, m.i]));
   const lineOf = (i: number): number => (line.get(i) === i ? i : lineOf(line.get(i)!));
+  // Of those, the partners whose order with each other turns on where each is in its cycle (`tie`): they meet, and
+  // neither stays wholly on one side of all the space the other's route takes up. attachMotion sets them off as one;
+  // the rest of a line are in the same order whatever their spacing, and come back onto the clock each on its own.
+  const tie = new Map(movers.map((m) => [m.i, m.i]));
+  const tieOf = (i: number): number => (tie.get(i) === i ? i : tieOf(tie.get(i)!));
+  const phased = (a: Node, b: Node) => {
+    const [p, q] = [sweeps.get(a.i), sweeps.get(b.i)];
+    return !p || !q || relate(p, q) === null;
+  };
   movers.forEach((a, k) =>
     movers.slice(k + 1).forEach((b) => {
-      if (lineOf(a.i) !== lineOf(b.i) && partnersOf(a).includes(b) && meet(a, b)) line.set(lineOf(a.i), lineOf(b.i));
+      if (!partnersOf(a).includes(b)) return;
+      const joins = lineOf(a.i) !== lineOf(b.i),
+        ties = tieOf(a.i) !== tieOf(b.i) && phased(a, b);
+      if ((joins || ties) && meet(a, b)) {
+        if (joins) line.set(lineOf(a.i), lineOf(b.i));
+        if (ties) tie.set(tieOf(a.i), tieOf(b.i));
+      }
     }),
   );
   // The order the objects keep among themselves, as `orderObjects` reads it, and what each is drawn before through
@@ -1465,14 +1480,14 @@ function sortParts(parts: IsoChild[]): Node[] {
     return objects.flatMap((o, k) => (o.fixed || !space || overlapOnScreen(space, o.box) ? [k] : []));
   };
   // Each copy names its mover (`data-mover`), so attachMotion keeps where a stopped one stands when every copy of it is
-  // made anew; and the line of partners that meet it (`data-line`), which attachMotion sets off as one, so that they
-  // keep the order they are drawn in while they come back onto the page's clock.
+  // made anew; and the partners whose order with it turns on where each is in its cycle (`data-line`), which
+  // attachMotion sets off as one, so that they keep the order they are drawn in while they come back onto the clock.
   const idOf = (m: Node) => (m.p.key !== undefined ? `k:${m.p.key}` : `p:${m.name}`);
   const lines = new Map<number, number>();
-  for (const m of movers) lines.set(lineOf(m.i), (lines.get(lineOf(m.i)) ?? 0) + 1);
+  for (const m of movers) lines.set(tieOf(m.i), (lines.get(tieOf(m.i)) ?? 0) + 1);
   const named = (part: IsoPart, mover: Node): IsoPart => {
     const id = idOf(mover),
-      root = lineOf(mover.i);
+      root = tieOf(mover.i);
     const line = lines.get(root)! > 1 ? idOf(movers.find((m) => m.i === root)!) : undefined;
     return {
       ...part,
@@ -1483,6 +1498,13 @@ function sortParts(parts: IsoChild[]): Node[] {
       },
     };
   };
+  // What a mover of a line draws apart from itself and rides its route with it (a drone's mark on the floor) sets off
+  // with it, so it keeps under it, step and all.
+  for (const m of movers) {
+    if (lines.get(tieOf(m.i))! < 2) continue;
+    for (const s of still)
+      if (s.name.startsWith(`${m.name}+`) && !s.name.slice(m.name.length + 1).includes("+")) s.p = named(s.p, m);
+  }
   const copiesOf = (mover: Node, exact: boolean, split: Set<number> | null = null): Node[] => {
     const travel = travels.get(mover.i)!;
     const partners = partnersOf(mover);

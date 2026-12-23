@@ -40,14 +40,15 @@ every input, three browsers) found 30 problems. These are the fixes.
 - **Stopped movers.**
   - A stopped FactoryFloor's carts are now paused movers rather than still parts at parking. They are drawn where they
     stopped, and the scene may draw more than one copy of a cart.
-  - Every copy of a mover carries `data-mover` (its key, `k:<key>`, or its place in the scene), and copies of movers
-    drawn in order with each other on one clock also carry `data-line`. Markup snapshots of scenes with movers change;
-    the drawing is otherwise the same.
+  - Every copy of a mover carries `data-mover` (its key, `k:<key>`, or its place in the scene), and copies of movers on
+    one clock whose order with each other turns on how far apart they are also carry `data-line` (and so does what such
+    a mover draws apart from itself on its route, a drone's mark on the floor). Markup snapshots of scenes with movers
+    change; the drawing is otherwise the same.
   - Movers in one line that set off together while they stand apart otherwise than their clocks put them (carts on one
     circuit whose `delay` and `progress` disagree, the first time they run) now step to their clocks' spacing as they
     set off instead of gliding there over a few seconds. A mover that sets off while others of its line run joins
-    their clock at once instead of catching up. Movers in no line (FactoryFloor's carts, crates on separate belts) catch
-    up as before.
+    their clock at once instead of catching up. Movers in no line (FactoryFloor's carts, crates on separate belts, a
+    cart on a route wholly in front of another's) catch up as before.
   - Held movers on one cycle held by different objects are now ordered against each other as if they stopped
     together, where neither stays wholly on one side of the other's route. A scene with several such movers (crates on
     two stopped belts of one period whose routes overlap on screen) may draw their copies in another order or cut them
@@ -153,14 +154,18 @@ every input, three browsers) found 30 problems. These are the fixes.
     one copy, and as several once a tall part stands by its route, so all its keys change), and when that happens in
     the update that stops it or sets it off. Each copy names its mover (`data-mover`), and `attachMotion` keeps where
     each mover stands by that name. Before, it jumped to where its `progress` puts it. A new copy of one of two carts
-    on one circuit with the same `progress` no longer stands where the other cart stopped.
-  - Movers the scene draws in order with each other on one clock (carts on one circuit, a drone over them) set off as
-    one (`data-line`): each as far behind its clock as the others, so they stay in order, running or stopped, while
-    they come back onto it. Before, carts whose `delay` and `progress` put them apart differently each came onto the
-    clock at a pace of its own the first time they set off, and for up to 2.7 s of an 8 s cycle were drawn in the wrong
-    order, or drove into each other. They now move to the spacing their clocks give them as they set off, each by at
-    most half of what the two spacings differ by (for two carts). A mover that sets off while others of its line run
-    goes on their clock at once.
+    on one circuit with the same `progress` no longer stands where the other cart stopped, nor a cart new in one of two
+    scenes rendered into one element (without a shell) where the other scene's cart of the same key stopped.
+  - Movers on one clock whose order with each other turns on how far apart they are (carts on one circuit, a drone over
+    them) set off as one (`data-line`): each as far behind its clock as the others, so they stay in order, running or
+    stopped, while they come back onto it. Before, carts whose `delay` and `progress` put them apart differently each
+    came onto the clock at a pace of its own the first time they set off, and for up to 2.7 s of an 8 s cycle were drawn
+    in the wrong order, or drove into each other. They now move to the spacing their clocks give them as they set off,
+    each by at most half of what the two spacings differ by (for two carts). A mover that sets off while others of its
+    line run goes on their clock at once. One that stays wholly on one side of the other's route is in no line: it is
+    drawn in order however far apart they are, and catches up on its own, without a step. A drone's mark on the floor
+    sets off with its drone, step and all, and stays under it; and a drone's rotors, which spin while it stands, are its
+    own, not others of its line already running (it would have gone onto the clock at once).
   - Carts on one cycle held by objects of their own (each `isoRover` given its own `held`) are drawn in order with each
     other before they have run, and wherever one change stops them all. Before, they were ordered only where one stayed
     wholly on one side of the other's route, so two such carts on one circuit could be drawn the wrong way round

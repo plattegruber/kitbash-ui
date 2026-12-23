@@ -929,3 +929,53 @@ describe("convoys setting off for the first time", () => {
     expect(out).toEqual([]);
   });
 });
+
+describe("movers whose order does not turn on their spacing", () => {
+  // A cart on a circuit of its own wholly in front of another's meets it on screen, and is drawn in front of it however
+  // far apart they are. Set off while the other runs, or for the first time where its `progress` puts it, it comes back
+  // onto the clock on its own, without a step: it names no line (`data-line`), which attachMotion would set off as one.
+  it("name no line, while carts on one circuit do", () => {
+    const back: Vec3[] = [
+      [1, 1, 0],
+      [6, 1, 0],
+      [6, 1.8, 0],
+      [1, 1.8, 0],
+    ];
+    const front: Vec3[] = back.map(([x, y, z]) => [x, y + 1.6, z]);
+    const cart = (route: Vec3[], delay: number, key: string) =>
+      isoRover({ route: route as [Vec3, ...Vec3[]], period: 8, delay, progress: 0, status: "running", key });
+    const lines = (parts: IsoChild[]) => new Set(drawn(parts).copies.map((c) => tagsOf(c.part).line));
+    const apart = [cart(back, 0, "a"), cart(front, 2, "b")];
+    // (they do meet on screen: the front one passes over the back one's near leg)
+    const spaces = apart.map((m) => spaceOf(m));
+    expect(relate(spaces[0], spaces[1])).toBe(-1);
+    expect(lines(apart)).toEqual(new Set([undefined]));
+    expect(lines([cart(back, 0, "a"), cart(back, 4, "b")]).size).toBe(1);
+    expect(lines([cart(back, 0, "a"), cart(back, 4, "b")]).has(undefined)).toBe(false);
+  });
+
+  // A drone's mark on the floor rides its route apart from it. Where its drone steps to its line's spacing as it sets
+  // off, it steps with it, so that it stays under it: it names the drone and its line.
+  it("a drone's mark on the floor sets off with its drone's line", () => {
+    const route: [Vec3, ...Vec3[]] = [
+      [1, 1, 1.2],
+      [6, 1, 1.2],
+      [6, 1.8, 1.2],
+      [1, 1.8, 1.2],
+    ];
+    const drone = (delay: number, progress: number, key: string) =>
+      isoRover({ route, period: 8, delay, progress, status: "running", variant: "drone", key });
+    const order = drawOrder([drone(0, 0, "a"), drone(4, 0.1, "b")]);
+    const tags = (key: string) => order.filter((p) => p.key === key).map(tagsOf);
+    const line = tagsOf(order.find((p) => p.key?.startsWith("b"))!).line;
+    expect(line).toBeDefined();
+    expect(tags("a-mark")).toEqual([{ mover: "k:a", line }]);
+    expect(tags("b-mark")).toEqual([{ mover: "k:b", line }]);
+    // alone, in no line, it is as it was
+    expect(
+      drawOrder([drone(0, 0, "a")])
+        .filter((p) => p.key === "a-mark")
+        .map(tagsOf),
+    ).toEqual([{ mover: undefined, line: undefined }]);
+  });
+});
