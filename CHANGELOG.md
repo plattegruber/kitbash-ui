@@ -75,6 +75,17 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
   and `Meter`, `StatOptions.unit`, `TagInputHandlers.check`, `STATUS_META`, `badgeTextClass`, `BUTTON_CONTENT_CLASS`,
   `statClass`, `BoardCard.tags` and `selected`.
 - `tooltipDelayMs(openDelay)` turns a tooltip's delay in seconds into the milliseconds a timer takes.
+- **Tooling: Firefox and WebKit.** `npm run browsers` checks the built site in Firefox and WebKit: both docs pages,
+  the example's five tabs and an inspect route, and `live.html`, in light and dark and once with reduced motion. No
+  page or console errors; every scene and chart drew (a size, marks, no `NaN`); the iso loops run and a rover and a
+  belt's crate really move; a selectable `FactoryFloor` answers Tab and the arrows; the docs' chat sends and shows the
+  reply. CI runs it as the `browsers` job (run `npx playwright install firefox webkit` once first).
+- **Tooling: a performance budget.** `tests/perf-budget.test.ts` counts what 17 fixed scenes cost (parts drawn,
+  copies per mover, `@keyframes` rules, markup bytes, poses asked, `relate()` comparisons) and fails when any goes more
+  than 15% past today's value, or when nothing is counted; `PERF_PRINT=1` prints new numbers after a change that makes
+  scenes cheaper. `npm run perf` times the heaviest scene in Node, and the Control Room and docs page in Chromium at
+  4× CPU throttle, as ratios to a reference workload run beside them, so a slow runner does not fail it; it catches
+  only large slowdowns, and the counted test is the tight budget. CI runs both.
 
 ### Fixed
 
