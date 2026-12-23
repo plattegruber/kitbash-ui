@@ -83,13 +83,16 @@ export function stagesOf(jobs: GhJob[] | undefined): Stage[] {
       : (jobs[0].steps ?? []).filter((s) => !HOUSEKEEPING.test(s.name)).length
         ? (jobs[0].steps ?? []).filter((s) => !HOUSEKEEPING.test(s.name))
         : [jobs[0]];
-  const seen = new Map<string, number>();
+  // a repeated name takes the next number free, so no two stations share an id: "Build", "Build" and "Build 2" are
+  // build, build-2 and build-2-2
+  const taken = new Set<string>();
   return source.map((s) => {
     const base = slug(s.name);
-    const n = (seen.get(base) ?? 0) + 1;
-    seen.set(base, n);
+    let key = base;
+    for (let n = 2; taken.has(key); n++) key = `${base}-${n}`;
+    taken.add(key);
     return {
-      key: n > 1 ? `${base}-${n}` : base,
+      key,
       name: s.name,
       status: s.status,
       conclusion: s.conclusion,
