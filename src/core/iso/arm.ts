@@ -10,7 +10,7 @@ import { drawBeacon, drawBox } from "./parts";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { planeMatrix, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
-import { checkPoint, checkStatus, checkTone, shownDuring } from "./iso-internal";
+import { checkPoint, checkStatus, checkTone, depthUnder, shownDuring } from "./iso-internal";
 
 const INK = "var(--color-ink)";
 const SURFACE = "var(--color-surface)";
@@ -146,8 +146,8 @@ export function isoArm(props: IsoArmProps = {}): IsoPart[] {
   const flat: IsoPart = {
     ...arm.ring,
     layer: 0,
-    // (with a `depth` given, still drawn under its pedestal)
-    depth: depth !== undefined ? depth - 1e-3 : undefined,
+    // (with a `depth` given, still drawn under its pedestal; under a worker beside it too, where the number allows)
+    depth: depthUnder(arm.ring, depth),
     key: key && `${key}-floor`,
     render: arm.drawRing,
   };

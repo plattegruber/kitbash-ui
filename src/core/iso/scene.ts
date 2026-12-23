@@ -1,6 +1,6 @@
 import { TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { checkNumber, checkNumbers, checkPoint, groundAreas } from "./iso-internal";
+import { checkNumber, checkNumbers, checkPoint, depthUnder, groundAreas } from "./iso-internal";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { type Vec3 } from "./projection";
 
@@ -1820,7 +1820,7 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
   // What it paints on its floor (a zone, a pipe, a drone's mark, an arm's ring, a route's track), when the group stands
   // on something: in the ground layers it would be painted under what the group stands on. It is drawn on its top
   // instead, as one flat part sorted with the objects, the markings in it in the order the floor's own are drawn in.
-  // With a `depth`, just before the group. (Its floor, a slab, stays the floor.)
+  // With a `depth`, still before the group. (Its floor, a slab, stays the floor.)
   const marks = at[2] !== 0 ? all.filter((p) => p.layer < 0 && p.layer > -2) : [];
   const painted = marks.length ? groundOf(marks, at, depth, key) : null;
   const layered = [
@@ -1845,7 +1845,7 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
 
 /**
  * A raised group's ground markings (in its own space) as one flat part on what it stands on: over that, under whatever
- * stands on it, sorted by the floor they cover together.
+ * stands on it, sorted by the floor they cover together. With a `depth`, still drawn before the group (see `depthUnder`).
  */
 function groundOf(marks: IsoPart[], at: Vec3, depth: number | undefined, key: string | undefined): IsoPart {
   const own = marks.map((p) => (p.apart ? { ...p, apart: undefined } : p));
@@ -1856,12 +1856,13 @@ function groundOf(marks: IsoPart[], at: Vec3, depth: number | undefined, key: st
     })
     .reduce(union);
   const shift = (ctx: IsoCtx): IsoCtx => ({ ...ctx, offset: add(ctx.offset, at) });
+  const footprint: [number, number] = [area.max[0] - area.min[0], area.max[1] - area.min[1]];
+  const box = { at: add(at, area.min), footprint };
   return {
-    at: add(at, area.min),
-    footprint: [area.max[0] - area.min[0], area.max[1] - area.min[1]],
+    ...box,
     height: 0,
     layer: 0,
-    depth: depth === undefined ? undefined : depth - 1e-3,
+    depth: depthUnder(box, depth),
     key: key && `${key}-ground`,
     render: (ctx) => h("g", null, renderParts(own, shift(ctx))),
     screen: (ctx) => screenOf(own, shift(ctx)) ?? [Infinity, Infinity, -Infinity, -Infinity],

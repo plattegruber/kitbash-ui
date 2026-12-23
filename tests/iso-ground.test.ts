@@ -366,13 +366,25 @@ describe("ground markings in an isoGroup that stands on something", () => {
     }
   });
 
-  it("with a depth of its own, draws them just before the group, which the author placed", () => {
-    const order = drawn([platform, isoGroup({ key: "g", at: [0, 0, 0.5], depth: 40 }, machine()), ...onTop]);
-    const at = (key: string) => order.findIndex((p) => p.key === key);
-    const by = MARKS.map(([, pattern]) => order.findIndex((p) => p.html.match(pattern)));
-    expect(new Set(by).size).toBe(1);
-    expect(by[0]).toBeGreaterThan(at("p"));
-    expect(by[0]).toBe(at("g") - 1);
+  // A depth places the group by number. Its markings are still drawn before it, and, where their own box already puts
+  // them before it, sorted by that box: under a worker or a cart standing on them, whatever number the group was given.
+  // Only a depth below their middle (6.34 here) fixes them by number, just before the group.
+  it("with a depth of its own, draws them before the group, and under what stands on them where the number allows", () => {
+    for (const depth of [40, 7, 6.3]) {
+      const order = drawn([platform, isoGroup({ key: "g", at: [0, 0, 0.5], depth }, machine()), ...onTop]);
+      const at = (key: string) => order.findIndex((p) => p.key === key);
+      const by = MARKS.map(([, pattern]) => order.findIndex((p) => p.html.match(pattern)));
+      expect(new Set(by).size, `depth ${depth}`).toBe(1);
+      expect(by[0], `depth ${depth}`).toBeGreaterThan(at("p"));
+      expect(by[0], `depth ${depth}`).toBeLessThan(at("g"));
+      if (depth === 6.3) expect(by[0], `depth ${depth}`).toBe(at("g") - 1);
+      // the workers, the cart and the walker that walks its track: all over them (on 915beed and e17188f, the zone
+      // was painted over the worker standing on it, and the track over its walker)
+      else
+        for (const k of ["w", "w2", "c", "g/walker"])
+          for (const [i, p] of order.entries())
+            if (p.key === k || p.key?.startsWith(`${k}-`)) expect(i, `depth ${depth}: ${p.key}`).toBeGreaterThan(by[0]);
+    }
   });
 
   it("a drone's mark still rides under its drone, on its clock, on what the group stands on", () => {

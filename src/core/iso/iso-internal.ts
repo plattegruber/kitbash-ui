@@ -384,6 +384,18 @@ function groundRound(points: readonly Vec3[], pad = 0): { at: Vec3; footprint: [
   return { at: [x0, y0, 0], footprint: [x1 - x0, y1 - y0] };
 }
 
+/**
+ * The depth of a flat marking on what a part placed by hand (`depth`) stands on, drawn under it: none where the middle of
+ * its own box already puts it before that part (sorted by its box, it is then under whatever stands on it beside, as a
+ * marking on the floor is), else just under the part's. A depth of its own would put it over everything the author's
+ * number puts behind the part, a worker standing on it included.
+ */
+function depthUnder(box: { at: Vec3; footprint: [number, number] }, depth: number | undefined): number | undefined {
+  if (depth === undefined) return undefined;
+  const middle = box.at[0] + box.footprint[0] / 2 + box.at[1] + box.footprint[1] / 2 + box.at[2];
+  return middle < depth - 1e-3 ? undefined : depth - 1e-3;
+}
+
 /** How many crates a station shows side by side. The last place becomes a pile when more are waiting. */
 const FLOOR_SLOTS = 4;
 
@@ -410,6 +422,7 @@ export {
   checkText,
   checkTone,
   checkWord,
+  depthUnder,
   groundAreas,
   groundRound,
   hash,
