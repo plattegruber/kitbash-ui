@@ -17,6 +17,8 @@ import { lagTogether, shareLegs } from "./iso-internal";
 const CATCH_UP = 3;
 /** ms: the least time a loop that runs again takes to come back onto the page's clock. */
 const CATCH_MIN = 700;
+/** ms: how far behind the time the page's clock may be and still be the time (a frame, and a busy one, is less). */
+const STALE = 50;
 
 /** The transitions of an element's inline style, by property: duration, delay and easing. */
 type Glide = { duration: number; delay: number; easing: string };
@@ -93,14 +95,22 @@ function carry(el: Element, prop: string, running: Animation, from: string, to: 
 export function attachMotion(root: Element): () => void {
   if (typeof root.getAnimations !== "function" || typeof MutationObserver === "undefined") return () => {};
   type Glider = HTMLElement | SVGElement;
+  // The page's clock (the time of the frame the browser draws), and the time a change made now shows at. Some browsers
+  // (Firefox) stop the clock while nothing on the page animates, and it jumps to the time once something does again: a
+  // clock that has fallen behind the time by more than a frame stands for the time, so that a glide that starts then
+  // is not over before it shows, nor a loop that sets off ahead by the time the clock stood.
+  const clock = () => {
+    const t = root.ownerDocument.timeline?.currentTime;
+    return typeof t === "number" ? t : performance.now();
+  };
+  const now = () => {
+    const [t, time] = [clock(), performance.now()];
+    return time - t <= STALE ? t : time;
+  };
   // Every glide under root is played here, as a Web Animation, from where the element is when its value changes. A
   // CSS transition is lost when its element is moved (a renderer keeping crates in depth order moves them), and a
   // second change that comes while the first glide runs must start from where the crate is, not where it was headed.
   // A Web Animation lives through a move, and it covers the browser's own transition where that one runs too.
-  const now = () => {
-    const t = root.ownerDocument.timeline?.currentTime;
-    return typeof t === "number" ? t : performance.now();
-  };
   const seen = new WeakMap<Element, Map<string, string>>();
   const playing = new WeakMap<Element, Map<string, Animation>>();
   // when the move of each mover (an element and the gliders it holds) began, as if it had begun fresh: see retarget
@@ -387,7 +397,8 @@ export function attachMotion(root: Element): () => void {
   const clockPlace = (plan: Catch | undefined, delay: number, t: number) =>
     (plan ? plan.from + plan.rate * (Math.min(t, plan.until) - plan.at) + Math.max(0, t - plan.until) : t) - delay;
   const sync = () => {
-    const t = now();
+    // the time, for what sets off; and the page's clock, by which what stops now was last drawn
+    const [t, drawn] = [now(), clock()];
     scenes = null;
     for (const [key, plan] of catchBy) if (over(plan, t) !== null) catchBy.delete(key);
     // only loops: a one-off (a crate gliding, a stamp landing) should play from when it starts
@@ -426,7 +437,7 @@ export function attachMotion(root: Element): () => void {
       if (now) return now.place;
       const went = ranThen.get(id),
         loop = entry(went?.loops, a);
-      return loop && clockPlace(went!.plan, loop.delay, t);
+      return loop && clockPlace(went!.plan, loop.delay, drawn);
     };
     // where the loops that stopped just now stand, by their name and timing: a copy the renderer makes as its mover
     // stops stands with its siblings
@@ -468,7 +479,7 @@ export function attachMotion(root: Element): () => void {
           const was = ran.get(a);
           if (places?.has(name)) hold(el, a, places.get(name)!);
           else if (was === undefined && last?.delays.has(name)) {
-            const place = clockPlace(last.plan, last.delays.get(name)!, t);
+            const place = clockPlace(last.plan, last.delays.get(name)!, drawn);
             hold(el, a, place);
             stopped.set(signature(a), place);
           } else if (was === undefined) fresh.push([el, a]);
@@ -605,7 +616,7 @@ export function attachMotion(root: Element): () => void {
   // pane), or reduced motion turned off. Those of one frame start together: the first to start syncs them all.
   let synced = NaN;
   const started = () => {
-    const t = now();
+    const t = clock();
     if (t !== synced) ((synced = t), sync());
   };
   root.addEventListener("animationstart", started);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { shareLegs } from "../src/core/iso/iso-internal";
 import { attachMotion } from "../src/core/iso/motion";
 
@@ -278,9 +278,12 @@ describe("attachMotion", () => {
     els.reduce((outer, inner) => (outer.append(inner), inner));
     return { els, played };
   };
-  /** The page's clock, set by the test. */
-  const clock = (at: number) =>
+  /** The page's clock, set by the test, and the time with it (a clock behind the time has stood: see attachMotion). */
+  const clock = (at: number) => {
     Object.defineProperty(document, "timeline", { value: { currentTime: at }, configurable: true });
+    vi.spyOn(performance, "now").mockReturnValue(at);
+  };
+  afterEach(() => vi.restoreAllMocks());
 
   it("a glide sent on while it moves carries on at once, at its speed, instead of waiting out its delay again", async () => {
     const root = document.createElement("div");
@@ -329,6 +332,35 @@ describe("attachMotion", () => {
     await settle();
     window.getComputedStyle = real;
     expect(played[2].timing).toMatchObject({ delay: 0, easing: "cubic-bezier(0.45, 0, 0.55, 1)" });
+    off();
+    root.remove();
+    Reflect.deleteProperty(document, "timeline");
+  });
+
+  // Firefox stops the page's clock while nothing on the page animates, and it jumps to the time once something does: a
+  // glide timed from where the clock stood would be over before it shows, and the crate would land at once.
+  it("starts a glide at the time when the page's clock stood while nothing animated", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const {
+      els: [el],
+      played,
+    } = crate([{ delay: 230, duration: 460 }]);
+    root.append(el);
+    clock(1000);
+    const off = attachMotion(root);
+    // 3 s on, the clock still reads 1000
+    vi.spyOn(performance, "now").mockReturnValue(4000);
+    el.style.transform = "translate(100px, 0px)";
+    await settle();
+    expect(played[0].anim.startTime).toBe(4000);
+    // a clock a frame behind the time is the clock as it runs: a glide is timed by it
+    clock(5000);
+    vi.spyOn(performance, "now").mockReturnValue(5016);
+    el.style.transform = "translate(0px, 0px)";
+    await settle();
+    expect(played[1].anim.startTime).toBe(5000);
     off();
     root.remove();
     Reflect.deleteProperty(document, "timeline");
@@ -716,6 +748,8 @@ describe("attachMotion", () => {
 
 describe("attachMotion over time", () => {
   const settle = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+  // a page's clock a test set (most go by the time alone, as a page whose clock is the time)
+  afterEach(() => void Reflect.deleteProperty(document, "timeline"));
   const scene = (list: ReturnType<typeof clockLoop>[]) => {
     const root = document.createElement("div");
     document.body.append(root);
@@ -1438,6 +1472,43 @@ describe("attachMotion over time", () => {
     expect(list[0].playbackRate).toBeGreaterThanOrEqual(1);
     off();
     root.remove();
+    clock.mockRestore();
+  });
+
+  it("sets a stopped mover off from where it stood when the page's clock stood while nothing animated", async () => {
+    // Firefox: nothing else on the page animates while the cart stands, so the page's clock stands too
+    let [page, timeline] = [1000, 1000];
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    Object.defineProperty(document, "timeline", {
+      value: {
+        get currentTime() {
+          return timeline;
+        },
+      },
+      configurable: true,
+    });
+    const cart = copyOf("k:a");
+    const list = [clockLoop(cart, { duration: 4000 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    page = timeline = 1020;
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 4000)).toBe(1020);
+    // 2 s later it runs again, 2 s behind the clock: it sets off from where it stood and gains on it, at three times
+    // its pace, rather than taking the clock's stale reading for the time and landing 2 s on at once
+    page += 2000;
+    list[0].playState = "running";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 4000)).toBe(1020);
+    expect(list[0].playbackRate).toBe(3);
+    off();
+    root.remove();
+    Reflect.deleteProperty(document, "timeline");
     clock.mockRestore();
   });
 

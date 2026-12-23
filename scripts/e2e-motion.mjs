@@ -1,11 +1,12 @@
 // End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on
 // the page's clock however a scene comes to run (shown from a hidden box, reduced motion turned off), a FactoryFloor's
-// cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump, resting crates stay
-// in place (no hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns
-// into a U), with motion reduced a crate sent on lands where it goes in one change, carts on one circuit (held by one
-// object or each by its own) are drawn in order with each other before they have run, wherever they stop at once (and
-// stay there through an update) and while they come onto the clock the first time they set off, and a stopped drone
-// whose every copy an update makes anew stays where it stopped.
+// cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump (a belt too, and a
+// crate's glide, where nothing else on the page moves, which stops Firefox's clock), resting crates stay in place (no
+// hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns into a U),
+// with motion reduced a crate sent on lands where it goes in one change, carts on one circuit (held by one object or
+// each by its own) are drawn in order with each other before they have run, wherever they stop at once (and stay there
+// through an update) and while they come onto the clock the first time they set off, and a stopped drone whose every
+// copy an update makes anew stays where it stopped.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
@@ -367,6 +368,61 @@ for (const shell of SHELLS) {
     const back = hops(go);
     if (back.speed > 0.3) return `setting off, its crates hopped (${back.at})`;
   });
+
+  // Firefox stops the page's clock while nothing on the page animates: what starts then goes by the time, not by where
+  // the clock stood (a belt would set off ahead by the time it stood, a crate's glide be over before it shows).
+  await check(
+    `${shell}: with nothing else moving, a belt sets off from where it stood and a crate glides`,
+    async () => {
+      const page = await open(shell);
+      /** Show `then` before any frame is asked for, and read `what` every frame for `ms`: [{ t, v }], t from the change. */
+      const quiet = (what, ms, then) =>
+        page.evaluate(
+          ([what, ms, then]) =>
+            new Promise((resolve) => {
+              const read = new Function(`return ${what}`);
+              const out = [{ t: 0, v: read() }];
+              window.motion.show(then);
+              const changed = performance.now();
+              const frame = (time) => {
+                out.push({ t: Math.max(1, time - changed), v: read() });
+                if (performance.now() - changed < ms) requestAnimationFrame(frame);
+                else resolve(out);
+              };
+              requestAnimationFrame(frame);
+            }),
+          [what, ms, then],
+        );
+      await show(page, { kind: "belt", status: "running" });
+      await wait(page, 1000);
+      await show(page, { kind: "belt", status: "idle" });
+      await wait(page, 1500);
+      const go = await quiet("window.belt()", 600, { kind: "belt", status: "running" });
+      const stations = ["intake", "build", "test", "ship"].map((id) => station(id, "idle", "machine"));
+      const floor = (at) => ({ kind: "floor", floor: { stations, items: [{ id: "A", at, status: "idle" }] } });
+      await show(page, floor("build"));
+      await wait(page, 1500);
+      const sent = await quiet('window.crate("A")', 1500, floor("test"));
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      let worst = { speed: 0, at: null };
+      for (let i = 1; i < go.length; i++)
+        go[i].v.forEach((c, k) => {
+          const p = go[i - 1].v[k];
+          if (!c || !p) return;
+          const d = dist(p, c);
+          const speed = d / (go[i].t - go[i - 1].t);
+          // (one that comes round to the start of the belt has gone a belt's length, which is no hop)
+          if (d >= 4 && d < 150 && speed > worst.speed)
+            worst = { speed, at: `${Math.round(go[i].t)} ms, ${d.toFixed(0)} px` };
+        });
+      if (worst.speed > 0.3) return `setting off, the belt's crates hopped (${worst.at})`;
+      const [start, end] = [sent[0].v, sent.at(-1).v];
+      if (!Array.isArray(start) || !Array.isArray(end) || dist(start, end) < 20) return "the crate was not sent on";
+      const between = sent.filter((s) => Array.isArray(s.v) && dist(s.v, start) > 1 && dist(s.v, end) > 1);
+      if (between.length < 5) return `the crate glided in ${between.length} frames: it landed at once`;
+    },
+  );
 
   await check(`${shell}: with motion reduced, a crate sent on lands where it goes in one change`, async () => {
     const page = await open(shell, { reducedMotion: "reduce" });
