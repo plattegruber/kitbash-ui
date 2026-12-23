@@ -26,7 +26,8 @@
       <span class="label text-ink-3">Selected</span>
       <span class="text-ink">{describeChoice(selected, sim.stations, sim.orders, items)}</span>
       <span class="mt-2 text-xs leading-5 text-ink-2">
-        Click a station or a crate, or Tab to one and press Enter. The drawing takes the width it is given.
+        Click a station or a crate, or Tab into the floor, move with the arrow keys and press Enter. The drawing takes
+        the width it is given.
       </span>
     </div>
   </div>

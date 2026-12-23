@@ -1581,7 +1581,8 @@ export interface IsoSceneProps {
   fit?: boolean;
   /**
    * Some parts select something (`selectButton`): the scene is a group of those buttons, named by `label`, and the
-   * rest of the drawing is hidden from assistive technology. Set by the shell when `onSelect` is passed.
+   * rest of the drawing is hidden from assistive technology. Set by the shell when `onSelect` is passed; the shell's
+   * `attachSelect` makes the group one stop for the keyboard, moved through with the arrow keys.
    */
   selectable?: boolean;
   class?: string;

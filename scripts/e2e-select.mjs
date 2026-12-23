@@ -1,0 +1,234 @@
+// End-to-end check of selection in drawings (TaskGraph, FactoryFloor), on both docs pages, in a real browser: each
+// drawing is one stop for the keyboard, the arrow keys move inside it and Enter selects, focus stays in the drawing
+// while the simulation moves its crates, and a small crate takes the pointer over a box larger than it draws.
+// Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
+import { existsSync } from "node:fs";
+import { createServer as createNetServer } from "node:net";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+const PAGES = [
+  { shell: "react", path: "/" },
+  { shell: "svelte", path: "/svelte.html" },
+];
+/** The panels holding a selectable drawing, by their title. */
+const GRAPH = "Task graph to click";
+const FLOOR = "Select a station or an item; fit the width";
+/** What the keyboard stops on in a drawing (attachSelect's ITEM). */
+const ITEM = '[data-select][role="button"][tabindex], svg a[href]';
+
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = createNetServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+
+const port = await freePort();
+const server = await createServer({ server: { port, strictPort: true, host: "127.0.0.1" }, logLevel: "error" });
+await server.listen();
+const executablePath =
+  process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH) ? process.env.CHROMIUM_PATH : undefined;
+const browser = await chromium.launch(executablePath ? { executablePath } : undefined);
+
+let failed = 0;
+let passed = 0;
+async function check(name, run) {
+  try {
+    const detail = await run();
+    if (detail) throw new Error(detail);
+    passed++;
+    console.log(`ok    ${name}`);
+  } catch (error) {
+    failed++;
+    console.log(`FAIL  ${name}\n          ${String(error?.message ?? error).split("\n")[0]}`);
+  }
+}
+
+/** Where focus is, said as the drawing sees it: the id of the thing focused in `svg`, or where else it is. */
+const where = (svg) =>
+  svg.evaluate((el) => {
+    const a = document.activeElement;
+    if (!a || a === document.body) return "page";
+    if (!el.contains(a))
+      return `outside (${a.tagName.toLowerCase()} ${a.getAttribute("aria-label") ?? a.textContent.slice(0, 40)})`;
+    return a.getAttribute("data-select") ?? a.getAttribute("href") ?? "drawing";
+  });
+
+/**
+ * Watches focus in a running floor from inside the page, every 20 ms, for `ms`: it starts on a crate (ids beginning
+ * `prefix`), the last one seen to move, and starts again on another every 3 s. Wrong: focus on the page or outside the
+ * drawing, or focus gone from a crate that is still a button there. `holds`: how often the drawing itself held focus,
+ * for a crate that could not take it yet (hidden as it passes through a machine). `moves`: how often a focused crate
+ * moved.
+ */
+const watchFocus = (svg, prefix, ms) =>
+  svg.evaluate(
+    async (svg, [prefix, ms]) => {
+      const crates = () => [...svg.querySelectorAll(`[data-select^="${prefix}"][role="button"]`)];
+      const button = (id) => svg.querySelector(`[data-select="${CSS.escape(id)}"][role="button"]`);
+      const x = (b) => b.getBoundingClientRect().x;
+      const where = () => {
+        const a = document.activeElement;
+        if (!a || a === document.body) return "page";
+        if (a === svg) return "drawing";
+        return svg.contains(a) ? (a.getAttribute("data-select") ?? "?") : "outside";
+      };
+      const wrong = [];
+      let [moves, holds] = [0, 0];
+      // where each crate was when focus last started on one, to tell which have moved since
+      let last = new Map(crates().map((b) => [b.dataset.select, x(b)]));
+      let on = null;
+      const start = () => {
+        const all = crates();
+        (all.filter((b) => Math.abs(x(b) - (last.get(b.dataset.select) ?? 0)) > 2).at(-1) ?? all.at(-1))?.focus();
+        on = where();
+      };
+      start();
+      const t0 = performance.now();
+      for (let i = 0; performance.now() - t0 < ms; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        const now = where();
+        if (now === "page" || now === "outside") wrong.push(now);
+        else if (now !== on) {
+          if (now === "drawing") holds++;
+          if (on !== "drawing" && button(on)) wrong.push(`${on} to ${now}`);
+          if (now !== "drawing") on = now;
+        }
+        const b = on && on !== "drawing" ? button(on) : null;
+        if (b && Math.abs(x(b) - (last.get(on) ?? 0)) > 2) moves++;
+        if (i % 150 === 149) {
+          start();
+          last = new Map(crates().map((c) => [c.dataset.select, x(c)]));
+        } else if (b) last.set(on, x(b));
+      }
+      return { wrong: [...new Set(wrong)].slice(0, 5), moves, holds };
+    },
+    [prefix, ms],
+  );
+
+async function run({ shell, path }) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  // the docs pages are long and busy; on a loaded machine one step can take seconds
+  page.setDefaultTimeout(120000);
+  await page.goto(`http://127.0.0.1:${port}${path}`);
+  await page.waitForLoadState("networkidle");
+  const panel = (title) =>
+    page
+      .locator("section, div")
+      .filter({ has: page.getByText(title, { exact: true }) })
+      .last();
+  const graph = panel(GRAPH).locator("svg[role=group]").first();
+  const floor = panel(FLOOR).locator("svg[role=group]").first();
+  await graph.evaluate((el) => el.scrollIntoView({ block: "center" }));
+
+  await check(`${shell}: each drawing is one stop, on the selected thing`, async () => {
+    for (const [svg, want] of [
+      [graph, "api"],
+      [floor, "build"],
+    ]) {
+      const stops = await svg.evaluate(
+        (el, item) => [...el.querySelectorAll(item)].filter((b) => b.tabIndex === 0).map((b) => b.dataset.select),
+        ITEM,
+      );
+      if (stops.length !== 1 || stops[0] !== want) return `stops ${JSON.stringify(stops)}, wanted ["${want}"]`;
+    }
+  });
+
+  await check(
+    `${shell}: Tab goes past the graph in one press, and Shift+Tab comes back on its selected node`,
+    async () => {
+      await graph.locator('[data-select="api"]').focus();
+      await page.keyboard.press("Tab");
+      const out = await where(graph);
+      if (!out.startsWith("outside") && out !== "page") return `after Tab, focus is on ${out}, still in the graph`;
+      await page.keyboard.press("Shift+Tab");
+      const back = await where(graph);
+      if (back !== "api") return `after Shift+Tab, focus is on ${back}`;
+    },
+  );
+
+  await check(`${shell}: arrows move along the graph, Enter selects, the ring shows`, async () => {
+    await graph.locator('[data-select="api"]').focus();
+    await page.keyboard.press("Home");
+    const first = await where(graph);
+    await page.keyboard.press("ArrowRight");
+    const second = await where(graph);
+    if (first === second || second === "page") return `Home then ArrowRight: ${first}, ${second}`;
+    // End reaches Ship, a link; the node left of it is Review, a button
+    await page.keyboard.press("End");
+    const last = await where(graph);
+    if (last !== "#plan-ship") return `End went to ${last}`;
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Enter");
+    const ring = await graph.evaluate(
+      () => getComputedStyle(document.activeElement.querySelector("rect.pointer-events-none")).opacity,
+    );
+    if (ring !== "1") return `focus ring opacity ${ring}`;
+    const said = await panel(GRAPH).locator("p").first().textContent();
+    if (!/Selected: Review/.test(said)) return `after ArrowLeft and Enter: "${said}"`;
+  });
+
+  await check(
+    `${shell}: on the floor, focus stays on a crate while the simulation moves it, never on the page`,
+    async () => {
+      // with the crates' glides on: a crate is hidden for a moment where it passes through a machine
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await floor.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const seen = await watchFocus(floor, "WO", 9000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      if (seen.wrong.length) return `focus went wrong: ${seen.wrong.join(", ")}`;
+      // arrows inside the floor while it runs
+      for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "End", "Home"]) {
+        await page.keyboard.press(k);
+        const at = await where(floor);
+        if (at === "page" || at.startsWith("outside")) return `after ${k}, focus is on ${at}`;
+      }
+      if (seen.moves === 0) console.log("          (the focused crates did not move this time)");
+    },
+  );
+
+  await check(
+    `${shell}: a crate takes the pointer at least ${24}px wide where nothing is drawn before it`,
+    async () => {
+      const widths = await floor.evaluate((el) =>
+        [...el.querySelectorAll('[data-select^="WO"][role="button"] rect[pointer-events="visible"]')].map(
+          (r) => r.getBoundingClientRect().width,
+        ),
+      );
+      if (widths.length === 0) return "no crate";
+      const scale = await floor.evaluate((el) => el.getBoundingClientRect().width / el.viewBox.baseVal.width);
+      if (Math.max(...widths) < 24 * Math.min(1, scale) - 0.5) return `widths ${widths.map((w) => w.toFixed(1))}`;
+    },
+  );
+  await page.close();
+}
+
+for (const p of PAGES) await run(p);
+
+// The example's Control Room: a busy line, where a crate is hidden for a moment as it passes the arm station
+await check("example: on the Control Room's floor, focus stays on a crate as it moves through the line", async () => {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  page.setDefaultTimeout(120000);
+  await page.goto(`http://127.0.0.1:${port}/example.html#control-room`);
+  const floor = page.locator("#line svg[role=group]").first();
+  await floor.waitFor();
+  const stops = await page.evaluate(
+    (item) => [...document.querySelectorAll(item)].filter((b) => b.tabIndex === 0).length,
+    ITEM,
+  );
+  const seen = await watchFocus(floor, "#", 30000);
+  await page.close();
+  if (stops !== 2)
+    return `${stops} stops for the keyboard in the drawings, wanted 2 (one per drawing: the line and the yard)`;
+  if (seen.wrong.length) return `focus went wrong: ${seen.wrong.join(", ")}`;
+  if (seen.moves === 0) return "no focused crate moved in 30 s";
+  console.log(`          (${seen.moves} moves of a focused crate; the drawing held focus ${seen.holds} times)`);
+});
+await browser.close();
+await server.close();
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -121,6 +121,26 @@ describe.each(["react", "svelte"] as const)("%s FactoryFloor", (shell) => {
     expect(second).toHaveBeenCalledWith("WO-9");
     expect(first).toHaveBeenCalledTimes(1);
   });
+  it("is one stop for the keyboard across updates: the focused crate keeps focus when it moves", async () => {
+    const items = PIN_FLOORS[1].items!;
+    const { el, set } = mountIn(shell, components, { ...PIN_FLOORS[1], onSelect: () => {}, selected: "build" });
+    const stops = () => [...el.querySelectorAll('[tabindex="0"]')].map((b) => b.getAttribute("data-select"));
+    expect(stops()).toEqual(["build"]);
+    (el.querySelector('[role="button"][data-select="WO-9"]') as SVGElement).focus();
+    expect(stops()).toEqual(["WO-9"]);
+    // WO-9 goes on to Review, and a new item arrives at Intake: the renderers draw it again
+    set({
+      items: [...items.map((i) => (i.id === "WO-9" ? { ...i, at: "review" } : i)), { id: "WO-11", at: "intake" }],
+    });
+    await act(() => new Promise((r) => setTimeout(r)));
+    expect(document.activeElement?.getAttribute("data-select")).toBe("WO-9");
+    expect(document.activeElement?.getAttribute("role")).toBe("button");
+    expect(stops()).toEqual(["WO-9"]);
+    // an update that changes nothing about the stops leaves them as they are
+    set({ title: "LINE 1" });
+    await act(() => new Promise((r) => setTimeout(r)));
+    expect(stops()).toEqual(["WO-9"]);
+  }, 30000); // three renders of a whole floor: slow on a busy machine
   it("without onSelect, one image and nothing to focus", () => {
     const { el } = mountIn(shell, components, { ...PIN_FLOORS[1] });
     expect(el.querySelector("svg")!.getAttribute("role")).toBe("img");

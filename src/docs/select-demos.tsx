@@ -16,8 +16,8 @@ export function SelectableGraphPanel() {
         onSelect={setSelected}
       />
       <p className="mt-3 text-xs leading-5 text-ink-2">
-        Selected: <span className="text-ink">{node?.label}</span>. Click a task, or Tab to it and press Enter. Spec and
-        Ship carry an <code className="num">href</code>, so they are links.
+        Selected: <span className="text-ink">{node?.label}</span>. Click a task, or Tab into the graph, move with the
+        arrow keys and press Enter. Spec and Ship carry an <code className="num">href</code>, so they are links.
       </p>
     </Panel>
   );
@@ -79,7 +79,8 @@ export function SelectableFloorPanel({ sim }: { sim: SimState }) {
           <span className="label text-ink-3">Selected</span>
           <span className="text-ink">{describeChoice(selected, sim.stations, sim.orders, items)}</span>
           <span className="mt-2 text-xs leading-5 text-ink-2">
-            Click a station or a crate, or Tab to one and press Enter. The drawing takes the width it is given.
+            Click a station or a crate, or Tab into the floor, move with the arrow keys and press Enter. The drawing
+            takes the width it is given.
           </span>
         </div>
       </div>
