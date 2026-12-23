@@ -224,7 +224,7 @@
           {@render caption("Streaming · the text stops mid-sentence")}
           <Markdown level={3} live text={MARKDOWN_STREAM} />
           {@render caption("One line · inline, its links opened by the app")}
-          <Markdown inline class="text-sm font-medium" text={MARKDOWN_TITLE} onOpen={(href) => (opened = href)} />
+          <Markdown inline class="text-sm font-medium" text={MARKDOWN_TITLE} onOpen={(href) => void (opened = href)} />
           {#if opened}<span class="num text-xs text-ink-2">onOpen("{opened}")</span>{/if}
           <CodeActions />
           <p class="mt-2 border-t border-line pt-3 text-xs leading-5 text-ink-3">

@@ -23,52 +23,16 @@ import {
   sendComposer,
   setComposerText,
   writeComposerText,
-  type ComposerStateOptions,
-  type ComposerSubmitOn,
+  type ChatComposerOptions,
 } from "../core/chat/chat-composer";
 import { cn } from "../core/cn";
-import {
-  attachCommands,
-  commandBoxAttrs,
-  commandList,
-  COMMANDS,
-  COMMANDS_CLOSED,
-  type SlashCommand,
-} from "../core/ui/commands";
+import { attachCommands, commandBoxAttrs, commandList, COMMANDS, COMMANDS_CLOSED } from "../core/ui/commands";
 import { icon } from "../core/ui/icon";
 import { InputGroup } from "./input-group";
-import { render } from "./view";
+import { render, type ReactProps } from "./view";
 
-type Owned = "value" | "defaultValue" | "onChange" | "onSubmit" | "rows" | "children" | "aria-label";
-export interface ChatComposerProps extends ComposerStateOptions, Omit<ComponentProps<"textarea">, Owned> {
-  /**
-   * The text, when you hold it yourself: then `onChange` is how it changes. Change it and the box shows it, with the
-   * caret kept where it was while the reader is in the box. Leave it out and the box holds it.
-   */
-  value?: string;
-  /** The text the box starts with, when it holds the text itself. */
-  defaultValue?: string;
-  /** Called with the text when the reader changes it, and with "" once it has been sent. */
-  onChange?: (text: string) => void;
-  /** Send this text (never blank). Return `false`, or a promise that rejects or resolves to `false`: not sent, the text stays or comes back. */
-  onSubmit: (text: string) => unknown;
-  /** The reader pressed Stop while a turn runs. */
-  onStop?: () => void;
-  /** The accessible name of the box. */
-  label: string;
-  /** Which key sends. Default `auto`: Enter, except where the pointer is a finger. */
-  submitOn?: ComposerSubmitOn;
-  /** Shown inside the frame before the text: an attach button, a mode menu (`side="top"`). */
-  start?: ReactNode;
-  /** Shown inside the frame after the text. */
-  end?: ReactNode;
-  /** The line under the box, in the app's own words while it owns the state ("Recording · 0:12"). Leave it out: which key sends. */
-  hint?: string;
-  /** Commands offered when the reader types "/" at the start or after a space: a list above the box. Enter then takes one, and does not send. */
-  commands?: SlashCommand[];
-  /** A command was taken from the list: its `/label ` is in the box already. */
-  onCommand?: (id: string) => void;
-}
+type Owned = keyof ChatComposerOptions | "rows" | "children" | "aria-label";
+export type ChatComposerProps = ReactProps<ChatComposerOptions<ReactNode>> & Omit<ComponentProps<"textarea">, Owned>;
 /**
  * The box a reader writes to the agent in, and the one button beside it: Send while the agent is idle, Stop while a
  * turn runs (the same button, so focus stays on it). Enter sends and Shift+Enter adds a line; the line under the box

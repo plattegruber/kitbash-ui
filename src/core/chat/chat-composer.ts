@@ -7,6 +7,7 @@
 import { cn } from "../cn";
 import type { Status } from "../status";
 import { buttonClass } from "../ui/button";
+import type { SlashCommand } from "../ui/commands";
 import type { IconName } from "../ui/icon";
 import { inputGroupControlClass } from "../ui/input-group";
 import { showMarks } from "../ui/marks";
@@ -69,6 +70,49 @@ export function composerLabel(agent?: { name?: unknown } | null): string {
   if (name === "") return "Message";
   const letters = [...name];
   return `Message ${letters.length > NAME_MAX ? `${letters.slice(0, NAME_MAX).join("").trimEnd()}…` : name}`;
+}
+
+/* ── the shells' props ── */
+
+/**
+ * What the `ChatComposer` shells take, besides what a `<textarea>` takes (that goes to the text area). `Slot` is the
+ * shell's content: `ReactNode` in React, `Snippet` in Svelte. The button's `stop` is not a prop: it is whether there
+ * is an `onStop`.
+ *
+ * The text works as a form control's does: `value` is the text when you hold it, `defaultValue` the text the box
+ * starts with when it holds the text itself.
+ */
+export interface ChatComposerOptions<Slot = unknown> extends Omit<ComposerStateOptions, "stop"> {
+  /**
+   * The text, when you hold it yourself (Svelte: bindable): `onChange` is how it changes. A new value replaces the
+   * text, with the caret kept where it was while the reader is in the box. Leave it out and the box holds the text.
+   */
+  value?: string;
+  /** The text the box starts with, when it holds the text itself. Read once: a new value later changes nothing. */
+  defaultValue?: string;
+  /** Called with the text when the reader changes it, and with "" once it has been sent. */
+  onChange?: (text: string) => void;
+  /** Send this text (never blank). Return `false`, or a promise that rejects or resolves to `false`: not sent, the text stays or comes back. */
+  onSubmit: (text: string) => unknown;
+  /** The reader pressed Stop while a turn runs. Without it there is no Stop: Send waits for the turn to end. */
+  onStop?: () => void;
+  /** The accessible name of the box. */
+  label: string;
+  /** Which key sends. Default `auto`: Enter, except where the pointer is a finger. */
+  submitOn?: ComposerSubmitOn;
+  /** Shown inside the frame before the text: an attach button, a mode menu (`side="top"`). */
+  start?: Slot;
+  /** Shown inside the frame after the text: a second action, such as Dictate. */
+  end?: Slot;
+  /** The line under the box, in the app's own words while it owns the state ("Recording · 0:12"). Leave it out: which key sends. */
+  hint?: string;
+  /** Commands offered when the reader types "/" at the start or after a space: a list above the box. Enter then takes one, and does not send. */
+  commands?: SlashCommand[];
+  /** A command was taken from the list: its `/label ` is in the box already. */
+  onCommand?: (id: string) => void;
+  /** Turns off the box and its button, for a chat with no session. */
+  disabled?: boolean;
+  class?: string;
 }
 
 /* ── classes ── */

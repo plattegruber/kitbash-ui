@@ -16,12 +16,68 @@ import { meter } from "../ui/meter";
 import { statusGlyph, statusLamp } from "../ui/status-lamp";
 import type { SlashCommand } from "../ui/commands";
 import { h, type VChild, type VNode } from "../vnode";
-import { isOpenQuestion, type ChatItem, type ChatOption, type ChatState } from "./chat-model";
+import { isOpenQuestion, type ChatAnswer, type ChatItem, type ChatOption, type ChatState } from "./chat-model";
 import { chatSummary, type ChatSummary } from "./chat-summary";
 import { chatContinues, questionCard, questionControl } from "./chat-thread";
 
 // chatSummary lives in its own small file; the frame that draws it hands it on
 export { chatSummary, type ChatSummary, type ChatSummaryUsage } from "./chat-summary";
+
+/* ── the shells' props ── */
+
+/**
+ * What the `Chat` shells take. `Slot` is the shell's content: `ReactNode` in React, `Snippet` in Svelte.
+ *
+ * The composer's text works as a form control's does (`ChatComposer`'s `value` and `defaultValue`): `draft` is the
+ * text when your app holds it, and a new value replaces what is in the box; `defaultDraft` is only the text the box
+ * starts with. Leave both out and the box holds the text.
+ */
+export interface ChatOptions<Slot = unknown> {
+  /** The chat to show: the store's state (`useChat(store)`, `chatState(store).current`), or a `ChatState` you keep yourself. */
+  state: ChatState;
+  /** Names this chat: the transcript's accessible name, and the title until the session has one. Unique among the chats on a page. */
+  label: string;
+  /** Heading level of the title, to fit the page outline. Default 3. A `#` heading in the agent's Markdown is one deeper. */
+  level?: 2 | 3 | 4 | 5;
+  /** Who the agent's rows are attributed to, in place of `state.agent`. */
+  agent?: { name: string };
+  /**
+   * The composer's text, when your app holds it (Svelte: bindable): the box shows it, and a new value replaces the
+   * text (write a transcript into it, and the caret stays where the reader had it). Every change comes back through
+   * `onDraftChange`. Leave it out and the box holds the text.
+   */
+  draft?: string;
+  /** The text the composer starts with, when the box holds the text itself. Read once: a new value later changes nothing. */
+  defaultDraft?: string;
+  /** Called with the composer's text when the reader changes it, and with "" once it has been sent. */
+  onDraftChange?: (text: string) => void;
+  /** Send this text to the agent. Return `false`, or a promise that rejects or resolves to `false`: not sent, the text stays or comes back. */
+  onSubmit: (text: string) => unknown;
+  /** The reader pressed Stop while a turn runs. Without it there is no Stop: Send waits for the turn to end. */
+  onStop?: () => void;
+  /** The reader answered a question. Hand it to the store (`chat.answer(id, answer)`). Leave it out only where nothing asks. */
+  onAnswer?: (questionId: string, answer: ChatAnswer) => void;
+  /** The reader chose another mode or model in the header. Without it the header offers no menus. */
+  onOptionChange?: (optionId: string, value: string) => void;
+  /** Opens a link or a question's page for the reader, in place of the browser. Throw or reject: not opened. */
+  onOpen?: (href: string) => void | Promise<void>;
+  /** Copies text for the reader, in place of the page's clipboard. Throw or reject: not copied. */
+  onCopy?: (text: string) => void | Promise<void>;
+  /** Shown in the composer's frame before the text: a context chip, an attach button (`ChatComposer`'s `start`). */
+  composerStart?: Slot;
+  /** Shown in the composer's frame after the text: a second action, such as Dictate (`ChatComposer`'s `end`). */
+  composerEnd?: Slot;
+  /** The line under the composer, in the app's own words while it owns the state (`ChatComposer`'s `hint`). */
+  composerHint?: string;
+  /**
+   * Commands offered in the composer when the reader types "/" (`ChatComposer`'s `commands`). Left out: the
+   * ones the agent advertises (`chatCommands(state)`); `[]` offers none.
+   */
+  commands?: SlashCommand[];
+  /** A command was taken from the composer's list: its `/label ` is in the box already. */
+  onCommand?: (id: string) => void;
+  class?: string;
+}
 
 /* ── classes ── */
 

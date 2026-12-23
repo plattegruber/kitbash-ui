@@ -67,9 +67,9 @@ export interface LinkHandlers {
   /**
    * Opens a link in the app's own way (Electron's `shell.openExternal`, Tauri's opener) instead of the browser:
    * called on an ordinary click with the link's target as written, which `safeHref` already checked. Without it,
-   * links are the browser's.
+   * links are the browser's. Throw or reject: not opened, and nothing else happens.
    */
-  onOpen?: (href: string) => void;
+  onOpen?: (href: string) => void | Promise<void>;
 }
 
 /**
@@ -89,7 +89,12 @@ export function attachLinks(root: Element, on: LinkHandlers): () => void {
     const href = link.getAttribute("href") ?? "";
     if (href.startsWith("#")) return;
     e.preventDefault();
-    open(href);
+    try {
+      const opened = open(href);
+      if (opened && typeof opened.then === "function") opened.then(undefined, () => {});
+    } catch {
+      // not opened: the app said why, if it had a reason to
+    }
   };
   root.addEventListener("click", click);
   return () => root.removeEventListener("click", click);

@@ -3115,21 +3115,58 @@ describe.each(SHELLS)("Chat: a draft the app holds: %s", (shell) => {
       if (bound) expect((at as ReturnType<typeof mountDraftChat>).draft()).toBe("");
     });
 
-  it("without onDraftChange the draft is only where the box starts: rendering again keeps what the reader typed", () => {
+  it("defaultDraft is only where the box starts: a new one, or rendering again, keeps what the reader typed", () => {
     const props: ChatProps = {
       state: createChatState(),
       label: "Chat",
       onSubmit: nothing,
       onAnswer: nothing,
-      draft: "Start",
+      defaultDraft: "Start",
     };
-    const at = shell === "react" ? mountChat(shell, props) : mountDraftChat(props);
+    const at = mountChat(shell, props);
     const box = $<HTMLTextAreaElement>(at.el, "textarea");
     expect(box.value).toBe("Start");
     act(() => box.focus());
     type(box, " here");
     at.set({ state: { ...createChatState(), title: "Renamed" } });
     expect(box.value).toBe("Start here");
+    at.set({ defaultDraft: "Something else" });
+    expect(box.value).toBe("Start here");
+  });
+
+  it("draft without onDraftChange is still the text: rendering again keeps what the reader typed, a new draft replaces it", () => {
+    const onSubmit = vi.fn();
+    const props: ChatProps = { state: createChatState(), label: "Chat", onSubmit, onAnswer: nothing, draft: "Start" };
+    const at = shell === "react" ? mountChat(shell, props) : mountDraftChat(props);
+    const box = $<HTMLTextAreaElement>(at.el, "textarea");
+    expect(box.value).toBe("Start");
+    act(() => box.focus());
+    type(box, " here");
+    // the same draft again is not news
+    at.set({ state: { ...createChatState(), title: "Renamed" } });
+    expect(box.value).toBe("Start here");
+    at.set({ draft: "A template" });
+    expect(box.value).toBe("A template");
+    press("Enter");
+    expect(onSubmit.mock.calls).toEqual([["A template"]]);
+    expect(box.value).toBe("");
+  });
+
+  it("a draft the app stops holding stays in the box, and the box holds it from there", () => {
+    const onSubmit = vi.fn();
+    const props: ChatProps = { state: createChatState(), label: "Chat", onSubmit, onAnswer: nothing, draft: "Start" };
+    const at = shell === "react" ? mountChat(shell, props) : mountDraftChat(props);
+    const box = $<HTMLTextAreaElement>(at.el, "textarea");
+    act(() => box.focus());
+    at.set({ draft: "A template" });
+    at.set({ draft: undefined });
+    expect(box.value).toBe("A template");
+    type(box, " here");
+    at.set({ state: { ...createChatState(), title: "Renamed" } });
+    expect(box.value).toBe("A template here");
+    press("Enter");
+    expect(onSubmit.mock.calls).toEqual([["A template here"]]);
+    expect(box.value).toBe("");
   });
 });
 
