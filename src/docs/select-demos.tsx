@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Board, FactoryFloor, Panel, TaskGraph } from "@/react";
 import { LINKED_PLAN, PANE_CARDS, PANE_COLUMNS, describeAction, describeChoice } from "./select-samples";
+import { SceneScroll } from "./parts";
 import { floorItems, type SimState } from "./sim";
 
 export function SelectableGraphPanel() {
@@ -64,7 +65,7 @@ export function SelectableFloorPanel({ sim }: { sim: SimState }) {
   return (
     <Panel code="I-23" title="Select a station or an item; fit the width" flush>
       <div className="grid md:grid-cols-[1fr_14rem]">
-        <div className="relative p-3 text-ink">
+        <SceneScroll className="p-3">
           <FactoryFloor
             fit
             unit={24}
@@ -74,7 +75,7 @@ export function SelectableFloorPanel({ sim }: { sim: SimState }) {
             selected={selected}
             onSelect={setSelected}
           />
-        </div>
+        </SceneScroll>
         <div className="flex flex-col gap-1 border-line p-3 text-sm max-md:border-t md:border-l">
           <span className="label text-ink-3">Selected</span>
           <span className="text-ink">{describeChoice(selected, sim.stations, sim.orders, items)}</span>

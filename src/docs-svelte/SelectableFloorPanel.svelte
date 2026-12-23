@@ -3,6 +3,7 @@
   import { FactoryFloor, Panel } from "@/svelte";
   import { describeChoice } from "../docs/select-samples";
   import { floorItems, type SimState } from "../docs/sim";
+  import SceneScroll from "./SceneScroll.svelte";
 
   let { sim }: { sim: SimState } = $props();
   let selected = $state("build");
@@ -11,7 +12,7 @@
 
 <Panel code="I-23" title="Select a station or an item; fit the width" flush>
   <div class="grid md:grid-cols-[1fr_14rem]">
-    <div class="relative p-3 text-ink">
+    <SceneScroll class="p-3">
       <FactoryFloor
         fit
         unit={24}
@@ -21,7 +22,7 @@
         {selected}
         onSelect={(id) => (selected = id)}
       />
-    </div>
+    </SceneScroll>
     <div class="flex flex-col gap-1 border-line p-3 text-sm max-md:border-t md:border-l">
       <span class="label text-ink-3">Selected</span>
       <span class="text-ink">{describeChoice(selected, sim.stations, sim.orders, items)}</span>
