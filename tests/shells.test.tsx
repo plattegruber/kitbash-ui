@@ -51,7 +51,7 @@ function svelte<P extends Record<string, unknown>>(component: any, initial: P = 
     Object.assign(props, next);
     flushSync();
   };
-  return { el, set };
+  return { el, set, props };
 }
 
 const click = (el: Element | null) => act(() => (el as HTMLElement).click());
@@ -368,7 +368,7 @@ describe.each(["react", "svelte"] as const)("%s with a key two siblings share", 
     expect(errors.mock.calls.filter((c) => /same key|duplicate/i.test(String(c[0])))).toEqual([]);
     errors.mockRestore();
   });
-  it("a FactoryFloor given two items with one id, and two stations with one id, draws them all", async () => {
+  it("a FactoryFloor given two items with one id draws them all", async () => {
     const { FactoryFloor } = await import("../src/react/factory-floor");
     const SvelteFactoryFloor = (await import("../src/svelte/FactoryFloor.svelte")).default;
     const props = {
@@ -376,7 +376,7 @@ describe.each(["react", "svelte"] as const)("%s with a key two siblings share", 
       stations: [
         { id: "build", label: "Build", status: "running" as const },
         { id: "test", label: "Test", status: "idle" as const },
-        { id: "test", label: "Test again", status: "idle" as const },
+        { id: "test-2", label: "Test again", status: "idle" as const },
       ],
       items: [
         { id: "w1", at: "build", status: "running" as const },
@@ -425,6 +425,48 @@ describe.each(["react", "svelte"] as const)("%s with a key two siblings share", 
     }
     expect(where(el)).toEqual({ A: "intake 0", B: "build 0", C: "build 1" });
     update("build");
+    expect(where(el)).toEqual({ B: "build 0", C: "build 1", A: "build 2" });
+  });
+  it("a FactoryFloor puts an item the app moved by changing it in place at the back of its row", async () => {
+    const { FactoryFloor } = await import("../src/react/factory-floor");
+    const SvelteFactoryFloor = (await import("../src/svelte/FactoryFloor.svelte")).default;
+    const stations = [
+      { id: "intake", label: "Intake", status: "done" as const, variant: "dock" as const },
+      { id: "build", label: "Build", status: "running" as const },
+    ];
+    const where = (el: Element) =>
+      Object.fromEntries(
+        [...el.querySelectorAll<SVGElement>('[data-select][role="button"][data-place]')].map((g) => [
+          g.getAttribute("data-select"),
+          g.getAttribute("data-place"),
+        ]),
+      );
+    const start = () => [
+      { id: "A", at: "intake" },
+      { id: "B", at: "build" },
+      { id: "C", at: "build" },
+    ];
+    let el: HTMLElement, move: () => void;
+    if (shell === "react") {
+      // a React app that changes the item and passes a new array
+      const items = start();
+      const mounted = react(<FactoryFloor stations={stations} items={items} onSelect={() => {}} />);
+      el = mounted.el;
+      move = () => {
+        items[0].at = "build";
+        mounted.rerender(<FactoryFloor stations={stations} items={[...items]} onSelect={() => {}} />);
+      };
+    } else {
+      // a Svelte app that changes its `$state` list in place
+      const mounted = svelte(SvelteFactoryFloor, { stations, items: start(), onSelect: () => {} });
+      el = mounted.el;
+      move = () => {
+        mounted.props.items[0].at = "build";
+        flushSync();
+      };
+    }
+    expect(where(el)).toEqual({ A: "intake 0", B: "build 0", C: "build 1" });
+    move();
     expect(where(el)).toEqual({ B: "build 0", C: "build 1", A: "build 2" });
   });
   it("a FactoryFloor passes its `label` on as the scene's name, and names itself from its stations without one", async () => {

@@ -557,6 +557,9 @@ no("factoryFloor", "stations[0].detail", "a station detail a number", () =>
   floor({ stations: [{ ...STAGES[0], detail: any(3) }] }),
 );
 no("factoryFloor", "title", "title a number", () => floor({ title: any(3) }));
+no("factoryFloor", "stations[2].id", "two stations with one id", () =>
+  floor({ stations: [STAGES[0], STAGES[1], { ...STAGES[2], id: "build" }] }),
+);
 
 /* ── The drawing helpers, in a part of one's own; a route, followed ───────────────────────────────────────────── */
 

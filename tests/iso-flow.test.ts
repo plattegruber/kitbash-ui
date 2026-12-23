@@ -655,9 +655,9 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
     expect(style({ id: "w", at: [0.2, 4, 0.4], arrive: "y" })[0]).toContain("visibility 1ms linear 690ms");
     // and its height: rising over the first leg when that leg runs along y, at once when it runs along x, landing
     // on the floor at the very end
-    expect(style({ id: "w", at: [-2, 0.4, 0.4] })[1]).toMatch(/^transform 230ms \S+ \S+ \S+ \S+ 0ms$/);
-    expect(style({ id: "w", at: [-2, 0.4, 0.4], arrive: "y" })[1]).toMatch(/^transform 30ms .* 0ms$/);
-    expect(style({ id: "w", at: [-2, 0.4, 0] })[1]).toMatch(/^transform 30ms .* 660ms$/);
+    expect(style({ id: "w", at: [-2, 0.4, 0.4] })[1]).toMatch(/^transform 230ms \S+ \S+ \S+ \S+ 0ms, opacity 1ms$/);
+    expect(style({ id: "w", at: [-2, 0.4, 0.4], arrive: "y" })[1]).toMatch(/^transform 30ms .* 0ms, opacity 1ms$/);
+    expect(style({ id: "w", at: [-2, 0.4, 0] })[1]).toMatch(/^transform 30ms .* 660ms, opacity 1ms$/);
   });
 
   it("changes rows only on the belt across: along its row to it, across, then along the other", () => {
@@ -680,7 +680,7 @@ describe("FactoryFloor's tracked items moving past an arm", () => {
     // lane that lists it as it sets off across
     expect(past.outer.transition).toMatch(/^transform 85ms \S+ \S+ \S+ \S+ 30ms, visibility 1ms linear 115ms$/);
     expect(past.middle.transition).toMatch(/^transform 115ms .* 115ms, translate 460ms .* 230ms$/);
-    expect(past.inner.transition).toMatch(/^transform 30ms .* 0ms$/);
+    expect(past.inner.transition).toMatch(/^transform 30ms .* 0ms, opacity 1ms$/);
     // before it: the rest of its x is nothing, and the leg along the other row runs in the `translate`
     const before = groups({ id: "w", at: [1, 1, 0.4], cross: { x: 4, past: false } });
     expect(x(before.outer.transform)).toBeCloseTo(1, 1);

@@ -85,7 +85,7 @@ describe("arrivalOrder", () => {
       { id: "w", at: "build" },
       { id: "w", at: "ship" },
     ];
-    expect(arrivalOrder(twice, [{ id: "w", at: "ship" }])).toBe(twice);
+    expect(arrivalOrder(twice, [{ id: "w", at: "ship" }])).toEqual(twice);
     expect(arrivalOrder([{ id: "w", at: "build" }], twice)).toEqual([{ id: "w", at: "build" }]);
   });
 });

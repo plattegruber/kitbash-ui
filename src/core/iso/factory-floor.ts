@@ -47,7 +47,7 @@ export interface FloorStation {
   load?: number;
   /** Units of work waiting in front of this station. */
   queue?: number;
-  /** Workers currently assigned here. */
+  /** Workers currently assigned here. At most three are drawn: for a larger crew, say how many in `detail`. */
   agents?: number;
   /** Overrides the label's second line (by default the load, or the status; "Needs you" at a blocked gate). */
   detail?: string;
@@ -194,16 +194,20 @@ function cutLine(points: Vec3[], from: number, to: number): Vec3[] {
  * station they were at in `before` (what this returned last time) keep their order, and each that has come to a
  * station since, or is new, joins the back of its row, in the order of `items`. So a crate that arrives never cuts in
  * front of those waiting, whatever order the app keeps its list in (by id, by creation). The FactoryFloor shells pass
- * `items` through it on every update; calling `factoryFloor` yourself, do the same, keeping what it returns. Pure.
+ * `items` through it on every update; calling `factoryFloor` yourself, do the same, keeping what it returns. Pure: it
+ * returns copies of the items, so an app may move an item by changing it in place (a Svelte `$state` list).
  */
 export function arrivalOrder(items: FloorItem[], before?: FloorItem[]): FloorItem[] {
-  if (!before?.length || !Array.isArray(items)) return items;
-  // an entry that is not an item is left for factoryFloor to name, and two items with one id cannot be told apart
-  // from one render to the next: as they are
-  if (!items.every((item) => item && typeof item === "object")) return items;
+  // an entry that is not an item is left for factoryFloor to name: as they are
+  if (!Array.isArray(items) || !items.every((item) => item && typeof item === "object")) return items;
+  // Copies, so that what this returns says where each item was when it was called: an app that moves an item by
+  // changing it in place (a Svelte `$state` list) changes its own object, and the item would seem never to have moved.
+  const copies = items.map((item) => ({ ...item }));
+  if (!before?.length) return copies;
+  // two items with one id cannot be told apart from one render to the next: as they are
   const ids = new Set(items.map((item) => item.id));
-  if (ids.size !== items.length) return items;
-  const now = new Map(items.map((item) => [item.id, item]));
+  if (ids.size !== items.length) return copies;
+  const now = new Map(copies.map((item) => [item.id, item]));
   const kept = new Set<string>();
   const stayed = before.flatMap((was) => {
     const item = was && now.get(was.id);
@@ -211,7 +215,7 @@ export function arrivalOrder(items: FloorItem[], before?: FloorItem[]): FloorIte
     kept.add(item.id);
     return [item];
   });
-  return [...stayed, ...items.filter((item) => !kept.has(item.id))];
+  return [...stayed, ...copies.filter((item) => !kept.has(item.id))];
 }
 
 /**
@@ -623,12 +627,21 @@ function checkFloor({
   if (layout !== undefined) checkWord("factoryFloor", "layout", layout, ["line", "u"]);
   checkNumber("factoryFloor", "unit", unit, 0, true);
   if (title !== undefined) checkText("factoryFloor", "title", title);
+  // where each id was first given: items, a rework loop and the reader's choice name a station by it
+  const first = new Map<unknown, number>();
   // by index: a hole in a list is a station or an item missing
   for (let i = 0; i < stations.length; i++) {
     const s = stations[i];
     const at = `stations[${i}]`;
     if (typeof s !== "object" || s === null)
       throw new Error(`factoryFloor: \`${at}\` must be a station ({ id, label, status }) (got ${String(s)})`);
+    const was = first.get(s.id);
+    if (was !== undefined)
+      throw new Error(
+        `factoryFloor: \`${at}.id\` is ${JSON.stringify(s.id)}, the id of \`stations[${was}]\`: an item, a rework loop ` +
+          `and \`selected\` name a station by its id, so give each station an id of its own`,
+      );
+    first.set(s.id, i);
     if (typeof s.label !== "string")
       throw new Error(`factoryFloor: \`${at}.label\` must be a string (got ${typeof s.label})`);
     checkStatus("factoryFloor", `${at}.status`, s.status);
@@ -862,9 +875,9 @@ export function factoryFloor({
           ? `${item.id}, ${STATUS_META[item.status ?? "queued"].label.toLowerCase()}, at ${stations[station].label}${more ? `, and ${more} more` : ""}`
           : undefined,
       ...restAt(station, slot),
-      // it glides when it changes station or place in the row, not when the layout moves under it (one buried in a
-      // pile draws nothing, and glides out of it when its turn comes)
-      place: hidden ? undefined : `${item.at} ${slot}`,
+      // it glides when it changes station or place in the row, not when the layout moves under it: into a pile (where
+      // it goes from sight as it lands), and out of it when its turn comes
+      place: `${item.at} ${slot}`,
       // in a U, work changes rows on the belt across where the line turns, never straight across the aisle
       cross: n > cols ? { x: pos(cols - 1)[0] + (W - C) / 2, past: station >= cols } : undefined,
     }));
