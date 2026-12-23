@@ -29,7 +29,7 @@ every input, three browsers) found 30 problems. These are the fixes.
   - Where a label's pole ran up through another label's point, pole or plate (in a U, mostly at units 12–32), the
     label now stands lower, on its other side, or on a pole that steps across (see `isoLabel`'s `step` under Added).
     A stepped label draws a `path` (key `step`) from its point, and its `leader` line starts 6 px above the point,
-    where the step ends. Floors whose labels crossed nothing draw exactly as before.
+    where the step ends. Floors whose labels came within 2 px of no other label draw exactly as before.
   - In a scene whose `unit` differs from `factoryFloor`'s, codes, labels and counts follow the scene's unit, and codes
     may disappear. Pass the same `unit` to both to keep the old drawing.
   - Pinned snapshots of floors need re-pinning.
