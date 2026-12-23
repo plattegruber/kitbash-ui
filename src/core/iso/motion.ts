@@ -151,7 +151,9 @@ export function attachMotion(root: Element): () => void {
       for (const [prop, g] of props) {
         const was = before.get(prop),
           to = el.style.getPropertyValue(prop);
-        if (was === undefined || was === to || !g.duration) continue;
+        if (was === to || !g.duration) continue;
+        // (a property it had not moved by before, such as the `translate` of a line that now turns, included: the
+        // browser would glide it from nothing)
         if (stays) {
           playing.get(el)?.get(prop)?.cancel();
           playing.get(el)?.delete(prop);
@@ -160,6 +162,7 @@ export function attachMotion(root: Element): () => void {
             .forEach((a) => a.cancel());
           continue;
         }
+        if (was === undefined) continue;
         // where it glides from: part way along a glide still playing, else where it rested
         const running = playing.get(el)?.get(prop);
         const from =

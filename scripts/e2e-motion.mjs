@@ -1,8 +1,8 @@
 // End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on
 // the page's clock however a scene comes to run (shown from a hidden box, reduced motion turned off), a FactoryFloor's
 // cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump, resting crates stay
-// in place (no hiding, no glide) when the layout changes under them (another `unit`, a station added), and with motion
-// reduced a crate sent on lands where it goes in one change.
+// in place (no hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns
+// into a U), and with motion reduced a crate sent on lands where it goes in one change.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
@@ -123,7 +123,7 @@ const PROBES = () => {
     return places.length === 1 ? places[0] : places.length ? "copies" : null;
   };
   /**
-   * Read `what` every frame for `ms`, after `then` is shown at `at` ms; returns [{ t, v }], t from the change by the
+   * Read `what` every frame for `ms`, after `then` is shown at `at` ms; returns [{ t, v, pre }], t from the change by the
    * frames' own clock (the one animations move by, whenever the callback happens to run).
    */
   window.watch = (what, ms, then, at = 100) =>
@@ -137,7 +137,8 @@ const PROBES = () => {
         changed = performance.now();
       }, at);
       const frame = (time) => {
-        out.push({ t: changed === null ? time - t0 - at : time - changed, v: read() });
+        // `pre`: read before the change was made (a frame's time can be earlier than the change it already shows)
+        out.push({ t: changed === null ? time - t0 - at : time - changed, v: read(), pre: changed === null });
         if (performance.now() - t0 < ms) requestAnimationFrame(frame);
         else resolve(out);
       };
@@ -207,7 +208,7 @@ for (const shell of SHELLS) {
     const go = await page.evaluate((s) => window.watch("window.cart()", 1600, s), { kind: "floor", floor: line() });
     await page.close();
     if (page.errors.length) return page.errors[0];
-    const before = stop.filter((s) => s.t < 0).at(-1)?.v,
+    const before = stop.filter((s) => s.pre).at(-1)?.v,
       after = stop.filter((s) => s.t > 40).map((s) => s.v);
     if (!before || after.some((v) => !v)) return "no cart on show";
     const spread = Math.max(...after.map((v) => dist(v, after[0])));
@@ -219,48 +220,59 @@ for (const shell of SHELLS) {
     if (dist(go.at(-1).v, go[0].v) < 2) return "it did not set off";
   });
 
-  await check(`${shell}: resting crates stay in place when the unit changes or a station is added`, async () => {
-    const page = await open(shell);
-    const items = [
-      { id: "A", at: "ship", status: "done" },
-      { id: "B", at: "build", status: "running" },
-      { id: "C", at: "intake", status: "queued" },
-    ];
-    const three = [
-      station("intake", "done", "dock"),
-      station("build", "running", "press"),
-      station("ship", "idle", "dock"),
-    ];
-    const floor = (extra) => ({ stations: three, items, unit: 32, layout: "line", ...extra });
-    const problems = [];
-    for (const [what, from, to] of [
-      ["unit 32 to 24", floor(), floor({ unit: 24 })],
-      [
-        "a station added",
-        floor(),
-        floor({ stations: [...three.slice(0, 2), station("test", "running", "scanner"), three[2]] }),
-      ],
-    ]) {
-      await show(page, { kind: "floor", floor: from });
-      await wait(page, 900);
-      const seen = await page.evaluate(
-        ({ s, ids }) => window.watch(`[${ids.map((id) => `window.crate("${id}")`).join(",")}]`, 1000, s),
-        { s: { kind: "floor", floor: to }, ids: items.map((i) => i.id) },
-      );
-      const after = seen.filter((s) => s.t > 40);
-      items.forEach(({ id }, k) => {
-        const end = after.at(-1).v[k];
-        const off = after.find((s) => !Array.isArray(s.v[k]) || !Array.isArray(end) || dist(s.v[k], end) > 1);
-        if (off)
-          problems.push(
-            `${what}: ${id} ${Array.isArray(off.v[k]) ? "glided" : "was not on show"} at ${Math.round(off.t)} ms`,
-          );
-      });
-    }
-    await page.close();
-    if (page.errors.length) return page.errors[0];
-    if (problems.length) return problems.slice(0, 3).join("; ");
-  });
+  await check(
+    `${shell}: resting crates stay in place when the unit changes, a station is added or the line turns`,
+    async () => {
+      const page = await open(shell);
+      const items = [
+        { id: "A", at: "ship", status: "done" },
+        { id: "B", at: "build", status: "running" },
+        { id: "C", at: "intake", status: "queued" },
+      ];
+      const three = [
+        station("intake", "done", "dock"),
+        station("build", "running", "press"),
+        station("ship", "idle", "dock"),
+      ];
+      const five = [
+        ...three.slice(0, 2),
+        station("test", "running", "scanner"),
+        station("review", "blocked", "gate"),
+        three[2],
+      ];
+      const floor = (extra) => ({ stations: three, items, unit: 32, layout: "line", ...extra });
+      const problems = [];
+      for (const [what, from, to] of [
+        ["unit 32 to 24", floor(), floor({ unit: 24 })],
+        [
+          "a station added",
+          floor(),
+          floor({ stations: [...three.slice(0, 2), station("test", "running", "scanner"), three[2]] }),
+        ],
+        // its line turns: where they rest, crates past the turn take a move of their own along it
+        ["the line turned into a U", floor({ stations: five }), floor({ stations: five, layout: "u" })],
+      ]) {
+        await show(page, { kind: "floor", floor: from });
+        await wait(page, 900);
+        const seen = await page.evaluate(
+          ({ s, ids }) => window.watch(`[${ids.map((id) => `window.crate("${id}")`).join(",")}]`, 1000, s),
+          { s: { kind: "floor", floor: to }, ids: items.map((i) => i.id) },
+        );
+        const after = seen.filter((s) => s.t > 40);
+        items.forEach(({ id }, k) => {
+          const end = after.at(-1).v[k];
+          const off = after.find((s) => !Array.isArray(s.v[k]) || !Array.isArray(end) || dist(s.v[k], end) > 1);
+          if (off)
+            problems.push(
+              `${what}: ${id} ${Array.isArray(off.v[k]) ? "glided" : "was not on show"} at ${Math.round(off.t)} ms`,
+            );
+        });
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.slice(0, 3).join("; ");
+    },
+  );
 
   await check(`${shell}: a crane's trolley stops where it is and sets off again without a jump`, async () => {
     const page = await open(shell);
@@ -277,7 +289,7 @@ for (const shell of SHELLS) {
     });
     await page.close();
     if (page.errors.length) return page.errors[0];
-    const before = stop.filter((s) => s.t < 0).at(-1)?.v,
+    const before = stop.filter((s) => s.pre).at(-1)?.v,
       after = stop.filter((s) => s.t > 40).map((s) => s.v);
     const spread = Math.max(...after.map((v) => dist(v, after[0])));
     if (dist(before, after[0]) > 6 || spread > 1)
@@ -313,7 +325,7 @@ for (const shell of SHELLS) {
     };
     const after = stop.filter((s) => s.t > 40).map((s) => JSON.stringify(s.v));
     if (new Set(after).size !== 1) return "stopped, its crates went on moving";
-    const hop = hops([stop.filter((s) => s.t < 0).at(-1), ...stop.filter((s) => s.t > 40).slice(0, 1)]);
+    const hop = hops([stop.filter((s) => s.pre).at(-1), ...stop.filter((s) => s.t > 40).slice(0, 1)]);
     if (hop.speed > 0.3) return `stopping, its crates hopped (${hop.at})`;
     const back = hops(go);
     if (back.speed > 0.3) return `setting off, its crates hopped (${back.at})`;
@@ -338,10 +350,10 @@ for (const shell of SHELLS) {
     await page.close();
     if (page.errors.length) return page.errors[0];
     const end = seen.at(-1).v,
-      start = seen.filter((s) => s.t < 0).at(-1).v;
+      start = seen.filter((s) => s.pre).at(-1).v;
     // between where it stood and where it goes, nowhere
     const between = seen.filter(
-      (s) => s.t > 0 && Array.isArray(s.v) && dist(s.v, end) > 1 && !(Array.isArray(start) && dist(s.v, start) <= 1),
+      (s) => !s.pre && Array.isArray(s.v) && dist(s.v, end) > 1 && !(Array.isArray(start) && dist(s.v, start) <= 1),
     );
     if (between.length) return `it stood on its way at ${between[0].v.join(",")}, ${Math.round(between[0].t)} ms in`;
     const late = seen.find((s) => s.t > 60 && (!Array.isArray(s.v) || dist(s.v, end) > 1));
