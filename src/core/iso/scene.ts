@@ -104,9 +104,11 @@ export interface IsoTravel {
    * are ordered against each other at every moment (two carts on one circuit, a belt's crates), and so are lapped
    * movers whose cycles fit a common one. `held`: it stands
    * paused somewhere in its cycle (a stopped belt's crates), where is not known; it keeps time only with the movers
-   * that give the same object, which paused with it.
+   * that give the same object, which paused with it. Before it has run it stands at `delay`; `ran` (for a held mover,
+   * when it differs) is the delay it runs by, so once it has run and stopped it stands where that clock had it. Movers
+   * held by one object whose `ran` and `delay` put them apart differently are ordered both ways.
    */
-  clock?: { seconds: number; delay: number; held?: object };
+  clock?: { seconds: number; delay: number; held?: object; ran?: number };
 }
 
 /** A box on screen in pixels: `[minX, minY, maxX, maxY]`. */
@@ -235,6 +237,8 @@ interface Node {
   /** For a copy joined from several places in its walk: which (see `followTravel`); and whether it was walked exactly. */
   joined?: number;
   exact?: boolean;
+  /** For a copy of a held mover: it is the one for where the mover stands before it has run (see `followTravel`'s `pin`). */
+  fresh?: boolean;
 }
 
 /** In a copy's `beside`: not a partner of its part. */
@@ -269,6 +273,11 @@ interface Partner {
 
 /** How many samples of a cycle to take when following a travelling part; boundaries are then found by bisection. */
 const SAMPLES = 360;
+/**
+ * How far either side of its pin a held mover's copy for where it stands before it has run reaches, as a fraction of
+ * the cycle: a few times the precision a cut is written to, so the moment it stands at is inside.
+ */
+const PIN = 5e-5;
 /** How close to the moment it changes, as a fraction of the cycle, a stretch is cut: a cut is written to 1e-5. */
 const CUT = 2e-7;
 /** The most laps of its own a mover is followed over to keep time with one on another clock, and the most in all. */
@@ -513,8 +522,11 @@ function followTravel(
   exact = false,
   /** Which of `objects` it can ever overlap on screen (by index): the rest it is never ordered against. */
   near: number[] = objects.map((_, k) => k),
-  /** How many of its own cycles it is followed over, and whether it jumps back at the end of each. */
-  own: { laps: number; jumps: boolean } = { laps: 1, jumps: false },
+  /**
+   * How many of its own cycles it is followed over, and whether it jumps back at the end of each. `pin`: a moment of
+   * its cycle that gets a copy of its own, a hair either side of it (a held mover, where it stands before it has run).
+   */
+  own: { laps: number; jumps: boolean; pin?: number } = { laps: 1, jumps: false },
   /** The space it passes through in each stretch of its cycle (`chunksOf`), to leave out what it cannot meet there. */
   chunks: (IsoBox | null)[] | null = null,
   /**
@@ -535,6 +547,8 @@ function followTravel(
   beside: Beside[];
   /** Not there then: no copy is drawn. */
   hidden: boolean;
+  /** The copy for the moments about `own.pin`. */
+  fresh: boolean;
   /** For a copy joined from several places: which, to ask for it again in `split`. */
   joined?: number;
 }[] {
@@ -574,6 +588,13 @@ function followTravel(
   // and so does this one: each lap is a stretch of its own
   const ownLap = (f: number) =>
     own.jumps && own.laps > 1 ? Math.min(own.laps - 1, Math.floor(f * own.laps + 1e-9)) : 0;
+  // and the moments about its pin, if it has one
+  const pin = own.pin === undefined ? null : own.pin - Math.floor(own.pin);
+  const pinned = (f: number) => {
+    if (pin === null) return false;
+    const d = Math.abs(f - pin);
+    return Math.min(d, 1 - d) < PIN;
+  };
   // It is walked as finely as the partner that runs the most laps of its own in the cycle (a circuit of 4 s beside a
   // shuttle of 16 s): that partner can pass it by between coarser samples, and the two copies then on show, one of which
   // saw it and one not, would be in no order.
@@ -625,8 +646,20 @@ function followTravel(
     const pose = travel.pose(Math.min(1, Math.max(0, f)));
     const box = boxOf(pose.at, [pose.size[0], pose.size[1]], pose.size[2]);
     const depth = centreDepth(box);
+    const pin = pinned(f);
     if (pose.hidden)
-      return { look: pose.look, hidden: true, depth, box, beside: none, rel: null, sides: null, laps: null, lap: 0 };
+      return {
+        look: pose.look,
+        hidden: true,
+        pin,
+        depth,
+        box,
+        beside: none,
+        rel: null,
+        sides: null,
+        laps: null,
+        lap: 0,
+      };
     const a = activeAt(f);
     const beside = partners.map((): Beside => 0),
       rel = near.map((): Beside => 0),
@@ -635,11 +668,12 @@ function followTravel(
     for (const n of a.near) rel[n] = relOf(box, depth, n);
     for (const n of a.others) sides[n] = sideCode(box, others[n]!);
     const laps = jumpers.map((_, n) => lapOf(f, n));
-    return { look: pose.look, hidden: false, depth, box, beside, rel, sides, laps, lap: ownLap(f) };
+    return { look: pose.look, hidden: false, pin, depth, box, beside, rel, sides, laps, lap: ownLap(f) };
   };
   type Sample = ReturnType<typeof at>;
   const same = (a: Sample, b: Sample) =>
     a.hidden === b.hidden &&
+    a.pin === b.pin &&
     (a.hidden ||
       ((a.look ?? "") === (b.look ?? "") &&
         a.lap === b.lap &&
@@ -688,7 +722,7 @@ function followTravel(
   const holdsAt = (f: number, keep = false) => {
     const s = cur.s;
     const pose = travel.pose(Math.min(1, Math.max(0, f)));
-    if (!!pose.hidden !== s.hidden) return false;
+    if (!!pose.hidden !== s.hidden || pinned(f) !== s.pin) return false;
     const box = poseInto(pose, ownBox);
     if (s.hidden) {
       // not there: in no order with any partner
@@ -717,13 +751,18 @@ function followTravel(
   };
   // walk the cycle; where the place changes between two samples, bisect to the moment it changes
   // to well within the precision a cut is written at (a thousandth of a percent of the cycle)
+  // (and the edges of the moments about its pin, which can lie between two samples)
   const halvings = Math.ceil(Math.log2(1 / (samples * CUT)));
-  for (let n = 1; n <= samples; n++) {
-    const f = n / samples;
+  const edges = pin === null ? [] : [pin - PIN, pin + PIN].map((e) => e - Math.floor(e)).filter((e) => e > 0);
+  const moments = Array.from({ length: samples }, (_, n) => (n + 1) / samples);
+  if (edges.length) moments.push(...edges.flatMap((e) => (moments.includes(e) ? [] : [e])));
+  moments.sort((a, b) => a - b);
+  for (let n = 0, prev = 0; n < moments.length; prev = moments[n++]) {
+    const f = moments[n];
     // most moments hold the place: they are only taken in
     if (holdsAt(f, true)) continue;
     const here = at(f);
-    let lo0 = (n - 1) / samples;
+    let lo0 = prev;
     for (let guard = 0; !holds(here) && guard < 8; guard++) {
       let lo = lo0,
         hi = f;
@@ -764,6 +803,7 @@ function followTravel(
         swept: st.swept,
         beside: st.beside,
         hidden: st.s.hidden,
+        fresh: st.s.pin,
       });
     }
   }
@@ -779,7 +819,7 @@ function followTravel(
     const into =
       !g.hidden &&
       joined.find((m) => {
-        if (m.hidden || (m.look ?? "") !== (g.look ?? "") || m.s.lap !== g.s.lap) return false;
+        if (m.hidden || m.s.pin || g.s.pin || (m.look ?? "") !== (g.look ?? "") || m.s.lap !== g.s.lap) return false;
         if (!sameCodes(m.s.laps!, g.s.laps!) || !fit(m.beside, g.beside)) return false;
         const [a, b] = [m.s.rel!, g.s.rel!];
         for (let n = 0; n < a.length; n++) if (a[n] && b[n] && a[n] !== b[n]) return false;
@@ -1286,7 +1326,44 @@ function sortParts(parts: IsoChild[]): Node[] {
       return o !== m && !!theirs && Math.abs(theirs.seconds - mine.seconds) < 1e-9 && theirs.held === mine.held;
     });
   };
-  const shiftOf = (a: Node, b: Node) => (clocks.get(b.i)!.delay - clocks.get(a.i)!.delay) / clocks.get(a.i)!.seconds;
+  // Movers held by one object stopped together: once they have run, each stands where the clock it ran by (`ran`) had it
+  // then, wherever that was; before, where its `delay` puts it (its `progress`). Where the two put partners apart
+  // differently, they keep time by the clock they ran by, and each also has a copy of its own for where it stands
+  // before it has run, ordered against theirs as they stand then (`fresh`).
+  const offsetOf = (m: Node) => {
+    const c = clocks.get(m.i)!;
+    return c.held === undefined || c.ran === undefined || !Number.isFinite(c.ran) ? 0 : c.ran - c.delay;
+  };
+  const aparts = new Map<string, boolean>();
+  const apart = (a: Node, b: Node) => {
+    const id = `${a.i} ${b.i}`;
+    let known = aparts.get(id);
+    if (known === undefined) {
+      const d = (offsetOf(b) - offsetOf(a)) / (clocks.get(a.i)?.seconds ?? 1);
+      known = !!clocks.get(a.i)?.held && Math.abs(d - Math.round(d)) > 1e-6 && partnersOf(a).includes(b);
+      aparts.set(id, known);
+    }
+    return known;
+  };
+  const shiftOf = (a: Node, b: Node) => {
+    const [ca, cb] = [clocks.get(a.i)!, clocks.get(b.i)!];
+    return apart(a, b) ? (cb.ran! - ca.ran!) / ca.seconds : (cb.delay - ca.delay) / ca.seconds;
+  };
+  const freshBoxes = new Map<number, IsoBox | null>();
+  const freshBox = (m: Node) => {
+    if (!freshBoxes.has(m.i)) {
+      const c = clocks.get(m.i)!;
+      const pose = travels.get(m.i)!.pose((((c.delay / c.seconds) % 1) + 1) % 1);
+      freshBoxes.set(m.i, pose.hidden ? null : poseInto(pose, scratch()));
+    }
+    return freshBoxes.get(m.i)!;
+  };
+  const pins = new Map(
+    movers.flatMap((m) => {
+      const c = clocks.get(m.i);
+      return c?.held && partnersOf(m).some((o) => apart(m, o)) ? [[m.i, c.delay / c.seconds] as const] : [];
+    }),
+  );
   // Which partners ever meet on screen. Where movers meet one after another in a line (carts on a one-way route), the
   // one in front changes whenever any of them jumps back to its start, so each is cut at the jumps of all of the
   // line; crates along one belt never meet, and are cut at none.
@@ -1399,7 +1476,7 @@ function sortParts(parts: IsoChild[]): Node[] {
       movers.filter((o) => o !== mover && !partners.includes(o) && meets(o)).map((o) => sweeps.get(o.i)!),
       exact,
       nearOf(mover),
-      { laps: laps.get(mover.i)!, jumps: jumps.get(mover.i)! },
+      { laps: laps.get(mover.i)!, jumps: jumps.get(mover.i)!, pin: pins.get(mover.i) },
       chunkOf(mover),
       clash,
       split,
@@ -1423,6 +1500,7 @@ function sortParts(parts: IsoChild[]): Node[] {
         swept: g.swept,
         show,
         joined: g.joined,
+        fresh: g.fresh,
         beside: partners.reduce(
           (b, o) => ((b[o.i] = place.has(o.i) ? g.beside[place.get(o.i)!] : 0), b),
           new Int8Array(flat.length).fill(STRANGER),
@@ -1438,6 +1516,16 @@ function sortParts(parts: IsoChild[]): Node[] {
   // one side of another mover's route to another, so that it does.
   const byMover = new Map(movers.map((m) => [m.i, m]));
   const order = (A: Node, B: Node): -1 | 0 | 1 | null => {
+    // held partners' copies for where they stand before they have run, as they stand then
+    if (A.fresh && B.fresh) {
+      const [a, b] = [byMover.get(A.mover!)!, byMover.get(B.mover!)!];
+      if (apart(a, b)) {
+        const [p, q] = [freshBox(a), freshBox(b)];
+        const r = p && q ? relate(p, q) : 0;
+        if (r === null) return centreDepth(p!) <= centreDepth(q!) ? -1 : 1;
+        if (r) return r;
+      }
+    }
     const mine = A.beside![B.mover!];
     if (mine === STRANGER) return relate(A.swept!, B.swept!);
     if (!mine) return 0;

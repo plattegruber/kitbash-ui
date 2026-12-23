@@ -253,10 +253,13 @@ export function attachMotion(root: Element): () => void {
   // renderer moves or makes while it is paused starts its animation again, and is put back there, so it stands where
   // its siblings do rather than at the start of its cycle. A part may draw a stopped loop with another delay (one that
   // puts a part that never ran where its `progress` says): the place it stopped at is read with the delay it ran by.
-  // One that was never seen running keeps its own place.
+  // One that was never seen running keeps its own place, unless its element holds another loop on the same cycle.
   const held = new WeakMap<Element, Map<string, number>>();
   /** The delay each running loop was last seen with. */
   const ran = new WeakMap<Animation, number>();
+  // and each element's running loops, by name, with the catch-up they were on: a renderer that moves an element as its
+  // mover stops (to keep copies in depth order) starts its loops again, and its place is then read from the clock
+  const going = new WeakMap<Element, { delays: Map<string, number>; plan?: Catch }>();
   // A held loop that runs again sets off from where it stood and gains on the page's clock (or lets it come round, if
   // that is sooner) until it is back on it: no jump. Every loop of its element keeps one pace, so a mover's copies and
   // the stretches they show in keep together; a copy the renderer makes as it sets off joins its siblings (by the
@@ -271,6 +274,9 @@ export function attachMotion(root: Element): () => void {
     const g = a.effect?.getTiming();
     return `${nameOf(a)} ${g?.duration} ${g?.delay} ${g?.direction}`;
   };
+  /** A loop's timing and its element's style but for what differs between a mover's copies: one look per mover. */
+  const lookOf = (el: Element, a: Animation) =>
+    `${signature(a)} ${(el.getAttribute("style") ?? "").replace(/(^|;)\s*(visibility|animation)\s*:[^;]*/g, "")}`;
   // a current time for `a` at the same place in its cycle as `t`, and never before its start (a loop with a negative
   // delay given a negative time would stand before its first cycle, where it is not drawn at all)
   const cycleOf = (a: Animation) => {
@@ -363,13 +369,21 @@ export function attachMotion(root: Element): () => void {
       }
       plan = catching.get(el);
       const places = held.get(el);
+      const last = going.get(el);
       for (const a of mine) {
         const name = nameOf(a);
         if (a.playState === "paused") {
           if (a.playbackRate !== 1) a.playbackRate = 1;
           const was = ran.get(a);
           if (places?.has(name)) hold(el, a, places.get(name)!);
-          else if (was === undefined) fresh.push([el, a]);
+          else if (was === undefined && last?.delays.has(name)) {
+            const p = last.plan;
+            const place =
+              (p ? p.from + p.rate * (Math.min(t, p.until) - p.at) + Math.max(0, t - p.until) : t) -
+              last.delays.get(name)!;
+            hold(el, a, place);
+            stopped.set(signature(a), place);
+          } else if (was === undefined) fresh.push([el, a]);
           else {
             const place = (Number(a.currentTime) || 0) - was;
             hold(el, a, place);
@@ -385,10 +399,36 @@ export function attachMotion(root: Element): () => void {
         }
       }
     }
-    for (const [el, a] of fresh) hold(el, a, stopped.get(signature(a)) ?? (Number(a.currentTime) || 0) - delayOf(a));
+    // A copy the renderer makes while its mover stands (an update cuts its copies otherwise: a part added beside its
+    // route) stands where its siblings stand, found by the loop's timing and the rest of the element's style (its
+    // route and where it stands still), not where its `progress` puts it.
+    const standing = new Map<string, number>();
+    for (const [el, mine] of fresh.length ? loops : []) {
+      const keep = held.get(el);
+      for (const a of mine)
+        if (keep?.has(nameOf(a)) && a.playState === "paused") standing.set(lookOf(el, a), keep.get(nameOf(a))!);
+    }
+    // A loop its element did not have before (its copy's stretches changed as it stopped, so its visibility's keyframes
+    // have a new name) stands where the element's other loops on the same cycle stand: the copy on show is the one for
+    // where its mover stands.
+    const later: [Element, Animation][] = [];
+    for (const [el, a] of fresh) {
+      const place = stopped.get(signature(a)) ?? standing.get(lookOf(el, a));
+      if (place === undefined) later.push([el, a]);
+      else hold(el, a, place);
+    }
+    for (const [el, a] of later) {
+      const keep = held.get(el);
+      const twin = keep && loops.get(el)!.find((b) => b !== a && keep.has(nameOf(b)) && cycleOf(b) === cycleOf(a));
+      hold(el, a, twin ? keep.get(nameOf(twin))! : (Number(a.currentTime) || 0) - delayOf(a));
+    }
     // what runs: on the page's clock, or on its way back to it
     for (const [el, mine] of loops) {
       let plan = catching.get(el);
+      // an element that runs again holds nothing: not the places of loops it had while it stood (a copy's visibility,
+      // whose keyframes are named after its stretches), which it would stand at, stale, if it had them again
+      if (!mine.some((a) => a.playState === "paused")) held.delete(el);
+      const delays = new Map<string, number>();
       for (const a of mine) {
         if (a.playState !== "running") continue;
         held.get(el)?.delete(nameOf(a));
@@ -398,12 +438,15 @@ export function attachMotion(root: Element): () => void {
           if (plan) catching.set(el, plan);
         }
         ran.set(a, delayOf(a));
+        delays.set(nameOf(a), delayOf(a));
         if (plan) follow(a, plan, t);
         else if (a.startTime !== 0 || a.playbackRate !== 1) {
           if (a.playbackRate !== 1) a.playbackRate = 1;
           a.startTime = 0;
         }
       }
+      if (delays.size) going.set(el, { delays, plan });
+      else going.delete(el);
     }
   };
   const update = () => {
