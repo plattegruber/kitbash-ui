@@ -106,8 +106,9 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
   fall back to what the reader had typed before.
 - A link opener that throws or rejects no longer escapes the click; the link is simply not opened. This now holds
   for `ExternalLink` and a `CheckItem`'s title in both shells too.
-- Svelte `AttentionCard` `actions` and `badges` and `InputGroup` `start` and `end` take a plain string as well as a
-  snippet, as they take any `ReactNode` in React. `actions` may still be a snippet given the lead's variant.
+- Svelte `AttentionCard` `actions` and `badges`, `InputGroup` `start` and `end`, `ChatComposer` `start` and `end`
+  and `Chat` `composerStart` and `composerEnd` take a plain string as well as a snippet, as they take any `ReactNode`
+  in React. `actions` may still be a snippet given the lead's variant.
 - A toast with a duration longer than a browser timer can hold (`duration: Infinity`) stays until dismissed, as `0`
   does; it used to vanish at once.
 - `llms.txt` lists only what the core's barrel exports: no names you could not import (the critter-parts constants

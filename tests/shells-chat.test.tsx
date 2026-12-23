@@ -3028,6 +3028,28 @@ describe.each(SHELLS)("a chat fed whole messages: %s", (shell) => {
   });
 });
 
+describe.each(SHELLS)("Chat and ChatComposer slots as plain text: %s", (shell) => {
+  it("takes a string before and after the text, as well as markup", () => {
+    const composer = mountComposer(shell, {
+      turn: "idle",
+      label: "Message the agent",
+      onSubmit: nothing,
+      start: "About: WO-1093",
+      end: "Draft",
+    });
+    const addons = [...composer.el.querySelectorAll("[data-part=addon]")].map(textOf);
+    expect(addons).toEqual(["About: WO-1093", "Draft"]);
+    const chat = mountChat(shell, {
+      state: createChatState(),
+      label: "Chat",
+      onSubmit: nothing,
+      composerStart: "About: WO-1094",
+      composerEnd: "Draft",
+    });
+    expect([...chat.el.querySelectorAll("[data-part=addon]")].map(textOf)).toEqual(["About: WO-1094", "Draft"]);
+  });
+});
+
 describe("a chat fed whole messages, in both shells", () => {
   it("is the same page in both shells, with the composer's slots and hint", () => {
     const state = upsertMessage(startTurn(createChatState(), 1, [{ type: "text", text: "Go" }]), {
