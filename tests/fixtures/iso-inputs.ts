@@ -220,6 +220,11 @@ badPoint("isoLabel", (at) => isoLabel({ at, title: "x" }));
 no("isoLabel", "at", "at missing", () => isoLabel(any({ title: "x" })));
 no("isoLabel", "title", "title missing", () => isoLabel(any({ at: [0, 0, 0] })));
 badNumber("isoLabel", "rise", (rise) => isoLabel({ at: [0, 0, 0], title: "x", rise }));
+ok("isoLabel", "stepped either way, on a pole shorter than the step", () => [
+  isoLabel({ at: [0, 0, 0], title: "x", step: -6 }),
+  isoLabel({ at: [2, 0, 0], title: "x", step: 30, side: "left", rise: 3, select: "b" }),
+]);
+badNumber("isoLabel", "step", (step) => isoLabel({ at: [0, 0, 0], title: "x", step }));
 no("isoLabel", "status", "status ok (a tone)", () => isoLabel({ at: [1, 1, 0], title: "x", status: any("ok") }));
 no("isoLabel", "side", "side up", () => isoLabel({ at: [1, 1, 0], title: "x", side: any("up") }));
 no("isoLabel", "detail", "detail a number", () => isoLabel({ at: [1, 1, 0], title: "x", detail: any(3) }));

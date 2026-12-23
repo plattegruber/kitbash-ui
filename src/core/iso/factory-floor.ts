@@ -5,6 +5,7 @@ import { h, type VChild, type VNode } from "../vnode";
 import {
   COUNT_LAYER,
   FLOOR_SLOTS,
+  LABEL_STEP_UP,
   LANE_CRATE,
   checkNumber,
   checkStatus,
@@ -376,21 +377,33 @@ function crateBox(at: Vec3, unit: number): ScreenBox {
 }
 
 /**
- * Raise the poles of labels that would meet, so that no two of them overlap on screen and none covers another's pole
- * or point, or any of the boxes in `keep` (what must stay in sight under them). A label hangs to the right of its pole,
- * so where one reaches over the pole of a label to its right, it must stand above that label: they are placed from
- * right to left, each on the shortest pole (at least its own `rise`) that clears the labels already placed, every point
- * and every box kept. A label that must stand taller to the right hangs to the left instead where that takes a shorter
- * pole, over no point of a label still to place (whose pole would cross it). Each is sized for the widest of the words
- * `details` gives it (by default its own), so a label whose second line changes with its status stands still. Returns
- * the rise and the side of each label, in order, and the box each then takes (its focus ring included).
+ * How near a label's pole another's point may stand, in px, and be placed after it: a pole, its half pixel, clears the
+ * reach of a box beside it (3px) by the gap.
+ */
+const OVER_POLE = 0.5 + 3 + LABEL_GAP;
+
+/** How far a label's pole may step across to clear what stands in its way, in px: the shortest steps first. */
+const STEPS = [6, 9, 12, 15, 18, 24, 30].flatMap((d) => [-d, d]);
+
+/**
+ * Raise the poles of labels that would meet, so that no two of them overlap on screen, none covers another's pole or
+ * point, or any of the boxes in `keep` (what must stay in sight under them), and no pole runs through another
+ * label's point, pole or box. A label hangs to the right of its pole, so where one reaches over the pole of a label to
+ * its right, it must stand above that label: they are placed from right to left, each on the shortest pole (at least
+ * its own `rise`) that clears the labels already placed, every point and every box kept. A label that must stand
+ * taller to the right hangs to the left instead where that takes a shorter pole, over no point of a label still to
+ * place (whose pole would cross it). A pole that cannot rise straight past what is over its point (in a U, the point
+ * of the back-row label straight above a front-row one, and its pole) steps across, as little as it can, before it
+ * rises. Each is sized for the widest of the words `details` gives it (by default its own), so a label whose second
+ * line changes with its status stands still. Returns the rise, the side and the step of each label, in order, and the
+ * box each then takes (its focus ring included).
  */
 function raiseLabels(
   labels: IsoLabelProps[],
   unit: number,
   keep: ScreenBox[] = [],
   details: (string | undefined)[][] = [],
-): { rise: number[]; side: ("left" | "right")[]; boxes: ScreenBox[] } {
+): { rise: number[]; side: ("left" | "right")[]; step: number[]; boxes: ScreenBox[] } {
   const ctx = { unit, pid: "", offset: [0, 0, 0] as Vec3 };
   type Box = [x0: number, y0: number, x1: number, y1: number];
   // each label's box as drawn on its point (rise 0) on either side, with the 3px its focus ring and shadow take as a
@@ -412,40 +425,98 @@ function raiseLabels(
     };
   });
   const base = labels.map((p) => p.rise ?? 26);
-  const rise = [...base];
-  const side = labels.map((): "left" | "right" => "right");
-  const taken: Box[] = [...keep, ...flags.map(({ ax, ay }): Box => [ax - 2, ay - 2, ax + 2, ay + 2])];
+  const points = flags.map(({ ax, ay }): Box => [ax - 2, ay - 2, ax + 2, ay + 2]);
   const meets = (a: Box, b: Box) =>
     a[0] < b[2] + LABEL_GAP && b[0] < a[2] + LABEL_GAP && a[1] < b[3] + LABEL_GAP && b[1] < a[3] + LABEL_GAP;
-  const boxOf = (i: number, s: "left" | "right", r: number): Box => {
+  const boxOf = (i: number, s: "left" | "right", r: number, dx = 0): Box => {
     const { top, bottom } = flags[i];
     const [x0, x1] = flags[i][s];
-    return [x0, top - r, x1, bottom - r];
+    return [x0 + dx, top - r, x1 + dx, bottom - r];
   };
-  /** The shortest pole on that side that clears everything in `clear`: up past whatever it meets, each step past one more thing. */
-  const lowest = (i: number, s: "left" | "right", clear: Box[]) => {
-    for (let r = base[i]; ;) {
-      const box = boxOf(i, s, r);
-      const hit = clear.find((t) => meets(box, t));
-      if (!hit) return r;
-      if (!Number.isFinite(hit[1])) return Infinity;
-      // to a whole pixel past it, and never back onto its edge by rounding
-      r = Math.ceil(flags[i].bottom - hit[1] + LABEL_GAP + 1e-6);
-    }
-  };
-  const order = flags.map((_, i) => i).sort((i, j) => flags[j].ax - flags[i].ax || flags[j].ay - flags[i].ay || i - j);
-  order.forEach((i, k) => {
+  /** The pole on screen (1px wide): straight up from the point, or up, across by `dx` and on up (isoLabel's `step`). */
+  const poleOf = (i: number, r: number, dx = 0): Box[] => {
     const { ax, ay } = flags[i];
-    rise[i] = lowest(i, "right", taken);
-    if (rise[i] > base[i]) {
+    if (!dx) return [[ax - 0.5, ay - r, ax + 0.5, ay]];
+    const up = Math.min(LABEL_STEP_UP, r);
+    return [
+      [ax - 0.5, ay - up, ax + 0.5, ay],
+      [Math.min(ax, ax + dx) - 0.5, ay - up - 0.5, Math.max(ax, ax + dx) + 0.5, ay - up + 0.5],
+      [ax + dx - 0.5, ay - r, ax + dx + 0.5, ay - up],
+    ];
+  };
+  /** The labels hung in this order: each one's rise, side and step, and how many found no place that clears all. */
+  const hang = (order: number[]) => {
+    const rise = [...base];
+    const side = labels.map((): "left" | "right" => "right");
+    const step = labels.map(() => 0);
+    const taken: Box[] = [...keep, ...points];
+    // what of the labels a pole must clear: the points, and the boxes and poles of the labels placed
+    const drawn: Box[] = [];
+    /**
+     * The shortest pole on that side, stepped across by `dx`, whose box clears everything in `clear`: up past whatever
+     * it meets, each step past one more thing. With `poles`, none where the pole would cross another label's point,
+     * box or pole: what stands over a pole only stands in its way the more as it rises.
+     */
+    const lowest = (i: number, s: "left" | "right", clear: Box[], dx = 0, poles = true) => {
+      for (let r = base[i]; ;) {
+        const box = boxOf(i, s, r, dx);
+        const hit = clear.find((t) => meets(box, t));
+        if (!hit) {
+          const others = [...points.filter((_, j) => j !== i), ...drawn];
+          return poles && poleOf(i, r, dx).some((p) => others.some((t) => meets(p, t))) ? Infinity : r;
+        }
+        if (!Number.isFinite(hit[1])) return Infinity;
+        // to a whole pixel past it, and never back onto its edge by rounding
+        r = Math.ceil(flags[i].bottom - hit[1] + LABEL_GAP + 1e-6);
+      }
+    };
+    let stuck = 0;
+    order.forEach((i, k) => {
       // to the left, never over the point of a label still to place: its pole would run up through the box
-      const poles = order.slice(k + 1).map((j): Box => [flags[j].ax - 0.5, -Infinity, flags[j].ax + 0.5, flags[j].ay]);
-      const left = lowest(i, "left", [...taken, ...poles]);
-      if (left < rise[i]) [rise[i], side[i]] = [left, "left"];
-    }
-    taken.push(boxOf(i, side[i], rise[i]), [ax - 0.5, ay - rise[i], ax + 0.5, ay]);
-  });
-  return { rise, side, boxes: flags.map((_, i) => boxOf(i, side[i], rise[i])) };
+      const ahead = order.slice(k + 1).map((j): Box => [flags[j].ax - 0.5, -Infinity, flags[j].ax + 0.5, flags[j].ay]);
+      const place = (poles: boolean, dx = 0) => {
+        let best = { r: lowest(i, "right", taken, dx, poles), s: "right" as "left" | "right" };
+        if (best.r > base[i]) {
+          const left = lowest(i, "left", [...taken, ...ahead], dx, poles);
+          if (left < best.r) best = { r: left, s: "left" };
+        }
+        return best;
+      };
+      let best = { ...place(true), dx: 0 };
+      // a pole that cannot rise straight steps across, as little as it can on the shortest pole
+      for (const dx of Number.isFinite(best.r) ? [] : STEPS) {
+        const stepped = place(true, dx);
+        if (stepped.r < best.r) best = { ...stepped, dx };
+      }
+      // where nothing clears, as straight as before
+      if (!Number.isFinite(best.r)) [best, stuck] = [{ ...place(false), dx: 0 }, stuck + 1];
+      [rise[i], side[i], step[i]] = [best.r, best.s, best.dx];
+      const own = [boxOf(i, side[i], rise[i], step[i]), ...poleOf(i, rise[i], step[i])];
+      taken.push(...own);
+      drawn.push(...own);
+    });
+    return { rise, side, step, stuck };
+  };
+  // from right to left
+  const right = flags.map((_, i) => i).sort((i, j) => flags[j].ax - flags[i].ax || flags[j].ay - flags[i].ay || i - j);
+  let hung = hang(right);
+  if (hung.stuck) {
+    // where that leaves a label nowhere to go (a front-row pole hung first, that the back-row label straight over it
+    // could neither rise past nor step round), a point that stands over another's pole, within a box's reach of it,
+    // goes first: the pole under it then stops short of it, or steps round it
+    const over = (i: number, j: number) => flags[j].ay < flags[i].ay && Math.abs(flags[j].ax - flags[i].ax) < OVER_POLE;
+    const order: number[] = [];
+    const visit = (i: number): void => {
+      if (order.includes(i)) return;
+      for (const j of right) if (over(i, j)) visit(j);
+      order.push(i);
+    };
+    right.forEach(visit);
+    const again = hang(order);
+    if (again.stuck < hung.stuck) hung = again;
+  }
+  const { rise, side, step } = hung;
+  return { rise, side, step, boxes: flags.map((_, i) => boxOf(i, side[i], rise[i], step[i])) };
 }
 
 const VARIANTS = ["machine", "press", "scanner", "arm", "dock", "gate"] as const;
@@ -1328,7 +1399,7 @@ export function factoryFloor({
     );
     layout = {
       codes: codes.length > 0,
-      labels: props.map((p, k) => isoLabel({ ...p, rise: hung.rise[k], side: hung.side[k] })),
+      labels: props.map((p, k) => isoLabel({ ...p, rise: hung.rise[k], side: hung.side[k], step: hung.step[k] })),
       crates: crates(countsAt(unit, [...hung.boxes, ...codes])),
     };
     layouts.set(unit, layout);
@@ -1344,7 +1415,8 @@ export function factoryFloor({
       screen: (ctx) => layoutAt(ctx.unit).labels[k].screen!(ctx),
     };
     if (!items) return (parts[slot] = label);
-    const pole = (c: VChild) => typeof c === "object" && c !== null && (c.key === "leader" || c.key === "point");
+    const pole = (c: VChild) =>
+      typeof c === "object" && c !== null && (c.key === "leader" || c.key === "point" || c.key === "step");
     const only = (keep: boolean) => (ctx: IsoCtx) => {
       const node = label.render(ctx) as VNode;
       return { ...node, children: node.children.filter((c) => pole(c) === keep) };

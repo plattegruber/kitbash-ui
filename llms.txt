@@ -2714,6 +2714,11 @@ export interface IsoLabelProps {
   rise?: number;
   /** Which side of the leader the flag sits on. */
   side?: "left" | "right";
+  /**
+   * Px the leader steps across, right (or left, negative), 6 px over the point, before it rises on to the flag: for a
+   * leader that would otherwise run up through something in its way, another label's point say. Default 0, straight.
+   */
+  step?: number;
   /** Id this label selects: it becomes the button for it, named with its title, status and detail (see `attachSelect`). */
   select?: string;
   /** Raised on a hard shadow, with a heavier border: the chosen one. */

@@ -26,6 +26,10 @@ every input, three browsers) found 30 problems. These are the fixes.
   - Counts may move. The crew at a turned-into scanner, gate or arm stands 0.8 out instead of 0.3.
   - A label's plate still narrows to its own words, so a left-hung plate's left edge moves with them while its pole
     stays put.
+  - Where a label's pole ran up through another label's point, pole or plate (in a U, mostly at units 12–32), the
+    label now stands lower, on its other side, or on a pole that steps across (see `isoLabel`'s `step` under Added).
+    A stepped label draws a `path` (key `step`) from its point, and its `leader` line starts 6 px above the point,
+    where the step ends. Floors whose labels crossed nothing draw exactly as before.
   - In a scene whose `unit` differs from `factoryFloor`'s, codes, labels and counts follow the scene's unit, and codes
     may disappear. Pass the same `unit` to both to keep the old drawing.
   - Pinned snapshots of floors need re-pinning.
@@ -73,6 +77,9 @@ every input, three browsers) found 30 problems. These are the fixes.
   each its own, as FactoryFloor does.
 - `arrivalOrder(items, before)`: the pure helper FactoryFloor uses to keep each station's row in the order crates
   arrived, for an app that draws with `factoryFloor()` directly.
+- `isoLabel({ step })`, and a part's `label.step`: the leader rises 6 px from the point, steps across that many px
+  (negative: to the left) and rises on to the flag. For a leader that would otherwise run through something in its
+  way; FactoryFloor uses it where a label's pole cannot rise straight past another label.
 - `IsoLaneCrate.place`: a lane's crate can name where it rests (drawn as `data-place`); it glides only when that
   changes.
 - A theme set on an inner element now themes everything inside it: `createTheme({ root: panel })`, or `data-theme` on
@@ -101,6 +108,11 @@ every input, three browsers) found 30 problems. These are the fixes.
     includes the back row of a U at units 16–24 and the work on a front-row dock.
   - Labels no longer cover a station's code. A label that would need a taller pole hangs to the left of it instead,
     where that keeps it lower.
+  - A label's pole no longer runs up through another label's point, pole or plate. In a U, the front row's stations
+    stand right under the back row's on screen, so with presses, scanners, arms or gates, and with some mixes of
+    variants (seven or eight stations at units 16–24, or a wide CJK detail at 24), a front-row pole rose straight
+    through the back-row label's point and pole, less than a pixel from it. Every label's pole and point now keep 2 px
+    from every other label's point, pole and plate, at units 12–48, in a line or a U, with Latin, CJK or emoji words.
   - Labels stay put as work arrives at or leaves a dock where the line turns, and as a station's status or load
     changes.
   - A pile's count no longer stands on a station's code, or on the station before its pile.

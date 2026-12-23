@@ -951,4 +951,29 @@ describe("isoLabel", () => {
     for (const title of ["MMMMMMMM", "WWWW", "倉庫エリア", "🚚🚚🚚"])
       expect(plate(title)).toBeGreaterThanOrEqual(labelWidth(title, 11) + 14);
   });
+
+  it("steps its leader across, 6px over the point, and hangs its flag from where the leader rises on", () => {
+    const ctx = { unit: 32, pid: "p", offset: [0, 0, 0] as [number, number, number] };
+    const drawn = (step?: number, side?: "left" | "right") => {
+      const part = isoLabel({ at: [0, 0, 0], title: "Ship", rise: 40, step, side });
+      const g = part.render(ctx) as VNode;
+      const by = (key: string) => g.children.find((c) => typeof c === "object" && c?.key === key) as VNode | undefined;
+      return {
+        leader: by("leader")!.attrs,
+        step: by("step")?.attrs.d,
+        box: by("box")!.attrs,
+        screen: part.screen!(ctx),
+      };
+    };
+    const straight = drawn();
+    expect(straight.step).toBeUndefined();
+    expect(straight.leader).toMatchObject({ x1: 0, y1: 0, x2: 0, y2: -40 });
+    const left = drawn(-8);
+    expect(left.step).toBe("M0 0V-6H-8");
+    expect(left.leader).toMatchObject({ x1: -8, y1: -6, x2: -8, y2: -40 });
+    expect(left.box.x).toBe(-8);
+    // what it takes on screen reaches the point as well as the flag
+    expect(drawn(12, "left").screen[2]).toBe(12);
+    expect(drawn(-80, "right").screen[2]).toBe(2);
+  });
 });

@@ -157,7 +157,8 @@ function checkLabel(
     status,
     rise,
     side,
-  }: { title?: unknown; detail?: unknown; status?: unknown; rise?: unknown; side?: unknown },
+    step,
+  }: { title?: unknown; detail?: unknown; status?: unknown; rise?: unknown; side?: unknown; step?: unknown },
   prefix = "",
 ): void {
   checkText(part, `${prefix}title`, title);
@@ -165,7 +166,11 @@ function checkLabel(
   if (status !== undefined) checkStatus(part, `${prefix}status`, status);
   if (rise !== undefined) checkNumber(part, `${prefix}rise`, rise);
   if (side !== undefined) checkWord(part, `${prefix}side`, side, ["left", "right"]);
+  if (step !== undefined) checkNumber(part, `${prefix}step`, step);
 }
+
+/** px: how far a label's leader rises from its point before it steps across to its flag (isoLabel's `step`). */
+const LABEL_STEP_UP = 6;
 
 /* ── Routes: showing a copy of a mover only during its stretches ─────────── */
 
@@ -343,6 +348,7 @@ export {
   BEACON_POLE,
   COUNT_LAYER,
   FLOOR_SLOTS,
+  LABEL_STEP_UP,
   LANE_CRATE,
   MORE_LIFT,
   PENNANT,

@@ -17,6 +17,7 @@ import {
   checkText,
   checkTone,
   checkWord,
+  LABEL_STEP_UP,
   routeTrack,
 } from "./iso-internal";
 import { routeMotion, type IsoRouteProps } from "./route";
@@ -1012,6 +1013,11 @@ export interface IsoLabelProps {
   rise?: number;
   /** Which side of the leader the flag sits on. */
   side?: "left" | "right";
+  /**
+   * Px the leader steps across, right (or left, negative), 6 px over the point, before it rises on to the flag: for a
+   * leader that would otherwise run up through something in its way, another label's point say. Default 0, straight.
+   */
+  step?: number;
   /** Id this label selects: it becomes the button for it, named with its title, status and detail (see `attachSelect`). */
   select?: string;
   /** Raised on a hard shadow, with a heavier border: the chosen one. */
@@ -1027,11 +1033,12 @@ export function isoLabel({
   status,
   rise = 26,
   side = "right",
+  step = 0,
   select,
   selected,
   key,
 }: IsoLabelProps): IsoPart {
-  checkLabel("isoLabel", { title, detail, status, rise, side });
+  checkLabel("isoLabel", { title, detail, status, rise, side, step });
   checkPoint("isoLabel", "at", at);
   const glyph = status ? 14 : 0;
   // the plate grows for a title's wide letters (MW…) and signs from another font, as floor and zone titles are
@@ -1042,23 +1049,34 @@ export function isoLabel({
   const name = [title, said, detail && detail.toLowerCase() !== said ? detail : undefined].filter(Boolean).join(", ");
   // the focus ring and the shadow reach this far past the box
   const reach = select !== undefined || selected ? 3 : 0;
-  /** Where the label's point and box are on screen: a fixed size in pixels, whatever the unit. */
+  /** Where the label's point, its pole (stepped across or not) and its box are on screen: px, whatever the unit. */
   const place = (ctx: IsoCtx) => {
     const [ax, ay] = project(add(ctx.offset, at), ctx.unit);
-    return { ax, ay, bx: side === "right" ? ax : ax - w, by: ay - rise - hgt };
+    const px = ax + step;
+    return { ax, ay, px, bx: side === "right" ? px : px - w, by: ay - rise - hgt };
   };
+  // where a stepped leader steps across: 6 px over the point, or at the box on a shorter pole
+  const up = step ? Math.min(LABEL_STEP_UP, rise) : 0;
   return part(
     at,
     [0, 0],
     (ctx) => {
-      const { ax, ay, bx, by } = place(ctx);
+      const { ax, ay, px, bx, by } = place(ctx);
       const tone: Tone = status ? STATUS_META[status].tone : "neutral";
       // a label to press: its words are part of the button's name, so they are not read twice
       const shown = select !== undefined ? "true" : undefined;
       return h(
         "g",
         null,
-        h("line", { key: "leader", x1: ax, y1: ay, x2: ax, y2: ay - rise, stroke: INK, "stroke-width": 1 }),
+        step !== 0 &&
+          h("path", {
+            key: "step",
+            d: `M${ax} ${ay}V${ay - up}H${px}`,
+            fill: "none",
+            stroke: INK,
+            "stroke-width": 1,
+          }),
+        h("line", { key: "leader", x1: px, y1: ay - up, x2: px, y2: ay - rise, stroke: INK, "stroke-width": 1 }),
         h("circle", { key: "point", cx: ax, cy: ay, r: 2, fill: INK }),
         selected && h("rect", { key: "shadow", x: bx + 2, y: by + 2, width: w, height: hgt, fill: INK }),
         h("rect", {
@@ -1109,8 +1127,8 @@ export function isoLabel({
       layer: 1,
       key,
       screen: (ctx) => {
-        const { ay, bx, by } = place(ctx);
-        return [bx - reach, by - reach, bx + w + reach, ay + 2];
+        const { ax, ay, bx, by } = place(ctx);
+        return [Math.min(bx - reach, ax - 2), by - reach, Math.max(bx + w + reach, ax + 2), ay + 2];
       },
     },
   );
