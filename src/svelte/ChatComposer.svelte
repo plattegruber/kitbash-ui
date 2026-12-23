@@ -35,7 +35,7 @@
   import View from "./View.svelte";
 
   type Owned = keyof ChatComposerOptions | "rows" | "children" | "aria-label" | "bind:value" | "bind:this";
-  interface Props extends ChatComposerOptions<Snippet>, Omit<HTMLTextareaAttributes, Owned> {
+  interface Props extends ChatComposerOptions<string | Snippet>, Omit<HTMLTextareaAttributes, Owned> {
     /** The text area itself (bindable). */
     element?: HTMLTextAreaElement;
   }

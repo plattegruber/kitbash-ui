@@ -1,7 +1,15 @@
 import { cn } from "../cn";
 import { CONTROL_AUTOSIZE, CONTROL_BARE, CONTROL_FRAME, controlBorder } from "./field";
 
-export interface InputGroupOptions {
+/**
+ * An InputGroup's props. `Content` is what an addon accepts; each shell narrows it (React `ReactNode`, Svelte
+ * `string | Snippet`).
+ */
+export interface InputGroupOptions<Content = unknown> {
+  /** Shown before the control: an icon, a prefix. */
+  start?: Content;
+  /** Shown after the control: a unit, a `Kbd`, a button. */
+  end?: Content;
   /** Draws the frame in the fail tone. Also set `aria-invalid` on the control inside. */
   invalid?: boolean;
   /** `md` (default) is as tall as an Input, 36px; `sm` is 28px, as a small Input. */
@@ -72,7 +80,7 @@ export function pressInputGroup(e: InputGroupPress): void {
  * A press anywhere else in the frame goes to the control (`pressInputGroup`).
  */
 export const INPUT_GROUP = {
-  root: ({ invalid, size = "md", width, class: className }: InputGroupOptions = {}) =>
+  root: ({ invalid, size = "md", width, class: className }: Omit<InputGroupOptions, "start" | "end"> = {}) =>
     cn(
       "flex min-w-0 items-center",
       width === "auto" ? "w-fit max-w-full" : "w-full",

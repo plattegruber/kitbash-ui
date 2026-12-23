@@ -291,6 +291,21 @@ export interface ChatThreadProps {
   class?: string;
 }
 
+/**
+ * The `ChatThread` component's props: the thread's, less what the component keeps itself (its ids, the forms'
+ * mistakes, what the reader expanded, the cache), and the handlers that make it answer.
+ */
+export interface ChatThreadOptions extends Omit<ChatThreadProps, "idPrefix" | "errors" | "expanded" | "cache"> {
+  /** The reader answered a question. Hand it to the store (`chat.answer(id, answer)`). Leave it out only where nothing asks. */
+  onAnswer?: (questionId: string, answer: ChatAnswer) => void;
+  /** Opens a link or a question's page for the reader, in place of the browser. Throw or reject: not opened. */
+  onOpen?: (href: string) => void | Promise<void>;
+  /** Copies text for the reader, in place of the page's clipboard. Throw or reject: not copied. */
+  onCopy?: (text: string) => void | Promise<void>;
+  /** The composer's text area, if there is one: where focus goes after the last question is answered. */
+  composer?: () => HTMLElement | null;
+}
+
 interface Drawing {
   props: ChatThreadProps;
   layout: Layout;

@@ -28,6 +28,9 @@ export interface CodeBlockProps {
   class?: string;
 }
 
+/** The `CodeBlock` component's props: the block's, and what the shell's copy button reports. */
+export interface CodeBlockOptions extends CodeBlockProps, Pick<CopyHandlers, "onCopy"> {}
+
 /** What a button on a code block says. */
 export interface CodeActionButton {
   label: string;

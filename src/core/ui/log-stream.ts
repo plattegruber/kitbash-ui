@@ -7,6 +7,7 @@ export interface LogLine {
   id: string | number;
   /** Preformatted timestamp, e.g. "14:02:11". */
   time?: string;
+  /** What kind of line it is, in a log's own words (a `tool` call is not a severity): not a `Status`, and drawn in its tone. */
   level?: "info" | "ok" | "warn" | "fail" | "tool";
   /** Who emitted it: agent or station name. */
   source?: string;

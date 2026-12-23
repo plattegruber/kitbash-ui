@@ -5,7 +5,15 @@ import { type CollapsibleOptions } from "./collapsible";
 import { showMarks } from "./marks";
 import { statusLamp } from "./status-lamp";
 
-export interface AttentionCardOptions extends Omit<CollapsibleOptions, "title" | "detail" | "actions"> {
+/**
+ * An AttentionCard's props. `Content` is what a slot that takes markup accepts; each shell narrows it (React
+ * `ReactNode`, Svelte `string | Snippet`). `Lead` is what `actions` accepts: `Content`, or one given the variant of the
+ * leading action (React a function, `(lead) => ReactNode`; Svelte a snippet that takes it, `Snippet<[AttentionLead]>`).
+ */
+export interface AttentionCardOptions<
+  Content = unknown,
+  Lead = Content | ((lead: AttentionLead) => Content),
+> extends Omit<CollapsibleOptions<Content>, "title" | "detail" | "actions"> {
   /** Where the thing stands, drawn as a lamp (shape and colour) before the title and read with it. */
   status: Status;
   /** What needs the owner, in a line. It may be someone else's words: marks that reorder letters are written out. */
@@ -18,6 +26,13 @@ export interface AttentionCardOptions extends Omit<CollapsibleOptions, "title" |
    * another question already holds it.
    */
   primary?: boolean;
+  /** Under the detail, shown closed or open: model, branch, counts (`Badge`s). */
+  badges?: Content;
+  /**
+   * Beside the title, pressable while the body is closed. Given the variant of the leading action: `"primary"` on the
+   * card that holds the view's one (`primary`), else `"secondary"`.
+   */
+  actions?: Lead;
 }
 
 /** The variant a card's leading action takes: `primary` on the card that holds the view's one, else `secondary`. */

@@ -17,8 +17,11 @@ export interface CheckItemOptions {
   checked?: boolean;
   /** Called with whether the row is now ticked, each time the reader changes it. */
   onChange?: (checked: boolean) => void;
-  /** Opens the title's link in the app's own way (a router): called with the target on an ordinary click. */
-  onOpen?: (href: string) => void;
+  /**
+   * Opens the title's link in the app's own way (a router): called with the target on an ordinary click. Throw or
+   * reject: not opened, and nothing else happens.
+   */
+  onOpen?: (href: string) => void | Promise<void>;
   class?: string;
 }
 

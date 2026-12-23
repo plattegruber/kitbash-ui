@@ -3,10 +3,17 @@
   import InputGroup from "../../src/svelte/InputGroup.svelte";
   let {
     bare = false,
+    unit,
     invalid,
     size,
     onmousedown,
-  }: { bare?: boolean; invalid?: boolean; size?: "sm" | "md"; onmousedown?: (e: MouseEvent) => void } = $props();
+  }: {
+    bare?: boolean;
+    unit?: string;
+    invalid?: boolean;
+    size?: "sm" | "md";
+    onmousedown?: (e: MouseEvent) => void;
+  } = $props();
 </script>
 
 {#snippet start()}<span>$</span>{/snippet}
@@ -20,7 +27,7 @@
   {size}
   {onmousedown}
   start={bare ? undefined : start}
-  end={bare ? undefined : end}
+  end={bare ? undefined : (unit ?? end)}
 >
   <input class={inputGroupControlClass()} name="amount" />
 </InputGroup>

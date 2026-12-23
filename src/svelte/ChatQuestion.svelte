@@ -3,8 +3,7 @@
   // mistakes are kept here and shown under its fields, and the card starts over when another question is handed to it.
   // In a transcript, ChatThread draws the questions itself.
   import { untrack } from "svelte";
-  import type { ChatAnswer } from "../core/chat/chat-model";
-  import { chatQuestion, type ChatQuestionProps } from "../core/chat/chat-question";
+  import { chatQuestion, type ChatQuestionOptions } from "../core/chat/chat-question";
   import {
     attachChat,
     heldEdited,
@@ -15,13 +14,7 @@
   } from "../core/chat/chat-thread";
   import View from "./View.svelte";
 
-  interface Props extends Omit<ChatQuestionProps, "idPrefix" | "errors"> {
-    /** The reader answered. Hand it to the store (`chat.answer(id, answer)`); the card changes when `question` does. */
-    onAnswer: (questionId: string, answer: ChatAnswer) => void;
-    /** Opens a question's page for the reader, in place of a new window. Throw or reject: not opened. */
-    onOpen?: (href: string) => void | Promise<void>;
-  }
-  let { question, onAnswer, onOpen, ...props }: Props = $props();
+  let { question, onAnswer, onOpen, ...props }: ChatQuestionOptions = $props();
   const id = $props.id();
   // What is held follows the question: kept while it is the same one, started over when another stands in its place.
   // `kept` is what was held last time; `changes` counts what the reader did to it since.

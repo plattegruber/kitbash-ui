@@ -12,6 +12,7 @@ const VERDICT: Record<Verdict, { text: string; tone: Tone; tilt: string }> = {
 };
 
 export interface StampProps {
+  /** The call an inspection made, in the stamp's own words (`pass`, `fail`, `rework`, `hold`): not a `Status`. */
   verdict: Verdict;
   /** Small line under the verdict: who/what made the call, e.g. "QA-2 · 14:02". */
   by?: string;

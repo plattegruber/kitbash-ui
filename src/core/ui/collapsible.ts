@@ -11,9 +11,12 @@ export interface CollapsibleOptions<Content = unknown> {
   detail?: Content;
   /** Beside the title, outside the toggle: they stay visible and pressable while the body is closed. */
   actions?: Content;
-  /** Called with the state the reader asked for. When `open` is set, apply it there: the component follows the prop. */
+  /** Called with the state the reader asked for. When `open` is set, a press is a request: apply it here, and the component follows the prop. */
   onOpenChange?: (open: boolean) => void;
-  /** Whether the body is shown. Pass it with `onOpenChange` to control it; leave it out and the component keeps its own state. */
+  /**
+   * Whether the body is shown. Pass it with `onOpenChange` to control it (Svelte: or bind it, `bind:open`); leave it out
+   * and the component keeps its own state.
+   */
   open?: boolean;
   /** Open at first, then left to the reader. Ignored when `open` is set. Default false. */
   defaultOpen?: boolean;

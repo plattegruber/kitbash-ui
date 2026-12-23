@@ -46,7 +46,7 @@ export function Disclosure({
         }}
       >
         {render(icon({ name: "chevron-right", class: DISCLOSURE.chevron }))}
-        <span data-part="label" className={DISCLOSURE.label}>
+        <span data-part="summary" className={DISCLOSURE.label}>
           {summary}
         </span>
       </summary>

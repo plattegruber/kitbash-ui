@@ -4,7 +4,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
   import { CHECK_ITEM, checkItemHref, checkItemIds, type CheckItemOptions } from "../core/ui/check-item";
-  import { isPlainClick } from "../core/ui/external-link";
+  import { isPlainClick, openLink } from "../core/ui/external-link";
   import { CHECKBOX, joinIds } from "../core/ui/field";
 
   interface Props
@@ -64,7 +64,7 @@
         onclick={(e) => {
           if (!onOpen || !isPlainClick(e) || target === null) return;
           e.preventDefault();
-          onOpen(target);
+          openLink(onOpen, target);
         }}
       >
         {title}

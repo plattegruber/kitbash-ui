@@ -6,6 +6,7 @@ export interface SwitchOptions {
   checked?: boolean;
   /** Called with whether the switch is now on, each time the reader flips it. */
   onChange?: (checked: boolean) => void;
+  class?: string;
 }
 
 /** Classes for a breaker switch built on `<label><input type="checkbox" role="switch">`. */

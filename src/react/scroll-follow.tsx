@@ -1,12 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type ComponentProps } from "react";
-import { attachFollow, followClass, type FollowOptions } from "../core/ui/follow";
+import { attachFollow, followClass, type FollowOptions, type ScrollFollowOptions } from "../core/ui/follow";
 
-export interface ScrollFollowProps extends FollowOptions, ComponentProps<"div"> {
-  /** Names the region for assistive technology. */
-  label?: string;
-}
+export type ScrollFollowProps = Omit<ScrollFollowOptions, "class"> & ComponentProps<"div">;
 /**
  * A scroll container that stays at its end while the reader is there: a transcript, a feed. Give it a height, or
  * put it in an `AppFrame` with `scroll={false}`. Pass the element (`ref`) to `scrollToEnd` to bring the reader back.

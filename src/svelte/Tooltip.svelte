@@ -5,8 +5,8 @@
   import { TOOLTIP_CLASS, describeWith, tooltipDelayMs, type TooltipOptions } from "../core/ui/tooltip";
 
   interface Props extends TooltipOptions<string | Snippet> {
-    /** The trigger: a Kitbash `Button` or any focusable element. */
-    children?: Snippet;
+    /** The trigger: a Kitbash `Button` or any focusable element. A tooltip needs one. */
+    children: Snippet;
   }
   let { content, openDelay, class: className, children }: Props = $props();
   const id = $props.id();

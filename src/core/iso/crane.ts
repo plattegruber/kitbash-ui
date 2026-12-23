@@ -12,7 +12,7 @@ export interface IsoCraneProps {
   at?: Vec3;
   /** Distance between the two end frames, along `axis`. */
   span: number;
-  /** The axis the span runs along: its beam lies along it, and its trolley travels along it. Default "x". */
+  /** The line the span runs along (as a belt's or a rack's `axis`): its beam lies along it, and its trolley travels along it. Default "x". */
   axis?: "x" | "y";
   /** Footprint across the span. Default 1.4. */
   width?: number;
@@ -27,7 +27,7 @@ export interface IsoCraneProps {
   carrying?: Tone;
   /** Seconds for the trolley to cross the span, a finite number more than 0. Default 5. */
   period?: number;
-  /** 0–1 trolley position while it is not travelling. */
+  /** 0–1: the fraction of the span at which a stopped trolley stands (any status but running). Not a share of work done. */
   progress?: number;
   key?: string;
 }

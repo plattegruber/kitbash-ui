@@ -1,25 +1,12 @@
 "use client";
 
 import { type HTMLAttributes, type ReactNode } from "react";
-import {
-  ATTENTION_CARD,
-  attentionLead,
-  attentionTitle,
-  type AttentionCardOptions,
-  type AttentionLead,
-} from "../core/ui/attention-card";
+import { ATTENTION_CARD, attentionLead, attentionTitle, type AttentionCardOptions } from "../core/ui/attention-card";
 import { Collapsible } from "./collapsible";
 import { render, type ReactProps } from "./view";
 
-export type AttentionCardProps = ReactProps<AttentionCardOptions> &
+export type AttentionCardProps = ReactProps<AttentionCardOptions<ReactNode>> &
   Omit<HTMLAttributes<HTMLElement>, "title"> & {
-    /** Under the detail: model, branch, counts (`Badge`s). */
-    badges?: ReactNode;
-    /**
-     * Beside the title, pressable while the body is closed. A function is given the variant of the leading action:
-     * `"primary"` on the card that holds the view's one (`primary`), else `"secondary"`.
-     */
-    actions?: ReactNode | ((lead: AttentionLead) => ReactNode);
     /** The body that opens and closes: the evidence, the diff, the plan. Left out, the card has no toggle. */
     children?: ReactNode;
   };

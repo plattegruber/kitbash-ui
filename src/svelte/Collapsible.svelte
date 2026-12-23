@@ -4,8 +4,10 @@
   // is shown without a toggle: for a body only some items have, pass `children={has ? body : undefined}` with a
   // snippet declared beside the tag (content inside the tag is always a body). For a plain section with nothing
   // beside its title, use Disclosure (native <details>).
-  // `open` behaves like a native Svelte input value: a press moves on even when it is not bound. An app that must be
-  // able to refuse a change binds a function pair: bind:open={() => open, (next) => { if (ok) open = next; }}.
+  // Controlled, a press is a request, as in React: `onOpenChange` is told, and the toggle follows `open` as the parent
+  // has it. Bound (bind:open), the press writes the binding too; a function pair can refuse it:
+  // bind:open={() => open, (next) => { if (ok) open = next; }}. Not bound, it stays as the prop says until the app
+  // applies the change.
   import { untrack, type Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
   import { COLLAPSIBLE, collapsibleIds, type CollapsibleOptions } from "../core/ui/collapsible";
@@ -21,6 +23,9 @@
     actions,
     detail,
     open = $bindable(),
+    // What the parent passes. Svelte gives a prop that is written to a local copy when it is not bound; this name is
+    // never written, so it reads the parent's value, and an unbound `open` does not move on by itself.
+    open: given,
     defaultOpen,
     onOpenChange,
     level = 3,
@@ -31,10 +36,10 @@
   const base = $props.id();
   const ids = collapsibleIds(base);
   let own = $state(untrack(() => defaultOpen ?? false));
-  const shown = $derived(open ?? own);
+  const shown = $derived(given ?? own);
   function toggle() {
     const next = !shown;
-    if (open === undefined) own = next;
+    if (given === undefined) own = next;
     else open = next;
     onOpenChange?.(next);
   }

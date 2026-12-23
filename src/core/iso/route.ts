@@ -31,7 +31,7 @@ export interface IsoRouteProps {
   period?: number;
   /** Seconds into the trip to start at, so several movers on one route are spread out. */
   delay?: number;
-  /** 0–1 position along the route while it is not moving. */
+  /** 0–1: the fraction of the route at which a stopped mover stands (any status but running). Not a share of work done. */
   progress?: number;
   /** Paint the route on the floor as a dashed lane, under everything but the floor and its zones (a drone's: under its path). */
   track?: boolean;

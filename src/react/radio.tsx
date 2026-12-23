@@ -24,7 +24,7 @@ export function Radio({ className, children, ...props }: RadioProps) {
 }
 
 export type RadioGroupProps = ReactProps<RadioGroupOptions> &
-  Omit<ComponentProps<"fieldset">, "name" | "onChange" | "children">;
+  Omit<ComponentProps<"fieldset">, "name" | "onChange" | "children" | "defaultValue">;
 /**
  * One choice from a short list: a `Fieldset` of radios. The arrow keys and the form value are the browser's own.
  * Pass `value` to control it, or leave it out and read the form.

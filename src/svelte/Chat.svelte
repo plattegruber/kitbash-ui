@@ -31,7 +31,7 @@
   import ScrollFollow from "./ScrollFollow.svelte";
   import View from "./View.svelte";
 
-  type Props = ChatOptions<Snippet>;
+  type Props = ChatOptions<string | Snippet>;
   let {
     state: chat,
     label,

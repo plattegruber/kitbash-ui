@@ -2,18 +2,16 @@
 
 import { type AnchorHTMLAttributes } from "react";
 import { icon } from "../core/ui/icon";
-import { EXTERNAL_LINK, externalLinkParts, isPlainClick, type ExternalLinkOptions } from "../core/ui/external-link";
+import {
+  EXTERNAL_LINK,
+  externalLinkParts,
+  isPlainClick,
+  openLink,
+  type ExternalLinkOptions,
+} from "../core/ui/external-link";
 import { render, type ReactProps } from "./view";
 
-export type ExternalLinkProps = ReactProps<ExternalLinkOptions> &
-  Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
-    /**
-     * Opens the link in the app's own way (Electron's `shell.openExternal`, Tauri's opener) instead of the browser:
-     * called with the checked target on an ordinary click. It stays a link, so a middle click or a new-tab click
-     * and assistive technology still treat it as one.
-     */
-    onOpen?: (href: string) => void;
-  };
+export type ExternalLinkProps = ReactProps<ExternalLinkOptions> & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">;
 /**
  * A link that leaves the page, with the `external` icon: a native `<a target="_blank" rel="noreferrer">`, its target
  * checked by `safeHref`. With no children it shows the address. A target `safeHref` refuses is shown as text.
@@ -39,7 +37,7 @@ export function ExternalLink({ href, schemes, onOpen, className, children, onCli
         onClick?.(e);
         if (!onOpen || !isPlainClick(e.nativeEvent)) return;
         e.preventDefault();
-        onOpen(target);
+        openLink(onOpen, target);
       }}
     >
       <span data-part="text" className={EXTERNAL_LINK.text}>

@@ -8,6 +8,12 @@ export interface ExternalLinkOptions {
   href: string;
   /** The app's own link schemes to keep as links (`["tower"]` keeps `tower://run/42`), passed to `safeHref`. */
   schemes?: readonly string[];
+  /**
+   * Opens the link in the app's own way (Electron's `shell.openExternal`, Tauri's opener) instead of the browser:
+   * called with the checked target on an ordinary click. It stays a link, so a middle click or a new-tab click and
+   * assistive technology still treat it as one. Throw or reject: not opened, and nothing else happens.
+   */
+  onOpen?: (href: string) => void | Promise<void>;
   class?: string;
 }
 
@@ -73,6 +79,19 @@ export interface LinkHandlers {
 }
 
 /**
+ * Hand `href` to an app's link opener (`onOpen`). One that throws or rejects means not opened: it goes no further, so
+ * a click handler that calls this never throws and leaves no rejection unhandled.
+ */
+export function openLink(open: (href: string) => void | Promise<void>, href: string): void {
+  try {
+    const opened = open(href);
+    if (opened && typeof opened.then === "function") opened.then(undefined, () => {});
+  } catch {
+    // not opened: the app said why, if it had a reason to
+  }
+}
+
+/**
  * Make the links inside `root` (rendered Markdown) open through `on.onOpen`, so an app needs no click handler of
  * its own at the document. It takes an ordinary click (`isPlainClick`) on a link inside `root` and nothing else: a
  * click someone already cancelled, a new-tab click and a link inside the page (`#…`) stay as they are. When it opens
@@ -89,12 +108,7 @@ export function attachLinks(root: Element, on: LinkHandlers): () => void {
     const href = link.getAttribute("href") ?? "";
     if (href.startsWith("#")) return;
     e.preventDefault();
-    try {
-      const opened = open(href);
-      if (opened && typeof opened.then === "function") opened.then(undefined, () => {});
-    } catch {
-      // not opened: the app said why, if it had a reason to
-    }
+    openLink(open, href);
   };
   root.addEventListener("click", click);
   return () => root.removeEventListener("click", click);

@@ -76,8 +76,8 @@ export function composerLabel(agent?: { name?: unknown } | null): string {
 
 /**
  * What the `ChatComposer` shells take, besides what a `<textarea>` takes (that goes to the text area). `Slot` is the
- * shell's content: `ReactNode` in React, `Snippet` in Svelte. The button's `stop` is not a prop: it is whether there
- * is an `onStop`.
+ * shell's content: `ReactNode` in React, a string or `Snippet` in Svelte. The button's `stop` is not a prop: it is
+ * whether there is an `onStop`.
  *
  * The text works as a form control's does: `value` is the text when you hold it, `defaultValue` the text the box
  * starts with when it holds the text itself.
@@ -86,6 +86,8 @@ export interface ChatComposerOptions<Slot = unknown> extends Omit<ComposerStateO
   /**
    * The text, when you hold it yourself (Svelte: bindable): `onChange` is how it changes. A new value replaces the
    * text, with the caret kept where it was while the reader is in the box. Leave it out and the box holds the text.
+   * In Svelte, bind it (`bind:value`): passed one way, a parent that works it out again on a re-render puts its value
+   * back over what the reader has typed since.
    */
   value?: string;
   /** The text the box starts with, when it holds the text itself. Read once: a new value later changes nothing. */

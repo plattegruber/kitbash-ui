@@ -19,7 +19,7 @@ export interface IsoMastProps {
   status?: Status;
   /** 0–1: the share of its capacity being served while running. Picks how many rings run, one to three. */
   traffic?: number;
-  /** Which way the dish points: towards +x or towards +y. Default "x". */
+  /** Where the dish points: towards +x or towards +y. Not an `axis` (the line a belt, crane or rack runs along). Default "x". */
   facing?: "x" | "y";
   /** Short reference painted on the plinth. Left out where it does not fit, so keep it to two or three letters. */
   code?: string;

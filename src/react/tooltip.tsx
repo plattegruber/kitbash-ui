@@ -7,7 +7,7 @@ import { TOOLTIP_CLASS, tooltipDelayMs, type TooltipOptions } from "../core/ui/t
 import { type ReactProps } from "./view";
 
 export interface TooltipProps extends ReactProps<TooltipOptions<ReactNode>> {
-  /** The trigger: a Kitbash `Button` or any DOM element. */
+  /** The trigger: a Kitbash `Button` or any DOM element. A tooltip needs one. */
   children: ReactElement;
 }
 export function Tooltip({ content, children, openDelay, className }: TooltipProps) {

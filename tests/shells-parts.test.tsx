@@ -174,17 +174,20 @@ describe.each(SHELLS)("%s Collapsible", (shell) => {
   });
 });
 
-describe("React Collapsible, controlled", () => {
+describe.each(SHELLS)("%s Collapsible, controlled", (shell) => {
   it("a press is a request: it stays as the prop says until the app applies it", () => {
     const onOpenChange = vi.fn();
-    const { el, set } = react(
-      ({ open }: { open: boolean }) => (
-        <Collapsible title="Plan" open={open} onOpenChange={onOpenChange}>
-          <p>Steps</p>
-        </Collapsible>
-      ),
-      { open: false },
-    );
+    const { el, set } =
+      shell === "react"
+        ? react(
+            ({ open }: { open: boolean }) => (
+              <Collapsible title="Plan" open={open} onOpenChange={onOpenChange}>
+                <p>Steps</p>
+              </Collapsible>
+            ),
+            { open: false },
+          )
+        : svelte(PartsCollapsible, { open: false, onOpenChange });
     const toggle = el.querySelector("button")!;
     click(toggle);
     expect(onOpenChange.mock.calls).toEqual([[true]]);
@@ -220,6 +223,12 @@ describe("Svelte Collapsible, controlled", () => {
     expect(el.querySelector("output")?.textContent).toBe("closed");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
+  it("not bound and with no onOpenChange, a press leaves it as the prop says", () => {
+    const { el } = svelte(PartsCollapsible, { open: false });
+    const toggle = el.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
   it("a prop the parent changes later is followed", () => {
     const { el, set } = svelte(PartsCollapsible, { open: false });
     const toggle = el.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
@@ -237,7 +246,10 @@ interface AttentionCase {
   primary?: boolean;
   body?: boolean;
   badges?: boolean;
+  /** badges and actions as plain text, not markup */
+  plain?: boolean;
   level?: 2 | 3 | 4 | 5;
+  open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   "data-id"?: string;
@@ -247,15 +259,19 @@ describe.each(SHELLS)("%s AttentionCard", (shell) => {
     const { el, set } =
       shell === "react"
         ? react(
-            ({ body, badges, ...p }: AttentionCase) => (
+            ({ body, badges, plain, ...p }: AttentionCase) => (
               <AttentionCard
                 {...p}
-                badges={badges ? <span data-badge>main</span> : undefined}
-                actions={(lead: AttentionLead) => (
-                  <button type="button" data-lead={lead}>
-                    Approve
-                  </button>
-                )}
+                badges={badges ? plain ? "main · 3 files" : <span data-badge>main</span> : undefined}
+                actions={
+                  plain
+                    ? "Waiting on QA"
+                    : (lead: AttentionLead) => (
+                        <button type="button" data-lead={lead}>
+                          Approve
+                        </button>
+                      )
+                }
               >
                 {body ? <p>Evidence</p> : undefined}
               </AttentionCard>
@@ -315,6 +331,27 @@ describe.each(SHELLS)("%s AttentionCard", (shell) => {
     expect(body.textContent).toBe("Evidence");
     expect(onOpenChange.mock.calls).toEqual([[true]]);
   });
+  it("takes plain text as its badges and actions, as well as markup", () => {
+    const { card } = setup({ status: "blocked", title: "Drop five deliveries", badges: true, plain: true });
+    expect(card.querySelector('[data-part="badges"]')?.textContent?.trim()).toBe("main · 3 files");
+    expect(card.querySelector('[data-part="actions"]')?.textContent?.trim()).toBe("Waiting on QA");
+  });
+  it("controlled, a press is a request: it stays closed until the app opens it", () => {
+    const onOpenChange = vi.fn();
+    const { card, toggle, set } = setup({
+      status: "failed",
+      title: "Export timed out",
+      body: true,
+      open: false,
+      onOpenChange,
+    });
+    const body = card.querySelector<HTMLElement>('[data-part="body"]')!;
+    click(toggle());
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+    expect(body.hidden).toBe(true);
+    set({ open: true });
+    expect(body.hidden).toBe(false);
+  });
   it("without a body there is no toggle, and the actions are still there", () => {
     const { card, toggle, lead } = setup({ status: "running", title: "Review tokens" });
     expect(toggle()).toBeNull();
@@ -329,7 +366,7 @@ interface LinkCase {
   href: string;
   text?: string;
   schemes?: string[];
-  onOpen?: (href: string) => void;
+  onOpen?: (href: string) => void | Promise<void>;
   onclick?: (e: MouseEvent) => void;
   "data-id"?: string;
 }
@@ -389,6 +426,20 @@ describe.each(SHELLS)("%s ExternalLink", (shell) => {
       expect(onOpen).not.toHaveBeenCalled();
     },
   );
+  it("with onOpen: an opener that throws or rejects does not escape the click", async () => {
+    const thrown = vi.fn(() => {
+      throw new Error("no shell");
+    });
+    const one = setup({ href: "https://example.com/runs/42", text: "Run", onOpen: thrown });
+    expect(() => press(one.querySelector("a")!)).not.toThrow();
+    expect(thrown).toHaveBeenCalledTimes(1);
+    const rejected = vi.fn(() => Promise.reject(new Error("refused")));
+    const two = setup({ href: "https://example.com/runs/43", text: "Run", onOpen: rejected });
+    expect(press(two.querySelector("a")!).defaultPrevented).toBe(true);
+    expect(rejected).toHaveBeenCalledTimes(1);
+    // an unhandled rejection would fail the run
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   it("with onOpen: a click the app's own handler cancelled does not open", () => {
     const onOpen = vi.fn();
     const el = setup({ href: "https://example.com", text: "Run", onOpen, onclick: (e) => e.preventDefault() });

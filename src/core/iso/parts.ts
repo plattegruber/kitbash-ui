@@ -429,7 +429,7 @@ export function isoStack({ at = [0, 0, 0], count, max = 12, tone = "info", depth
 export interface IsoConveyorProps {
   /** World position of the belt's far-bottom corner. Its z lifts the belt off the floor, for one others pass under. */
   at?: Vec3;
-  /** Axis of travel. */
+  /** The line the belt runs along, as a crane's or a rack's `axis` (a mast's `facing` is where its dish points). Default "x". */
   axis?: "x" | "y";
   /** Belt length in world units. */
   length: number;

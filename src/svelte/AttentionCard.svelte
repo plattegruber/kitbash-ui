@@ -1,7 +1,7 @@
 <script lang="ts">
   // Something that needs its owner: status lamp, title, detail, badges, actions, and a body that opens and closes. In
   // a queue, set `primary` on one card only (attentionPrimary(items) picks it) and give its leading action the
-  // variant the `actions` snippet is given.
+  // variant the `actions` snippet is given (a snippet that takes no argument, or text, is fine too).
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
   import {
@@ -14,11 +14,10 @@
   import Collapsible from "./Collapsible.svelte";
   import View from "./View.svelte";
 
-  interface Props extends AttentionCardOptions, Omit<HTMLAttributes<HTMLElement>, "class" | "title"> {
-    /** Under the detail: model, branch, counts (Badges). */
-    badges?: Snippet;
-    /** Beside the title, pressable while the body is closed. Given the variant of the leading action: "primary" on the card that holds the view's one (`primary`), else "secondary". */
-    actions?: Snippet<[AttentionLead]>;
+  interface Props
+    extends
+      AttentionCardOptions<string | Snippet, string | Snippet<[AttentionLead]>>,
+      Omit<HTMLAttributes<HTMLElement>, "class" | "title"> {
     /** The body that opens and closes: the evidence, the diff, the plan. Left out, the card has no toggle. */
     children?: Snippet;
   }
@@ -30,6 +29,8 @@
     badges,
     actions,
     open = $bindable(),
+    // what the parent passes, never the value written below: a press is a request, see Collapsible
+    open: given,
     defaultOpen,
     onOpenChange,
     level,
@@ -41,10 +42,12 @@
 </script>
 
 {#snippet head()}<View node={attentionTitle({ status, title })} />{/snippet}
-{#snippet actionsSlot()}{@render actions?.(lead)}{/snippet}
+{#snippet actionsSlot()}{#if typeof actions === "string"}{actions}{:else}{@render actions?.(lead)}{/if}{/snippet}
 {#snippet detailSlot()}
   {#if detail}<p data-part="text" class={ATTENTION_CARD.detail}>{detail}</p>{/if}
-  {#if badges}<div data-part="badges" class={ATTENTION_CARD.badges}>{@render badges()}</div>{/if}
+  {#if badges}<div data-part="badges" class={ATTENTION_CARD.badges}>
+      {#if typeof badges === "string"}{badges}{:else}{@render badges()}{/if}
+    </div>{/if}
 {/snippet}
 
 <article {...rest} data-status={status} class={ATTENTION_CARD.root(className)}>
@@ -53,7 +56,7 @@
     title={head}
     actions={actions ? actionsSlot : undefined}
     detail={detail || badges ? detailSlot : undefined}
-    bind:open
+    bind:open={() => given, (next) => (open = next)}
     {defaultOpen}
     {onOpenChange}
     {level}

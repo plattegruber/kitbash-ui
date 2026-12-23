@@ -1094,6 +1094,7 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
+        "@kitbash/core-commands",
         "@kitbash/core-marks",
         "@kitbash/core-tooltip"
       ],
@@ -2594,7 +2595,6 @@
       "description": "chat-question for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@kitbash/core-chat-model",
         "@kitbash/core-chat-question",
         "@kitbash/core-chat-thread",
         "@kitbash/react-view"
@@ -2614,7 +2614,6 @@
       "description": "chat-thread for React 19: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@kitbash/core-chat-model",
         "@kitbash/core-chat-thread",
         "@kitbash/react-view"
       ],
@@ -4233,7 +4232,6 @@
       "description": "chat-question for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@kitbash/core-chat-model",
         "@kitbash/core-chat-question",
         "@kitbash/core-chat-thread",
         "@kitbash/svelte-view"
@@ -4271,7 +4269,6 @@
       "description": "chat-thread for Svelte 5: a thin shell over the core.",
       "dependencies": [],
       "registryDependencies": [
-        "@kitbash/core-chat-model",
         "@kitbash/core-chat-thread",
         "@kitbash/svelte-view"
       ],

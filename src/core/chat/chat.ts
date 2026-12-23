@@ -26,7 +26,8 @@ export { chatSummary, type ChatSummary, type ChatSummaryUsage } from "./chat-sum
 /* ── the shells' props ── */
 
 /**
- * What the `Chat` shells take. `Slot` is the shell's content: `ReactNode` in React, `Snippet` in Svelte.
+ * What the `Chat` shells take. `Slot` is the shell's content: `ReactNode` in React, a string or `Snippet` in
+ * Svelte.
  *
  * The composer's text works as a form control's does (`ChatComposer`'s `value` and `defaultValue`): `draft` is the
  * text when your app holds it, and a new value replaces what is in the box; `defaultDraft` is only the text the box
@@ -44,7 +45,8 @@ export interface ChatOptions<Slot = unknown> {
   /**
    * The composer's text, when your app holds it (Svelte: bindable): the box shows it, and a new value replaces the
    * text (write a transcript into it, and the caret stays where the reader had it). Every change comes back through
-   * `onDraftChange`. Leave it out and the box holds the text.
+   * `onDraftChange`. Leave it out and the box holds the text. In Svelte, bind it (`bind:draft`): passed one way, a
+   * parent that works it out again on a re-render puts its value back over what the reader has typed since.
    */
   draft?: string;
   /** The text the composer starts with, when the box holds the text itself. Read once: a new value later changes nothing. */

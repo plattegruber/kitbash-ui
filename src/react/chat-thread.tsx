@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import type { ChatAnswer } from "../core/chat/chat-model";
 import {
   attachChat,
   chatThread,
@@ -10,20 +9,11 @@ import {
   heldExpanded,
   heldInvalid,
   threadHeld,
-  type ChatThreadProps as CoreChatThreadProps,
+  type ChatThreadOptions,
 } from "../core/chat/chat-thread";
 import { render, type ReactProps } from "./view";
 
-export type ChatThreadProps = ReactProps<Omit<CoreChatThreadProps, "idPrefix" | "errors" | "expanded" | "cache">> & {
-  /** The reader answered a question. Hand it to the store (`chat.answer(id, answer)`). Leave it out only where nothing asks. */
-  onAnswer?: (questionId: string, answer: ChatAnswer) => void;
-  /** Opens a link or a question's page for the reader, in place of the browser. Throw or reject: not opened. */
-  onOpen?: (href: string) => void | Promise<void>;
-  /** Copies text for the reader, in place of the page's clipboard. Throw or reject: not copied. */
-  onCopy?: (text: string) => void | Promise<void>;
-  /** The composer's text area, if there is one: where focus goes after the last question is answered. */
-  composer?: () => HTMLElement | null;
-};
+export type ChatThreadProps = ReactProps<ChatThreadOptions>;
 /**
  * The transcript of a chat: `state.items` drawn in order, with its questions, links, copy buttons and "Show all"
  * working. It keeps the mistakes of each question's form and what the reader expanded, and starts over when another

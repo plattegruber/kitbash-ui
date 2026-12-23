@@ -1,17 +1,18 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { CHART_TIP_CLASS, type ChartFn } from "../core/charts/kit";
+import { CHART_TIP_CLASS, type ChartFn, type ChartOptions } from "../core/charts/kit";
 import { cn } from "../core/cn";
-import { render } from "./view";
+import { render, type ReactProps } from "./view";
 
 export type WithClassName<P> = P & { className?: string };
 
+export type ChartProps<P> = ReactProps<ChartOptions<P>>;
 /**
  * Hosts any core chart function: measures the available width, tracks the pointer, and renders the drawing,
  * the hover readout and the screen-reader table the function returns. Use it for your own `ChartFn`s too.
  */
-export function Chart<P>({ chart, props, className }: { chart: ChartFn<P>; props: P; className?: string }) {
+export function Chart<P>({ chart, props, className }: ChartProps<P>) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [width, setWidth] = useState(320);

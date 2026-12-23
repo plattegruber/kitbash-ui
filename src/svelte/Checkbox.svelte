@@ -7,7 +7,6 @@
   // `checked` is the state, and can be bound; `defaultChecked` is where it starts and what a form reset goes back to.
   interface Props
     extends CheckboxOptions, Omit<HTMLInputAttributes, "class" | "type" | "checked" | "children" | "onchange"> {
-    class?: string;
     children?: Snippet;
   }
   let { checked = $bindable(), onChange, class: className, children, ...rest }: Props = $props();

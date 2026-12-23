@@ -7,7 +7,7 @@
     href: string;
     text?: string;
     schemes?: string[];
-    onOpen?: (href: string) => void;
+    onOpen?: (href: string) => void | Promise<void>;
     onclick?: (e: MouseEvent) => void;
     class?: string;
     "data-id"?: string;

@@ -302,7 +302,7 @@ export interface IsoTankProps {
   radius?: number;
   /** From its foot to the top of its lid, more than 0. Default 1.6. */
   height?: number;
-  /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
+  /** 0–1: how full the tank is, shown in the sight glass. Its fill, not a severity or a `Status`. Omit for a tank without one. */
   level?: number;
   /** Default "idle". Its wash and sight glass take the status tone; an idle tank is drawn plain. */
   status?: Status;

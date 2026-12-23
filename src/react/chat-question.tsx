@@ -1,17 +1,11 @@
 "use client";
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import type { ChatAnswer } from "../core/chat/chat-model";
-import { chatQuestion, type ChatQuestionProps as CoreChatQuestionProps } from "../core/chat/chat-question";
+import { chatQuestion, type ChatQuestionOptions } from "../core/chat/chat-question";
 import { attachChat, heldEdited, heldInvalid, questionErrors, questionHeld } from "../core/chat/chat-thread";
 import { render, type ReactProps } from "./view";
 
-export type ChatQuestionProps = ReactProps<Omit<CoreChatQuestionProps, "idPrefix" | "errors">> & {
-  /** The reader answered. Hand it to the store (`chat.answer(id, answer)`); the card changes when `question` does. */
-  onAnswer: (questionId: string, answer: ChatAnswer) => void;
-  /** Opens a question's page for the reader, in place of a new window. Throw or reject: not opened. */
-  onOpen?: (href: string) => void | Promise<void>;
-};
+export type ChatQuestionProps = ReactProps<ChatQuestionOptions>;
 /**
  * One question on its own, outside a transcript: the card while it is open, one line once it has ended. A form's
  * mistakes are kept here and shown under its fields, and the card starts over when another question is handed to it.

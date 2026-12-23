@@ -214,6 +214,20 @@ describe.each(["react", "svelte"] as const)("%s CheckItem", (shell) => {
     expect(onChange).not.toHaveBeenCalled();
     expect(setup({ href: "javascript:alert(1)" }).querySelector("a")).toBeNull();
   });
+  it("an opener that throws or rejects does not escape the click", async () => {
+    const thrown = vi.fn(() => {
+      throw new Error("no router");
+    });
+    const one = setup({ href: "https://example.com/42", onOpen: thrown });
+    expect(() => press(one.querySelector("a[data-part=title]"))).not.toThrow();
+    expect(thrown).toHaveBeenCalledTimes(1);
+    const rejected = vi.fn(() => Promise.reject(new Error("refused")));
+    const two = setup({ href: "https://example.com/43", onOpen: rejected });
+    press(two.querySelector("a[data-part=title]"));
+    expect(rejected).toHaveBeenCalledTimes(1);
+    // an unhandled rejection would fail the run
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 });
 
 const TEXT =

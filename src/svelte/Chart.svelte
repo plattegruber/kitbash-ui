@@ -1,11 +1,11 @@
 <script lang="ts" generics="P">
   // Hosts any core chart function: measures the width, tracks the pointer, and renders the drawing,
   // the hover readout and the screen-reader table the function returns. Use it for your own ChartFns too.
-  import { CHART_TIP_CLASS, type ChartFn } from "../core/charts/kit";
+  import { CHART_TIP_CLASS, type ChartOptions } from "../core/charts/kit";
   import { cn } from "../core/cn";
   import View from "./View.svelte";
 
-  let { chart, props, class: className }: { chart: ChartFn<P>; props: P; class?: string } = $props();
+  let { chart, props, class: className }: ChartOptions<P> = $props();
   const id = $props.id();
   let width = $state(320);
   let pointer = $state<{ x: number; y: number } | null>(null);

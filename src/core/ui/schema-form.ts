@@ -42,6 +42,12 @@ export interface SchemaFormProps {
   class?: string;
 }
 
+/** The `SchemaForm` component's props: the form's, with `idPrefix` made for you when it is left out. */
+export interface SchemaFormOptions extends Omit<SchemaFormProps, "idPrefix"> {
+  /** A base for the ids of the controls. Left out, one that is unique in the page is made. */
+  idPrefix?: string;
+}
+
 /** A single choice is drawn as cards up to this many options; past it, as a native select. */
 export const SCHEMA_CARDS_MAX = 6;
 /** A text field that allows more characters than this is a text area. */

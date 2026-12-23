@@ -10,16 +10,11 @@
     COMMANDS,
     COMMANDS_CLOSED,
     type CommandMenu,
-    type SlashCommand,
   } from "../core/ui/commands";
   import { textareaClass, type TextareaOptions } from "../core/ui/field";
   import View from "./View.svelte";
 
   interface Props extends TextareaOptions, Omit<HTMLTextareaAttributes, "class"> {
-    /** Commands offered when the reader types "/" at the start or after a space: a list above the box. */
-    commands?: SlashCommand[];
-    /** A command was taken from the list: its `/label ` is in the box already. */
-    onCommand?: (id: string) => void;
     /** The text area itself (bindable). */
     element?: HTMLTextAreaElement;
   }

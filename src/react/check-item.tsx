@@ -2,7 +2,7 @@
 
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { CHECK_ITEM, checkItemHref, checkItemIds, type CheckItemOptions } from "../core/ui/check-item";
-import { isPlainClick } from "../core/ui/external-link";
+import { isPlainClick, openLink } from "../core/ui/external-link";
 import { CHECKBOX, joinIds } from "../core/ui/field";
 import { type ReactProps } from "./view";
 
@@ -63,7 +63,7 @@ export function CheckItem({
             onClick={(e) => {
               if (!onOpen || !isPlainClick(e.nativeEvent)) return;
               e.preventDefault();
-              onOpen(target);
+              openLink(onOpen, target);
             }}
           >
             {title}

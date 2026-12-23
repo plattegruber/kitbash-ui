@@ -157,6 +157,19 @@ describe.each(["react", "svelte"] as const)("%s Disclosure", (shell) => {
     expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
     expect(details.open).toBe(false);
   });
+  it("a press while controlled is only a request: ignored, it stays as the prop says", async () => {
+    const onOpenChange = vi.fn();
+    const { details, summary } = setup({ open: false, onOpenChange });
+    await settle(() => summary.click());
+    await settle(() => summary.click());
+    expect(details.open).toBe(false);
+    expect(onOpenChange.mock.calls).toEqual([[true], [true]]);
+  });
+  it("a press while controlled with no onOpenChange leaves it as the prop says", async () => {
+    const { details, summary } = setup({ open: true });
+    await settle(() => summary.click());
+    expect(details.open).toBe(true);
+  });
   it("reports a change the browser made by itself, such as another member of its `name` group opening", async () => {
     const onOpenChange = vi.fn();
     const { details } = setup({ open: true, onOpenChange });
@@ -169,11 +182,11 @@ describe.each(["react", "svelte"] as const)("%s Disclosure", (shell) => {
     expect(details.getAttribute("name")).toBe("steps");
     expect(details.id).toBe("d1");
     expect(details.classList.contains("mt-2")).toBe(true);
-    const [chevron, label] = [...summary.children];
+    const [chevron, text] = [...summary.children];
     expect(chevron.tagName.toLowerCase()).toBe("svg");
     expect(chevron.getAttribute("aria-hidden")).toBe("true");
-    expect(label.getAttribute("data-part")).toBe("label");
-    expect(label.textContent?.trim()).toBe("Thinking");
+    expect(text.getAttribute("data-part")).toBe("summary");
+    expect(text.textContent?.trim()).toBe("Thinking");
     expect(details.querySelector('[data-part="body"]')?.textContent?.trim()).toBe("Body text");
   });
   it("takes markup, not only text, as its summary", () => {
@@ -226,24 +239,8 @@ describe.each(["react", "svelte"] as const)("%s Disclosure with a control inside
   });
   it("a press on the rest of the row still asks to open it", async () => {
     const { summary, onOpenChange } = setup(false);
-    await settle(() => summary.querySelector<HTMLElement>('[data-part="label"]')!.click());
+    await settle(() => summary.querySelector<HTMLElement>('[data-part="summary"]')!.click());
     expect(onOpenChange.mock.calls).toEqual([[true]]);
-  });
-});
-
-describe("react Disclosure, controlled", () => {
-  it("stays as the prop says when the app ignores the request", async () => {
-    const onOpenChange = vi.fn();
-    const { el } = react(
-      <Disclosure summary="Thinking" open={false} onOpenChange={onOpenChange}>
-        Body
-      </Disclosure>,
-    );
-    const details = el.querySelector("details")!;
-    await settle(() => el.querySelector("summary")!.click());
-    await settle(() => el.querySelector("summary")!.click());
-    expect(details.open).toBe(false);
-    expect(onOpenChange.mock.calls).toEqual([[true], [true]]);
   });
 });
 
@@ -263,6 +260,15 @@ describe("svelte Disclosure, bound", () => {
     expect(state()).toBe("closed");
     await settle(() => el.querySelector("summary")!.click());
     expect(state()).toBe("open");
+  });
+  it("a bound handler is told too, and a binding that refuses keeps it closed", async () => {
+    const onOpenChange = vi.fn();
+    const { el } = svelte(ContentDisclosureBound, { allow: false, onOpenChange });
+    const details = el.querySelector("details")!;
+    await settle(() => el.querySelector("summary")!.click());
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+    expect(details.open).toBe(false);
+    expect(el.querySelector("output")!.textContent).toBe("closed");
   });
 });
 

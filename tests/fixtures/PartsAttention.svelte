@@ -5,6 +5,7 @@
   let {
     body = false,
     badges = false,
+    plain = false,
     ...rest
   }: {
     status: Status;
@@ -13,7 +14,9 @@
     primary?: boolean;
     body?: boolean;
     badges?: boolean;
+    plain?: boolean;
     level?: 2 | 3 | 4 | 5;
+    open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean) => void;
     "data-id"?: string;
@@ -25,4 +28,9 @@
 {/snippet}
 {#snippet badgesSlot()}<span data-badge>main</span>{/snippet}
 {#snippet content()}<p>Evidence</p>{/snippet}
-<AttentionCard {...rest} {actions} badges={badges ? badgesSlot : undefined} children={body ? content : undefined} />
+<AttentionCard
+  {...rest}
+  actions={plain ? "Waiting on QA" : actions}
+  badges={badges ? (plain ? "main · 3 files" : badgesSlot) : undefined}
+  children={body ? content : undefined}
+/>

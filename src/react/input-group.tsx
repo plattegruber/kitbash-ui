@@ -4,13 +4,7 @@ import { type ComponentProps, type ReactNode } from "react";
 import { INPUT_GROUP, pressInputGroup, type InputGroupOptions } from "../core/ui/input-group";
 import { type ReactProps } from "./view";
 
-export type InputGroupProps = ReactProps<InputGroupOptions> &
-  ComponentProps<"div"> & {
-    /** Shown before the control: an icon, a prefix. */
-    start?: ReactNode;
-    /** Shown after the control: a unit, a `Kbd`, a button. */
-    end?: ReactNode;
-  };
+export type InputGroupProps = ReactProps<InputGroupOptions<ReactNode>> & ComponentProps<"div">;
 // `end={busy && <Spinner />}` hands over `false`: that is no addon, not an empty one taking up its padding.
 const shown = (node: ReactNode) => node != null && typeof node !== "boolean" && node !== "";
 

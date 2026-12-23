@@ -9,7 +9,7 @@ import type { IsoCtx, IsoPart } from "./scene";
 export interface IsoRackProps {
   /** Far-bottom corner. The rack is 0.62 deep. */
   at?: Vec3;
-  /** Which way its long side runs. Default "x". */
+  /** The line its long side runs along, as a belt's or a crane's `axis` (a mast's `facing` is where its dish points). Default "x". */
   axis?: "x" | "y";
   /** Slots along its length, 0.5 each, at least 1: the rack is `bays` × 0.5 + 0.08 long. Default 3. */
   bays?: number;

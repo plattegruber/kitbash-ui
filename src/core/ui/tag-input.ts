@@ -9,6 +9,12 @@ import { showMarks } from "./marks";
 export type TagCheck = (value: string, values: readonly string[]) => string | null | undefined | false;
 
 export interface TagInputOptions extends InputOptions {
+  /** The list. Pass it with `onChange` to control it (Svelte: or bind it); leave it out and the field keeps its own, from `defaultValue`. */
+  value?: readonly string[];
+  /** The list the field starts with, when it keeps its own. */
+  defaultValue?: readonly string[];
+  /** Called with the whole list whenever a value joins or leaves it. */
+  onChange?: (values: string[]) => void;
   /** Called for each value before it joins the list. Return a sentence to refuse it: it stays in the box, with the sentence under it. */
   check?: TagCheck;
 }
