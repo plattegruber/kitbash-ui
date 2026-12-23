@@ -59,9 +59,9 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
   `title`, and as `disclosure()` already drew it. Change a `[&_[data-part=label]]` restyle on a `Disclosure` to
   `[&_[data-part=summary]]`. (`label` stays what it is in the chat's disclosures: the word "Thought" or "Plan".)
 - **Svelte `Tooltip` requires its trigger** (`children`), as React's does: svelte-check names a `Tooltip` without one.
-- **React `ScrollFollowProps` is a type alias** over the core's `ScrollFollowOptions`: `interface X extends
-ScrollFollowProps` still works, declaration merging does not. `AttentionCardOptions` and `InputGroupOptions` take a
-  `Content` type parameter (and `AttentionCardOptions` a second, `Lead`, for `actions`); left out it is `unknown`.
+- **React `ScrollFollowProps` is a type alias** over the core's `ScrollFollowOptions`: an interface that extends it
+  still works, declaration merging does not. `AttentionCardOptions` and `InputGroupOptions` take a `Content` type
+  parameter (and `AttentionCardOptions` a second, `Lead`, for `actions`); left out it is `unknown`.
 - **No longer exported from the core** (the kit's internal plumbing): `ISO_COS`, `ISO_SIN`, `add`, `ratio`,
   `shownDuring`, `visibilityFrames`, `shareLegs`, `MotionLeg`, `mastRings`, `moreBox`, `pennantBox`, `COUNT_LAYER`,
   `FLOOR_SLOTS`, `wrapLayer`, `routeAround`, `critterPlanParts`, `CRITTER_COLOUR`, `critterCtx`, `CritterCtxInit`,
