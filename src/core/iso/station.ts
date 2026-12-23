@@ -240,6 +240,7 @@ function station(
   // apart from the pad as a standalone one is: the crate it carries, and the next one waiting, are drawn in front of
   // its pedestal or behind it as they stand.
   let arm: IsoPart[] = [];
+  let ring: IsoPart | undefined;
   // the pad's code stands in its far right corner, clear of the arm and of the crew along its near edge, unless a belt
   // arrives or leaves on the far side (where a U turns into the front row): then in the near right corner. A base that
   // stands back toward the far edge leaves it only the room right of its pedestal, which would hide it
@@ -266,6 +267,9 @@ function station(
     });
     // its lamp stands on its turret, 0.08 in from the pedestal's far corner and 0.26 over its top (isoArm's)
     const base = arm[0];
+    // the ring round its base (isoArm's, a part apart from its pedestal) is drawn on the pad, under all that stands on it
+    ring = base.apart?.[0];
+    arm[0] = { ...base, apart: undefined };
     point = { lamp: [base.at[0] + 0.08, base.at[1] + 0.08, base.at[2] + base.height! + 0.26] };
     // a crate standing still where it picks or places: it lifts the next off the one at its pick, and the one it puts
     // down lands on the one at its place and stays
@@ -294,19 +298,24 @@ function station(
           ? h("text", { x: 8, y: Math.min(16, faceH * unit - 3), class: "num fill-ink text-[11px] font-medium" }, code)
           : null;
 
-      // the arm stands on it, apart
+      // the arm stands on it, apart, and the ring round the arm's base on its top
       if (variant === "arm")
-        return drawBox(ctx, {
-          at,
-          size: [w, d, PAD],
-          tone,
-          top: "dots",
-          left: wash,
-          right: "hatch",
-          // the code in a right-hand corner (see codeFar): the arm leans toward a belt at its near left where the line
-          // turns, and a front-row label stands at its near left
-          decals: { top: padCode(code, unit, d, [codeRoom, d / 2 - 0.4], { end: w * unit, far: codeFar }) },
-        });
+        return h(
+          "g",
+          null,
+          drawBox(ctx, {
+            at,
+            size: [w, d, PAD],
+            tone,
+            top: "dots",
+            left: wash,
+            right: "hatch",
+            // the code in a right-hand corner (see codeFar): the arm leans toward a belt at its near left where the line
+            // turns, and a front-row label stands at its near left
+            decals: { top: padCode(code, unit, d, [codeRoom, d / 2 - 0.4], { end: w * unit, far: codeFar }) },
+          }),
+          ring?.render(ctx),
+        );
 
       if (variant === "press") {
         const baseH = hgt * 0.3,

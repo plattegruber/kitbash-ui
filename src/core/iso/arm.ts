@@ -65,6 +65,10 @@ export interface IsoArmProps {
 }
 
 const BASE = 0.7;
+/** The dashed ring on the floor round its base, on screen (× the unit), and the half-width of the square it lies in. */
+const RING_X = BASE * 0.95,
+  RING_Y = BASE * 0.48;
+const RING = Math.hypot(RING_X / (2 * ISO_COS), RING_Y) + 0.02;
 const PEDESTAL = 0.8;
 /** What the crate it carries clears as it swings: a belt's crates are 0.36 high. */
 const CLEAR = 0.4;
@@ -135,8 +139,19 @@ function reach(dx: number, dy: number, elbow: 1 | -1): [number, number] {
 export function isoArm(props: IsoArmProps = {}): IsoPart[] {
   const arm = armDrawing(props);
   const { depth, key } = props;
+  // The ring round its base is a marking on what it stands on, sorted on its own: under a worker or a cart that stands
+  // on it. On the floor, with the floor's other markings; standing on something, a flat part on its top.
+  const raised = (props.at?.[2] ?? 0) !== 0;
+  const ring: IsoPart = {
+    ...arm.ring,
+    layer: raised ? 0 : -1,
+    // (with a `depth` given, still drawn under its pedestal)
+    depth: raised && depth !== undefined ? depth - 1e-3 : undefined,
+    key: key && `${key}-floor`,
+    render: arm.drawRing,
+  };
   return [
-    { ...arm.pedestal, layer: 0, depth, key: key && `${key}-base`, render: arm.drawPedestal },
+    { ...arm.pedestal, layer: 0, depth, key: key && `${key}-base`, render: arm.drawPedestal, apart: [ring] },
     { ...arm.swing, layer: 0, depth, key, loose: true, render: arm.drawSwing },
     arm.load(depth, key && `${key}-load`),
   ].filter((p): p is IsoPart => !!p);
@@ -433,23 +448,30 @@ function armDrawing({ at = [0, 0, 0], pick, place, status = "running", carrying,
       footprint: [hi[0] - lo[0], hi[1] - lo[1]] as [number, number],
       height: z2 + 0.35 - swingFrom,
     },
-    drawPedestal: (ctx: IsoCtx) => {
+    // flat on what it stands on, a square whose outline on screen holds the ring's
+    ring: {
+      at: [centre[0] - RING, centre[1] - RING, z] as Vec3,
+      footprint: [2 * RING, 2 * RING] as [number, number],
+      height: 0,
+    },
+    drawRing: (ctx: IsoCtx) => {
       const { unit } = ctx;
       const [cx, cy] = project(add(ctx.offset, centre), unit);
-      return h(
+      return h("ellipse", {
+        cx,
+        cy,
+        rx: RING_X * unit,
+        ry: RING_Y * unit,
+        fill: "none",
+        stroke: "var(--color-ink-3)",
+        "stroke-width": 1,
+        "stroke-dasharray": "3 3",
+      });
+    },
+    drawPedestal: (ctx: IsoCtx) =>
+      h(
         "g",
         null,
-        h("ellipse", {
-          key: "floor",
-          cx,
-          cy,
-          rx: BASE * 0.95 * unit,
-          ry: BASE * 0.48 * unit,
-          fill: "none",
-          stroke: "var(--color-ink-3)",
-          "stroke-width": 1,
-          "stroke-dasharray": "3 3",
-        }),
         drawBox(ctx, {
           at: [x + 0.12, y + 0.12, z],
           size: [BASE - 0.24, BASE - 0.24, ped],
@@ -469,8 +491,7 @@ function armDrawing({ at = [0, 0, 0], pick, place, status = "running", carrying,
           size: [0.34, 0.34, 0.06],
           right: "solid",
         }),
-      );
-    },
+      ),
     // everything that turns, above the pedestal: sorted as one box over all it reaches across
     drawSwing: (ctx: IsoCtx) => {
       const { unit, level, slab, tip, link } = tools(ctx);
