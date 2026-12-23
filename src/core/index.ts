@@ -99,6 +99,7 @@ export * from "./iso/arm";
 export * from "./iso/rack";
 export * from "./iso/buildings";
 export * from "./iso/mast";
+export * from "./iso/iso-critter";
 export * from "./iso/factory-floor";
 
 // Selection inside drawings (task graph nodes, factory floor stations and items)

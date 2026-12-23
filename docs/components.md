@@ -110,6 +110,19 @@ on its own top, clear of its chimney or its mast, with the part's status unless 
 is the part's button for `onSelect` and a click on the part itself selects it too. Give `track` to a rover or a routed
 agent and its route is painted on the floor as a dashed lane, under everything that stands on it.
 
+`isoCritter` stands a [critter](#critters) on the floor: the worker beside the machine it works at, the same one its
+name draws in a list or a card elsewhere on the page, whole and in the `pose` of what it is doing. Its `status` owns
+its lamp and its motion as on any critter (only `running` loops; `still` stops that too). `at` is the far corner of the
+square it stands in, a third of its `size` on a side; `size` is the side of the square it is drawn in, in world units
+(default 1.5, the 48 px critter at the default `unit`), so it scales with the scene. With `select`, a press on it
+selects that id. It is a target, not a stop for the keyboard, so give the same id a button: a label with `select`, or
+a row in a list beside the scene.
+
+```ts
+isoStation({ at: [1, 1, 0], status: "running", label: { title: "Build", select: "build" } }),
+isoCritter({ at: [3.2, 1.6, 0], name: "builder-07", status: "running", pose: "edit", select: "build" }),
+```
+
 A mover stands where `progress` puts it while it is not running. To stop one where it is and set it off again from
 there, keep its props and pass them on through `setRouteStatus` whenever its status changes:
 

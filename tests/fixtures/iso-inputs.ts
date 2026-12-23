@@ -4,6 +4,7 @@
 import { isoArm } from "../../src/core/iso/arm";
 import { isoShed, isoTank, isoTower } from "../../src/core/iso/buildings";
 import { isoCrane } from "../../src/core/iso/crane";
+import { isoCritter } from "../../src/core/iso/iso-critter";
 import {
   arrivalOrder,
   factoryFloor,
@@ -281,6 +282,27 @@ no("isoAgent", "status", "status walking, on a route", () =>
 no("isoAgent", "route", "route NaN", () => isoAgent({ route: [[0, N, 0]] }));
 no("isoAgent", "route", "route with a null waypoint", () => isoAgent({ route: any([[0, 0, 0], null]) }));
 no("isoAgent", "route", "route a string", () => isoAgent({ route: any("a") }));
+
+/* ── isoCritter ────────────────────────────────────────────────────────────── */
+
+ok("isoCritter", "every status, every kind", () =>
+  (["idle", "queued", "running", "blocked", "failed", "done"] as const).map((status, i) =>
+    isoCritter({ at: [i, 0, 0], name: `worker-${i}`, status, kind: (["agent", "human", "runner"] as const)[i % 3] }),
+  ),
+);
+ok("isoCritter", "tiny and huge", () => [
+  isoCritter({ name: "a", size: 0.01 }),
+  isoCritter({ at: [2, 0, 0], name: "b", size: 40 }),
+]);
+ok("isoCritter", "no name to seed it, a pose the kit does not know, pressable", () =>
+  isoCritter({ name: "", pose: "juggling", select: "worker", still: true }),
+);
+badPoint("isoCritter", (at) => isoCritter({ at, name: "a" }));
+badNumber("isoCritter", "size", (size) => isoCritter({ name: "a", size }), [0, -1]);
+no("isoCritter", "name", "name missing", () => isoCritter(any({})));
+no("isoCritter", "name", "name a number", () => isoCritter({ name: any(7) }));
+no("isoCritter", "status", "status working", () => isoCritter({ name: "a", status: any("working") }));
+no("isoCritter", "select", "select a number", () => isoCritter({ name: "a", select: any(3) }));
 
 /* ── isoStation ────────────────────────────────────────────────────────────── */
 

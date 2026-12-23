@@ -66,6 +66,11 @@ every input, three browsers) found 30 problems. These are the fixes.
 
 ### Added
 
+- `isoCritter({ at, name, status, pose, size, select })`: a critter standing on the floor of a scene, for the worker
+  beside its station. It is the critter `critter()` draws from the same name, whole, scaled with the scene's `unit`
+  (`size` is in world units; default 1.5, the 48 px critter at unit 32) and drawn in the detail of the critter size
+  nearest to that. `seed`, `kind`, `traits`, `kit`, `paint` and `still` pass through. With `select`, a press on it
+  selects that id, as a press on a labelled part's body does; give the id a button too (a label with `select`).
 - `isoRover` takes an optional second argument, `{ held }`, for a cart of your own that should stop where it stands
   and catch up with the page's clock when it starts again. `held` is an object (null is as not given). Carts held by
   one object are ordered against each other as if they stood where their `progress` puts them, so share one only

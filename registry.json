@@ -1265,6 +1265,29 @@
       ]
     },
     {
+      "name": "core-iso-critter",
+      "type": "registry:item",
+      "title": "core-iso-critter",
+      "description": "Framework-free drawing and logic for iso-critter.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-critter",
+        "@kitbash/core-critter-kit",
+        "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
+        "@kitbash/core-iso-math",
+        "@kitbash/core-selectable"
+      ],
+      "files": [
+        {
+          "path": "src/core/iso/iso-critter.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/iso-critter.ts"
+        }
+      ]
+    },
+    {
       "name": "core-iso-internal",
       "type": "registry:item",
       "title": "core-iso-internal",
@@ -2238,6 +2261,7 @@
         "@kitbash/core-identity-plate",
         "@kitbash/core-input-group",
         "@kitbash/core-iso",
+        "@kitbash/core-iso-critter",
         "@kitbash/core-iso-internal",
         "@kitbash/core-iso-math",
         "@kitbash/core-item-group",
@@ -3876,6 +3900,7 @@
         "@kitbash/core-identity-plate",
         "@kitbash/core-input-group",
         "@kitbash/core-iso",
+        "@kitbash/core-iso-critter",
         "@kitbash/core-iso-internal",
         "@kitbash/core-iso-math",
         "@kitbash/core-item-group",

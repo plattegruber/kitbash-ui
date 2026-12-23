@@ -2365,6 +2365,39 @@ export interface FactoryFloorProps {
 }
 ```
 
+## src/core/iso/iso-critter.ts
+
+- `isoCritter` — A critter standing on the floor: the worker beside its station, in the pose of what it is doing. The same name draws the same critter as `critter()` does anywhere else on the page, whole (`crop: "full"`) and at the scene's scale. Decoration, as beside a visible name: say who it is in a label or a list.
+
+```ts
+export interface IsoCritterProps extends Pick<
+  CritterProps,
+  "name" | "seed" | "pose" | "kind" | "traits" | "kit" | "paint" | "still"
+> {
+  /** Far-bottom corner of the square it stands in, a third of `size` on a side: its feet are on the middle of it. */
+  at?: Vec3;
+  /** Default "idle". Owns its chest lamp and whether anything moves, as on any critter: only `running` loops. */
+  status?: Status;
+  /**
+   * The side of the square it is drawn in, in world units, more than 0: it stands a little under that tall. Default
+   * 1.5, the 48 px critter line for line at the scene's default `unit` of 32. It scales with the scene's `unit`, and
+   * is drawn in the detail of the critter size nearest to what that comes to.
+   */
+  size?: number;
+  /**
+   * A press on it selects this id (`onSelect`), as a press on a labelled part's body does. It is not a stop for the
+   * keyboard: give the same id a button too (an `isoLabel` with `select`, or a list beside the scene).
+   */
+  select?: string;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
+  depth?: number;
+  key?: string;
+}
+```
+
 ## src/core/iso/lane.ts
 
 - `isoLane` — A window onto tracked crates: it draws all of them, but only what is inside the volume above its surface shows. Put one over each belt and pad and give them all the same list. A crate that moves between two lanes is then visible on both and hidden in between, so it goes into a machine and comes out the other side.

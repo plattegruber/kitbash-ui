@@ -202,6 +202,9 @@ stand in for a member of the form.
   passes). `reverse` turns its flow for a station that faces the other way.
 - Some parts claim space beyond their box: a mast's rings sort in a slab in front of its dish, a stacker's aisle runs
   along its rack's near face to an in-feed pad. Keep other tall parts out of them, as out of a hall's chimney.
+- A worker standing at its machine is `isoCritter`: the critter its name draws anywhere else, at the scene's scale.
+  The rules under Critters hold for it. Its `select` makes it a thing to press, never the only way to that id: the
+  keyboard reaches a label or a list.
 - Floor areas are `isoZone` (`dots` waiting, `hatch` provisional, `cross` scrap). They draw under everything but the
   floor, so put machines on them freely.
 - Labels (`isoLabel`) are always flat and face the reader. Never put essential text on a skewed face.

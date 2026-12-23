@@ -14,6 +14,7 @@ import {
   isoBox,
   isoConveyor,
   isoCrane,
+  isoCritter,
   isoCrate,
   isoFloor,
   isoGroup,
@@ -329,6 +330,9 @@ function isoShots(unit: number): Shot[] {
       ],
     },
     perStatus("agent", unit, ALL, [1, 1, 1], (status) => [isoAgent({ at: at(0.3, 0.3), status })]),
+    perStatus("iso-critter", unit, ALL, [1, 1, 1.5], (status) => [
+      isoCritter({ at: at(0.25, 0.25), name: "builder-07", status }),
+    ]),
     {
       name: `agent-route-u${unit}`,
       items: [
