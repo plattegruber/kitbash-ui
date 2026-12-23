@@ -84,7 +84,7 @@ export const statClass = (className?: string) => cn("flex min-w-0 flex-col gap-1
 
 /**
  * The label row of a Stat that says how it is counted: the label, then a small info button that opens a `Tooltip`
- * with `how`. The button is 24px square and takes no more height than the label's own line.
+ * with `how` (`data-part="how"`). The button is 24px square and takes no more height than the label's own line.
  */
 export const STAT_HOW = {
   /** The row: the label, then the button. */

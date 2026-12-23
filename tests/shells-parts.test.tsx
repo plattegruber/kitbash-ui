@@ -523,6 +523,7 @@ describe.each(SHELLS)("%s Stat", (shell) => {
     const el = mountStat({ label: "Shipped today", value: "12", note: "8.4/day, 29d", how });
     const button = el.querySelector("button")!;
     expect(button.getAttribute("type")).toBe("button");
+    expect(button.dataset.part).toBe("how");
     expect(button.getAttribute("aria-label")).toBe("How Shipped today is counted");
     // the button stands in the label's row, after it
     expect(button.closest("div")!.querySelector('[data-part="label"]')?.textContent).toBe("Shipped today");

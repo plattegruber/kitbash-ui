@@ -95,12 +95,17 @@ describe("design rule checker", () => {
       'className="border-l-[3px]"',
       'className="text-(--color-signal)"',
       'className="tracking-[0.16em]"',
+      'className="rounded-[3px] font-[600]"',
+      'className="[font-size:11px]"',
+      'className="[color:var(--color-signal)]"',
+      'className="[box-shadow:inset_2px_0_0_var(--color-ink)]"',
     ])
       expect(stock(line), line).toContain("example-arbitrary");
     // layout stays the app's: grid templates, areas, heights and widths; a query for a part is not a restyle
     for (const line of [
       'className="grid grid-cols-[minmax(0,1fr)_22rem] [grid-area:strip] max-h-[40rem] min-w-[18rem] w-[24rem]"',
       'className="grid-rows-[auto_minmax(0,1fr)] gap-3 border-t border-line text-xs text-ink-3"',
+      'className="[scrollbar-width:none] [content-visibility:auto] [contain-intrinsic-size:auto_22rem]"',
       "root.querySelector('[data-part=\"grid\"]')",
     ])
       expect(stock(line), line).toEqual([]);

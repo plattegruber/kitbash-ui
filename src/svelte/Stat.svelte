@@ -15,7 +15,7 @@
     <div class={STAT_HOW.row}>
       <View node={parts.label} />
       <Tooltip content={head.how}>
-        <button type="button" aria-label={STAT_HOW.name(head.label)} class={STAT_HOW.button}>
+        <button type="button" data-part="how" aria-label={STAT_HOW.name(head.label)} class={STAT_HOW.button}>
           <View node={icon({ name: "info" })} />
         </button>
       </Tooltip>

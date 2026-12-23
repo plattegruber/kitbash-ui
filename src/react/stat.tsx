@@ -15,7 +15,7 @@ export function Stat({ className, children, ...p }: StatProps) {
         <div className={STAT_HOW.row}>
           {render(label)}
           <Tooltip content={p.how}>
-            <button type="button" aria-label={STAT_HOW.name(p.label)} className={STAT_HOW.button}>
+            <button type="button" data-part="how" aria-label={STAT_HOW.name(p.label)} className={STAT_HOW.button}>
               {render(icon({ name: "info" }))}
             </button>
           </Tooltip>

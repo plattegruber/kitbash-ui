@@ -45,9 +45,12 @@ export const EXAMPLE_STOCK = false; // turned on when the example adopts stock c
 const inExample = (f, { exampleStock = EXAMPLE_STOCK } = {}) => exampleStock && f.startsWith("src/example/");
 /** A class that reaches into a component by its parts: `[&_[data-part=value]]:text-2xl`, `*:data-[part=label]:…`. */
 const PART_RESTYLE = /[^\s"'`]*(?:\[&[^\s"'`]*\[data-part=|data-\[part=)[^\s"'`]*/g;
-/** An arbitrary type size, colour or shadow: `text-[11px]`, `bg-[var(--x)]`, `shadow-[inset_…]`, `border-(--x)`. */
+/**
+ * An arbitrary type size, colour, shadow or radius: `text-[11px]`, `bg-[var(--x)]`, `shadow-[inset_…]`,
+ * `border-(--x)`, `rounded-[3px]`, or the same as an arbitrary property: `[font-size:11px]`, `[color:var(--x)]`.
+ */
 const ARBITRARY_LOOK =
-  /(?<![\w-])(?:[^\s"'`]*:)?(?:text|bg|shadow|border(?:-[trblxyse])?|fill|stroke|ring|outline|leading|tracking)-(?:\[[^\]\s]+\]|\([^)\s]+\))/g;
+  /(?<![\w-])(?:[^\s"'`]*:)?(?:(?:text|bg|shadow|border(?:-[trblxyse])?|fill|stroke|ring|outline|leading|tracking|font|rounded(?:-[trblse]{1,2})?)-(?:\[[^\]\s]+\]|\([^)\s]+\))|\[(?:color|background(?:-color|-image)?|font-(?:size|weight|family)|line-height|letter-spacing|box-shadow|border(?:-[a-z]+)*-(?:color|radius)|border-radius|fill|stroke|outline-color):[^\]\s]+\])/g;
 
 /** [name, which files (path, options), pattern or a function from a line to what it found, why] */
 export const RULES = [
@@ -122,7 +125,7 @@ export const RULES = [
     "example-arbitrary",
     inExample,
     ARBITRARY_LOOK,
-    "The example uses the kit's type and colour: no arbitrary sizes, colours or shadows. Layout values (grid-cols-[…], max-h-[…]) are fine",
+    "The example uses the kit's type and colour: no arbitrary type sizes, colours, shadows or radii. Layout values (grid-cols-[…], max-h-[…]) are fine",
   ],
   [
     "shell-geometry",
