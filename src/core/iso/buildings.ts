@@ -77,7 +77,7 @@ export function isoShed({
   checkWord("isoShed", "roof", roofKind, ["sawtooth", "flat"]);
   if (label) checkLabel("isoShed", label, "label.");
   const [x, y, z] = at;
-  const [w, d, hgt] = size;
+  const [w, d, hgt] = size ?? [];
   // room for a door, a roof tooth and the chimney's foot
   if (!(w >= 0.8 && d >= 0.8 && hgt >= 0.4 && [w, d, hgt].every(Number.isFinite)))
     throw new Error("isoShed: `size` must be finite and at least [0.8, 0.8, 0.4]");
@@ -466,7 +466,7 @@ export function isoTower({
   checkStatus("isoTower", "status", status);
   if (label) checkLabel("isoTower", label, "label.");
   const [x, y, z] = at;
-  const [w, d, hgt] = size;
+  const [w, d, hgt] = size ?? [];
   // room for a shaft under its cab
   if (!(w >= 0.4 && d >= 0.4 && hgt >= 0.8 && [w, d, hgt].every(Number.isFinite)))
     throw new Error("isoTower: `size` must be finite and at least [0.4, 0.4, 0.8]");

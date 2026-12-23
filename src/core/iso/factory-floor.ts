@@ -2,7 +2,16 @@ import { formatPercent } from "../format";
 import { STATUS_META, type Status, type Tone } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h, type VChild, type VNode } from "../vnode";
-import { COUNT_LAYER, FLOOR_SLOTS, checkNumber, checkStatus, checkWord, moreBox, pennantBox } from "./iso-internal";
+import {
+  COUNT_LAYER,
+  FLOOR_SLOTS,
+  checkNumber,
+  checkStatus,
+  checkText,
+  checkWord,
+  moreBox,
+  pennantBox,
+} from "./iso-internal";
 import { isoLane, type IsoLaneCrate } from "./lane";
 import {
   isoAgent,
@@ -288,26 +297,38 @@ function checkFloor({
   layout,
   items,
   unit,
+  title,
   selected,
   selectable,
-}: Pick<FactoryFloorProps, "stations" | "layout" | "items" | "unit" | "selected" | "selectable">) {
+}: Pick<FactoryFloorProps, "stations" | "layout" | "items" | "unit" | "title" | "selected" | "selectable">) {
   if (!Array.isArray(stations)) throw new Error("factoryFloor: `stations` must be a list of stations, in line order");
   if (layout !== undefined) checkWord("factoryFloor", "layout", layout, ["line", "u"]);
   checkNumber("factoryFloor", "unit", unit, 0, true);
-  stations.forEach((s, i) => {
+  if (title !== undefined) checkText("factoryFloor", "title", title);
+  // by index: a hole in a list is a station or an item missing
+  for (let i = 0; i < stations.length; i++) {
+    const s = stations[i];
     const at = `stations[${i}]`;
-    if (typeof s?.label !== "string")
-      throw new Error(`factoryFloor: \`${at}.label\` must be a string (got ${typeof s?.label})`);
+    if (typeof s !== "object" || s === null)
+      throw new Error(`factoryFloor: \`${at}\` must be a station ({ id, label, status }) (got ${String(s)})`);
+    if (typeof s.label !== "string")
+      throw new Error(`factoryFloor: \`${at}.label\` must be a string (got ${typeof s.label})`);
     checkStatus("factoryFloor", `${at}.status`, s.status);
     if (s.variant !== undefined) checkWord("factoryFloor", `${at}.variant`, s.variant, VARIANTS);
     if (s.queue !== undefined) checkNumber("factoryFloor", `${at}.queue`, s.queue, 0);
-  });
+    if (s.detail !== undefined) checkText("factoryFloor", `${at}.detail`, s.detail);
+  }
   if (items === undefined) return;
   if (!Array.isArray(items)) throw new Error("factoryFloor: `items` must be a list of tracked items");
-  items.forEach((item, i) => {
-    if (item?.status !== undefined) checkStatus("factoryFloor", `items[${i}].status`, item.status);
-  });
-  if (!selectable && selected === undefined) return;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (typeof item !== "object" || item === null)
+      throw new Error(`factoryFloor: \`items[${i}]\` must be an item ({ id, at }) (got ${String(item)})`);
+    // an item's id names its crate to the reader and to the app: without one, every such crate is "undefined"
+    if (item.id == null) throw new Error(`factoryFloor: \`items[${i}].id\` must be given (got ${String(item.id)})`);
+    if (item.status !== undefined) checkStatus("factoryFloor", `items[${i}].status`, item.status);
+  }
+  if (!selectable && selected == null) return;
   const ids = new Set(stations.map((s) => s.id));
   const both = items.find((item) => ids.has(item.id));
   if (both)
@@ -340,7 +361,7 @@ export function factoryFloor({
   label,
   class: className,
 }: FactoryFloorProps): IsoSceneProps {
-  checkFloor({ stations, layout, items, unit, selected, selectable });
+  checkFloor({ stations, layout, items, unit, title: named, selected, selectable });
   // without its floor, no title is painted, and the carts need not start past one
   const title = floor ? named : undefined;
   const n = stations.length;

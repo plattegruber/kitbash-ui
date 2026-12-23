@@ -226,7 +226,7 @@ function station(
 ): Built {
   const min = MIN_SIZE[variant];
   // finite, too: a scanner draws its strip's rollers one by one
-  if (!(size?.length === 3 && size.every((v, k) => v >= min[k] && Number.isFinite(v))))
+  if (!(size?.length === 3 && Array.from(size).every((v, k) => v >= min[k] && Number.isFinite(v))))
     throw new Error(`isoStation: \`size\` must be finite and at least [${min.join(", ")}] for variant "${variant}"`);
   const [x, y, z] = at;
   const [w, d] = size;

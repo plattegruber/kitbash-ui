@@ -34,6 +34,8 @@ describe("factoryFloor ids where the reader selects", () => {
 
   it("draws the same ids as before where nothing is selected: they reach no reader", () => {
     expect(() => isoScene(factoryFloor({ stations, items: clashing }), "f")).not.toThrow();
+    // React state that starts as null is nothing selected, as undefined is
+    expect(() => factoryFloor({ stations, items: clashing, selected: null as never })).not.toThrow();
   });
 
   it("frames one thing for one id once the ids differ", () => {

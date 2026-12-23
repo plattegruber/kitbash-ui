@@ -14,6 +14,7 @@ import {
   checkNumbers,
   checkPoint,
   checkStatus,
+  checkText,
   checkTone,
   checkWord,
   routeTrack,
@@ -184,7 +185,7 @@ function checkBox(name: string, { at, tone, top, left, right }: Omit<IsoBoxProps
 
 /** The basic solid. Everything else in the kit is made of these. */
 export function isoBox(props: IsoBoxProps): IsoPart {
-  if (!(props.size?.length === 3 && props.size.every((v) => v >= 0 && Number.isFinite(v))))
+  if (!(props.size?.length === 3 && Array.from(props.size).every((v) => v >= 0 && Number.isFinite(v))))
     throw new Error("isoBox: `size` must be three finite numbers, none less than 0");
   checkBox("isoBox", props);
   return part(props.at ?? [0, 0, 0], [props.size[0], props.size[1]], (ctx) => drawBox(ctx, props), {
@@ -252,6 +253,7 @@ export function isoFloor({ at = [0, 0, 0], size, grid = "grid", thickness = 0.18
   checkNumbers("isoFloor", "size", size, 2, { min: 0, names: "[w, d]" });
   checkNumber("isoFloor", "thickness", thickness, 0);
   checkWord("isoFloor", "grid", grid, ["grid", "dots", "none"]);
+  if (title !== undefined) checkText("isoFloor", "title", title);
   const [w, d] = size;
   return part(
     at,
@@ -328,6 +330,7 @@ export function isoZone({ at = [0, 0, 0], size, fill = "dots", tone = "neutral",
   checkPoint("isoZone", "at", at);
   checkWord("isoZone", "fill", fill, ["dots", "hatch", "cross"]);
   checkTone("isoZone", "tone", tone);
+  if (title !== undefined) checkText("isoZone", "title", title);
   return part(
     at,
     size,
@@ -431,9 +434,10 @@ export interface IsoStackProps {
 /** A pile of waiting work on a pallet: queue depth you can see from across the room. */
 export function isoStack({ at = [0, 0, 0], count, max = 12, tone = "info", depth, key }: IsoStackProps): IsoPart {
   checkPoint("isoStack", "at", at);
-  // a count to draw that many crates (none for one under 1), up to `max`, which may be Infinity: at most `count` then
-  checkNumber("isoStack", "count", count);
-  if (!(max >= 0)) throw new Error(`isoStack: \`max\` must be a number, at least 0 (got ${max})`);
+  // a count draws that many crates, up to `max`, as it always has: one that is not a number draws none (as a rack's
+  // does), an Infinity draws `max` (and says there is more). Only both infinite cannot be drawn: one crate after another
+  if (count === Infinity && max === Infinity)
+    throw new Error("isoStack: `count` must be finite where `max` is Infinity (got Infinity)");
   checkTone("isoStack", "tone", tone);
   return part(
     at,
@@ -576,8 +580,9 @@ function conveyorPath({
   crateFill = "tint",
   key,
 }: IsoConveyorPathProps): IsoPart[] {
-  if (!points || points.length < 2) throw new Error("isoConveyor: `points` needs at least two points");
-  points.forEach((p, i) => checkPoint("isoConveyor", `points[${i}]`, p));
+  if (!Array.isArray(points) || points.length < 2) throw new Error("isoConveyor: `points` needs at least two points");
+  // by index: a hole in the list is a point missing
+  for (let i = 0; i < points.length; i++) checkPoint("isoConveyor", `points[${i}]`, points[i]);
   checkBelt({ width, height, status, tone, crateFill });
   if (period !== undefined) checkNumber("isoConveyor", "period", period, 0, true, " of seconds");
   const running = STATUS_META[status].active;
@@ -978,7 +983,7 @@ export function isoLabel({
   selected,
   key,
 }: IsoLabelProps): IsoPart {
-  checkLabel("isoLabel", { title, status, rise, side });
+  checkLabel("isoLabel", { title, detail, status, rise, side });
   checkPoint("isoLabel", "at", at);
   const glyph = status ? 14 : 0;
   // the title's plate grows for wide letters (MW…) and signs from another font, as floor and zone titles are measured
@@ -1090,9 +1095,13 @@ export interface IsoPipeProps {
  */
 export function isoPipe(props: IsoPipeProps): IsoPart {
   const { points, tone = "neutral", flow, dashed, key } = props;
-  if (!points || points.length < 2) throw new Error("isoPipe: `points` needs at least two points");
-  if (!points.every((p) => p.length === 3 && p.every(Number.isFinite)))
-    throw new Error("isoPipe: every point in `points` must be three finite numbers [x, y, z]");
+  if (!Array.isArray(points) || points.length < 2) throw new Error("isoPipe: `points` needs at least two points");
+  // by index, so that a point that is not a list (null, a hole) is named too, not a TypeError
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (!(Array.isArray(p) && p.length === 3 && [0, 1, 2].every((k) => Number.isFinite(p[k]))))
+      throw new Error("isoPipe: every point in `points` must be three finite numbers [x, y, z]");
+  }
   checkTone("isoPipe", "tone", tone);
   if (points.some((p) => p[2] > 0)) return overheadPipe(props);
   // the line through the points on screen, and its arrowhead at the end: a fixed size whatever the unit

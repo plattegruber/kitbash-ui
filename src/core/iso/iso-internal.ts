@@ -95,12 +95,9 @@ function checkNumbers(
   n: 2 | 3,
   { min = -Infinity, above = false, names = n === 3 ? "[x, y, z]" : "[x, y]" } = {},
 ): void {
-  if (
-    Array.isArray(value) &&
-    value.length === n &&
-    value.every((v) => typeof v === "number" && Number.isFinite(v) && (above ? v > min : v >= min))
-  )
-    return;
+  // through Array.from: `every` alone skips the holes of a sparse array ([, 1, 0])
+  const fits = (v: unknown) => typeof v === "number" && Number.isFinite(v) && (above ? v > min : v >= min);
+  if (Array.isArray(value) && value.length === n && Array.from(value).every(fits)) return;
   const bound = min === -Infinity ? "" : above ? `, each more than ${min}` : `, none less than ${min}`;
   throw new Error(`${part}: \`${prop}\` must be ${NUMBERS[n]} finite numbers ${names}${bound} (got ${given(value)})`);
 }
@@ -130,19 +127,29 @@ const checkFill = (part: string, prop: string, value: unknown): void => checkWor
 /** A line along x or along y: a belt's, a crane's or a rack's `axis`, a mast's `facing`. */
 const checkAxis = (part: string, prop: string, value: unknown): void => checkWord(part, prop, value, ["x", "y"]);
 
+/** Text to draw: a string (a title, a detail). */
+function checkText(part: string, prop: string, value: unknown): void {
+  if (typeof value !== "string")
+    throw new Error(`${part}: \`${prop}\` must be a string (got ${value === undefined ? "none" : given(value)})`);
+}
+
 /**
  * Throw unless a label can be drawn: `isoLabel`'s, or a part's `label` (its props then named `label.status` and so on,
  * after the part, with `prefix` "label.").
  */
 function checkLabel(
   part: string,
-  { title, status, rise, side }: { title?: unknown; status?: unknown; rise?: unknown; side?: unknown },
+  {
+    title,
+    detail,
+    status,
+    rise,
+    side,
+  }: { title?: unknown; detail?: unknown; status?: unknown; rise?: unknown; side?: unknown },
   prefix = "",
 ): void {
-  if (typeof title !== "string")
-    throw new Error(
-      `${part}: \`${prefix}title\` must be a string (got ${title === undefined ? "none" : given(title)})`,
-    );
+  checkText(part, `${prefix}title`, title);
+  if (detail !== undefined) checkText(part, `${prefix}detail`, detail);
   if (status !== undefined) checkStatus(part, `${prefix}status`, status);
   if (rise !== undefined) checkNumber(part, `${prefix}rise`, rise);
   if (side !== undefined) checkWord(part, `${prefix}side`, side, ["left", "right"]);
@@ -335,6 +342,7 @@ export {
   checkNumbers,
   checkPoint,
   checkStatus,
+  checkText,
   checkTone,
   checkWord,
   hash,

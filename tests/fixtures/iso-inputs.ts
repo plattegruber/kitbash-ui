@@ -77,10 +77,17 @@ const cases: InputCase[] = [];
 const ok = (part: string, name: string, make: () => Made) => cases.push({ part, name, make });
 /** A value the part cannot draw: it must throw an error naming `part` and `prop`. */
 const no = (part: string, prop: string, name: string, make: () => Made) => cases.push({ part, name, make, prop });
-/** Points it cannot stand at: not a number, past the edge of the world, too short. */
-const BAD_POINTS: unknown[] = [[N, 0, 0], [0, I, 0], [0, 0, -I], [1, 2], "0,0,0"];
+/** Points a part fills in itself where null, as where not given (an arm's `pick`). */
+const OPTIONAL_POINTS = ["pick", "place"];
+/**
+ * Points it cannot stand at: not a number, past the edge of the world, too short, none (null), a number missing (a hole,
+ * which `every` would skip).
+ */
+const BAD_POINTS: unknown[] = [[N, 0, 0], [0, I, 0], [0, 0, -I], [1, 2], "0,0,0", null, [, 1, 0]];
 const badPoint = (part: string, make: (at: never) => Made, prop = "at") =>
-  BAD_POINTS.forEach((v) => no(part, prop, `${prop} ${JSON.stringify(v) ?? v}`, () => make(v as never)));
+  BAD_POINTS.filter((v) => v !== null || !OPTIONAL_POINTS.includes(prop)).forEach((v) =>
+    no(part, prop, `${prop} ${JSON.stringify(v) ?? v}`, () => make(v as never)),
+  );
 /** Numbers it cannot draw with: not a number, infinite, and (with `negative`) less than 0. */
 const badNumber = (part: string, prop: string, make: (v: never) => Made, more: number[] = []) =>
   [N, I, -I, ...more].forEach((v) => no(part, prop, `${prop} ${v}`, () => make(v as never)));
@@ -93,6 +100,7 @@ ok("isoBox", "far away and large", () => isoBox({ at: [40, -12, 3], size: [20, 1
 badPoint("isoBox", (at) => isoBox({ at, size: [1, 1, 1] }));
 for (const v of [N, I, -1]) no("isoBox", "size", `size ${v}`, () => isoBox({ size: [1, v, 1] }));
 no("isoBox", "size", "size missing", () => isoBox(any({})));
+no("isoBox", "size", "size with a hole", () => isoBox({ size: any([1, , 1]) }));
 no("isoBox", "tone", "tone blue", () => isoBox({ size: [1, 1, 1], tone: any("blue") }));
 no("isoBox", "right", "right grid", () => isoBox({ size: [1, 1, 1], right: any("grid") }));
 
@@ -104,6 +112,7 @@ for (const v of [N, I, -I, -4]) no("isoFloor", "size", `size ${v}`, () => isoFlo
 no("isoFloor", "size", "size missing", () => isoFloor(any({})));
 badNumber("isoFloor", "thickness", (thickness) => isoFloor({ size: [4, 4], thickness }), [-0.1]);
 no("isoFloor", "grid", "grid lines", () => isoFloor({ size: [4, 4], grid: any("lines") }));
+no("isoFloor", "title", "title a number", () => isoFloor({ size: [4, 4], title: any(3) }));
 
 ok("isoZone", "small, every fill", () =>
   (["dots", "hatch", "cross"] as const).map((fill, i) => isoZone({ at: [i, 0, 0], size: [0.05, 0.05], fill })),
@@ -112,6 +121,7 @@ badPoint("isoZone", (at) => isoZone({ at, size: [2, 2] }));
 for (const v of [N, I, 0, -1]) no("isoZone", "size", `size ${v}`, () => isoZone({ size: [2, v] }));
 no("isoZone", "fill", "fill grid", () => isoZone({ size: [2, 2], fill: any("grid") }));
 no("isoZone", "tone", "tone blue", () => isoZone({ size: [2, 2], tone: any("blue") }));
+no("isoZone", "title", "title a number", () => isoZone({ size: [2, 2], title: any(3) }));
 
 ok("isoCrate", "tiny, every tone", () =>
   (["neutral", "signal", "info", "ok", "warn", "fail"] as const).map((tone, i) =>
@@ -126,10 +136,12 @@ no("isoCrate", "fill", "fill grid", () => isoCrate({ fill: any("grid") }));
 for (const count of [0, -3, 1, 13, 500]) ok("isoStack", `count ${count}`, () => isoStack({ count }));
 ok("isoStack", "max 0", () => isoStack({ count: 6, max: 0 }));
 ok("isoStack", "max Infinity", () => isoStack({ count: 9, max: I }));
+// a count it was always safe with: one that is not a number draws none, an Infinity draws `max` and says there is more
+for (const count of [N, I, -I]) ok("isoStack", `count ${count}`, () => isoStack({ count }));
+ok("isoStack", "count missing", () => isoStack(any({})));
+for (const v of [N, -1]) ok("isoStack", `max ${v}`, () => isoStack({ count: 3, max: v }));
 badPoint("isoStack", (at) => isoStack({ at, count: 3 }));
-badNumber("isoStack", "count", (count) => isoStack({ count }));
-no("isoStack", "count", "count missing", () => isoStack(any({})));
-for (const v of [N, -1]) no("isoStack", "max", `max ${v}`, () => isoStack({ count: 3, max: v }));
+no("isoStack", "count", "count and max Infinity", () => isoStack({ count: I, max: I }));
 no("isoStack", "tone", "tone blue", () => isoStack({ count: 3, tone: any("blue") }));
 
 /* ── isoConveyor ───────────────────────────────────────────────────────────── */
@@ -204,6 +216,7 @@ no("isoLabel", "title", "title missing", () => isoLabel(any({ at: [0, 0, 0] })))
 badNumber("isoLabel", "rise", (rise) => isoLabel({ at: [0, 0, 0], title: "x", rise }));
 no("isoLabel", "status", "status ok (a tone)", () => isoLabel({ at: [1, 1, 0], title: "x", status: any("ok") }));
 no("isoLabel", "side", "side up", () => isoLabel({ at: [1, 1, 0], title: "x", side: any("up") }));
+no("isoLabel", "detail", "detail a number", () => isoLabel({ at: [1, 1, 0], title: "x", detail: any(3) }));
 
 ok("isoPipe", "two points, and overhead", () => [
   isoPipe({
@@ -229,6 +242,9 @@ no("isoPipe", "points", "points NaN", () =>
     ],
   }),
 );
+no("isoPipe", "points", "a point null", () => isoPipe({ points: any([[0, 0, 0], null]) }));
+no("isoPipe", "points", "a point a hole", () => isoPipe({ points: any([, [1, 0, 0], [2, 0, 0]]) }));
+no("isoConveyor", "points[1]", "a point null", () => isoConveyor({ points: any([[0, 0, 0], null]) }));
 no("isoPipe", "tone", "tone blue", () =>
   isoPipe({
     points: [
@@ -257,6 +273,8 @@ no("isoAgent", "status", "status walking, on a route", () =>
   }),
 );
 no("isoAgent", "route", "route NaN", () => isoAgent({ route: [[0, N, 0]] }));
+no("isoAgent", "route", "route with a null waypoint", () => isoAgent({ route: any([[0, 0, 0], null]) }));
+no("isoAgent", "route", "route a string", () => isoAgent({ route: any("a") }));
 
 /* ── isoStation ────────────────────────────────────────────────────────────── */
 
@@ -279,6 +297,7 @@ for (const variant of Object.keys(MIN) as (keyof typeof MIN)[]) {
   for (const v of [N, I, -I, 0.05])
     no("isoStation", "size", `${variant} size ${v}`, () => isoStation({ variant, size: [2, 2, v] }));
   no("isoStation", "size", `${variant} size [Infinity, 2, 1.3]`, () => isoStation({ variant, size: [I, 2, 1.3] }));
+  no("isoStation", "size", `${variant} size with a hole`, () => isoStation({ variant, size: any([2, , 1.3]) }));
   no("isoStation", "status", `${variant} status success`, () => isoStation({ variant, status: any("success") }));
 }
 for (const load of [N, -1, 2]) ok("isoStation", `load ${load}`, () => isoStation({ load, status: "running" }));
@@ -314,6 +333,14 @@ no("isoLane", "crates[0].status", "crate status error", () =>
   lane({ crates: [{ id: "a", at: [0, 0, 0], status: any("error") }] }),
 );
 no("isoLane", "crates[0].more", "crate more Infinity", () => lane({ crates: [{ id: "a", at: [0, 0, 0], more: I }] }));
+no("isoLane", "crates[1]", "a crate null", () => lane({ crates: any([{ id: "a", at: [0, 0, 0] }, null]) }));
+ok("isoLane", "a crate's cross null, as if not given", () =>
+  lane({ crates: [{ id: "a", at: [0.4, 0.3, 0], cross: any(null) }] }),
+);
+for (const x of [N, I])
+  no("isoLane", "crates[0].cross.x", `crate cross.x ${x}`, () =>
+    lane({ crates: [{ id: "a", at: [0.4, 0.3, 0], cross: { x, past: true } }] }),
+  );
 
 /* ── isoCrane, isoArm, isoRover ────────────────────────────────────────────── */
 
@@ -337,6 +364,7 @@ ok("isoArm", "every status, far pick and place", () =>
 );
 badPoint("isoArm", (at) => isoArm({ at }));
 badPoint("isoArm", (pick) => isoArm({ pick }), "pick");
+ok("isoArm", "pick and place null, as if not given", () => isoArm({ pick: any(null), place: any(null) }));
 no("isoArm", "status", "status moving", () => isoArm({ status: any("moving") }));
 no("isoArm", "carrying", "carrying blue", () => isoArm({ carrying: any("blue") }));
 
@@ -368,6 +396,7 @@ no("isoRover", "variant", "variant truck", () => isoRover({ route, variant: any(
 no("isoRover", "carrying", "carrying blue", () => isoRover({ route, carrying: any("blue") }));
 no("isoRover", "loop", "loop pingpong", () => isoRover({ route, loop: any("pingpong") }));
 no("isoRover", "route", "route NaN", () => isoRover({ route: [[0, N, 0]] }));
+no("isoRover", "route", "route with a null waypoint", () => isoRover({ route: any([[0, 0, 0], null]) }));
 no("isoRover", "period", "period Infinity", () => isoRover({ route, period: I }));
 
 /* ── isoRack, isoShed, isoTank, isoTower, isoMast ──────────────────────────── */
@@ -389,6 +418,7 @@ ok("isoShed", "smallest, flat roof, running", () =>
 ok("isoShed", "bays not a number", () => isoShed({ bays: N }));
 badPoint("isoShed", (at) => isoShed({ at }));
 no("isoShed", "size", "size Infinity", () => isoShed({ size: [I, 2, 1] }));
+no("isoShed", "size", "size null", () => isoShed({ size: any(null) }));
 no("isoShed", "status", "status busy", () => isoShed({ status: any("busy") }));
 no("isoShed", "roof", "roof dome", () => isoShed({ roof: any("dome") }));
 
@@ -402,6 +432,7 @@ for (const floors of [0, 1, 40, N])
   ok("isoTower", `floors ${floors}`, () => isoTower({ floors, load: 1, status: "running" }));
 badPoint("isoTower", (at) => isoTower({ at }));
 no("isoTower", "size", "size NaN", () => isoTower({ size: [1, 1, N] }));
+no("isoTower", "size", "size null", () => isoTower({ size: any(null) }));
 no("isoTower", "status", "status lit", () => isoTower({ status: any("lit") }));
 
 ok("isoMast", "lowest, facing y, every traffic", () =>
@@ -484,6 +515,13 @@ no("factoryFloor", "items[0].status", "item status error", () =>
   floor({ items: [{ id: "a", at: "build", status: any("error") }] }),
 );
 no("factoryFloor", "items", "items not a list", () => floor({ items: any("a") }));
+no("factoryFloor", "items[0]", "an item null", () => floor({ items: any([null]) }));
+no("factoryFloor", "items[0].id", "an item without an id", () => floor({ items: any([{ at: "in" }]) }));
+no("factoryFloor", "stations[1]", "a station null", () => floor({ stations: any([STAGES[0], null]) }));
+no("factoryFloor", "stations[0].detail", "a station detail a number", () =>
+  floor({ stations: [{ ...STAGES[0], detail: any(3) }] }),
+);
+no("factoryFloor", "title", "title a number", () => floor({ title: any(3) }));
 
 /* ── The drawing helpers, in a part of one's own; a route, followed ───────────────────────────────────────────── */
 

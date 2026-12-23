@@ -10,7 +10,7 @@ import { drawBeacon, drawBox } from "./parts";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { planeMatrix, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
-import { checkStatus, checkTone, shownDuring } from "./iso-internal";
+import { checkPoint, checkStatus, checkTone, shownDuring } from "./iso-internal";
 
 const INK = "var(--color-ink)";
 const SURFACE = "var(--color-surface)";
@@ -151,13 +151,10 @@ function armDrawing({ at = [0, 0, 0], pick, place, status = "running", carrying,
   if (carrying !== undefined) checkTone("isoArm", "carrying", carrying);
   if (!(period > 0 && Number.isFinite(period)))
     throw new Error("isoArm: `period` must be a finite number of seconds, more than 0");
-  for (const [name, p] of [
-    ["at", at],
-    ["pick", pick],
-    ["place", place],
-  ] as const)
-    if (p && !(p.length === 3 && p.every(Number.isFinite)))
-      throw new Error(`isoArm: \`${name}\` must be three finite numbers [x, y, z]`);
+  // `at` always (null is not a place), `pick` and `place` where given (null leaves them to the arm, as `??` does)
+  checkPoint("isoArm", "at", at);
+  if (pick != null) checkPoint("isoArm", "pick", pick);
+  if (place != null) checkPoint("isoArm", "place", place);
   const [x, y, z] = at;
   const centre: Vec3 = [x + BASE / 2, y + BASE / 2, z];
   const from = pick ?? [centre[0] - 0.95, centre[1], z + 0.4];

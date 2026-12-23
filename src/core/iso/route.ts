@@ -61,6 +61,9 @@ export interface IsoRouteMotion {
 
 const EPS = 1e-6;
 
+const isPoint = (p: unknown): p is Vec3 =>
+  Array.isArray(p) && p.length === 3 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
+
 /** Follow a route. `name` is used in errors: the part that asked. */
 export function routeMotion(
   { route, loop = "circuit", status = "running", period = 8, delay = 0, progress = 0 }: IsoRouteProps,
@@ -72,9 +75,11 @@ export function routeMotion(
   { held }: { held?: object } = {},
 ): IsoRouteMotion {
   const paused = held !== undefined;
-  if (!route?.length) throw new Error(`${name}: \`route\` needs at least one waypoint`);
-  if (!route.every((p) => p.length === 3 && p.every(Number.isFinite)))
-    throw new Error(`${name}: every waypoint in \`route\` must be three finite numbers [x, y, z]`);
+  if (!Array.isArray(route) || !route.length) throw new Error(`${name}: \`route\` needs at least one waypoint`);
+  // by index, so that a waypoint that is not a list (null, a hole in the route) is named, not a TypeError
+  for (let i = 0; i < route.length; i++)
+    if (!isPoint(route[i]))
+      throw new Error(`${name}: every waypoint in \`route\` must be three finite numbers [x, y, z]`);
   if (!(period > 0 && Number.isFinite(period)))
     throw new Error(`${name}: \`period\` must be a finite number of seconds, more than 0`);
   checkStatus(name, "status", status);
