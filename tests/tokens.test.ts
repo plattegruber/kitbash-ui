@@ -1,71 +1,158 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { THEME_TOKENS, checkTheme, contrastRatio, themeFromCss } from "../src/core/ui/theme-check";
 
-// Charts and scenes draw text over shapes, where a browser audit cannot judge contrast. This checks the tokens themselves.
+// Charts and scenes draw text over shapes, where a browser audit cannot judge contrast. This checks the tokens
+// themselves, with the same checkTheme() an app runs on its own theme (docs/theming.md).
 const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
-const block = (selector: string) => {
-  const start = css.indexOf(`${selector} {`);
-  const body = css.slice(start, css.indexOf("}", start));
-  const raw = Object.fromEntries([...body.matchAll(/--bl-([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
-  // a token may name another (`--bl-critter-line: var(--bl-ink)`), in its own block or the root's
-  const root = selector === ":root" ? raw : block(":root");
-  const get = (v: string): string => (v.startsWith("var(--bl-") ? get(raw[v.slice(9, -1)] ?? root[v.slice(9, -1)]) : v);
-  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, get(v)])) as Record<string, string>;
-};
-// how coloured a colour is: a tint must stay calmer than any status tone, in either theme
-const chroma = (hex: string) => {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return Math.max(...c) - Math.min(...c);
-};
-const luminance = (hex: string) => {
-  const [r, g, b] = [1, 3, 5]
-    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a: string, b: string) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
 
 describe.each([
-  ["light", block(":root")],
-  ["dark", block('[data-theme="dark"]')],
-])("%s theme tokens", (_, t) => {
-  const grounds = ["paper", "surface", "sunk"];
-  it.each(["ink", "ink-2", "ink-3", "signal-ink", "info", "ok", "warn", "fail"])(
-    "%s is readable as small text on every ground (4.5:1)",
-    (token) => {
-      for (const g of grounds) expect(contrast(t[token], t[g]), `${token} on ${g}`).toBeGreaterThanOrEqual(4.5);
-    },
-  );
-  it.each(["signal", "series-1", "series-2", "series-3", "series-4"])(
-    "%s is visible as a mark on panels (3:1)",
-    (token) => {
-      expect(contrast(t[token], t.surface), `${token} on surface`).toBeGreaterThanOrEqual(3);
-    },
-  );
-  it.each(["critter-face", "critter-1", "critter-2", "critter-3", "critter-4", "critter-5", "critter-6"])(
-    "%s carries a critter's line (4.5:1) and detail (3:1), and stays calmer than a status",
-    (token) => {
-      expect(contrast(t["critter-line"], t[token]), `line on ${token}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(t["critter-detail"], t[token]), `detail on ${token}`).toBeGreaterThanOrEqual(3);
-      // a tint is identity, not a signal: never as coloured as a status tone
-      for (const tone of ["signal", "info", "ok", "warn", "fail"])
-        expect(chroma(t[token]), `${token} vs ${tone}`).toBeLessThan(chroma(t[tone]));
-    },
-  );
-  it("a drawn frame is visible on every ground (3:1), and never louder than the text it holds", () => {
-    for (const g of grounds) expect(contrast(t.edge, t[g]), `edge on ${g}`).toBeGreaterThanOrEqual(3);
-    expect(contrast(t.edge, t.surface)).toBeLessThanOrEqual(contrast(t.ink, t.surface));
+  ["light", themeFromCss(css)],
+  ["dark", themeFromCss(css, '[data-theme="dark"]')],
+])("%s theme tokens", (_, tokens) => {
+  const result = checkTheme(tokens);
+  it("defines every token in a colour the check reads", () => {
+    expect(result.missing).toEqual([]);
+    expect(result.unreadable).toEqual([]);
   });
   it("a face in shade (an iso part's neutral solid face) is the darkest fill: ink on paper, darker than paper in the dark", () => {
-    for (const g of grounds) expect(luminance(t.shade), `shade vs ${g}`).toBeLessThan(luminance(t[g]));
-    expect(contrast(t.shade, t.surface)).toBeGreaterThan(1);
+    const value = (name: string): string => {
+      const v = tokens[name];
+      return v.startsWith("var(") ? value(v.slice(4, -1)) : v;
+    };
+    // darker is nearer black
+    for (const g of ["--bl-paper", "--bl-surface", "--bl-sunk"])
+      expect(contrastRatio("#000000", value("--bl-shade"))!, `shade vs ${g}`).toBeLessThan(
+        contrastRatio("#000000", value(g))!,
+      );
   });
-  it("text on the signal fill and inverted text are readable", () => {
-    expect(contrast(t["on-signal"], t.signal)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(t.paper, t.ink)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(t.surface, t.ok)).toBeGreaterThanOrEqual(4.5);
+  it("checks every pair the contract names", () => {
+    // 8 text tokens x 3 grounds, 5 marks, 3 frames, 3 fills and inversions, 2 critter roles x 7 bodies
+    expect(result.contrast).toHaveLength(24 + 5 + 3 + 3 + 14);
+    expect(result.tints).toHaveLength(6);
+  });
+  it.each(result.contrast.map((c) => [`${c.fg} on ${c.bg}`, c] as const))("%s", (_, c) => {
+    expect(c.ratio, c.rule).toBeGreaterThanOrEqual(c.min);
+    if (c.max !== undefined) expect(c.ratio, c.rule).toBeLessThanOrEqual(c.max);
+  });
+  it.each(result.tints.map((t) => [t.tint, t] as const))("%s stays calmer than every status tone", (_, t) => {
+    expect(t.chroma, `${t.tint} vs ${t.tone}`).toBeLessThan(t.toneChroma);
+  });
+  it("passes as a whole", () => expect(result.ok).toBe(true));
+});
+
+describe("checkTheme on an app's theme", () => {
+  // A sample high-contrast theme, as an app would write it: black on white, saturated tones, pale critter tints.
+  const highContrast: Record<string, string> = {
+    paper: "#ffffff",
+    surface: "#ffffff",
+    sunk: "#f0f0f0",
+    ink: "#000000",
+    "ink-2": "#1a1a1a",
+    "ink-3": "#333333",
+    line: "#000000",
+    edge: "var(--bl-ink-3)",
+    plate: "var(--bl-ink)",
+    shade: "var(--bl-ink)",
+    signal: "#d63c00",
+    "signal-ink": "#a82e00",
+    "on-signal": "#000000",
+    info: "#0033cc",
+    ok: "#00602e",
+    warn: "#6b4700",
+    fail: "#b00000",
+    "series-1": "#0033cc",
+    "series-2": "#d63c00",
+    "series-3": "#00766c",
+    "series-4": "#6a2fb8",
+    "critter-line": "var(--bl-ink)",
+    "critter-face": "var(--bl-surface)",
+    "critter-shade": "var(--bl-sunk)",
+    "critter-detail": "var(--bl-ink-3)",
+    "critter-eye": "var(--bl-surface)",
+    "critter-1": "rgb(225 232 250)",
+    "critter-2": "rgb(250, 228, 214)",
+    "critter-3": "rgb(214 240 234)",
+    "critter-4": "rgb(236 228 250)",
+    "critter-5": "rgba(247, 238, 205, 1)",
+    "critter-6": "rgb(100% 89% 92%)",
+  };
+
+  it("passes a sample high-contrast theme, written with short names, hex, rgb and var()", () => {
+    const result = checkTheme(highContrast);
+    expect(result.contrast.filter((c) => !c.ok)).toEqual([]);
+    expect(result).toMatchObject({ ok: true, missing: [], unreadable: [] });
+  });
+
+  it("names what is missing, what it cannot read, and what fails", () => {
+    const { paper: _, ...rest } = highContrast;
+    const result = checkTheme({
+      ...rest,
+      "ink-3": "#bbbbbb",
+      info: "oklch(0.5 0.2 260)",
+      edge: "var(--brand-frame)",
+      "series-1": "#0033cc80",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.missing).toEqual(["--bl-paper"]);
+    expect(result.unreadable).toEqual(["--bl-edge", "--bl-info", "--bl-series-1"]);
+    const failing = result.contrast.filter((c) => !c.ok).map((c) => `${c.fg} on ${c.bg}`);
+    expect(failing).toContain("--bl-ink-3 on --bl-surface");
+    // a pair with a token that cannot be read is left out, never reported as NaN
+    expect(result.contrast.some((c) => c.fg === "--bl-paper" || c.bg === "--bl-paper")).toBe(false);
+    expect(result.contrast.every((c) => Number.isFinite(c.ratio))).toBe(true);
+  });
+
+  it("holds a frame to the text it frames, and a tint below every tone", () => {
+    const loud = checkTheme({ ...highContrast, edge: "#000000", "ink-3": "#333333", ink: "#222222" });
+    const frame = loud.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-surface")!;
+    expect(frame).toMatchObject({ ok: false, max: contrastRatio("#222222", "#ffffff") });
+    const garish = checkTheme({ ...highContrast, "critter-2": "#ffd000" });
+    expect(garish.tints.find((t) => t.tint === "--bl-critter-2")).toMatchObject({ ok: false });
+    expect(garish.ok).toBe(false);
+  });
+
+  it("follows var() with fallbacks and stops at a loop", () => {
+    const result = checkTheme({
+      ...highContrast,
+      edge: "var(--bl-nope, #333333)",
+      "critter-line": "var(--bl-critter-shade)",
+      "critter-shade": "var(--bl-critter-line)",
+    });
+    expect(result.unreadable).toEqual(["--bl-critter-line", "--bl-critter-shade"]);
+    expect(result.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-paper")?.ok).toBe(true);
+    // a fallback may itself name a token
+    const nested = checkTheme({ ...highContrast, edge: "var(--bl-nope, var(--bl-ink-3))" });
+    expect(nested.unreadable).toEqual([]);
+    expect(nested.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-surface")?.ratio).toBeCloseTo(
+      contrastRatio("#333333", "#ffffff")!,
+    );
+  });
+
+  it("reads a stylesheet's own custom properties, so a token may name a brand colour", () => {
+    const sheet = `/* brand */ :root { --brand-ink: #101010; }
+      .ocean { --bl-ink: var(--brand-ink); --bl-paper: #fff; /* a note; with --bl-fake: #f00 */ }`;
+    const tokens = { ...themeFromCss(sheet), ...themeFromCss(sheet, ".ocean") };
+    expect(tokens).toEqual({ "--brand-ink": "#101010", "--bl-ink": "var(--brand-ink)", "--bl-paper": "#fff" });
+    expect(checkTheme(tokens).contrast.find((c) => c.fg === "--bl-ink" && c.bg === "--bl-paper")?.ok).toBe(true);
+    expect(themeFromCss(sheet, ".missing")).toEqual({});
+    expect(themeFromCss(":root{--bl-ink:#000 !important;--bl-paper:#fff}")).toEqual({
+      "--bl-ink": "#000",
+      "--bl-paper": "#fff",
+    });
+  });
+
+  it("lists every token kitbash.css declares, and nothing it does not", () => {
+    expect(THEME_TOKENS).toEqual(Object.keys(themeFromCss(css)));
+    expect(new Set(THEME_TOKENS)).toEqual(new Set(Object.keys(themeFromCss(css, '[data-theme="dark"]'))));
+  });
+
+  it("reads hex and rgb, and nothing translucent", () => {
+    expect(contrastRatio("#000", "#ffffff")).toBeCloseTo(21);
+    expect(contrastRatio("rgb(0,0,0)", "rgb(255 255 255 / 100%)")).toBeCloseTo(21);
+    expect(contrastRatio("#000f", "#fff")).toBeCloseTo(21);
+    expect(contrastRatio("#0008", "#fff")).toBeUndefined();
+    expect(contrastRatio("rgb(0 0 0 / 0.5)", "#fff")).toBeUndefined();
+    expect(contrastRatio("black", "#fff")).toBeUndefined();
   });
 });

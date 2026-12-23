@@ -229,8 +229,9 @@ Map your domain's states onto these six at your app's edge, and keep your own wo
 
 ### Restyling
 
-You own the source, so edit tokens in `kitbash.css` or a component's files directly. For local overrides, every
-component merges `className` / `class` last and exposes `data-part` hooks:
+You own the source, so edit tokens in `kitbash.css` or a component's files directly. A new palette is a set of `--bl-*`
+values; [Theming](./docs/theming.md) lists them and the contrast each must reach, and `checkTheme()` checks yours. For
+local overrides, every component merges `className` / `class` last and exposes `data-part` hooks:
 
 ```tsx
 <AgentCard className="[&_[data-part=name]]:text-base" … />
@@ -258,6 +259,8 @@ Contracts, edge cases and integration patterns live outside this file:
   React or Svelte dedupe, `tsconfig.json` paths, and the theme helper.
 - **[Running in Tauri](./docs/tauri.md)**: an ACP connection in the webview or owned by Rust, capabilities, the
   content security policy (`img-src`), and coming back after a reload. _Not yet run in a Tauri project._
+- **[Theming: the token contract](./docs/theming.md)**: every `--bl-*` token a theme defines and what it is for, the
+  contrast each must reach, and `checkTheme()` to check your own theme on a page or in a test.
 - **[What is checked, and what is not](./docs/verification.md)**: unit and DOM tests, the design-rule checker,
   axe-core in both themes, Chromium end-to-end runs against a scripted ACP agent, and what has never been run (a
   real agent process, Safari, Firefox, Windows, a screen reader).
