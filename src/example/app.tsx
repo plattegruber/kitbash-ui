@@ -131,10 +131,10 @@ export function App() {
   return (
     <>
       <AppFrame
-        scroll={tab === "control-room" || tab === "settings"}
-        className="tx-grain [&>[data-part=bar]]:flex-wrap [&>[data-part=bar]]:gap-y-0"
+        scroll={tab === "settings"}
         bar={
-          <>
+          // one row from 1024px; narrower, the sections take a row of their own under the title
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
             <a
               href={href("control-room")}
               className="flex min-w-0 items-center gap-2.5 py-2 outline-none focus-visible:focus-ring"
@@ -178,7 +178,7 @@ export function App() {
                 <span className="label">Night</span>
               </Switch>
             </div>
-          </>
+          </div>
         }
       >
         {body[tab]}

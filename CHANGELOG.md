@@ -156,6 +156,16 @@ before you pull.
 - **`isoRover` faces the way it drives**: along y the cart is drawn turned, with its wheels on the right-hand face.
   Rovers that drove along y and were keyed by slot (`key-slot3`) are now keyed `key-0`, `key-1` …
 
+### Changed
+
+- **The example app (`example.html`, the Pages front page) is built only from Kitbash components as they come**, with
+  their documented props and no restyling: read it as a reference for composing a factory UI from the kit. It uses
+  `Panes` with the inspector in its own `Pane` (a `Dialog side="bottom"` on a phone); `Panel` with `code` and `flush`
+  holding `StatRow` / `Stat`; `AgentCard` with `figure={critter({ …, frame: "plate" })}` in a grid that counts its
+  columns from the panel's width; selectable `DataTable` and `WorkOrderList`; `KeyValues` and `Divider label` in the
+  inspector; a `Menu` in `Chat`'s `composerStart` for suggested prompts; `Choice type="checkbox"` in a `Fieldset` for
+  policies. Its project health now counts from the simulation instead of showing fixed numbers.
+
 ### Fixed
 
 - **A mover inside `isoGroup` is drawn in front of and behind the buildings it passes**, as outside a group. Before, it

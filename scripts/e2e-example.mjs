@@ -99,7 +99,7 @@ const box = (page, selector) =>
       return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
     });
 const primaries = (page) => page.locator("button.bg-signal:visible").count();
-const heading = (page) => page.locator("#inspector h4").first().textContent();
+const heading = (page) => page.locator("#inspector h3").first().textContent();
 
 try {
   if (process.env.E2E_ONLY !== "performance") {
@@ -107,6 +107,8 @@ try {
     for (const [width, height] of [
       [2560, 1440],
       [1920, 1080],
+      // a common laptop: the widest breakpoint, but not yet room for the board's third column
+      [1536, 864],
       [1440, 900],
       [1024, 768],
       [390, 844],
@@ -139,14 +141,41 @@ try {
           },
         );
       }
+      if (width >= 1024) {
+        await check(`${width}×${height}: every figure fits its cell, and no row of figures ends in a gap`, async () => {
+          const wrong = await page.locator("#figures [data-part=value]").evaluateAll((values) =>
+            values.flatMap((v) => {
+              const row = v.parentElement;
+              return row.scrollWidth > row.clientWidth + 1 ? [row.textContent.trim()] : [];
+            }),
+          );
+          if (wrong.length) return `overflowing: ${wrong.join(" | ")}`;
+          // each row of a StatRow is full: the cells' count is a multiple of the columns shown
+          const gaps = await page.locator("#figures [data-part=grid]").evaluateAll((grids) =>
+            grids.flatMap((g) => {
+              const across = getComputedStyle(g).gridTemplateColumns.split(" ").length;
+              return g.children.length % across ? [`${g.children.length} in rows of ${across}`] : [];
+            }),
+          );
+          return gaps.join("; ");
+        });
+      }
       if (width >= 1440) {
-        await check(`${width}×${height}: the crew and the first rows of what's stuck above the fold`, async () => {
+        await check(`${width}×${height}: the line is drawn large enough to read`, async () => {
+          const line = await box(page, "#line svg");
+          return line.width >= 600 ? "" : `the line is ${Math.round(line.width)}px wide`;
+        });
+        await check(`${width}×${height}: the crew's names are not cut short`, async () => {
+          const cut = await page
+            .locator("#crew [data-part=name]")
+            .evaluateAll((names) => names.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+          return cut.length ? `cut: ${cut.join(", ")}` : "";
+        });
+      }
+      if (width >= 1920) {
+        await check(`${width}×${height}: the crew starts above the fold`, async () => {
           const crew = await box(page, "#crew");
-          const row = await box(page, "#stuck tbody tr");
-          const wrong = [];
-          if (crew.bottom > height) wrong.push(`the crew ends at ${Math.round(crew.bottom)}px`);
-          if (row.bottom > height) wrong.push(`the first row of what's stuck ends at ${Math.round(row.bottom)}px`);
-          return wrong.join("; ");
+          return crew.top < height - 120 ? "" : `the crew starts at ${Math.round(crew.top)}px`;
         });
       }
       if (width >= 1920) {
@@ -166,11 +195,8 @@ try {
           const needs = await box(page, "#needs");
           if (needs.top > 200) return `needs you starts at ${Math.round(needs.top)}px`;
           if (await page.locator("#inspector:visible").count()) return "the inspector shows before anything is chosen";
-          await page
-            .locator("#crew")
-            .getByRole("button", { name: /smith-a/ })
-            .click();
-          await page.locator("dialog[open] #inspector h3", { hasText: "smith-a" }).waitFor();
+          await page.locator("#crew").getByRole("link", { name: "Inspect smith-a" }).click();
+          await page.locator("dialog[open] h2", { hasText: "smith-a" }).waitFor();
           await page.keyboard.press("Escape");
           await page.locator("dialog[open]").waitFor({ state: "detached" });
           return "";
@@ -182,43 +208,34 @@ try {
     // ---- selection --------------------------------------------------------------------------------------------
     {
       const page = await open("#control-room", { width: 1920, height: 1080 });
-      await page.locator("#inspector h4").waitFor();
+      await page.locator("#inspector h3").waitFor();
       await check("selection: the inspector starts on the line as a whole", async () => {
         const h = await heading(page);
         return h?.includes("Line 1 today") ? "" : `the inspector shows “${h}”`;
       });
-      await check("selection: a worker in the crew is inspected, pressed and in the address", async () => {
-        await page
-          .locator("#crew")
-          .getByRole("button", { name: /smith-a/, pressed: false })
-          .click();
-        await page.locator("#inspector h4", { hasText: "smith-a" }).waitFor();
+      await check("selection: a worker in the crew is inspected, current and in the address", async () => {
+        await page.locator("#crew").getByRole("link", { name: "Inspect smith-a" }).click();
+        await page.locator("#inspector h3", { hasText: "smith-a" }).waitFor();
         const hash = await page.evaluate(() => location.hash);
-        const pressed = await page
-          .locator("#crew")
-          .getByRole("button", { name: /smith-a/, pressed: true })
-          .count();
+        const current = await page.locator('#crew a[aria-current="true"]').allTextContents();
         return hash !== "#control-room/agent/smith-a"
           ? `the address is ${hash}`
-          : pressed !== 1
-            ? "the cell is not pressed"
+          : current.length !== 1 || !current[0].includes("smith-a")
+            ? `current cards: ${JSON.stringify(current)}`
             : "";
       });
-      await check("selection: an order in the table is current, its worker outlined, the inspector on it", async () => {
+      await check("selection: an order in the table is current, the inspector on it and on its worker", async () => {
         await page.locator('#stuck tbody tr[data-id="#418"] td').nth(1).click();
-        await page.locator("#inspector h4", { hasText: "#418" }).waitFor();
+        await page.locator("#inspector h3", { hasText: "#418" }).waitFor();
         const hash = await page.evaluate(() => location.hash);
         const current = await page.locator('#stuck tbody tr[aria-current="true"]').allTextContents();
         if (hash !== "#control-room/order/418") return `the address is ${hash}`;
         if (current.length !== 1 || !current[0].includes("#418")) return `current rows: ${JSON.stringify(current)}`;
-        // #421 is smith-a's: choosing it outlines smith-a in the crew band
+        // #421 is smith-a's: the inspector names its worker and links to it
         await page.locator('#stuck tbody tr[data-id="#421"] td').nth(1).click();
-        await page.locator("#inspector h4", { hasText: "#421" }).waitFor();
-        const outline = await page
-          .locator("#crew")
-          .getByRole("button", { name: /smith-a/ })
-          .evaluate((el) => getComputedStyle(el).boxShadow);
-        return outline.includes("inset") ? "" : `smith-a has no outline (${outline})`;
+        await page.locator("#inspector h3", { hasText: "#421" }).waitFor();
+        const worker = await page.locator("#inspector").getByRole("link", { name: "Inspect smith-a" }).count();
+        return worker === 1 ? "" : "the inspector does not link to smith-a";
       });
       await check("selection: an order on the floor is flagged, and its station is the one framed", async () => {
         // #421 is being built: its crate carries the pennant, and the build station is current
@@ -233,14 +250,14 @@ try {
       });
       await check("selection: Back goes to what was inspected before", async () => {
         await page.goBack();
-        await page.locator("#inspector h4", { hasText: "#418" }).waitFor();
+        await page.locator("#inspector h3", { hasText: "#418" }).waitFor();
         const hash = await page.evaluate(() => location.hash);
         return hash === "#control-room/order/418" ? "" : `the address is ${hash}`;
       });
       await check("selection: Escape clears it, back to the line", async () => {
         await page.locator("body").click({ position: { x: 5, y: 1075 } });
         await page.keyboard.press("Escape");
-        await page.locator("#inspector h4", { hasText: "Line 1 today" }).waitFor();
+        await page.locator("#inspector h3", { hasText: "Line 1 today" }).waitFor();
         const hash = await page.evaluate(() => location.hash);
         const current = await page.locator('#stuck tbody tr[aria-current="true"]').count();
         return hash === "#control-room" && current === 0 ? "" : `the address is ${hash}, ${current} rows current`;
@@ -262,7 +279,7 @@ try {
     ]) {
       await check(`selection: ${hash} opens with the inspector on “${shows}”`, async () => {
         const page = await open(hash, { width: 1440, height: 900 });
-        await page.locator("#inspector h4", { hasText: shows }).waitFor();
+        await page.locator("#inspector h3", { hasText: shows }).waitFor();
         await page.context().close();
         return "";
       });
@@ -311,7 +328,7 @@ try {
     await check("chat: choosing on its floor opens the Control Room on it", async () => {
       const page = await open("#chat", { width: 1920, height: 1080 });
       await page.locator('[data-select="test"][role="button"]').first().click();
-      await page.locator("#inspector h4", { hasText: "Test" }).waitFor();
+      await page.locator("#inspector h3", { hasText: "Test" }).waitFor();
       const hash = await page.evaluate(() => location.hash);
       await page.context().close();
       return hash === "#control-room/station/test" ? "" : `the address is ${hash}`;

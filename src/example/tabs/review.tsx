@@ -1,18 +1,18 @@
 // Review: the pull requests waiting on the reader, oldest first. One open at a time (#review/418), with its change,
 // its checks and what the builder says it did. Approve is the view's one primary action.
-import { useState, type ReactNode } from "react";
-import { cn } from "@/core";
+import { useState } from "react";
 import {
   Badge,
   Button,
+  DataTable,
   Diff,
   Dialog,
   EmptyState,
   Field,
-  ItemGroup,
   KeyValues,
   Markdown,
   Pane,
+  Panel,
   Panes,
   Pipeline,
   RunTape,
@@ -39,69 +39,66 @@ export function Review({ sim, decide, arg }: TabProps) {
   // wide enough for the change and its evidence side by side; narrower, they are tabs
   const wide = useMedia("(min-width: 90rem)");
   const stamp = recent ? (
-    <div className="flex items-center gap-3">
-      <Stamp verdict={recent.verdict} by="you" />
-      <span className="text-sm text-ink-2">
-        #{recent.n} {recent.verdict === "pass" ? "merged" : "sent back to build"}
-      </span>
-    </div>
+    <Stamp
+      verdict={recent.verdict}
+      by={`you · #${recent.n} ${recent.verdict === "pass" ? "merged" : "sent back to build"}`}
+    />
   ) : null;
   return (
     <>
       <h2 className="sr-only">Review</h2>
-      <Panes columns="20rem minmax(0,1fr)">
+      <Panes columns="24rem minmax(0,1fr)">
         <Pane label="Pull requests">
-          <ItemGroup
-            level={3}
-            title="Waiting on you"
-            items={queue}
-            limit={8}
-            empty="Nothing waits on you."
-            itemKey={(o) => o.n}
-            className="border-b border-line px-3.5 py-3"
-            item={(o) => (
-              <a
-                href={href("review", o.n)}
-                aria-current={o === open ? "true" : undefined}
-                className={cn(
-                  "flex flex-col gap-0.5 border-l-2 py-1.5 pl-2.5 outline-none focus-visible:focus-ring",
-                  o === open ? "border-ink" : "border-transparent hover:border-line",
-                )}
-              >
-                <span className="num text-xs text-ink-3">
-                  #{o.n} · {o.task.repo} · {sim.tick - o.since}m
-                </span>
-                <span className="text-sm leading-5 text-ink">{o.task.title}</span>
-              </a>
-            )}
-          />
-          <ItemGroup
-            level={3}
-            title="Shipped"
-            items={[...sim.shipped].reverse()}
-            itemKey={(s) => s.n}
-            className="px-3.5 py-3"
-            item={(s) => (
-              <span className="flex flex-col gap-0.5 py-1">
-                <span className="num text-xs text-ink-3">
-                  #{s.n} · {s.repo} · {s.by === "you" ? "by you" : "by policy"}
-                </span>
-                <span className="text-sm leading-5 text-ink-2">{s.title}</span>
-              </span>
-            )}
-          />
+          <div className="flex flex-col gap-3 p-3">
+            <Panel level={3} title="Waiting on you" flush actions={<Badge>{queue.length}</Badge>}>
+              <DataTable
+                label="Pull requests waiting on you, oldest first"
+                empty="Nothing waits on you."
+                columns={[
+                  { id: "n", label: "PR" },
+                  { id: "title", label: "Title" },
+                  { id: "waiting", label: "Waiting", numeric: true },
+                ]}
+                rows={queue.map((o) => ({
+                  id: String(o.n),
+                  cells: {
+                    n: `#${o.n}`,
+                    title: o.task.title,
+                    waiting: duration(sim.tick - o.since),
+                  },
+                }))}
+                selectedId={open ? String(open.n) : undefined}
+                onSelect={(n) => (location.hash = href("review", n))}
+              />
+            </Panel>
+            <Panel level={3} title="Shipped today" flush actions={<Badge>{sim.shipped.length}</Badge>}>
+              <DataTable
+                label="Pull requests shipped today, latest first"
+                columns={[
+                  { id: "n", label: "PR" },
+                  { id: "title", label: "Title" },
+                  { id: "by", label: "Merged by" },
+                ]}
+                rows={[...sim.shipped].reverse().map((s) => ({
+                  id: String(s.n),
+                  cells: { n: `#${s.n}`, title: s.title, by: s.by === "you" ? "you" : "policy" },
+                }))}
+              />
+            </Panel>
+          </div>
         </Pane>
-        <Pane label="The open pull request" className="flex flex-col">
-          {stamp && !(wide && open) ? <div className="border-b border-line px-4 py-2.5">{stamp}</div> : null}
-          {open ? (
-            <PullRequest key={open.n} sim={sim} o={open} decide={decide} wide={wide} stamp={stamp} />
-          ) : (
-            <EmptyState
-              className="m-6"
-              title="Nothing to review"
-              detail="Orders come here when their tests pass and no policy merges them on their own."
-            />
-          )}
+        <Pane label="The open pull request">
+          <div className="flex flex-col gap-3 p-3">
+            {stamp && !(wide && open) ? stamp : null}
+            {open ? (
+              <PullRequest key={open.n} sim={sim} o={open} decide={decide} wide={wide} stamp={stamp} />
+            ) : (
+              <EmptyState
+                title="Nothing to review"
+                detail="Orders come here when their tests pass and no policy merges them on their own."
+              />
+            )}
+          </div>
         </Pane>
       </Panes>
     </>
@@ -121,7 +118,7 @@ function PullRequest({
   /** The change and its evidence side by side, not in tabs. */
   wide: boolean;
   /** The last decision you made, stamped at the top of the evidence. */
-  stamp: ReactNode;
+  stamp: React.ReactNode;
 }) {
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState("");
@@ -141,7 +138,6 @@ function PullRequest({
       />
       {wide ? (
         <YieldGauge
-          className="mx-auto max-w-[14rem]"
           value={firstPass(around)}
           target={0.9}
           label="First pass"
@@ -154,57 +150,69 @@ function PullRequest({
   const notes = o.task.notes?.length ? (
     <Markdown text={o.task.notes.map((n) => `- ${n}`).join(NEWLINE)} />
   ) : (
-    <p className="text-sm text-ink-2">The builder left no notes: the change is small enough to read.</p>
+    <Markdown text="The builder left no notes: the change is small enough to read." />
   );
   const diff = <Diff path={change.path} oldText={change.old} newText={change.next} />;
   return (
-    <article className="flex flex-col gap-4 px-4 py-4">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusLamp status="blocked" label="Needs you" />
-          <Badge>{o.task.repo}</Badge>
-          <Badge variant="outline">{o.task.kind}</Badge>
-          <span className="num text-xs text-ink-3">
-            #{o.n} · waiting {duration(sim.tick - o.since)} · {o.rework ? `sent back ${o.rework}×` : "first try"}
-          </span>
+    <>
+      <Panel
+        level={3}
+        code={`#${o.n}`}
+        title={o.task.title}
+        actions={
+          <>
+            <Badge>{o.task.repo}</Badge>
+            <Badge>{o.task.kind}</Badge>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <StatusLamp
+            status="blocked"
+            label={`Needs you · waiting ${duration(sim.tick - o.since)} · ${o.rework ? `sent back ${o.rework}×` : "first try"}`}
+          />
+          <Pipeline stages={stagesFor(o, sim.tick)} />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => decide(o.n, "pass")}>
+              Approve and merge
+            </Button>
+            <Button variant="secondary" onClick={() => setSending(true)}>
+              Send back…
+            </Button>
+          </div>
         </div>
-        <h3 className="text-lg leading-6 font-semibold text-ink">{o.task.title}</h3>
-        <Pipeline stages={stagesFor(o, sim.tick)} size="sm" />
-      </header>
-
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => decide(o.n, "pass")}>
-          Approve and merge
-        </Button>
-        <Button variant="secondary" onClick={() => setSending(true)}>
-          Send back…
-        </Button>
-      </div>
+      </Panel>
 
       {wide ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_24rem] gap-5">
-          <div className="min-w-0">{diff}</div>
-          <aside aria-label="Evidence" className="flex flex-col gap-4 border-l border-line pl-5">
+        <div className="flex gap-3">
+          <Panel level={4} title="The change" flush className="min-w-0 flex-1">
+            {diff}
+          </Panel>
+          <div className="flex w-96 shrink-0 flex-col gap-3">
             {stamp}
-            <h4 className="label text-ink-3">Checks</h4>
-            {checks}
-            <h4 className="label border-t border-line pt-4 text-ink-3">Notes</h4>
-            {notes}
-          </aside>
+            <Panel level={4} title="Checks">
+              <div className="flex flex-col gap-4">{checks}</div>
+            </Panel>
+            <Panel level={4} title="Notes">
+              {notes}
+            </Panel>
+          </div>
         </div>
       ) : (
-        <Tabs>
-          <TabList aria-label={`Pull request #${o.n}`}>
-            <Tab id="change">Change</Tab>
-            <Tab id="checks">Checks</Tab>
-            <Tab id="notes">Notes</Tab>
-          </TabList>
-          <TabPanel id="change">{diff}</TabPanel>
-          <TabPanel id="checks" className="flex flex-col gap-4">
-            {checks}
-          </TabPanel>
-          <TabPanel id="notes">{notes}</TabPanel>
-        </Tabs>
+        <Panel level={4} title="The change and its evidence">
+          <Tabs>
+            <TabList aria-label={`Pull request #${o.n}`}>
+              <Tab id="change">Change</Tab>
+              <Tab id="checks">Checks</Tab>
+              <Tab id="notes">Notes</Tab>
+            </TabList>
+            <TabPanel id="change">{diff}</TabPanel>
+            <TabPanel id="checks">
+              <div className="flex flex-col gap-4">{checks}</div>
+            </TabPanel>
+            <TabPanel id="notes">{notes}</TabPanel>
+          </Tabs>
+        </Panel>
       )}
 
       <Dialog
@@ -229,9 +237,9 @@ function PullRequest({
         }
       >
         <Field label="What should change?" hint="The builders read this before they pick it up again. Optional.">
-          <Textarea autosize rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Textarea autosize rows={1} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </Dialog>
-    </article>
+    </>
   );
 }
