@@ -14,7 +14,7 @@
       "path": "src/react/critter.tsx",
       "type": "registry:file",
       "target": "kitbash/react/critter.tsx",
-      "content": "import { critter, type CritterProps as CoreCritterProps } from \"../core/critter/critter\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type CritterProps = ReactProps<CoreCritterProps>;\nexport const Critter = ({ className, ...p }: CritterProps) => render(critter({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { critter, type CritterProps as CoreCritterProps } from \"../core/critter/critter\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type CritterProps = ReactProps<CoreCritterProps>;\nexport const Critter = ({ className, ...p }: CritterProps) => render(critter({ ...p, class: className }));\n"
     }
   ]
 }

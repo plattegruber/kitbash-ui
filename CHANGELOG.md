@@ -9,6 +9,17 @@ before you pull.
 
 ### Upgrade notes
 
+- **Every React file starts with `"use client";`**, so a Next.js app-router server page can import Kitbash
+  components directly. The shadcn CLI copies the line whatever `rsc` says; outside a server-components app it does
+  nothing.
+- **A drawing with `onSelect` (`TaskGraph`, `FactoryFloor`, `IsoScene`) is one Tab stop**: `attachSelect` sets
+  `tabindex="-1"` on every button and link in it but one, and takes the arrow keys, Home and End (default-prevented,
+  so the page does not scroll; with Shift, Alt, Ctrl or Meta they are left alone). A test that Tabs through nodes or
+  crates should Tab once, then use the arrows. The `<svg>` can briefly get `tabindex="-1"` and `outline-style: none`
+  while it holds focus for a crate passing through a machine. A selectable crate's button holds a new invisible
+  `<rect fill="none" pointer-events="visible">`, the first child of its innermost moving group.
+- **If you override tokens in `:root` after importing `kitbash.css`, set them in `[data-theme="dark"]` too**, or your
+  light value replaces the dark one (the later rule wins). This was always true; `docs/theming.md` now says so.
 - **A `Stat`'s figure row has `data-part="figure"` and wraps** its unit and change onto a second line instead of
   overflowing a narrow cell; its label has `min-w-0`. `[data-part=figure]>[data-part=value]` is the stable hook for
   the value.
@@ -356,6 +367,25 @@ reduced })` is for an app with its own motion switch.
 
 ### Added
 
+- **A selectable drawing is one stop for the keyboard.** In `TaskGraph`, `FactoryFloor` and `IsoScene` with
+  `onSelect`, Tab comes in on the `selected` thing (else the first) and goes on out; the arrow keys move to the
+  nearest node, station or crate in that direction, Home and End to the first and last, Enter and Space select.
+  Focus stays in the drawing while items move, never on the page. Screen readers still read every button.
+- **Crates are easier to press**: a tracked crate takes the pointer over up to 24×24 px around it, less where the
+  crate behind is close. For your own small parts: `hitBox(own, under)`, `selectHit(box)` and `HIT_MIN`.
+- **Check your own theme against the token contract**: `checkTheme(tokens)` names the `--bl-*` tokens that are
+  missing or unreadable, every contrast pair with its ratio and minimum, and whether each critter tint stays calmer
+  than the status tones. Feed it `getComputedStyle(document.documentElement)` with `THEME_TOKENS`, or a stylesheet
+  through `themeFromCss(css, selector)`; `contrastRatio(a, b)` for any two colours. `docs/theming.md` lists every
+  token and the rules (`@kitbash/core-theme-check`).
+- **Kitbash installs into fresh Next.js and SvelteKit apps**: the README shows the minimal `components.json`, which
+  stylesheet line to replace and where the files land. A server page can render `<FactoryFloor stations items />`, a
+  chart or a `Critter` with data.
+- **Tooling:** `npm run install:smoke` installs items with the shadcn CLI into fresh Vite + React, Next.js and
+  SvelteKit apps and checks them in Chromium (server HTML, hydration, motion); CI runs it. `npm run visual`
+  photographs what the core draws (every iso part in its variants and statuses, a yard, `FactoryFloor`, charts,
+  critters; both themes, both shells) against `tests/visual/baselines/`; `npm run visual:update` remakes them. On
+  failure CI uploads `visual-differences`, with each React shot as the runner drew it in `actual/`, ready to adopt.
 - **A `Stat` can say what its figure covers and how it is counted.** `note` puts a short line under the figure in
   the figure's own type ("last 30 · p95 4h 04m", `data-part="note"`). `how` puts a small info button beside the
   label (`data-part="how"`, named "How <label> is counted") that opens a Tooltip with the text, from the keyboard

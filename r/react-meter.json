@@ -14,7 +14,7 @@
       "path": "src/react/meter.tsx",
       "type": "registry:file",
       "target": "kitbash/react/meter.tsx",
-      "content": "import { meter, type MeterProps as CoreMeterProps } from \"../core/ui/meter\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type MeterProps = ReactProps<CoreMeterProps>;\nexport const Meter = ({ className, ...p }: MeterProps) => render(meter({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { meter, type MeterProps as CoreMeterProps } from \"../core/ui/meter\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type MeterProps = ReactProps<CoreMeterProps>;\nexport const Meter = ({ className, ...p }: MeterProps) => render(meter({ ...p, class: className }));\n"
     }
   ]
 }

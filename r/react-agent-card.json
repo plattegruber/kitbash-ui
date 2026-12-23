@@ -14,7 +14,7 @@
       "path": "src/react/agent-card.tsx",
       "type": "registry:file",
       "target": "kitbash/react/agent-card.tsx",
-      "content": "import { agentCard, type AgentCardProps as CoreAgentCardProps } from \"../core/ui/agent-card\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type AgentCardProps = ReactProps<CoreAgentCardProps>;\nexport const AgentCard = ({ className, ...p }: AgentCardProps) => render(agentCard({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { agentCard, type AgentCardProps as CoreAgentCardProps } from \"../core/ui/agent-card\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type AgentCardProps = ReactProps<CoreAgentCardProps>;\nexport const AgentCard = ({ className, ...p }: AgentCardProps) => render(agentCard({ ...p, class: className }));\n"
     }
   ]
 }

@@ -14,7 +14,7 @@
       "path": "src/react/run-tape.tsx",
       "type": "registry:file",
       "target": "kitbash/react/run-tape.tsx",
-      "content": "import { runTape, type RunTapeProps as CoreRunTapeProps } from \"../core/charts/run-tape\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type RunTapeProps = WithClassName<CoreRunTapeProps>;\nexport const RunTape = chartComponent(runTape);\n"
+      "content": "\"use client\";\n\nimport { runTape, type RunTapeProps as CoreRunTapeProps } from \"../core/charts/run-tape\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type RunTapeProps = WithClassName<CoreRunTapeProps>;\nexport const RunTape = chartComponent(runTape);\n"
     }
   ]
 }

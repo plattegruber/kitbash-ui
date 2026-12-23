@@ -14,7 +14,7 @@
       "path": "src/react/flow-ribbon.tsx",
       "type": "registry:file",
       "target": "kitbash/react/flow-ribbon.tsx",
-      "content": "import { flowRibbon, type FlowRibbonProps as CoreFlowRibbonProps } from \"../core/charts/flow-ribbon\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type FlowRibbonProps = WithClassName<CoreFlowRibbonProps>;\nexport const FlowRibbon = chartComponent(flowRibbon);\n"
+      "content": "\"use client\";\n\nimport { flowRibbon, type FlowRibbonProps as CoreFlowRibbonProps } from \"../core/charts/flow-ribbon\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type FlowRibbonProps = WithClassName<CoreFlowRibbonProps>;\nexport const FlowRibbon = chartComponent(flowRibbon);\n"
     }
   ]
 }

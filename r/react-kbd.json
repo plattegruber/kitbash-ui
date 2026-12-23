@@ -14,7 +14,7 @@
       "path": "src/react/kbd.tsx",
       "type": "registry:file",
       "target": "kitbash/react/kbd.tsx",
-      "content": "import { type HTMLAttributes } from \"react\";\nimport { cn } from \"../core/cn\";\nimport { KBD_CLASS } from \"../core/ui/kbd\";\n\nexport function Kbd({ className, ...props }: HTMLAttributes<HTMLElement>) {\n  return <kbd {...props} className={cn(KBD_CLASS, className)} />;\n}\n"
+      "content": "\"use client\";\n\nimport { type HTMLAttributes } from \"react\";\nimport { cn } from \"../core/cn\";\nimport { KBD_CLASS } from \"../core/ui/kbd\";\n\nexport function Kbd({ className, ...props }: HTMLAttributes<HTMLElement>) {\n  return <kbd {...props} className={cn(KBD_CLASS, className)} />;\n}\n"
     }
   ]
 }

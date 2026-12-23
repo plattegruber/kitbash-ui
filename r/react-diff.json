@@ -14,7 +14,7 @@
       "path": "src/react/diff.tsx",
       "type": "registry:file",
       "target": "kitbash/react/diff.tsx",
-      "content": "import { diff, type DiffProps as CoreDiffProps } from \"../core/ui/diff\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type DiffProps = ReactProps<CoreDiffProps>;\nexport const Diff = ({ className, ...p }: DiffProps) => render(diff({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { diff, type DiffProps as CoreDiffProps } from \"../core/ui/diff\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type DiffProps = ReactProps<CoreDiffProps>;\nexport const Diff = ({ className, ...p }: DiffProps) => render(diff({ ...p, class: className }));\n"
     }
   ]
 }

@@ -14,7 +14,7 @@
       "path": "src/react/icon.tsx",
       "type": "registry:file",
       "target": "kitbash/react/icon.tsx",
-      "content": "import { icon, type IconProps as CoreIconProps } from \"../core/ui/icon\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type IconProps = ReactProps<CoreIconProps>;\nexport const Icon = ({ className, ...p }: IconProps) => render(icon({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { icon, type IconProps as CoreIconProps } from \"../core/ui/icon\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type IconProps = ReactProps<CoreIconProps>;\nexport const Icon = ({ className, ...p }: IconProps) => render(icon({ ...p, class: className }));\n"
     }
   ]
 }

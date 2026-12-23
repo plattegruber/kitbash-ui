@@ -14,7 +14,7 @@
       "path": "src/react/stamp.tsx",
       "type": "registry:file",
       "target": "kitbash/react/stamp.tsx",
-      "content": "import { stamp, type StampProps as CoreStampProps } from \"../core/ui/stamp\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type StampProps = ReactProps<CoreStampProps>;\nexport const Stamp = ({ className, ...p }: StampProps) => render(stamp({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { stamp, type StampProps as CoreStampProps } from \"../core/ui/stamp\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type StampProps = ReactProps<CoreStampProps>;\nexport const Stamp = ({ className, ...p }: StampProps) => render(stamp({ ...p, class: className }));\n"
     }
   ]
 }

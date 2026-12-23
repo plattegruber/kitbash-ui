@@ -14,7 +14,7 @@
       "path": "src/react/badge.tsx",
       "type": "registry:file",
       "target": "kitbash/react/badge.tsx",
-      "content": "import { type HTMLAttributes } from \"react\";\nimport { badgeClass, badgeTextClass, type BadgeOptions } from \"../core/ui/badge\";\nimport { type ReactProps } from \"./view\";\n\nexport type BadgeProps = ReactProps<BadgeOptions> & HTMLAttributes<HTMLSpanElement>;\nexport function Badge({ tone, variant, className, children, ...props }: BadgeProps) {\n  return (\n    <span {...props} className={badgeClass({ tone, variant, class: className })}>\n      <span className={badgeTextClass(variant)}>{children}</span>\n    </span>\n  );\n}\n"
+      "content": "\"use client\";\n\nimport { type HTMLAttributes } from \"react\";\nimport { badgeClass, badgeTextClass, type BadgeOptions } from \"../core/ui/badge\";\nimport { type ReactProps } from \"./view\";\n\nexport type BadgeProps = ReactProps<BadgeOptions> & HTMLAttributes<HTMLSpanElement>;\nexport function Badge({ tone, variant, className, children, ...props }: BadgeProps) {\n  return (\n    <span {...props} className={badgeClass({ tone, variant, class: className })}>\n      <span className={badgeTextClass(variant)}>{children}</span>\n    </span>\n  );\n}\n"
     }
   ]
 }

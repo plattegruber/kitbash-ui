@@ -14,7 +14,7 @@
       "path": "src/react/stat-row.tsx",
       "type": "registry:file",
       "target": "kitbash/react/stat-row.tsx",
-      "content": "import { type HTMLAttributes } from \"react\";\nimport { STAT_ROW, type StatRowOptions } from \"../core/ui/stat-row\";\nimport { type ReactProps } from \"./view\";\n\nexport type StatRowProps = ReactProps<StatRowOptions> & HTMLAttributes<HTMLDivElement>;\n/** A row of `Stat`s with hairlines between them at every width: two across when narrow, `columns` across when wide. */\nexport function StatRow({ columns, className, children, ...props }: StatRowProps) {\n  return (\n    <div {...props} className={STAT_ROW.root(className)}>\n      <div data-part=\"grid\" className={STAT_ROW.grid({ columns })}>\n        {children}\n      </div>\n    </div>\n  );\n}\n"
+      "content": "\"use client\";\n\nimport { type HTMLAttributes } from \"react\";\nimport { STAT_ROW, type StatRowOptions } from \"../core/ui/stat-row\";\nimport { type ReactProps } from \"./view\";\n\nexport type StatRowProps = ReactProps<StatRowOptions> & HTMLAttributes<HTMLDivElement>;\n/** A row of `Stat`s with hairlines between them at every width: two across when narrow, `columns` across when wide. */\nexport function StatRow({ columns, className, children, ...props }: StatRowProps) {\n  return (\n    <div {...props} className={STAT_ROW.root(className)}>\n      <div data-part=\"grid\" className={STAT_ROW.grid({ columns })}>\n        {children}\n      </div>\n    </div>\n  );\n}\n"
     }
   ]
 }

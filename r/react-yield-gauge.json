@@ -14,7 +14,7 @@
       "path": "src/react/yield-gauge.tsx",
       "type": "registry:file",
       "target": "kitbash/react/yield-gauge.tsx",
-      "content": "import { yieldGauge, type YieldGaugeProps as CoreYieldGaugeProps } from \"../core/charts/yield-gauge\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type YieldGaugeProps = WithClassName<CoreYieldGaugeProps>;\nexport const YieldGauge = chartComponent(yieldGauge);\n"
+      "content": "\"use client\";\n\nimport { yieldGauge, type YieldGaugeProps as CoreYieldGaugeProps } from \"../core/charts/yield-gauge\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type YieldGaugeProps = WithClassName<CoreYieldGaugeProps>;\nexport const YieldGauge = chartComponent(yieldGauge);\n"
     }
   ]
 }

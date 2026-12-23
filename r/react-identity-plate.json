@@ -14,7 +14,7 @@
       "path": "src/react/identity-plate.tsx",
       "type": "registry:file",
       "target": "kitbash/react/identity-plate.tsx",
-      "content": "import { identityPlate, type IdentityPlateProps as CoreIdentityPlateProps } from \"../core/ui/identity-plate\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type IdentityPlateProps = ReactProps<CoreIdentityPlateProps>;\nexport const IdentityPlate = ({ className, ...p }: IdentityPlateProps) =>\n  render(identityPlate({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { identityPlate, type IdentityPlateProps as CoreIdentityPlateProps } from \"../core/ui/identity-plate\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type IdentityPlateProps = ReactProps<CoreIdentityPlateProps>;\nexport const IdentityPlate = ({ className, ...p }: IdentityPlateProps) =>\n  render(identityPlate({ ...p, class: className }));\n"
     }
   ]
 }

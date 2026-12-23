@@ -14,7 +14,7 @@
       "path": "src/react/trend-chart.tsx",
       "type": "registry:file",
       "target": "kitbash/react/trend-chart.tsx",
-      "content": "import { trendChart, type TrendChartProps as CoreTrendChartProps } from \"../core/charts/trend-chart\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type TrendChartProps = WithClassName<CoreTrendChartProps>;\nexport const TrendChart = chartComponent(trendChart);\n"
+      "content": "\"use client\";\n\nimport { trendChart, type TrendChartProps as CoreTrendChartProps } from \"../core/charts/trend-chart\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type TrendChartProps = WithClassName<CoreTrendChartProps>;\nexport const TrendChart = chartComponent(trendChart);\n"
     }
   ]
 }

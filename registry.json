@@ -1954,6 +1954,21 @@
       ]
     },
     {
+      "name": "core-theme-check",
+      "type": "registry:item",
+      "title": "core-theme-check",
+      "description": "Framework-free drawing and logic for theme-check.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "src/core/ui/theme-check.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/ui/theme-check.ts"
+        }
+      ]
+    },
+    {
       "name": "core-timeline",
       "type": "registry:item",
       "title": "core-timeline",
@@ -2204,6 +2219,7 @@
         "@kitbash/core-task-graph",
         "@kitbash/core-texture",
         "@kitbash/core-theme",
+        "@kitbash/core-theme-check",
         "@kitbash/core-timeline",
         "@kitbash/core-toast",
         "@kitbash/core-tool-icon",
@@ -3838,6 +3854,7 @@
         "@kitbash/core-task-graph",
         "@kitbash/core-texture",
         "@kitbash/core-theme",
+        "@kitbash/core-theme-check",
         "@kitbash/core-timeline",
         "@kitbash/core-toast",
         "@kitbash/core-tool-icon",

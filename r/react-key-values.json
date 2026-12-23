@@ -14,7 +14,7 @@
       "path": "src/react/key-values.tsx",
       "type": "registry:file",
       "target": "kitbash/react/key-values.tsx",
-      "content": "import { keyValues, type KeyValuesProps as CoreKeyValuesProps } from \"../core/ui/key-values\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type KeyValuesProps = ReactProps<CoreKeyValuesProps>;\nexport const KeyValues = ({ className, ...p }: KeyValuesProps) => render(keyValues({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { keyValues, type KeyValuesProps as CoreKeyValuesProps } from \"../core/ui/key-values\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type KeyValuesProps = ReactProps<CoreKeyValuesProps>;\nexport const KeyValues = ({ className, ...p }: KeyValuesProps) => render(keyValues({ ...p, class: className }));\n"
     }
   ]
 }

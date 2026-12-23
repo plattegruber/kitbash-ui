@@ -14,7 +14,7 @@
       "path": "src/react/timeline.tsx",
       "type": "registry:file",
       "target": "kitbash/react/timeline.tsx",
-      "content": "import { timeline, type TimelineProps as CoreTimelineProps } from \"../core/charts/timeline\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type TimelineProps = WithClassName<CoreTimelineProps>;\nexport const Timeline = chartComponent(timeline);\n"
+      "content": "\"use client\";\n\nimport { timeline, type TimelineProps as CoreTimelineProps } from \"../core/charts/timeline\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type TimelineProps = WithClassName<CoreTimelineProps>;\nexport const Timeline = chartComponent(timeline);\n"
     }
   ]
 }

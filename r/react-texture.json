@@ -14,7 +14,7 @@
       "path": "src/react/texture.tsx",
       "type": "registry:file",
       "target": "kitbash/react/texture.tsx",
-      "content": "import { type HTMLAttributes } from \"react\";\nimport { type Tone } from \"../core/status\";\nimport { textureClass, type TextureKind } from \"../core/ui/texture\";\n\nexport interface TextureProps extends HTMLAttributes<HTMLDivElement> {\n  kind: TextureKind;\n  tone?: Tone;\n}\nexport function Texture({ kind, tone, className, ...props }: TextureProps) {\n  return <div aria-hidden {...props} className={textureClass(kind, tone, className)} />;\n}\n"
+      "content": "\"use client\";\n\nimport { type HTMLAttributes } from \"react\";\nimport { type Tone } from \"../core/status\";\nimport { textureClass, type TextureKind } from \"../core/ui/texture\";\n\nexport interface TextureProps extends HTMLAttributes<HTMLDivElement> {\n  kind: TextureKind;\n  tone?: Tone;\n}\nexport function Texture({ kind, tone, className, ...props }: TextureProps) {\n  return <div aria-hidden {...props} className={textureClass(kind, tone, className)} />;\n}\n"
     }
   ]
 }

@@ -14,7 +14,7 @@
       "path": "src/react/pipeline.tsx",
       "type": "registry:file",
       "target": "kitbash/react/pipeline.tsx",
-      "content": "import { pipeline, type PipelineProps as CorePipelineProps } from \"../core/ui/pipeline\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type PipelineProps = ReactProps<CorePipelineProps>;\nexport const Pipeline = ({ className, ...p }: PipelineProps) => render(pipeline({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { pipeline, type PipelineProps as CorePipelineProps } from \"../core/ui/pipeline\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type PipelineProps = ReactProps<CorePipelineProps>;\nexport const Pipeline = ({ className, ...p }: PipelineProps) => render(pipeline({ ...p, class: className }));\n"
     }
   ]
 }

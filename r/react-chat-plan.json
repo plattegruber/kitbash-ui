@@ -14,7 +14,7 @@
       "path": "src/react/chat-plan.tsx",
       "type": "registry:file",
       "target": "kitbash/react/chat-plan.tsx",
-      "content": "import { chatPlan, type ChatPlanProps as CoreChatPlanProps } from \"../core/chat/chat-plan\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type ChatPlanProps = ReactProps<CoreChatPlanProps>;\n/** The agent's plan as one closed row that opens to the whole list. Nothing is rendered for a plan with no entries. */\nexport function ChatPlan({ className, ...p }: ChatPlanProps) {\n  return render(chatPlan({ ...p, class: className }) ?? []);\n}\n"
+      "content": "\"use client\";\n\nimport { chatPlan, type ChatPlanProps as CoreChatPlanProps } from \"../core/chat/chat-plan\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type ChatPlanProps = ReactProps<CoreChatPlanProps>;\n/** The agent's plan as one closed row that opens to the whole list. Nothing is rendered for a plan with no entries. */\nexport function ChatPlan({ className, ...p }: ChatPlanProps) {\n  return render(chatPlan({ ...p, class: className }) ?? []);\n}\n"
     }
   ]
 }

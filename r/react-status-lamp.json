@@ -14,7 +14,7 @@
       "path": "src/react/status-lamp.tsx",
       "type": "registry:file",
       "target": "kitbash/react/status-lamp.tsx",
-      "content": "import { statusLamp, type StatusLampProps as CoreStatusLampProps } from \"../core/ui/status-lamp\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type StatusLampProps = ReactProps<CoreStatusLampProps>;\nexport const StatusLamp = ({ className, ...p }: StatusLampProps) => render(statusLamp({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { statusLamp, type StatusLampProps as CoreStatusLampProps } from \"../core/ui/status-lamp\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type StatusLampProps = ReactProps<CoreStatusLampProps>;\nexport const StatusLamp = ({ className, ...p }: StatusLampProps) => render(statusLamp({ ...p, class: className }));\n"
     }
   ]
 }

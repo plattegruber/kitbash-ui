@@ -14,7 +14,7 @@
       "path": "src/react/number-ticker.tsx",
       "type": "registry:file",
       "target": "kitbash/react/number-ticker.tsx",
-      "content": "import { numberTicker, type NumberTickerProps as CoreNumberTickerProps } from \"../core/ui/number-ticker\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type NumberTickerProps = ReactProps<CoreNumberTickerProps>;\nexport const NumberTicker = ({ className, ...p }: NumberTickerProps) =>\n  render(numberTicker({ ...p, class: className }));\n"
+      "content": "\"use client\";\n\nimport { numberTicker, type NumberTickerProps as CoreNumberTickerProps } from \"../core/ui/number-ticker\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type NumberTickerProps = ReactProps<CoreNumberTickerProps>;\nexport const NumberTicker = ({ className, ...p }: NumberTickerProps) =>\n  render(numberTicker({ ...p, class: className }));\n"
     }
   ]
 }

@@ -2905,7 +2905,8 @@ export interface IsoSceneProps {
   fit?: boolean;
   /**
    * Some parts select something (`selectButton`): the scene is a group of those buttons, named by `label`, and the
-   * rest of the drawing is hidden from assistive technology. Set by the shell when `onSelect` is passed.
+   * rest of the drawing is hidden from assistive technology. Set by the shell when `onSelect` is passed; the shell's
+   * `attachSelect` makes the group one stop for the keyboard, moved through with the arrow keys.
    */
   selectable?: boolean;
   class?: string;
@@ -4351,16 +4352,21 @@ export interface SegmentedOptions {
 
 - `SELECT_CLASS` — Classes for the element a reader focuses to select something. Its focus ring is drawn by `SELECT_RING_CLASS`.
 - `SELECT_RING_CLASS` — Classes for the focus ring drawn inside a selectable element: shown while it has keyboard focus. Draw it in `var(--color-info)`, 2px, just outside the shape, as `focus-ring` does for HTML.
-- `selectButton` — Attributes for the one element a reader focuses and activates to select `id`: a button named `label`, marked `aria-current` while it is the selected one. Give each selectable thing exactly one.
+- `selectButton` — Attributes for the one element a reader focuses and activates to select `id`: a button named `label`, marked `aria-current` while it is the selected one. Give each selectable thing exactly one. It is drawn a stop for the keyboard (tabindex 0); `attachSelect` leaves only one stop per drawing.
 - `selectArea` — What a reader presses in a drawing: an invisible rectangle over the thing (`x`, `y`, `width`, `height` in the drawing's pixels) that takes the pointer, and the focus ring 3px outside it. Make these the only children of the element made with `selectButton` (or of a link), drawn over the thing, and mark the thing's own text `aria-hidden`: a button that holds no text is named by its label alone, which the visible words are part of.
+- `HIT_MIN` — The least a pointer target measures each way, in CSS pixels at a drawing's natural size (WCAG 2.5.8).
+- `hitBox` — Where a small thing in a drawing takes the pointer: its own box grown to `min` each way about its middle, but never over `under` (the boxes of things drawn before it, which it would cover: a crate further back in a queue) past where its own box reaches, so each keeps the clicks on what is seen of it. Draw it with `selectHit` as the thing's first child, under its drawing, so that what is drawn after it keeps its own clicks too.
+- `selectHit` — The invisible rectangle that takes the pointer over `box` (see `hitBox`): give it to the element that selects. It takes none while the thing is hidden (`visibility`), as its drawing does.
 - `selectTarget` — Attributes for drawing that selects `id` when clicked but is not a stop for the keyboard: the body of a machine whose label is the button, or a second copy of something drawn twice. Hidden from assistive technology.
-- `attachSelect` — Make a rendered drawing selectable: a click on anything marked by `selectButton` or `selectTarget` calls `onSelect` with its id, and so do Enter and Space on a focused button. Reads `on.onSelect` when something happens, so a shell can attach once and keep the handler current. Keyboard focus follows a focused button's id when the drawing moves it, and goes to its neighbour when it leaves the drawing. Call on an element that contains the drawing; returns a cleanup function.
+- `attachSelect` — Make a rendered drawing selectable: a click on anything marked by `selectButton` or `selectTarget` calls `onSelect` with its id, and so do Enter and Space on a focused button. Reads `on.onSelect` when something happens, so a shell can attach once and keep the handler current. The drawing is one stop for the keyboard, however much it holds: Tab comes in on the selected thing (the one marked `aria-current`), else on the first, and goes on out of the drawing. Inside it the arrow keys move to the nearest thing on screen that way, and Home and End to the first and the last, in the order a screen reader meets them. Escape is left to the app. Every button and link stays in the accessibility tree, so a screen reader still reads each one. Focus stays on a thing when the drawing moves it, and goes to its neighbour when it leaves the drawing. Call on an element that contains the drawing; returns a cleanup function, which puts every stop back.
 
 ```ts
 export interface SelectHandlers {
   /** A node, station or item was clicked, or activated with Enter or Space. Show it with the `selected` prop. */
   onSelect?: (id: string) => void;
 }
+
+export type HitBox = [left: number, top: number, right: number, bottom: number];
 ```
 
 ## src/core/ui/stamp.ts
@@ -4509,6 +4515,56 @@ export interface TextureTextOptions {
   /** What the texture is drawn on: the chip takes the same colour. Default `surface`. */
   ground?: "surface" | "paper" | "sunk";
   class?: string;
+}
+```
+
+## src/core/ui/theme-check.ts
+
+- `THEME_TOKENS` — Every custom property a theme must define, in the order kitbash.css declares them.
+- `contrastRatio` — The WCAG 2 contrast ratio of two colours in hex or `rgb` notation; undefined when either cannot be read.
+- `checkTheme` — Check a theme against the contract. `tokens` maps custom property names (`--bl-paper`, or `paper` for short) to values, as `themeFromCss` or `getComputedStyle(el).getPropertyValue` gives them. A value may name another token (`var(--bl-ink)`); it is followed within `tokens`.
+- `themeFromCss` — The custom properties declared in the first rule for `selector` in a stylesheet's text, values as written (your own `--brand-*` too, so a token that names one can be followed). Comments and `!important` are ignored; nested rules are not read. For a theme that overrides only some tokens of another, spread both: `{ ...themeFromCss(css), ...themeFromCss(css, '[data-theme="dark"]') }`.
+
+```ts
+export interface ThemeContrast {
+  /** The token drawn on top, as a custom property name (`--bl-ink-3`). */
+  fg: string;
+  /** The token it stands on. */
+  bg: string;
+  /** The WCAG 2 contrast ratio, from 1 to 21. */
+  ratio: number;
+  /** The least the pair must reach: 4.5 for text and a critter's line, 3 for marks, frames and details. */
+  min: number;
+  /** The most it may reach, where a pair must stay quieter than another (a frame is never louder than the text). */
+  max?: number;
+  ok: boolean;
+  /** What the pair is for, in a few words. */
+  rule: string;
+}
+
+export interface ThemeTint {
+  tint: string;
+  /** How coloured the tint is: its largest RGB channel less its smallest, 0–255. */
+  chroma: number;
+  /** The least coloured status tone, which the tint must stay below. */
+  tone: string;
+  toneChroma: number;
+  ok: boolean;
+}
+
+export interface ThemeCheck {
+  /** True when nothing is missing or unreadable and every pair and tint passes. */
+  ok: boolean;
+  /** Tokens from `THEME_TOKENS` the theme does not define (or defines as an empty string). */
+  missing: string[];
+  /**
+   * Tokens defined with a value this check cannot read as an opaque colour, or that name a property it was not
+   * given. Write hex or `rgb`, without alpha.
+   */
+  unreadable: string[];
+  /** Every pair whose two tokens could be read. */
+  contrast: ThemeContrast[];
+  tints: ThemeTint[];
 }
 ```
 

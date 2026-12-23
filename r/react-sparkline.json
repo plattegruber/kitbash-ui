@@ -14,7 +14,7 @@
       "path": "src/react/sparkline.tsx",
       "type": "registry:file",
       "target": "kitbash/react/sparkline.tsx",
-      "content": "import { sparkline, type SparklineProps as CoreSparklineProps } from \"../core/charts/sparkline\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type SparklineProps = WithClassName<CoreSparklineProps>;\nexport const Sparkline = chartComponent(sparkline);\n"
+      "content": "\"use client\";\n\nimport { sparkline, type SparklineProps as CoreSparklineProps } from \"../core/charts/sparkline\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type SparklineProps = WithClassName<CoreSparklineProps>;\nexport const Sparkline = chartComponent(sparkline);\n"
     }
   ]
 }

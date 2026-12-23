@@ -14,7 +14,7 @@
       "path": "src/react/cycle-strip.tsx",
       "type": "registry:file",
       "target": "kitbash/react/cycle-strip.tsx",
-      "content": "import { cycleStrip, type CycleStripProps as CoreCycleStripProps } from \"../core/charts/cycle-strip\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type CycleStripProps = WithClassName<CoreCycleStripProps>;\nexport const CycleStrip = chartComponent(cycleStrip);\n"
+      "content": "\"use client\";\n\nimport { cycleStrip, type CycleStripProps as CoreCycleStripProps } from \"../core/charts/cycle-strip\";\nimport { chartComponent, type WithClassName } from \"./chart\";\n\nexport type CycleStripProps = WithClassName<CoreCycleStripProps>;\nexport const CycleStrip = chartComponent(cycleStrip);\n"
     }
   ]
 }

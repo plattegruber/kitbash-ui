@@ -14,7 +14,7 @@
       "path": "src/react/work-order-list.tsx",
       "type": "registry:file",
       "target": "kitbash/react/work-order-list.tsx",
-      "content": "import { workOrderList, type WorkOrderListProps as CoreWorkOrderListProps } from \"../core/ui/work-order-list\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type WorkOrderListProps = ReactProps<Omit<CoreWorkOrderListProps, \"selectable\">> & {\n  /** Makes rows pressable. */ onSelect?: (id: string) => void;\n};\nexport function WorkOrderList({ onSelect, className, ...p }: WorkOrderListProps) {\n  return (\n    <div\n      onClick={(e) => {\n        const id = (e.target as HTMLElement).closest<HTMLElement>(\"[data-id]\")?.dataset.id;\n        if (id && onSelect) onSelect(id);\n      }}\n    >\n      {render(workOrderList({ ...p, selectable: !!onSelect, class: className }))}\n    </div>\n  );\n}\n"
+      "content": "\"use client\";\n\nimport { workOrderList, type WorkOrderListProps as CoreWorkOrderListProps } from \"../core/ui/work-order-list\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type WorkOrderListProps = ReactProps<Omit<CoreWorkOrderListProps, \"selectable\">> & {\n  /** Makes rows pressable. */ onSelect?: (id: string) => void;\n};\nexport function WorkOrderList({ onSelect, className, ...p }: WorkOrderListProps) {\n  return (\n    <div\n      onClick={(e) => {\n        const id = (e.target as HTMLElement).closest<HTMLElement>(\"[data-id]\")?.dataset.id;\n        if (id && onSelect) onSelect(id);\n      }}\n    >\n      {render(workOrderList({ ...p, selectable: !!onSelect, class: className }))}\n    </div>\n  );\n}\n"
     }
   ]
 }
