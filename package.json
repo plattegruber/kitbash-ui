@@ -13,6 +13,7 @@
     "rules": "node scripts/check-rules.mjs",
     "a11y": "node scripts/a11y.mjs",
     "e2e": "node scripts/e2e-chat.mjs && node scripts/e2e-controls.mjs && node scripts/e2e-select.mjs && node scripts/e2e-example.mjs",
+    "browsers": "node scripts/browsers.mjs",
     "visual": "node scripts/visual.mjs",
     "visual:update": "node scripts/visual.mjs --update",
     "format": "prettier --write .",

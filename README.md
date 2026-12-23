@@ -306,6 +306,8 @@ npm run build              # tsc + svelte-check + production build
 npm run check              # types, design-rule checker, unit, DOM and mounted-shell tests, formatting
 npm run a11y               # axe-core (WCAG 2.1 A and AA) on every page, light and dark
 npm run e2e                # the chat on both docs pages, driven in Chromium against a scripted ACP agent
+npm run browsers           # the built site in Firefox and WebKit: errors, drawings, motion, keys, the chat
+                           # (once: npx playwright install firefox webkit)
 npm run visual             # screenshots of the iso kit, charts and critters against tests/visual/baselines
 npm run visual:update      # rewrites the baselines that changed: look at each before committing it
 npm run registry           # regenerates registry.json, r/*.json and llms.txt

@@ -6,3 +6,4 @@ dist-single*
 .consumer-check
 .claude/worktrees/
 tests/visual/output/
+tests/browsers/output/
