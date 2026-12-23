@@ -2326,8 +2326,10 @@ export interface FactoryFloorProps {
    */
   highlight?: string;
   /**
-   * Carts that shuttle along the aisle. They drive while any station is running; when none is, each stops where it is
-   * (before the line has run, where it parks), and sets off from there when the line runs again. Default 0.
+   * Carts that shuttle along the aisle, at most three. They drive while any station is running; when none is, each
+   * stops where it is (before the line has run, where it parks), and sets off from there when the line runs again. Each
+   * keeps its lane, its route and its clock whatever the count, so carts added or taken away leave the others where
+   * they are. Default 0.
    */
   rovers?: number;
   /** Name painted on the floor. */
@@ -2455,9 +2457,10 @@ export interface IsoLaneCrate {
    */
   moreShift?: [number, number];
   /**
-   * Buried in a pile. It keeps its place, so it can glide out when its turn comes, but draws nothing there. The last
-   * crate buried in one spot (in the order of `crates`, which FactoryFloor keeps in order of arrival) is drawn under
-   * the crate on top until its glide there is done: one sent to a pile travels to it, then goes into it.
+   * Buried in a pile. It keeps its place, so it can glide out when its turn comes, and is drawn under the crate on top
+   * until its glide there is done: each crate sent to a pile travels to it, then goes into it, however many are on
+   * their way there at once. Buried, it draws its box by reference to one drawing of its look in the lane, so a pile
+   * costs little more markup than its row.
    */
   hidden?: boolean;
   /** Framed in ink: the item the reader chose. */
@@ -2553,7 +2556,7 @@ export interface IsoMastProps {
 - `isoBeacon` — A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still.
 - `isoLabel` — A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are.
 - `isoPipe` — A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead. Give points above the floor (z > 0) for a pipe overhead between buildings: a tube at that height, on legs down to the floor where it runs more than 2 units or turns in the air, sorted among the machines so a cart drives under it. Start and end it at a building's face, not inside it.
-- `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes behind and in front of things as a rover does. Movers that share an aisle drive lanes of their own: offset their routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46).
+- `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes behind and in front of things as a rover does. Movers that share an aisle drive lanes of their own: offset their routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46). Its antenna and its bob keep their size from unit 32 up, and shrink with a smaller unit.
 
 ```ts
 export type IsoFill = "paper" | "tint" | "solid" | "hatch" | "dense" | "cross" | "dots";
@@ -2945,7 +2948,7 @@ export interface IsoRoverProps extends IsoRouteProps {
 
 - `relate` — Which of two boxes is drawn first: -1 = a, 1 = b, 0 = either (they cannot overlap on screen), null = they share space, so geometry cannot say. One box is behind another when it lies wholly beyond the other's far side along x, along y, or below it along z: the eye looks along −x, −y and −z at once.
 - `drawOrder` — The order a scene will draw these parts in, back to front. Useful for testing a part you wrote.
-- `isoGroup` — Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted areas and pipes on the floor in it still draw in their own layers (a label over everything, a zone under it), moved with it. Props first, then the list of parts, placed in the group's own space: `isoGroup({ at: [6, 2, 0], key: "reactor" }, [isoBox({ size: [2, 2, 0.3] }), isoBox({ at: [0.5, 0.5, 0.3], size: [1, 1, 1.4], tone: "info" })])`.
+- `isoGroup` — Move a set of parts together and sort them as one unit. This is how you build your own machines. Labels, painted areas and pipes on the floor in it still draw in their own layers (a label over everything, a zone under it), moved with it. In a group that stands on something (an `at` above 0), what is painted on its floor (zones, pipes, a drone's mark, an arm's ring, a route's track) is drawn on that instead, under whatever stands on it. Props first, then the list of parts, placed in the group's own space: `isoGroup({ at: [6, 2, 0], key: "reactor" }, [isoBox({ size: [2, 2, 0.3] }), isoBox({ at: [0.5, 0.5, 0.3], size: [1, 1, 1.4], tone: "info" })])`.
 - `isoScene` — The canvas for isometric parts. Give it the world bounds to frame and a list of parts; it works out the viewBox (grown to hold any part past those bounds), supplies the textures and depth-sorts. `id` must be unique in the document (shells pass one).
 
 ```ts

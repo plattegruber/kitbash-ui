@@ -9,7 +9,7 @@ an app that already uses Kitbash; read them before you pull.
 
 A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, labels at every unit, motion across updates,
 every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
-review). These are the fixes.
+review), and a third round cleared what the reviewers left. These are the fixes.
 
 ### Upgrade notes
 
@@ -102,6 +102,25 @@ review). These are the fixes.
   ground marking; on a raised `at`, or in an `isoGroup` raised off the floor, it is a flat part on what the arm stands
   on. The pedestal part (`${key}-base`) no longer draws it, and an arm station draws it on its pad. An app that read
   the ring from the pedestal's markup, or styled `-base`, should look at the `-floor` part instead.
+- **FactoryFloor frame, again.** On a floor that is not `selectable`, every label now counts its focus ring in the
+  frame, so the frame stays still as `selected` changes. Where a label sets the frame, the `viewBox` (and without `fit`
+  the `width`) can be up to 3 px larger than before.
+- **Agents at small units.** Under unit 32, `isoAgent`'s antenna, its ball (the status lamp) and its bob shrink in
+  proportion to the unit; from 32 up nothing changes. A moving agent's group carries `--iso-bob` in its style, and the
+  `iso-hover` keyframes read it (default 3px). An app that copied the `kitbash.css` keyframes needs the new `iso-hover`.
+- **Queue piles at a turn.** Where a U turns into a scanner, a gate or an arm, that station's queue pile (`queue`)
+  stands 0.3 units further out.
+- **FactoryFloor carts park and start in new places.** On floors with 2 or 3 `rovers`, the first cart parks halfway
+  along its aisle, the second a sixth of the way and the third five sixths; the second cart's delay is a third of its
+  trip, also with 2 carts; on a line with a `title`, the first cart starts slightly further left. Floors with one cart
+  are unchanged. A `line` floor still gets deeper for a second and a third cart, so the drawing moves in its frame when
+  `rovers` changes; the carts keep their places on the floor.
+- **Buried crates are in the markup.** Every crate buried in a pile is drawn by `isoLane` as a `<use>` of a drawing of
+  its look in the lane's `<defs>`. Tests or scripts that read crate markup should resolve `use` and skip `<defs>`.
+- **Ground markings in a raised `isoGroup`** are now one element, keyed `${key}-ground` (unkeyed if the group has no
+  key). Before, each was its own element in the ground layer, keyed `${groupKey}/${partKey}`. The marks inside keep
+  their own keys; groups on the floor are unchanged. An app that found one of these markings by its old key should look
+  inside the `-ground` element.
 
 ### Added
 
@@ -257,6 +276,10 @@ review). These are the fixes.
   - The dashed ring round an `isoArm`'s base, and round the arm of `isoStation({ variant: "arm" })`, is drawn under a
     worker or cart standing on it beside the pedestal, not over it, including in an `isoGroup` that stands on
     something.
+  - In an `isoGroup` whose `at` is raised (a group standing on a platform, a plinth or a roof), what is painted on its
+    floor shows on what the group stands on: an `isoZone`, an `isoPipe` on the floor, a drone's mark, an `isoArm`'s
+    ring and a route's `track`, over that surface and under the workers and carts on it. Before, they were painted
+    under the platform. Nested groups too; with a group `depth`, they are still drawn before the group.
 - **Second hunt: FactoryFloor.**
   - A crate sent to a station whose row is full travels to that station's pile and goes in under the crate on top;
     before, it vanished where it stood. The same holds for any `isoLane` crate that becomes `hidden`, if it is the last
@@ -275,6 +298,14 @@ review). These are the fixes.
     when two stations share an id. Before, items at that id went to the first station only, and both stations reported
     the same id to `onSelect`.
   - `FloorStation.agents` now says that at most three workers are drawn; give a larger crew's size in `detail`.
+  - The frame (its `viewBox`, and with `fit` its scale) stays still when `selected` changes, also on a floor that is
+    not `selectable`.
+  - The carts stay where they are when `rovers` changes: each keeps its lane, route, clock and parking place whatever
+    the count.
+  - Crews (`agents`) no longer overlap the piles (the queue's and the tracked work's) at any `unit` from 4 up. At unit
+    4, an agent's 9 px antenna used to reach over a whole station.
+  - A crate sent to a pile finishes its glide there and goes in, even when another is sent to the same pile with it or
+    less than 690 ms after it. This applies to `items`, and to `isoLane` crates with `hidden`.
   - `live.html` no longer gives two stages one id when a repeated job name meets one that ends in a number ("Build",
     "Build", "Build 2").
 
