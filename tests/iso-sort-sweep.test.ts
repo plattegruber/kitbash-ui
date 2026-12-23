@@ -621,3 +621,142 @@ describe("random scenes with stopped movers held where they stood, drawn in orde
     expect(out).toEqual([]);
   }, 120_000);
 });
+
+/**
+ * A convoy: carts (and a drone over them) that keep one clock and are held by one object, with any `delay` and any
+ * `progress`, so that where they stand before they have run and where they stand once they have run and stopped put
+ * them apart differently. And a few still parts about them. Null when they do not fit.
+ */
+function convoy(seed: number) {
+  const r = random(seed);
+  const period = pick(r, [4, 6, 8]);
+  const loop = pick(r, ["circuit", "circuit", "shuttle"] as const);
+  const total = loop === "shuttle" ? 2 * period : period;
+  const [x0, y0] = [round(0.5 + r() * 2), round(0.5 + r() * 2)];
+  const [w, d] = [round(2 + r() * 3), round(0.8 + r() * 1.7)];
+  const routes: [Vec3, ...Vec3[]][] =
+    loop === "circuit"
+      ? [
+          [
+            [x0, y0, 0],
+            [x0 + w, y0, 0],
+            [x0 + w, y0 + d, 0],
+            [x0, y0 + d, 0],
+          ],
+        ]
+      : // a lane each, side by side, as FactoryFloor drives them
+        Array.from({ length: 3 }, (_, k) => [
+          [x0, y0 + k * 0.7, 0],
+          [x0 + w, y0 + k * 0.7, 0],
+        ]);
+  const line = {};
+  const delays = new Map<IsoPart, number>();
+  const movers: IsoPart[] = [];
+  const n = 2 + Math.floor(r() * 3);
+  for (let k = 0, tries = 0; k < n && tries < 60; tries++) {
+    const drone = k > 0 && r() < 0.2;
+    const route = drone
+      ? ([
+          [x0 - 1, y0 + round(r() * d), 1.4],
+          [x0 + w + 1, y0 + round(r() * d), 1.4],
+        ] as [Vec3, ...Vec3[]])
+      : routes[k % routes.length];
+    const props = {
+      route,
+      loop: drone ? ("shuttle" as const) : loop,
+      period: drone && loop === "circuit" ? period / 2 : period,
+      delay: round(r() * total, 0.25),
+      progress: round(r(), 0.05),
+      status: "idle" as const,
+      variant: drone ? ("drone" as const) : ("cart" as const),
+      carrying: r() < 0.5 ? ("info" as const) : undefined,
+      key: `${drone ? "drone" : "cart"}${k}`,
+    };
+    const part = isoRover(props, { held: line });
+    // they never meet: neither as they run, nor where each stands before it has run
+    const run = (p: IsoPart, t: number) => poseBox(p, ((((t + delays.get(p)!) / total) % 1) + 1) % 1);
+    const fresh = (p: IsoPart) => poseBox(p, p.travel!.clock!.delay / p.travel!.clock!.seconds);
+    delays.set(part, props.delay);
+    let bad = movers.some((o) => meets(fresh(o), fresh(part), 0.02));
+    for (let s = 0; s < 400 && !bad; s++) bad = movers.some((o) => meets(run(o, (s / 400) * total), run(part, (s / 400) * total), 0.02)); // prettier-ignore
+    if (bad) {
+      delays.delete(part);
+      continue;
+    }
+    movers.push(part);
+    k++;
+  }
+  if (movers.length < 2) return null;
+  // still parts about them, clear of every route
+  const still: IsoChild[] = [];
+  for (let k = 0, tries = 0, m = Math.floor(r() * 4); k < m && tries < 40; tries++) {
+    const at: Vec3 = [round(r() * (x0 + w + 2)), round(r() * (y0 + d + 3)), 0];
+    const part = pick(r, [
+      () => isoBox({ at, size: [round(0.4 + r()), round(0.4 + r()), round(0.3 + r() * 1.2)], key: `box${k}` }),
+      () => isoTower({ at, size: [0.8, 0.8, round(1.5 + r())], status: "idle", load: 0.5, key: `tower${k}` }),
+    ])();
+    const box = flat([part]).map(boxOf).reduce(join);
+    if (movers.some((o) => meets(spaceOf(o), box, 0.1)) || still.some((o) => meets(boxOf(o as IsoPart), box, 0.1)))
+      continue;
+    still.push(part);
+    k++;
+  }
+  return { parts: [...still, ...movers] as IsoChild[], total, delays };
+}
+
+describe("convoys held by one object, whatever their delay and progress", () => {
+  // At the first fix of `held`, the scene ordered movers held by one object as if each stood where its `progress` puts
+  // it. Once they had run and stopped, each stood where its clock had it then: two carts on one circuit (period 8,
+  // delays 0 and 4, progress 0 and 0.1) were drawn in the wrong order when stopped 5.2–5.75 s into the cycle.
+  it("the carts of the report: before they ran, and stopped at every moment of the cycle", () => {
+    const out: string[] = [];
+    const route: [Vec3, ...Vec3[]] = [
+      [0, 0, 0],
+      [4, 0, 0],
+      [4, 0.8, 0],
+      [0, 0.8, 0],
+    ];
+    for (const [d0, d1, p0, p1] of [
+      [0, 4, 0, 0.1],
+      [0, 2, 0.3, 0.05],
+      [0, 4, 0, 0.5],
+    ]) {
+      const line = {};
+      const a = isoRover({ route, period: 8, delay: d0, progress: p0, status: "idle", key: "a" }, { held: line });
+      const b = isoRover({ route, period: 8, delay: d1, progress: p1, status: "idle", key: "b" }, { held: line });
+      const name = `delays ${d0}/${d1}, progress ${p0}/${p1}`;
+      const fresh = wrongInMotion([a, b], 8, 1);
+      if (fresh.length) out.push(`${name}, before they ran: ${fresh.join("; ")}`);
+      for (let T = 0; T < 8; T += 0.05) {
+        const placeOf = (m: IsoPart) => ((((T + (m === a ? d0 : d1)) / 8) % 1) + 1) % 1;
+        const ran = wrongInMotion([a, b], 8, 1, placeOf);
+        if (ran.length) out.push(`${name}, stopped at ${T.toFixed(2)} s: ${ran.join("; ")}`);
+      }
+      const reduced = wrongReduced([a, b]);
+      if (reduced.length) out.push(`${name}, reduced: ${reduced.join("; ")}`);
+    }
+    expect(out).toEqual([]);
+  });
+
+  it("random convoys: before they ran, and stopped at every moment of the cycle", { timeout: 120_000 }, () => {
+    const out: string[] = [];
+    let convoys = 0;
+    for (let seed = 1; seed <= 80; seed++) {
+      const c = convoy(seed);
+      if (!c) continue;
+      convoys++;
+      const fresh = wrongInMotion(c.parts, c.total, 1);
+      if (fresh.length) out.push(`seed ${seed}, before they ran: ${fresh.slice(0, 3).join("; ")}`);
+      for (let s = 0; s < 48; s++) {
+        const T = ((s + 0.37) / 48) * c.total;
+        const placeOf = (m: IsoPart) => ((((T + c.delays.get(m)!) / c.total) % 1) + 1) % 1;
+        const ran = wrongInMotion(c.parts, c.total, 1, placeOf);
+        if (ran.length) out.push(`seed ${seed}, stopped at ${T.toFixed(2)} s: ${ran.slice(0, 3).join("; ")}`);
+      }
+      const reduced = wrongReduced(c.parts);
+      if (reduced.length) out.push(`seed ${seed}, reduced: ${reduced.slice(0, 3).join("; ")}`);
+    }
+    expect(convoys).toBeGreaterThan(50);
+    expect(out).toEqual([]);
+  });
+});

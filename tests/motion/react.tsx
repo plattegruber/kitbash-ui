@@ -13,7 +13,7 @@ function Motion() {
       {spec.kind === "floor" ? (
         <FactoryFloor {...spec.floor!} onSelect={() => {}} />
       ) : (
-        <IsoScene label={spec.kind} extent={[8, 4, 3]} unit={40} parts={parts(spec.kind, spec.status)} />
+        <IsoScene label={spec.kind} extent={[8, 4, 3]} unit={40} parts={parts(spec.kind, spec.status, spec.convoy)} />
       )}
     </div>
   );

@@ -2851,7 +2851,7 @@ export interface IsoRouteMotion {
   /** Where it stands while still: a fraction of the cycle. */
   still: number;
   /** The clock it moves by, for `IsoTravel.clock`; undefined while it stands still. */
-  clock: { seconds: number; delay: number; held?: object } | undefined;
+  clock: { seconds: number; delay: number; held?: object; ran?: number } | undefined;
   /**
    * The element that carries one drawing of the mover along the route. Draw the mover around the origin
    * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always;
@@ -2999,9 +2999,11 @@ export interface IsoTravel {
    * are ordered against each other at every moment (two carts on one circuit, a belt's crates), and so are lapped
    * movers whose cycles fit a common one. `held`: it stands
    * paused somewhere in its cycle (a stopped belt's crates), where is not known; it keeps time only with the movers
-   * that give the same object, which paused with it.
+   * that give the same object, which paused with it. Before it has run it stands at `delay`; `ran` (for a held mover,
+   * when it differs) is the delay it runs by, so once it has run and stopped it stands where that clock had it. Movers
+   * held by one object whose `ran` and `delay` put them apart differently are ordered both ways.
    */
-  clock?: { seconds: number; delay: number; held?: object };
+  clock?: { seconds: number; delay: number; held?: object; ran?: number };
 }
 
 export type ScreenBox = [number, number, number, number];

@@ -44,9 +44,10 @@ export function isoRover(
    * Stopped (its status is not running), stand where it was when it stopped, and set off from there when it runs
    * again, rather than at `progress`: its motion pauses, held by this object (as a stopped belt's crates are), and
    * `attachMotion` brings it back onto the page's clock without a jump. FactoryFloor holds its carts this way. Until it
-   * has been seen running it stands where `progress` puts it. The scene orders movers held by one object against each
-   * other as if they stood where their `progress` puts them: share an object only between carts whose `delay` is their
-   * `progress` of the cycle, or give each its own, as FactoryFloor does. Null is as not given.
+   * has been seen running it stands where `progress` puts it. Share one object between movers that stop together (a
+   * convoy): the scene orders them against each other where their `progress` puts them and wherever they stop once
+   * they keep the page's clock (carts whose `delay` and `progress` disagree take a moment to come onto it the first
+   * time they set off). Null is as not given.
    */
   { held }: { held?: object } = {},
 ): IsoPart {

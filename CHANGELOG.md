@@ -67,10 +67,11 @@ every input, three browsers) found 30 problems. These are the fixes.
 ### Added
 
 - `isoRover` takes an optional second argument, `{ held }`, for a cart of your own that should stop where it stands
-  and catch up with the page's clock when it starts again. `held` is an object (null is as not given). Carts held by
-  one object are ordered against each other as if they stood where their `progress` puts them, so share one only
-  between carts whose `delay` is their `progress` of the cycle (as `setRouteStatus` leaves a circuit's); otherwise give
-  each its own, as FactoryFloor does.
+  and catch up with the page's clock when it starts again. `held` is an object (null is as not given). Give carts that
+  stop together, such as a convoy on one circuit, the same object: they are drawn in order with each other where their
+  `progress` puts them before they have run, and wherever they stop once they keep the page's clock. (Carts whose
+  `delay` and `progress` put them apart differently take a moment to come onto the clock the first time they set off;
+  stopped within it, they are not ordered against each other.)
 - `arrivalOrder(items, before)`: the pure helper FactoryFloor uses to keep each station's row in the order crates
   arrived, for an app that draws with `factoryFloor()` directly.
 - `IsoLaneCrate.place`: a lane's crate can name where it rests (drawn as `data-place`); it glides only when that
@@ -113,6 +114,11 @@ every input, three browsers) found 30 problems. These are the fixes.
     runs its loops on the page's clock, in step with the rest of the page (`attachMotion`).
   - A stopped mover stops where it is: a belt's crates, FactoryFloor's carts (`rovers`) and an `isoCrane`'s trolley.
     Set going again, it catches up with the page's clock over a moment rather than jumping.
+  - Carts given one `held` object are drawn in the right order against each other once they have run and stopped,
+    whatever their `delay` and `progress`. Before, two carts on one circuit (period 8, delays 0 and 4, progress 0 and
+    0.1) stopped 5.2–5.75 s into their cycle were drawn the wrong way round. Such carts each get one more copy, for
+    where they stand before they have run. And `attachMotion` shows the copy for where a stopped cart stands when the
+    scene cuts its copies otherwise as it stops, when the renderer moves them, and after it stood once before.
   - FactoryFloor keeps each station's row in the order crates arrived, whatever order `items` comes in, so a later
     crate no longer cuts in front of waiting ones.
   - Crates resting at a station stay in place when `unit` changes, a station is added or removed, or the line turns

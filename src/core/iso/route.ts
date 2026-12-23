@@ -45,7 +45,7 @@ export interface IsoRouteMotion {
   /** Where it stands while still: a fraction of the cycle. */
   still: number;
   /** The clock it moves by, for `IsoTravel.clock`; undefined while it stands still. */
-  clock: { seconds: number; delay: number; held?: object } | undefined;
+  clock: { seconds: number; delay: number; held?: object; ran?: number } | undefined;
   /**
    * The element that carries one drawing of the mover along the route. Draw the mover around the origin
    * (`ctx.offset` is applied to the path). `show` = the stretches during which this copy is visible, or null for always;
@@ -194,7 +194,15 @@ export function routeMotion(
       children,
     );
   };
-  const clock = active ? { seconds: total, delay: lagBy, held: paused ? held : undefined } : undefined;
+  // held, also the delay it runs by: once it has run and stopped, it stands where that clock had it (see attachMotion)
+  const clock = active
+    ? {
+        seconds: total,
+        delay: lagBy,
+        held: paused ? held : undefined,
+        ...(paused && { ran: Number.isFinite(delay) ? delay : 0 }),
+      }
+    : undefined;
   return { active, point, still, clock, carrier, ground };
 }
 

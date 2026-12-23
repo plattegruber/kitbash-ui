@@ -833,4 +833,96 @@ describe("attachMotion over time", () => {
     root.remove();
     clock.mockRestore();
   });
+
+  // A held mover's copies are cut where it stands in a different place in the order, and the scene cuts them otherwise
+  // once it stops (its partners keep time with it another way): each copy's visibility loop then has new keyframes, so a
+  // new name. It must stand where its route loop stands, or the copy on show is not the one for where the mover is.
+  it("stands a copy's visibility, new as its mover stops, where the copy's route loop stopped", async () => {
+    let page = 5300;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const cart = document.createElement("span");
+    const list = [
+      clockLoop(cart, { duration: 8000, delay: -4000 }),
+      clockLoop(cart, { name: "iso-vis-a", duration: 8000, delay: -4000 }),
+    ];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    const at = place(list[0], 8000);
+    expect(at).toBe(1300);
+    // it stops: its route loop pauses, drawn from where its `progress` puts it, and its visibility is another loop
+    list[0].playState = "paused";
+    list[0].timing.delay = -800;
+    list.splice(1, 1, clockLoop(cart, { name: "iso-vis-b", duration: 8000, delay: -800, playState: "paused" }));
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.map((a) => place(a, 8000))).toEqual([at, at]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("forgets, once a mover runs again, where the loops it had while it stood were held", async () => {
+    let page = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const cart = document.createElement("span");
+    // never seen running: it stands where its `progress` puts it, 800 ms into its cycle
+    const list = [
+      clockLoop(cart, { duration: 8000, delay: -800, playState: "paused" }),
+      clockLoop(cart, { name: "iso-vis-a", duration: 8000, delay: -800, playState: "paused" }),
+    ];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    expect(list.map((a) => place(a, 8000))).toEqual([800, 800]);
+    // it runs, its copies cut otherwise (another visibility), on its way back onto the page's clock
+    list[0].playState = "running";
+    list[0].timing.delay = -4000;
+    list.splice(1, 1, clockLoop(cart, { name: "iso-vis-c", duration: 8000, delay: -4000, startTime: page }));
+    root.append(document.createElement("i"));
+    await settle();
+    page += 2500;
+    const at = place(list[0], 8000);
+    expect(at).not.toBe(800);
+    // and stops again, cut as it was cut before it ran: the visibility it had then stands where it stops now
+    list[0].playState = "paused";
+    list[0].timing.delay = -800;
+    list.splice(1, 1, clockLoop(cart, { name: "iso-vis-a", duration: 8000, delay: -800, playState: "paused" }));
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.map((a) => place(a, 8000))).toEqual([at, at]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
+
+  it("holds a mover whose copies a renderer moved as it stopped where its clock had it", async () => {
+    let page = 5300;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    const cart = document.createElement("span");
+    const list = [
+      clockLoop(cart, { duration: 8000, delay: -4000 }),
+      clockLoop(cart, { name: "iso-vis-a", duration: 8000, delay: -4000 }),
+    ];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    // it stops, and the renderer moves its element to keep the copies in depth order: its loops start again, from 0
+    page += 20;
+    list.splice(
+      0,
+      2,
+      clockLoop(cart, { duration: 8000, delay: -800, playState: "paused" }),
+      clockLoop(cart, { name: "iso-vis-b", duration: 8000, delay: -800, playState: "paused" }),
+    );
+    root.append(document.createElement("i"));
+    await settle();
+    expect(list.map((a) => place(a, 8000))).toEqual([1320, 1320]);
+    off();
+    root.remove();
+    clock.mockRestore();
+  });
 });
