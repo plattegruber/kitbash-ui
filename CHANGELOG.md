@@ -104,6 +104,10 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
 - **Tooling: the shells cannot drift.** `tests/shell-parity.test.ts` reads both shells' props with the TypeScript
   compiler and fails when React and Svelte offer different components, a prop only one shell takes, a shared prop from
   a different core type or required in one shell only, or a prop declared in a shell instead of on a core type.
+- **Tooling: textures in every engine.** `npm run browsers` also counts each texture's stripes across its width in
+  Firefox and WebKit, in both themes (`BROWSERS_ONLY=textures` runs it alone). `npm run perf` takes `PERF_WAIT` (how
+  long a page may take to show its first scene); each run has a deadline and a failed page is not run again, so a
+  hung page cannot outlast CI's job.
 - **Tooling: a performance budget.** `tests/perf-budget.test.ts` counts what 17 fixed scenes cost (parts drawn,
   copies per mover, `@keyframes` rules, markup bytes, poses asked, `relate()` comparisons) and fails when any goes more
   than 15% past today's value, or when nothing is counted; `PERF_PRINT=1` prints new numbers after a change that makes
@@ -113,6 +117,12 @@ These are clean renames with no deprecated aliases: TypeScript names each one th
 
 ### Fixed
 
+- **The textures repeat in Firefox.** `tx-hatch`, `tx-hatch-dense`, `tx-cross` and `tx-belt` painted a stripe or two,
+  or broken dashes, wherever the element was more than a few pixels tall (a pending `Button`, the board's warn bar,
+  hatched legend swatches, a tall belt): Firefox paints a repeating gradient wrongly in any space but sRGB, and a
+  `color-mix()` stop moves it to oklab. Each repeating gradient now interpolates `in srgb`; Chromium and Safari look
+  the same, and browsers without `in srgb` (or `color-mix()`) still get the stripes at full strength. Markup is
+  unchanged; if you installed the theme with the shadcn CLI, reinstall it (`r/theme.json`) for the fix.
 - Svelte `Panel` `title` and `Tooltip` `content` take a snippet, as they take markup in React; Svelte `Panel`
   `actions`/`footer`, `Collapsible` `actions`, `AppFrame` `bar`/`aside`/`dock` and `Dialog` `footer` take a plain
   string as well as a snippet.
