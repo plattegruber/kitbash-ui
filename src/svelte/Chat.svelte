@@ -19,10 +19,10 @@
     followChat,
     questionInView,
     type ChatAnnouncer,
+    type ChatOptions,
   } from "../core/chat/chat";
   import { composerLabel } from "../core/chat/chat-composer";
-  import type { ChatAnswer, ChatState } from "../core/chat/chat-model";
-  import type { SlashCommand } from "../core/ui/commands";
+  import type { ChatState } from "../core/chat/chat-model";
   import ChatComposer from "./ChatComposer.svelte";
   import ChatPlan from "./ChatPlan.svelte";
   import ChatThread from "./ChatThread.svelte";
@@ -31,56 +31,14 @@
   import ScrollFollow from "./ScrollFollow.svelte";
   import View from "./View.svelte";
 
-  interface Props {
-    /** The chat to show: `chatState(store).current`, or a `ChatState` you keep yourself (in `$state.raw`). */
-    state: ChatState;
-    /** Names this chat: the transcript's accessible name, and the title until the session has one. Unique among the chats on a page. */
-    label: string;
-    /** Heading level of the title, to fit the page outline. Default 3. A `#` heading in the agent's Markdown is one deeper. */
-    level?: 2 | 3 | 4 | 5;
-    /** Who the agent's rows are attributed to, in place of `state.agent`. */
-    agent?: { name: string };
-    /**
-     * The composer's text (bindable). Bind it, or pass it with `onDraftChange`, and it is yours: the box shows it
-     * (write a transcript into it, and the caret stays where the reader had it), and every change comes back. Passed
-     * on its own, it is the text the box starts with, until you pass another.
-     */
-    draft?: string;
-    /** Called with the composer's text when the reader changes it, and with "" once it has been sent. */
-    onDraftChange?: (text: string) => void;
-    /** Send this text to the agent. Return `false`, or a promise that rejects or resolves to `false`: not sent, the text stays or comes back. */
-    onSubmit: (text: string) => unknown;
-    /** The reader pressed Stop while a turn runs. Without it there is no Stop: Send waits for the turn to end. */
-    onStop?: () => void;
-    /** The reader answered a question. Hand it to the store (`chat.answer(id, answer)`). Leave it out only where nothing asks. */
-    onAnswer?: (questionId: string, answer: ChatAnswer) => void;
-    /** The reader chose another mode or model in the header. Without it the header offers no menus. */
-    onOptionChange?: (optionId: string, value: string) => void;
-    /** Opens a link or a question's page for the reader, in place of the browser. Throw or reject: not opened. */
-    onOpen?: (href: string) => void | Promise<void>;
-    /** Copies text for the reader, in place of the page's clipboard. Throw or reject: not copied. */
-    onCopy?: (text: string) => void | Promise<void>;
-    /** Shown in the composer's frame before the text: a context chip, an attach button (`ChatComposer`'s `start`). */
-    composerStart?: Snippet;
-    /** Shown in the composer's frame after the text: a second action, such as Dictate (`ChatComposer`'s `end`). */
-    composerEnd?: Snippet;
-    /** The line under the composer, in the app's own words while it owns the state (`ChatComposer`'s `hint`). */
-    composerHint?: string;
-    /**
-     * Commands offered in the composer when the reader types "/" (`ChatComposer`'s `commands`). Left out: the
-     * ones the agent advertises (`chatCommands(state)`); `[]` offers none.
-     */
-    commands?: SlashCommand[];
-    /** A command was taken from the composer's list: its `/label ` is in the box already. */
-    onCommand?: (id: string) => void;
-    class?: string;
-  }
+  type Props = ChatOptions<Snippet>;
   let {
     state: chat,
     label,
     level = 3,
     agent,
     draft = $bindable(),
+    defaultDraft,
     onDraftChange,
     onSubmit,
     onStop,
@@ -172,6 +130,7 @@
           label={composerLabel(who)}
           placeholder={composerLabel(who)}
           bind:value={draft}
+          defaultValue={defaultDraft}
           onChange={onDraftChange}
           {onSubmit}
           {onStop}

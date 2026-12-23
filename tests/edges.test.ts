@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { meter } from "../src/core/ui/meter";
 import { CALLOUT, callout, calloutHead, calloutRole } from "../src/core/ui/callout";
-import { attachLinks, EXTERNAL_LINK } from "../src/core/ui/external-link";
+import { attachLinks, EXTERNAL_LINK, type LinkHandlers } from "../src/core/ui/external-link";
 import { SELECT } from "../src/core/ui/field";
 import { markdown } from "../src/core/ui/markdown";
 import { PANEL } from "../src/core/ui/panel";
@@ -106,7 +106,7 @@ describe("callout without a status: a notice", () => {
 });
 
 describe("attachLinks: links in rendered text that the app opens", () => {
-  const setup = (text: string, on: { onOpen?: (href: string) => void }) => {
+  const setup = (text: string, on: LinkHandlers) => {
     const root = mount(markdown({ text, schemes: ["tower"] }));
     disposers.push(attachLinks(root, on));
     return root;
@@ -128,7 +128,7 @@ describe("attachLinks: links in rendered text that the app opens", () => {
     expect(onOpen.mock.calls).toEqual([["tower://run/42"], ["https://example.com/docs"]]);
   });
   it("leaves everything else alone: no handler, a cancelled click, a modifier, a fragment, text that is no link", () => {
-    const on: { onOpen?: (href: string) => void } = {};
+    const on: LinkHandlers = {};
     const root = setup("[run](tower://run/42), [top](#top) and words", on);
     const [run, top] = root.querySelectorAll("a");
     expect(press(run).defaultPrevented).toBe(false);
@@ -151,6 +151,28 @@ describe("attachLinks: links in rendered text that the app opens", () => {
     disposers.push(attachLinks(root, { onOpen }));
     expect(press(root.querySelector("strong")!).defaultPrevented).toBe(false);
     expect(onOpen).not.toHaveBeenCalled();
+  });
+  it("an onOpen that throws or rejects has not opened the link, and nothing escapes the click", async () => {
+    const errors: unknown[] = [];
+    const heard = (e: ErrorEvent) => errors.push(e.error);
+    window.addEventListener("error", heard);
+    try {
+      const throws = vi.fn(() => {
+        throw new Error("no opener");
+      });
+      const rejects = vi.fn(() => Promise.reject(new Error("refused")));
+      const opens = vi.fn(() => Promise.resolve());
+      for (const onOpen of [throws, rejects, opens]) {
+        const root = setup("[run](tower://run/42)", { onOpen });
+        expect(press(root.querySelector("a")!).defaultPrevented).toBe(true);
+        expect(onOpen.mock.calls).toEqual([["tower://run/42"]]);
+      }
+      // a rejection nobody handled would fail the run here
+      await new Promise((done) => setTimeout(done, 0));
+      expect(errors).toEqual([]);
+    } finally {
+      window.removeEventListener("error", heard);
+    }
   });
   it("stops after cleanup", () => {
     const onOpen = vi.fn();

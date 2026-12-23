@@ -124,9 +124,9 @@ card's buttons call `onAnswer(questionId, answer)`, which you hand to `chat.answ
   draft, a half-filled form, where the reader is) is then not carried into the next session.
 - Give `label` a value that is unique among the chats on the page. It names the transcript for assistive
   technology and is the title until the session has one.
-- `draft` with `onDraftChange` is the composer's text, held by your app: the box shows it, so a transcript can be
-  written into it (the caret stays where the reader had it), and every change comes back. `draft` alone is only the
-  text the box starts with. In Svelte, `bind:draft` does the same.
+- `draft` with `onDraftChange` is the composer's text, held by your app: the box shows it and a new value replaces
+  what is there, so a transcript can be written into it (the caret stays where the reader had it), and every change
+  comes back. In Svelte, `bind:draft` does the same. For only the text the box starts with, pass `defaultDraft`.
 - Pass `onOptionChange` if the reader may change mode or model: without it the header has no menus.
 - A store of your own in place of `createChat()` needs `get()` and `subscribe()`, and `get()` must return the same
   object until something changes.

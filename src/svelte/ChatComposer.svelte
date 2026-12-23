@@ -19,8 +19,7 @@
     sendComposer,
     setComposerText,
     writeComposerText,
-    type ComposerStateOptions,
-    type ComposerSubmitOn,
+    type ChatComposerOptions,
   } from "../core/chat/chat-composer";
   import { cn } from "../core/cn";
   import {
@@ -30,44 +29,15 @@
     COMMANDS,
     COMMANDS_CLOSED,
     type CommandMenu,
-    type SlashCommand,
   } from "../core/ui/commands";
   import { icon } from "../core/ui/icon";
   import InputGroup from "./InputGroup.svelte";
   import View from "./View.svelte";
 
-  type Owned = "class" | "value" | "defaultValue" | "rows" | "children" | "aria-label" | "bind:value" | "bind:this";
-  interface Props extends ComposerStateOptions, Omit<HTMLTextareaAttributes, Owned> {
-    /**
-     * The text (bindable), when you hold it yourself. Change it and the box shows it, with the caret kept where it was
-     * while the reader is in the box. Leave it out and the box holds it.
-     */
-    value?: string;
-    /** The text the box starts with, when it holds the text itself. */
-    defaultValue?: string;
-    /** Called with the text when the reader changes it, and with "" once it has been sent. */
-    onChange?: (text: string) => void;
-    /** Send this text (never blank). Return `false`, or a promise that rejects or resolves to `false`: not sent, the text stays or comes back. */
-    onSubmit: (text: string) => unknown;
-    /** The reader pressed Stop while a turn runs. */
-    onStop?: () => void;
-    /** The accessible name of the box. */
-    label: string;
-    /** Which key sends. Default `auto`: Enter, except where the pointer is a finger. */
-    submitOn?: ComposerSubmitOn;
-    /** Shown inside the frame before the text: an attach button, a mode menu (`side="top"`). */
-    start?: Snippet;
-    /** Shown inside the frame after the text. */
-    end?: Snippet;
-    /** The line under the box, in the app's own words while it owns the state ("Recording · 0:12"). Leave it out: which key sends. */
-    hint?: string;
-    /** Commands offered when the reader types "/" at the start or after a space: a list above the box. Enter then takes one, and does not send. */
-    commands?: SlashCommand[];
-    /** A command was taken from the list: its `/label ` is in the box already. */
-    onCommand?: (id: string) => void;
+  type Owned = keyof ChatComposerOptions | "rows" | "children" | "aria-label" | "bind:value" | "bind:this";
+  interface Props extends ChatComposerOptions<Snippet>, Omit<HTMLTextareaAttributes, Owned> {
     /** The text area itself (bindable). */
     element?: HTMLTextAreaElement;
-    class?: string;
   }
   let {
     value = $bindable(),
