@@ -57,6 +57,16 @@
   docs floor and for 30 s on the example's Control Room, where a crate is hidden for a moment as it passes the arm:
   never on the page, never off a crate that is still there); and a crate's press area is at least 24 px wide where
   nothing is drawn before it.
+- **Checked in Firefox and WebKit** (`npm run browsers`): the built site, served as it ships, in Playwright's Firefox
+  and WebKit (Safari's engine, on Linux): both docs pages, the example app's five tabs and an inspect route, and
+  live.html on its recording, each in light and dark. On every visit: no page error and no console error or warning;
+  every scene and chart drew, with no `NaN` in any attribute; where something is running, the iso kit's loops play and
+  a rover on its route and a belt's crate move within a second; the selectable factory floor (on both docs pages and
+  on the Control Room's line) takes Tab from the control before it, and the arrow keys, Home and End move focus between
+  its stations and crates without leaving it; and on the docs pages the chat sends a message to the scripted agent and
+  shows its reply. Each page once more with reduced motion: nothing loops. A full-page screenshot of each visit is
+  kept in `tests/browsers/output/` (an artifact on CI when the job fails); they are looked at, not compared with
+  baselines.
 - **Checked by screenshots** (`npm run visual`): a fixed catalogue of what the core draws
   (`tests/visual/catalogue.ts`), photographed in Chromium and compared with committed baselines
   (`tests/visual/baselines/`): every station variant in every status, reversed, the belts (straight, lifted, turning
@@ -71,5 +81,11 @@
   macOS or Windows text and edges differ, and a Playwright that moves to another Chromium needs them made again.
 - **Not checked**: the chat has never been run against a real agent process or inside Tauri (see
   [Chat over ACP](acp-chat.md)); nobody has used this with a screen reader yet; touch dragging has only been run in an emulated
-  phone; native drag-and-drop is exercised by hand in Chromium, not in CI; nothing has been run in Safari, Firefox
-  or on Windows.
+  phone; native drag-and-drop is exercised by hand in Chromium, not in CI; nothing has been run in Safari itself (on
+  macOS or iOS), in a released Firefox (only Playwright's build), or on Windows. Firefox and WebKit are checked for
+  errors, drawing (each scene and chart has a size, marks and no `NaN`; not what it looks like), motion, the floor's keys
+  and the chat, not pixel by pixel, and the accessibility audit, the chat end to end and the screenshots run in Chromium
+  alone. In Playwright's Firefox (162) the CSS textures `tx-hatch`, `tx-hatch-dense` and `tx-cross` paint a stripe or
+  two instead of a repeating pattern, and `tx-belt` breaks into dashes wherever it is taller than a few pixels (a pending
+  `Button`; a `Meter`'s thin belt looks right): a `repeating-linear-gradient` whose stop colour is a `color-mix()` stops
+  repeating there. The scenes' and charts' textures are SVG patterns and draw as in Chromium.

@@ -59,6 +59,30 @@ jobs:
           path: tests/visual/output/
           if-no-files-found: ignore
 
+  browsers:
+    # The built site in Firefox and WebKit (Safari's engine): every page in both themes and with reduced motion, its
+    # drawings, motion, the keyboard on a factory floor and the docs' chat. About 5 minutes, beside the check job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox webkit
+      - name: Firefox and WebKit (built site, both themes, reduced motion)
+        run: npm run browsers
+      # one screenshot of each page in each browser and theme, to see what went wrong
+      - name: Keep the screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browsers
+          path: tests/browsers/output/
+          if-no-files-found: ignore
+
   install:
     # Kitbash installed with the shadcn CLI into fresh Vite + React, Next.js and SvelteKit apps, each built, served and
     # loaded in Chromium (server HTML, hydration, motion). About 5 minutes, beside the check job.
