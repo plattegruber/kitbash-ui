@@ -29,8 +29,23 @@ export function holdSceneScale(box: HTMLElement): () => void {
   changes.observe(box, { childList: true, subtree: true, attributeFilter: ["viewBox"] });
   const resize = new ResizeObserver(update);
   resize.observe(scroller);
+  // What a key moves focus to comes into view: Chromium leaves a thing in the drawing that only touches the box's edge
+  // where it is, out of sight. Only on a key: focus that follows a moving crate (preventScroll) does not scroll the box.
+  const doc = box.ownerDocument;
+  let keyed = false;
+  const key = () => {
+    keyed = true;
+    setTimeout(() => (keyed = false));
+  };
+  const reveal = (e: FocusEvent) => {
+    if (keyed && e.target instanceof Element) e.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  doc.addEventListener("keydown", key, true);
+  box.addEventListener("focusin", reveal);
   return () => {
     changes.disconnect();
     resize.disconnect();
+    doc.removeEventListener("keydown", key, true);
+    box.removeEventListener("focusin", reveal);
   };
 }
