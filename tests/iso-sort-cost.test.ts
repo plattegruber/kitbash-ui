@@ -10,6 +10,8 @@ import {
   isoFloor,
   isoRover,
   isoScene,
+  isoShed,
+  isoTower,
   toHtml,
   type IsoChild,
   type IsoPart,
@@ -175,6 +177,49 @@ describe("what the depth sort draws", () => {
     expect(performance.now() - start).toBeLessThan(4000);
     expect(order.length).toBeLessThan(700);
     expect(keyframes).toBeLessThan(650);
+  });
+
+  it("two carts crossing on clocks that share no short cycle, among nine buildings, stay within a few copies", () => {
+    // A cart round a ring and one shuttling across it, among halls and towers on a 3 × 3 grid clear of both routes.
+    // Their cycles (11 s and 12 s, 7 s and 9 s, 6.6 s and 7.2 s) fit a common one only after 9 laps or more, so they
+    // are ordered against each other only where one is wholly behind, in front of or over the other. Followed over up
+    // to 12 laps each, 36 in all, the first drew 217 parts and 193 keyframes rules; at most 8 and 24, 45 and 21.
+    const buildings = [1.1, 5.4, 9].flatMap((x, i) =>
+      [1.4, 5.4, 9.4].map((y, j) =>
+        (i * 3 + j) % 2
+          ? isoTower({ key: `t${i}${j}`, at: [x, y, 0], status: "running", load: 0.5 })
+          : isoShed({ key: `s${i}${j}`, at: [x, y, 0], status: "running" }),
+      ),
+    );
+    for (const [ring, across] of [
+      [11, 12],
+      [7, 9],
+      [6.6, 7.2],
+    ]) {
+      const parts = [
+        isoFloor({ size: [14, 14] }),
+        ...buildings,
+        isoRover({ key: "ring", route: square(0.6, 12.6), period: ring }),
+        // a shuttle's cycle is twice its period
+        isoRover({
+          key: "across",
+          route: [
+            [4.6, 0.6, 0],
+            [4.6, 12.6, 0],
+          ],
+          loop: "shuttle",
+          period: across / 2,
+          carrying: "info",
+        }),
+      ];
+      const { order, keyframes } = drawn(parts);
+      expect([ring, across, order.length < 80, keyframes < 60], `${order.length} ${keyframes}`).toEqual([
+        ring,
+        across,
+        true,
+        true,
+      ]);
+    }
   });
 
   it("the docs' and the example's scenes draw no more copies than they did", () => {

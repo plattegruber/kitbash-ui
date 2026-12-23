@@ -228,16 +228,32 @@ function pageSeconds(): number {
   return typeof performance !== "undefined" ? performance.now() / 1000 : 0;
 }
 
+/** Whether the reader asked for reduced motion: then nothing loops, and a running mover stands where `progress` puts it. */
+function reducedMotion(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+export interface RouteStatusOptions {
+  /**
+   * Whether the page shows motion reduced (`prefers-reduced-motion`): a running mover then stands still where
+   * `progress` puts it, so stopping it keeps its `progress` rather than taking its place from the clock. Read from the
+   * page; leave it out.
+   */
+  reduced?: boolean;
+}
+
 /**
  * The same mover with its status changed and its place kept: stopping, it stands where it is now (its `progress`);
  * setting off, it starts from where it stands (its `delay`), the way it was heading. Keep the props you rendered and
  * pass them on through this whenever the status changes: `rover = setRouteStatus(rover, "idle")`. `now` is the page's
- * clock in seconds, the one scenes move by; leave it out.
+ * clock in seconds, the one scenes move by; leave it out. With motion reduced a mover stands still while it runs, so
+ * neither stopping nor setting off moves it.
  */
 export function setRouteStatus<P extends Partial<IsoRouteProps>>(
   props: P,
   status: Status,
   now = pageSeconds(),
+  { reduced = reducedMotion() }: RouteStatusOptions = {},
 ): P & { status: Status } {
   const { route, loop = "circuit", period = 8, delay = 0, progress } = props;
   const was = STATUS_META[props.status ?? "running"].active,
@@ -249,7 +265,9 @@ export function setRouteStatus<P extends Partial<IsoRouteProps>>(
   const lag = Number.isFinite(delay) ? delay : 0;
   if (!will) {
     // where it is in its cycle now; a shuttle's `progress` is along the route either way, and the way it was heading
-    // is kept in `delay`, which a mover standing still does not use: the moment of its cycle at the page's time 0
+    // is kept in `delay`, which a mover standing still does not use: the moment of its cycle at the page's time 0.
+    // With motion reduced it was not moving: it stands where `progress` puts it, heading out
+    if (reduced) return { ...props, status, delay: ratio(progress) * (loop === "shuttle" ? 0.5 : 1) * total };
     const f = wrap((now + lag) / total, 1);
     return { ...props, status, progress: loop === "shuttle" ? 1 - Math.abs(1 - 2 * f) : f, delay: f * total };
   }

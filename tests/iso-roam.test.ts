@@ -67,6 +67,28 @@ describe("setRouteStatus", () => {
     expect(at(going, 12.5)).toEqual([4, 0, 0]);
   });
 
+  it("with motion reduced, stops and sets off a mover where it stands, never from the clock", () => {
+    // a running mover stands still where `progress` puts it when motion is reduced: neither change may move it
+    const reduced = { reduced: true };
+    const rover: IsoRouteProps = { route: square, period: 8, delay: 1.5, status: "running", progress: 0.25 };
+    const still = (p: IsoRouteProps) => routeMotion(p, "test").point(routeMotion(p, "test").still).p;
+    expect(still(rover)).toEqual([4, 0, 0]);
+    const stopped = setRouteStatus(rover, "idle", 103.25, reduced);
+    expect(stopped.progress).toBe(0.25);
+    expect(still(stopped)).toEqual([4, 0, 0]);
+    const going = setRouteStatus(stopped, "running", 140.1, reduced);
+    expect(still(going)).toEqual([4, 0, 0]);
+    // and it sets off from there once the reader lets things move
+    expect(at(going, 140.1)).toEqual([4, 0, 0]);
+    const again = setRouteStatus(going, "blocked", 171.7, reduced);
+    expect(still(again)).toEqual([4, 0, 0]);
+    // a shuttle, stopped anywhere on its cycle, stands where it stood; one that never moved stands at its start
+    const shuttle: IsoRouteProps = { route: lane, loop: "shuttle", period: 4, status: "running", progress: 0.6 };
+    expect(still(setRouteStatus(shuttle, "idle", 5.6, reduced))).toEqual(still(shuttle));
+    const fresh: IsoRouteProps = { route: lane, period: 4, status: "running" };
+    expect(still(setRouteStatus(fresh, "idle", 3.3, reduced))).toEqual([0, 0, 0]);
+  });
+
   it("leaves the rest alone: a status of the same kind, a parked mover, one with no route", () => {
     const rover: IsoRouteProps = { route: square, period: 8, delay: 1.5, status: "running", progress: 0.1 };
     expect(setRouteStatus(rover, "running", 9)).toEqual(rover);
