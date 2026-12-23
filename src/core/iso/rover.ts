@@ -50,9 +50,9 @@ export function isoRover(
    * stopped them all at once; stopped at moments of their own, only where one stays wholly on one side of the other's
    * route. The scene takes held movers on one cycle to have all run or none: one added stopped, never seen running,
    * beside others that ran and stopped (a cart that joins a stopped convoy) can be drawn in the wrong order with them
-   * until it has run. Carts whose `delay` and `progress` put them apart differently move to their clocks' spacing as they first
-   * set off, each as little as it can (a `progress` that agrees with `delay` sets them off without a step). Null is as
-   * not given.
+   * until it has run. Carts whose `delay` and `progress` put them apart differently move to their clocks' spacing as
+   * they first set off, each as little as it can (a `progress` that agrees with `delay` sets them off without a step).
+   * Null is as not given.
    */
   { held }: { held?: object } = {},
 ): IsoPart {
