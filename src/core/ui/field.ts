@@ -6,6 +6,7 @@ import { describeWith } from "./tooltip";
 export interface InputOptions {
   /** Marks the control as failing validation: fail-tone border, and `aria-invalid` in the shells. */
   invalid?: boolean;
+  /** `md` (default) is 36px tall, the height of a Button; `sm` is 28px, as a small Button. */
   size?: "sm" | "md";
   /**
    * `full` (default) fills its container. `auto` is as wide as a native control, for several in one wrapping row; for
@@ -112,6 +113,14 @@ export const SELECT = {
   /** Path for the chevron, in a 12×12 viewBox. */
   chevronPath: "M2.5 4.5 6 8l3.5-3.5",
 };
+
+/** What the shells' `Checkbox` takes besides a native checkbox's own attributes. */
+export interface CheckboxOptions {
+  /** Ticked. Leave it out and the checkbox keeps its own state, starting from `defaultChecked`. */
+  checked?: boolean;
+  /** Called with whether the box is now ticked, each time the reader changes it. */
+  onChange?: (checked: boolean) => void;
+}
 
 /** Classes for a checkbox built on `<label><input type="checkbox">`. The mark is a drawn tick, not a colour change alone. */
 export const CHECKBOX = {

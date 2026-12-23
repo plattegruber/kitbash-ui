@@ -197,8 +197,8 @@ describe("INPUT_GROUP", () => {
     expect(control).not.toContain("border");
     expect(control.some((t) => t.includes("focus-ring"))).toBe(false);
   });
-  it("a multiline control sizes itself like an autosize textarea", () => {
-    expect(tokens(inputGroupControlClass({ multiline: true }))).toEqual(
+  it("an autosize control sizes itself like an autosize textarea", () => {
+    expect(tokens(inputGroupControlClass({ autosize: true }))).toEqual(
       expect.arrayContaining(["field-sizing-content", "max-h-48", "resize-none"]),
     );
     expect(tokens(inputGroupControlClass())).not.toContain("field-sizing-content");

@@ -15,7 +15,7 @@
     <ul>
       {#each WORKSPACE.tabs as tab (tab.href)}
         <li class="flex items-center gap-2.5 border-b border-line px-3.5 py-2 last:border-b-0">
-          <StatusLamp size="sm" status={tab.status} showLabel={false} />
+          <StatusLamp size="sm" status={tab.status} hideLabel />
           <ExternalLink href={tab.href} onOpen={(href) => (opened = href)} class="text-sm">{tab.title}</ExternalLink>
         </li>
       {/each}

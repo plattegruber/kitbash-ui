@@ -1,14 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { toastList, type Toaster as ToasterStore } from "../core/ui/toast";
-import { render } from "./view";
+import { toastList, type ToasterOptions } from "../core/ui/toast";
+import { render, type ReactProps } from "./view";
 
-export interface ToasterProps {
-  /** The store from the core's `createToaster()`. */
-  toaster: ToasterStore;
-  className?: string;
-}
+export type ToasterProps = ReactProps<ToasterOptions>;
 /** Renders a toaster's notifications in the corner. Mount it once, near the root. */
 export function Toaster({ toaster, className }: ToasterProps) {
   const toasts = useSyncExternalStore(toaster.subscribe, toaster.get, toaster.get);

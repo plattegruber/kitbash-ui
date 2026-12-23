@@ -38,25 +38,25 @@
   </Field>
 {:else if kind === "radios"}
   <Fieldset label="Branch" hint="Where to merge" required>
-    <Choice name="s" value="v0" title="Choice 0" description="The first" required />
+    <Choice name="s" value="v0" title="Choice 0" detail="The first" required />
     <Choice name="s" value="v1" title="Choice 1" required />
   </Fieldset>
 {:else if kind === "radios-error"}
   <Fieldset label="Branch" error="Choose one">
     <Choice name="s" value="" title="No answer" checked />
-    <Choice name="s" value="v0" title="Choice 0" description="The first" />
+    <Choice name="s" value="v0" title="Choice 0" detail="The first" />
     <Choice name="s" value="v1" title="Choice 1" />
   </Fieldset>
 {:else if kind === "checkboxes"}
   <Fieldset label="Checks" hint="Any number">
-    <Choice type="checkbox" name="m" value="v0" title="Choice 0" description="The first" />
+    <Choice type="checkbox" name="m" value="v0" title="Choice 0" detail="The first" />
     <Choice type="checkbox" name="m" value="v1" title="Choice 1" />
   </Fieldset>
 {:else if kind === "other"}
   <Fieldset label="Checks">
-    <Choice type="checkbox" name="m" value="v0" title="Choice 0" description="The first" />
+    <Choice type="checkbox" name="m" value="v0" title="Choice 0" detail="The first" />
     <Choice type="checkbox" name="m" value="v1" title="Choice 1" />
-    <Choice type="checkbox" name="m" value="" title="Other" description="Type your own answer" class="peer/other" />
+    <Choice type="checkbox" name="m" value="" title="Other" detail="Type your own answer" class="peer/other" />
     <Input name="m_custom" aria-label="Other: Checks" class="hidden peer-has-checked/other:block" />
   </Fieldset>
 {:else if kind === "unsupported"}

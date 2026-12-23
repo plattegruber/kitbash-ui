@@ -250,7 +250,7 @@ The rest of what an app's plain screens need, on the same rules. Every one is in
 (sections Forms, Content and Layout).
 
 - **Forms**: `Fieldset` (a group with one legend, hint and error), `Radio` / `RadioGroup`, `Choice` (a radio or
-  checkbox drawn as a card with a description), `Segmented` (a few exclusive options in a row), `InputGroup` (an
+  checkbox drawn as a card with a detail line), `Segmented` (a few exclusive options in a row), `InputGroup` (an
   input with an icon, a prefix, a unit or a button inside its border), and `Textarea` with `autosize`.
   `TagInput` holds a short list of values as chips. `width="auto"` on `Input`, `Select` and `InputGroup` lets several
   share a wrapping row.

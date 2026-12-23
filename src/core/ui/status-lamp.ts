@@ -26,19 +26,20 @@ export function statusGlyph(status: Status): VNode[] {
 
 export interface StatusLampProps {
   status: Status;
-  /** Show the status name next to the lamp. Default true; when false it is still read by screen readers. */
-  showLabel?: boolean;
+  /** The words go to screen readers only: just the lamp is drawn. Default false, the words stand next to it. */
+  hideLabel?: boolean;
   /**
    * The words for the status, in place of its name: "Running · 3m", or your own state ("Needs you"). Shown, or read
-   * by screen readers when `showLabel` is false: the same words either way.
+   * by screen readers only with `hideLabel`: the same words either way.
    */
   label?: string;
+  /** `md` (default) draws a 12px lamp; `sm` a 10px one, for a dense row or a tab. */
   size?: "sm" | "md";
   class?: string;
 }
 
 /** The status indicator. Shape and colour both encode the state, and only `running` moves. */
-export function statusLamp({ status, showLabel = true, label, size = "md", class: className }: StatusLampProps): VNode {
+export function statusLamp({ status, hideLabel, label, size = "md", class: className }: StatusLampProps): VNode {
   const meta = STATUS_META[status];
   const px = size === "sm" ? 10 : 12;
   return h(
@@ -55,8 +56,8 @@ export function statusLamp({ status, showLabel = true, label, size = "md", class
         statusGlyph(status),
       ),
     ),
-    showLabel
-      ? h("span", { class: "label text-ink" }, label ?? meta.label)
-      : h("span", { class: "sr-only" }, label ?? meta.label),
+    hideLabel
+      ? h("span", { class: "sr-only" }, label ?? meta.label)
+      : h("span", { class: "label text-ink" }, label ?? meta.label),
   );
 }

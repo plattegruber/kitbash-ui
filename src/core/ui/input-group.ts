@@ -4,6 +4,7 @@ import { CONTROL_AUTOSIZE, CONTROL_BARE, CONTROL_FRAME, controlBorder } from "./
 export interface InputGroupOptions {
   /** Draws the frame in the fail tone. Also set `aria-invalid` on the control inside. */
   invalid?: boolean;
+  /** `md` (default) is as tall as an Input, 36px; `sm` is 28px, as a small Input. */
   size?: "sm" | "md";
   /** `full` (default) fills its container; `auto` is as wide as what it holds, for several in one wrapping row. */
   width?: "full" | "auto";
@@ -11,8 +12,11 @@ export interface InputGroupOptions {
 }
 
 export interface InputGroupControlOptions {
-  /** For a `<textarea>`: one line tall, growing with its text to about nine lines, then scrolling. */
-  multiline?: boolean;
+  /**
+   * For a `<textarea>`, as on `Textarea`: one line tall, growing with its text to about nine lines, then scrolling.
+   * Give the text area `rows={1}`.
+   */
+  autosize?: boolean;
   class?: string;
 }
 
@@ -20,13 +24,13 @@ export interface InputGroupControlOptions {
  * Classes for the control inside an input group: a bare `<input>` or `<textarea>` with no frame of its own,
  * because the group draws it. `<input className={inputGroupControlClass()} />`.
  */
-export function inputGroupControlClass({ multiline, class: className }: InputGroupControlOptions = {}) {
+export function inputGroupControlClass({ autosize, class: className }: InputGroupControlOptions = {}) {
   return cn(
     // the side padding belongs to the control, not the frame, so a press anywhere beside the text lands in it
     "min-w-0 flex-1 self-stretch bg-transparent px-(--group-pad)",
     CONTROL_BARE,
     // 7px + one 20px line + 7px fills the 34px inside a 36px frame
-    multiline && cn(CONTROL_AUTOSIZE, "py-1.75 leading-5"),
+    autosize && cn(CONTROL_AUTOSIZE, "py-1.75 leading-5"),
     className,
   );
 }
@@ -85,7 +89,7 @@ export const INPUT_GROUP = {
       controlBorder(invalid),
       className,
     ),
-  /** The bare control, single line. For a text area use `inputGroupControlClass({ multiline: true })`. */
+  /** The bare control, single line. For a text area use `inputGroupControlClass({ autosize: true })`. */
   control: inputGroupControlClass(),
   /**
    * A slot before or after the control. It does not shrink, and it is one row tall whatever it holds, so in a group

@@ -136,7 +136,7 @@
               name="{uid}-workspace"
               value={c.value}
               title={c.title}
-              description={c.description}
+              detail={c.detail}
               checked={c.checked}
               disabled={c.disabled}
             />
@@ -149,7 +149,7 @@
               name="{uid}-gate"
               value={c.value}
               title={c.title}
-              description={c.description}
+              detail={c.detail}
               checked={c.checked}
               disabled={c.disabled}
             />
@@ -218,7 +218,7 @@
             <textarea
               bind:this={composer}
               rows="1"
-              class={inputGroupControlClass({ multiline: true })}
+              class={inputGroupControlClass({ autosize: true })}
               placeholder={GROUP_TEXT.composer.placeholder}
               bind:value={message}></textarea>
             {#snippet end()}

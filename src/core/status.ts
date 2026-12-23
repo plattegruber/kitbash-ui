@@ -15,6 +15,10 @@ export interface StatusMeta {
   active: boolean;
 }
 
+/**
+ * What each status is called (`label`), the tone it is drawn in and whether it animates (`active`). Read it instead
+ * of branching on a status: only `running` is active.
+ */
 export const STATUS_META: Record<Status, StatusMeta> = {
   idle: { label: "Idle", tone: "neutral", active: false },
   queued: { label: "Queued", tone: "info", active: false },

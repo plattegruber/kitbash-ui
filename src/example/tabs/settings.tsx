@@ -113,7 +113,7 @@ export function Settings({ sim, act, toaster }: TabProps) {
               name="tier"
               value={t}
               title={TIERS[t].label}
-              description={`${TIERS[t].detail} · ${compared(t)} · ${perMinute(t)}`}
+              detail={`${TIERS[t].detail} · ${compared(t)} · ${perMinute(t)}`}
               checked={sim.tier === t}
               onChange={() => act({ type: "tier", tier: t })}
             />
@@ -131,7 +131,7 @@ export function Settings({ sim, act, toaster }: TabProps) {
             type="checkbox"
             name={p.key}
             title={p.title}
-            description={p.detail}
+            detail={p.detail}
             checked={sim.policies[p.key]}
             onChange={(e) => act({ type: "policy", key: p.key, on: e.target.checked })}
           />

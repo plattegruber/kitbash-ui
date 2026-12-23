@@ -12,11 +12,12 @@ export interface Toast {
 }
 
 export interface ToastInput extends Omit<Toast, "id"> {
-  /** Milliseconds before it leaves on its own. 0 keeps it until dismissed. Default 5000; failures default to 0. */
-  timeout?: number;
+  /** Seconds before it leaves on its own. 0 (or `Infinity`) keeps it until dismissed. Default 5; failures default to 0. */
+  duration?: number;
 }
 
-export interface Toaster {
+/** A store of notifications, from `createToaster()`. The shells' `Toaster` component renders one. */
+export interface ToasterStore {
   /** The toasts currently showing, oldest first. A new array whenever it changes. */
   get: () => Toast[];
   push: (toast: ToastInput) => string;
@@ -25,11 +26,14 @@ export interface Toaster {
   subscribe: (listener: () => void) => () => void;
 }
 
+// The longest delay `setTimeout` takes (2^31 − 1 ms, about 24.8 days); past it the timer fires at once.
+const MAX_DELAY = 2_147_483_647;
+
 /**
  * A framework-free store for notifications. Create one per app, call `push` from anywhere, render it with the
  * shell's `Toaster`. `max` (at least 1, default 4) is how many show at once; the oldest makes way.
  */
-export function createToaster({ max = 4 }: { max?: number } = {}): Toaster {
+export function createToaster({ max = 4 }: { max?: number } = {}): ToasterStore {
   const limit = Math.max(1, Math.floor(max) || 1);
   let toasts: Toast[] = [];
   let n = 0;
@@ -51,10 +55,11 @@ export function createToaster({ max = 4 }: { max?: number } = {}): Toaster {
   return {
     get: () => toasts,
     dismiss,
-    push: ({ timeout, ...toast }) => {
+    push: ({ duration, ...toast }) => {
       const id = `t${++n}`;
-      const ms = timeout ?? (toast.status === "failed" ? 0 : 5000);
-      if (ms > 0)
+      const ms = (duration ?? (toast.status === "failed" ? 0 : 5)) * 1000;
+      // a delay longer than a timer can hold (Infinity) would fire at once: it keeps the toast, as 0 does
+      if (ms > 0 && ms <= MAX_DELAY)
         timers.set(
           id,
           setTimeout(() => dismiss(id), ms),
@@ -67,6 +72,13 @@ export function createToaster({ max = 4 }: { max?: number } = {}): Toaster {
       return () => listeners.delete(listener);
     },
   };
+}
+
+/** What the shells' `Toaster` component takes. */
+export interface ToasterOptions {
+  /** The store to render, from `createToaster()`. */
+  toaster: ToasterStore;
+  class?: string;
 }
 
 export interface ToastListProps {

@@ -203,7 +203,7 @@ export function WorkspaceCardDemo() {
         <ul>
           {WORKSPACE.tabs.map((tab) => (
             <li key={tab.href} className="flex items-center gap-2.5 border-b border-line px-3.5 py-2 last:border-b-0">
-              <StatusLamp size="sm" status={tab.status} showLabel={false} />
+              <StatusLamp size="sm" status={tab.status} hideLabel />
               <ExternalLink href={tab.href} onOpen={setOpened} className="text-sm">
                 {tab.title}
               </ExternalLink>

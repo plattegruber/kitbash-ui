@@ -1,12 +1,9 @@
 "use client";
 
 import { type ComponentProps } from "react";
-import { CHECKBOX } from "../core/ui/field";
+import { CHECKBOX, type CheckboxOptions } from "../core/ui/field";
 
-export interface CheckboxProps extends Omit<ComponentProps<"input">, "type" | "onChange" | "checked"> {
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
-}
+export type CheckboxProps = Omit<ComponentProps<"input">, "type" | "onChange" | "checked"> & CheckboxOptions;
 export function Checkbox({ className, children, onChange, ...props }: CheckboxProps) {
   return (
     <label className={CHECKBOX.root(className)}>

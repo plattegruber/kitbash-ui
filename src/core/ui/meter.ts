@@ -14,16 +14,12 @@ export interface MeterProps {
   hideLabel?: boolean;
   /** Text at the right of the label row, e.g. "42 / 60". Defaults to a percentage. */
   valueLabel?: string;
-  /**
-   * Accessible name when there is no visible `label`.
-   * @deprecated Use `label` with `hideLabel`. Still works: without a `label` it names the meter, as before.
-   */
-  ariaLabel?: string;
   tone?: Tone;
   /** Work is in flight: the filled part gets a moving hatch. */
   active?: boolean;
   /** 0–1 position of a target/limit tick. */
   target?: number;
+  /** `md` (default) draws a 12px bar; `sm` an 8px one, for a meter inside a row or a card. */
   size?: "sm" | "md";
   class?: string;
 }
@@ -34,7 +30,6 @@ export function meter({
   label,
   hideLabel,
   valueLabel,
-  ariaLabel,
   tone = "signal",
   active,
   target,
@@ -65,7 +60,7 @@ export function meter({
         "aria-valuemin": 0,
         "aria-valuemax": 100,
         "aria-valuenow": Math.round(v * 100),
-        "aria-label": ariaLabel ?? label,
+        "aria-label": label,
         class: cn("relative rounded-xs border border-edge bg-sunk", size === "sm" ? "h-2" : "h-3", TONE_TEXT[tone]),
       },
       h(

@@ -63,18 +63,6 @@ describe("meter: one prop names it", () => {
     expect(value.textContent).toBe("12 / 50");
     expect(classes(value.getAttribute("class")!)).toContain("ml-auto");
   });
-  it("ariaLabel, the old spelling, still names a meter with no visible label, and gives way to label's name", () => {
-    const old = mount(meter({ value: 0.5, ariaLabel: "Context used" }));
-    expect(meterEl(old).getAttribute("aria-label")).toBe("Context used");
-    expect(old.textContent).toBe("");
-    const both = mount(meter({ value: 0.5, label: "Build", ariaLabel: "Build progress" }));
-    expect(meterEl(both).getAttribute("aria-label")).toBe("Build progress");
-    expect(both.querySelector('[data-part="label"]')?.textContent).toBe("Build");
-    // the same markup as before for the old spelling
-    expect(toHtml(meter({ value: 0.5, ariaLabel: "X", valueLabel: "1 / 2" }))).toBe(
-      toHtml(meter({ value: 0.5, ariaLabel: "X", valueLabel: "1 / 2", hideLabel: false })),
-    );
-  });
 });
 
 describe("callout without a status: a notice", () => {

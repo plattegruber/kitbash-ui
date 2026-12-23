@@ -76,7 +76,7 @@ export function ChatTailSection() {
               }
               composerEnd={
                 <>
-                  {dictation === "recording" && <StatusLamp status="running" label="Recording" showLabel={false} />}
+                  {dictation === "recording" && <StatusLamp status="running" label="Recording" hideLabel />}
                   <Button
                     size="sm"
                     variant="ghost"

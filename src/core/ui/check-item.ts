@@ -13,6 +13,12 @@ export interface CheckItemOptions {
   detail?: string;
   /** A figure at the end of the row, already formatted: "25m", "$4.10". */
   value?: string;
+  /** Ticked. Leave it out and the checkbox keeps its own state, starting from `defaultChecked`. */
+  checked?: boolean;
+  /** Called with whether the row is now ticked, each time the reader changes it. */
+  onChange?: (checked: boolean) => void;
+  /** Opens the title's link in the app's own way (a router): called with the target on an ordinary click. */
+  onOpen?: (href: string) => void;
   class?: string;
 }
 

@@ -7,6 +7,7 @@ export interface StatOptions {
   label: string;
   /** Formatted value. Digits animate when it changes. */
   value: string;
+  /** What the figure counts, after it in the label's type: "PRs", "%", "orders". */
   unit?: string;
   /** Signed change vs the comparison period, as a ratio: 0.12 = +12%. */
   delta?: number;
@@ -80,6 +81,7 @@ export function statHead(options: StatOptions): VNode[] {
   return note ? [label, figure, note] : [label, figure];
 }
 
+/** Classes for the Stat's root: its label, figure and note in a column. */
 export const statClass = (className?: string) => cn("flex min-w-0 flex-col gap-1", className);
 
 /**

@@ -13,10 +13,7 @@ import {
 import { type ReactProps } from "./view";
 
 export type SegmentedProps = ReactProps<SegmentedOptions> &
-  Omit<ComponentProps<"fieldset">, "name" | "onChange" | "children"> & {
-    /** Called with the value of the cell the reader chose. */
-    onChange?: (value: string) => void;
-  };
+  Omit<ComponentProps<"fieldset">, "name" | "onChange" | "children">;
 
 /** A cell's words: the label, and its count in tabular figures. */
 function Words({ option }: { option: SegmentedOption }) {

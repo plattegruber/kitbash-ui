@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An option card: a title and a line of description on a row you can press anywhere. It is a native radio (cards
+  // An option card: a title and a detail line on a row you can press anywhere. It is a native radio (cards
   // sharing a `name` are one choice) or, with type="checkbox", a native checkbox; every input attribute passes
   // through. Put a set of them in a Fieldset.
   import type { HTMLInputAttributes } from "svelte/elements";
@@ -10,7 +10,7 @@
   let {
     type = "radio",
     title,
-    description,
+    detail,
     class: className,
     ...rest
   }: ChoiceOptions & Omit<HTMLInputAttributes, "class" | "type" | "title" | "children"> = $props();
@@ -29,6 +29,6 @@
   </span>
   <span class={CHOICE.body}>
     <span data-part="title" class={CHOICE.title}>{title}</span>
-    {#if description}<span data-part="description" class={CHOICE.description}>{description}</span>{/if}
+    {#if detail}<span data-part="detail" class={CHOICE.detail}>{detail}</span>{/if}
   </span>
 </label>

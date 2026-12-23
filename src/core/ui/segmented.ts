@@ -18,11 +18,14 @@ export interface SegmentedOptions {
   /** The chosen value. Leave it out and the control keeps its own state, starting from `defaultValue`. */
   value?: string;
   defaultValue?: string;
+  /** Called with the value of the cell the reader chose, from a radio or from the "More" select. */
+  onChange?: (value: string) => void;
   /**
    * How many options are cells. The rest go into one last cell, a native select ("More", then the rest), which shows
    * the chosen option's name and is drawn chosen while the value is one of them. Leave it out: every option is a cell.
    */
   max?: number;
+  /** `md` (default) cells are 36px tall, as an Input; `sm` cells 28px, as a small one. */
   size?: "sm" | "md";
   /** Disables every cell, natively. */
   disabled?: boolean;

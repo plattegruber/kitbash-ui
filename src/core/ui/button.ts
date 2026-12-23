@@ -45,6 +45,7 @@ export function buttonClass({ variant = "secondary", size = "md", pending, class
 }
 /** The moving-hatch overlay shown inside a pending button. */
 export const BUTTON_PENDING_CLASS = "tx-belt absolute inset-0 opacity-35";
+/** Wraps a button's children: it sits above the pending hatch and keeps the button's gap between icon and words. */
 export const BUTTON_CONTENT_CLASS = "relative inline-flex items-center gap-[inherit]";
 
 /**

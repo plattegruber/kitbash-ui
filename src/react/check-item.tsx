@@ -8,10 +8,6 @@ import { type ReactProps } from "./view";
 
 export type CheckItemProps = ReactProps<CheckItemOptions> &
   Omit<ComponentProps<"input">, "type" | "onChange" | "checked" | "title" | "value" | "children"> & {
-    checked?: boolean;
-    onChange?: (checked: boolean) => void;
-    /** Opens the title's link in the app's own way (a router): called with the target on an ordinary click. */
-    onOpen?: (href: string) => void;
     /** The row's one action, at its end: a `Button` with `size="sm"`, a `Menu`. */
     children?: ReactNode;
   };
