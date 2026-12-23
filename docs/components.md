@@ -208,6 +208,37 @@ there or not, so they stand still as work moves. With `fit` in a narrow containe
 readable against the machines. The labels, the codes and the piles' counts are laid out for the `unit` of the scene
 that draws them: `factoryFloor()`'s parts in a scene of your own at another `unit` look as they would at that one.
 
+### A scene larger than its panel
+
+A hall of thirty stations does not fit a panel at a size its labels can be read at. Put the scene in a `PanZoom`, and
+give the frame a height:
+
+```tsx
+<PanZoom label="The hall" spotlight={lastFailed} className="h-96">
+  <IsoScene extent={[24, 18, 4]} label="The hall" parts={parts} onSelect={setSelected} />
+</PanZoom>
+```
+
+- The frame fits its content, whole and centred, and fits it again when either changes size, until the reader moves
+  it. From then on the view is theirs; Fit hands it back. Leave `fit` off the scene inside: the frame does the fitting.
+- A drag pans, and so does the wheel, both ways. A pinch, or the wheel with Ctrl or ⌘ held, zooms about the pointer;
+  two fingers on a touch screen pinch and carry. The page behind does not scroll or zoom while the pointer is in the
+  frame, so do not make one as tall as the window on a page that has to scroll past it.
+- The click that ends a drag of more than a few pixels never reaches the content, so panning selects nothing.
+- −, + and Fit are buttons in the frame's corner. With the keyboard on them the arrow keys pan, `+` and `-` zoom and
+  `0` fits; what a key moves focus to inside the content (a station's label) is brought into the frame.
+- `spotlight` is the id of something in the content, as it carries it in `data-select` (a station, an item, an
+  `isoCritter` with `select`). While it is given and the view is not the reader's, the view moves in on that thing: a
+  display nobody is touching shows where something just happened. Take it away and the view goes back to the fit.
+- The view glides only when the frame moves it (to a spotlight, to the fit, for a button), never under the reader's
+  hand, and not at all with `prefers-reduced-motion`. `onViewChange` reports `{ scale, fitted }`, and `maxZoom`
+  (default 6) is how far the reader can zoom in.
+
+It moves any content, not only a scene (a `TaskGraph`, a diagram of your own). Without a framework, it is
+`attachPanZoom(frame, handlers)` on an element with `PAN_ZOOM.root()`, a child marked `data-part="content"`
+(`PAN_ZOOM.content`) and `panZoomControls(state)` after it; the arithmetic (`fitView`, `zoomAbout`, `pinchView`,
+`spotlightView`, `revealView`) is exported for a frame of your own.
+
 ## Tracked work items
 
 Pass `items` and each one becomes a crate waiting on the belt into its station (on the pad, for a dock). The first
@@ -277,7 +308,8 @@ The rest of what an app's plain screens need, on the same rules. Every one is in
   `IdentityPlate`, `Markdown`, and `Critter` (a worker drawn from its name and posed by what it is doing; see
   [Critters](#critters)).
 - **Layout**: `AppFrame` (a bar, an aside and a dock around one region that scrolls), `ScrollFollow` (a container that stays at its
-  end while the reader is there, and leaves them alone when they scroll up), `Panel` with `footer`, `fill` and
+  end while the reader is there, and leaves them alone when they scroll up), `PanZoom` (a frame to drag and zoom a
+  large drawing in; see [A scene larger than its panel](#a-scene-larger-than-its-panel)), `Panel` with `footer`, `fill` and
   `scroll`, `Dialog` as a sheet (`side="right"` or `"bottom"`), and `Menu` that opens upwards and can tick items.
 
 ```tsx

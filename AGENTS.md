@@ -20,6 +20,8 @@ src/core/               framework-free TypeScript: ALL drawing, geometry, logic,
                         codeActions puts buttons on its fences, attachCodeActions() makes them answer
   ui/tag-input.ts       a short list of values as chips: addTags(), tagChips(), attachTagInput()
   ui/follow.ts          attachFollow(): a scroll container that stays at its end while the reader is there
+  ui/pan-zoom.ts        a frame to pan and zoom a drawing in: fitView(), zoomAbout() … are the arithmetic,
+                        attachPanZoom() reads the gestures, panZoomControls() draws its buttons
   ui/commands.ts        a command menu for a text box: commandToken(), filterCommands(), commandList(), attachCommands()
   ui/selectable.ts      selectButton(), selectArea(), selectTarget() mark what selects what inside a chart or a scene;
                         attachSelect() makes the drawing answer clicks, Enter and Space (TaskGraph, FactoryFloor)
@@ -205,6 +207,7 @@ stand in for a member of the form.
 - A worker standing at its machine is `isoCritter`: the critter its name draws anywhere else, at the scene's scale.
   The rules under Critters hold for it. Its `select` makes it a thing to press, never the only way to that id: the
   keyboard reaches a label or a list.
+- A scene too large for its panel goes in a `PanZoom`, without `fit`: the frame does the fitting.
 - Floor areas are `isoZone` (`dots` waiting, `hatch` provisional, `cross` scrap). They draw under everything but the
   floor, so put machines on them freely.
 - Labels (`isoLabel`) are always flat and face the reader. Never put essential text on a skewed face.

@@ -15,9 +15,9 @@ Read AGENTS.md first: it holds the rules (tokens, status vocabulary, texture mea
   A prop typed `Content` (`PanelOptions<Content>`) takes markup: a `ReactNode` in React, a string or a `Snippet` in Svelte.
 - Isometric scenes take data, not children: `<IsoScene extent={[w, d, h]} label="…" parts={[isoFloor({…}), isoStation({…})]} />`.
 
-React components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, CheckItem, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TagInput, TaskGraph, Textarea, Texture, TextureText, Timeline, Toaster, Tooltip, TrendChart, UsageList, WorkOrderList, YieldGauge
+React components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, CheckItem, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, PanZoom, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TagInput, TaskGraph, Textarea, Texture, TextureText, Timeline, Toaster, Tooltip, TrendChart, UsageList, WorkOrderList, YieldGauge
 
-Svelte components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, CheckItem, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TagInput, TaskGraph, Textarea, Texture, TextureText, Timeline, Toaster, Tooltip, TrendChart, UsageList, View, WorkOrderList, YieldGauge
+Svelte components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, CheckItem, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, PanZoom, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TagInput, TaskGraph, Textarea, Texture, TextureText, Timeline, Toaster, Tooltip, TrendChart, UsageList, View, WorkOrderList, YieldGauge
 
 ## src/core/charts/cycle-strip.ts
 
@@ -4363,6 +4363,71 @@ export interface MeterProps {
 export interface NumberTickerProps {
   /** The already-formatted value, e.g. "1,284" or "93.4%". Digits roll; other characters stay put. */
   value: string;
+  class?: string;
+}
+```
+
+## src/core/ui/pan-zoom.ts
+
+- `PAN_ZOOM_START` — What a `PanZoom` shows before it has measured anything.
+- `PAN_ZOOM_DRAG` — How far a press may wander, in pixels, and still be a click. Past it, it is a drag, and its click is swallowed.
+- `PAN_ZOOM_MAX` — The most a view is enlarged, unless `maxZoom` says otherwise.
+- `PAN_ZOOM_FIT_MAX` — The most a small drawing is enlarged to fit its frame.
+- `PAN_ZOOM_STEP` — One press of a zoom button, or of + and −.
+- `PAN_ZOOM_NUDGE` — One press of an arrow key, in pixels.
+- `PAN_ZOOM` — Class recipes for the frame and what it holds.
+- `fitView` — The view that shows all of the content, centred, enlarged at most `most` times. Nothing to measure: the content as it lies.
+- `zoomRange` — How far the reader may zoom: out to half the fitted size, in to `max` times the content's own size (or to the fitted size, where that is larger).
+- `zoomAbout` — `view` enlarged `factor` times about `point`: what is under that point of the frame stays under it.
+- `panBy` — `view` moved by `dx` and `dy` pixels.
+- `pinchView` — The view two fingers make of `view` by moving from `from` to `to`: enlarged by how far they spread, about the point between them, and carried along with that point.
+- `wheelZoom` — How much one wheel event zooms (with Ctrl or ⌘ held, or a pinch on a trackpad, which arrives as one), for a `deltaY` in pixels. A trackpad sends many small ones; one notch of a mouse's wheel (100 or more) is held to about a third, so a notch does not jump.
+- `isDrag` — Whether a press that has moved `dx` and `dy` pixels is a drag: its click is then not a click.
+- `spotlightView` — The view that moves in on `centre`, a point of the content in its own pixels: in the middle of the frame, at two and a half times the fitted size, no further than twice the content's own size and never smaller than the fit.
+- `revealView` — `view` moved the least that brings `box` (`[left, top, right, bottom]` in the frame's pixels: what the keyboard moved focus to) inside the frame, `margin` pixels from its edges. Something larger than the frame shows its start.
+- `keepInFrame` — `view` held where at least a strip of the content is still in the frame, so it cannot be dragged out of sight.
+- `viewTransform` — The CSS transform that draws `view`, for the content's element (its origin is its top left corner).
+- `zoomPercent` — A scale as the controls show it: "125%".
+- `panZoomControls` — The frame's controls: how large the content is drawn, a button to zoom out, one to zoom in, and Fit, which hands the view back to the frame (it does nothing, and says so, while the frame has it). `attachPanZoom` makes them answer. Draw them last in the frame, after the content.
+- `attachPanZoom` — Make a frame pan and zoom its content. `frame` is the element with `PAN_ZOOM.root()`; its child marked `data-part="content"` (`PAN_ZOOM.content`) holds what is moved, and `panZoomControls` its buttons. Reads `on` when something happens, so a shell can attach once and keep the handlers current. Returns a cleanup function. - The content is fitted to the frame, whole and centred, and fitted again when either changes size, until the reader moves it. Then the view is theirs until they press Fit. - A drag pans. So does the wheel, both ways. Two fingers on a touch screen pinch and carry. A pinch on a trackpad, or the wheel with Ctrl or ⌘ held, zooms about the pointer. The page behind does not scroll or zoom meanwhile. - The click that ends a drag of `PAN_ZOOM_DRAG` pixels or more never reaches the content: panning selects nothing. - With the keyboard on the controls, the arrow keys pan, + and − zoom and 0 fits. What a key moves focus to inside the content is brought into the frame. - While the frame carries `data-spotlight` and the view is not the reader's, it moves in on what carries that id as `data-select`; it is found again when the frame or the content changes size. The view glides (a CSS transition, which reduced motion turns off) only when the frame moves it; under the reader's hand it follows at once. Do not give a scene inside it `fit`: the frame does the fitting.
+
+```ts
+export interface PanZoomView {
+  x: number;
+  y: number;
+  /** 1 is the content's own size. */
+  scale: number;
+}
+
+export type PanZoomSize = [width: number, height: number];
+
+export type PanZoomPoint = [x: number, y: number];
+
+export type PanZoomRange = [min: number, max: number];
+
+export interface PanZoomState {
+  /** 1 is the content's own size. */
+  scale: number;
+  /** The frame is fitting the content (or showing a `spotlight`): the reader has not taken the view, or gave it back. */
+  fitted: boolean;
+}
+
+export interface PanZoomHandlers {
+  /** Called when the scale changes, and when the reader takes the view or gives it back (Fit). It starts as `{ scale: 1, fitted: true }`. */
+  onViewChange?: (state: PanZoomState) => void;
+  /** The most the reader can enlarge the content: 1 is its own size. Default 6. Read at every gesture, so it may be a getter. */
+  maxZoom?: number;
+}
+
+export interface PanZoomOptions extends PanZoomHandlers {
+  /** Names the frame for assistive technology: what is in it ("The yard"). Required. */
+  label: string;
+  /**
+   * The id of something in the content to move in on (what it carries as `data-select`: a station, an item, a
+   * critter), for as long as it is given and the reader has not taken the view: an unattended display shows where
+   * something just happened. The view glides there, and back to the fit when it is taken away.
+   */
+  spotlight?: string;
   class?: string;
 }
 ```

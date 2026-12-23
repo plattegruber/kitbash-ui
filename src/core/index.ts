@@ -33,6 +33,7 @@ export * from "./ui/marks";
 export * from "./ui/menu";
 export * from "./ui/meter";
 export * from "./ui/number-ticker";
+export * from "./ui/pan-zoom";
 export * from "./ui/panel";
 export * from "./ui/pipeline";
 export * from "./ui/prose";

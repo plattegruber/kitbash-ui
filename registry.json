@@ -1560,6 +1560,24 @@
       ]
     },
     {
+      "name": "core-pan-zoom",
+      "type": "registry:item",
+      "title": "core-pan-zoom",
+      "description": "Framework-free drawing and logic for pan-zoom.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-button"
+      ],
+      "files": [
+        {
+          "path": "src/core/ui/pan-zoom.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/ui/pan-zoom.ts"
+        }
+      ]
+    },
+    {
       "name": "core-panel",
       "type": "registry:item",
       "title": "core-panel",
@@ -2277,6 +2295,7 @@
         "@kitbash/core-meter",
         "@kitbash/core-motion",
         "@kitbash/core-number-ticker",
+        "@kitbash/core-pan-zoom",
         "@kitbash/core-panel",
         "@kitbash/core-panes",
         "@kitbash/core-part-label",
@@ -2358,6 +2377,7 @@
         "@kitbash/react-menu",
         "@kitbash/react-meter",
         "@kitbash/react-number-ticker",
+        "@kitbash/react-pan-zoom",
         "@kitbash/react-panel",
         "@kitbash/react-panes",
         "@kitbash/react-pipeline",
@@ -3264,6 +3284,24 @@
       ]
     },
     {
+      "name": "react-pan-zoom",
+      "type": "registry:item",
+      "title": "react-pan-zoom",
+      "description": "pan-zoom for React 19: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-pan-zoom",
+        "@kitbash/react-view"
+      ],
+      "files": [
+        {
+          "path": "src/react/pan-zoom.tsx",
+          "type": "registry:file",
+          "target": "kitbash/react/pan-zoom.tsx"
+        }
+      ]
+    },
+    {
       "name": "react-panel",
       "type": "registry:item",
       "title": "react-panel",
@@ -3916,6 +3954,7 @@
         "@kitbash/core-meter",
         "@kitbash/core-motion",
         "@kitbash/core-number-ticker",
+        "@kitbash/core-pan-zoom",
         "@kitbash/core-panel",
         "@kitbash/core-panes",
         "@kitbash/core-part-label",
@@ -3998,6 +4037,7 @@
         "@kitbash/svelte-menu",
         "@kitbash/svelte-meter",
         "@kitbash/svelte-number-ticker",
+        "@kitbash/svelte-pan-zoom",
         "@kitbash/svelte-pane",
         "@kitbash/svelte-panel",
         "@kitbash/svelte-panes",
@@ -4908,6 +4948,24 @@
           "path": "src/svelte/NumberTicker.svelte",
           "type": "registry:file",
           "target": "kitbash/svelte/NumberTicker.svelte"
+        }
+      ]
+    },
+    {
+      "name": "svelte-pan-zoom",
+      "type": "registry:item",
+      "title": "svelte-pan-zoom",
+      "description": "pan-zoom for Svelte 5: a thin shell over the core.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core-pan-zoom",
+        "@kitbash/svelte-view"
+      ],
+      "files": [
+        {
+          "path": "src/svelte/PanZoom.svelte",
+          "type": "registry:file",
+          "target": "kitbash/svelte/PanZoom.svelte"
         }
       ]
     },

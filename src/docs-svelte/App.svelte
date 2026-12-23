@@ -80,6 +80,7 @@
   import FoldCopy from "./FoldCopy.svelte";
   import FoldGroups from "./FoldGroups.svelte";
   import FoldUsage from "./FoldUsage.svelte";
+  import PanZoomPanel from "./PanZoomPanel.svelte";
   import SelectableFloorPanel from "./SelectableFloorPanel.svelte";
   import SelectableGraphPanel from "./SelectableGraphPanel.svelte";
 
@@ -655,6 +656,8 @@
         </Panel>
         <!-- Things to click on a floor that fits its width -->
         <SelectableFloorPanel {sim} />
+        <!-- A hall larger than its panel, in a frame to pan and zoom -->
+        <PanZoomPanel {sim} />
       </div>
     </Section>
   </main>

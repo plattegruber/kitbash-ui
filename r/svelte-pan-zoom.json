@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "svelte-pan-zoom",
+  "type": "registry:item",
+  "title": "svelte-pan-zoom",
+  "description": "pan-zoom for Svelte 5: a thin shell over the core.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core-pan-zoom",
+    "@kitbash/svelte-view"
+  ],
+  "files": [
+    {
+      "path": "src/svelte/PanZoom.svelte",
+      "type": "registry:file",
+      "target": "kitbash/svelte/PanZoom.svelte",
+      "content": "<script lang=\"ts\">\n  // A frame to move around a drawing in: an IsoScene or a FactoryFloor too large for its panel. It fits its content\n  // until the reader drags, scrolls or pinches it; Fit hands the view back. Give it a height, and the scene no `fit`.\n  import { untrack, type Snippet } from \"svelte\";\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { PAN_ZOOM, PAN_ZOOM_START, attachPanZoom, panZoomControls, type PanZoomOptions } from \"../core/ui/pan-zoom\";\n  import View from \"./View.svelte\";\n\n  interface Props extends PanZoomOptions, Omit<HTMLAttributes<HTMLDivElement>, \"class\"> {\n    children?: Snippet;\n  }\n  let { label, spotlight, maxZoom, onViewChange, class: className, children, ...rest }: Props = $props();\n  let frame: HTMLDivElement;\n  let shown = $state(PAN_ZOOM_START);\n  // The controller reads the props when it needs them, so a new callback or limit does not start it over: attaching\n  // again would take the reader's view from them.\n  $effect(() =>\n    untrack(() =>\n      attachPanZoom(frame, {\n        get maxZoom() {\n          return maxZoom;\n        },\n        onViewChange: (state) => {\n          shown = state;\n          onViewChange?.(state);\n        },\n      }),\n    ),\n  );\n</script>\n\n<div\n  role=\"group\"\n  aria-label={label}\n  {...rest}\n  bind:this={frame}\n  data-spotlight={spotlight}\n  class={PAN_ZOOM.root(className)}\n>\n  <div data-part=\"content\" class={PAN_ZOOM.content}>{@render children?.()}</div>\n  <View node={panZoomControls(shown)} />\n</div>\n"
+    }
+  ]
+}
