@@ -108,7 +108,8 @@ export interface FactoryFloorProps {
   floor?: boolean;
   /**
    * Pixels per world unit. Default 32. With `fit`, how large labels are against the machines: on a narrow container,
-   * a smaller unit (16–20) keeps them readable. Labels never overlap: where they would meet, their poles grow.
+   * a smaller unit (16–20) keeps them readable. From 4 up, labels never overlap: where they would meet, their poles
+   * grow.
    */
   unit?: number;
   /**
@@ -384,6 +385,10 @@ const OVER_POLE = 0.5 + 3 + LABEL_GAP;
 
 /** How far a label's pole may step across to clear what stands in its way, in px: the shortest steps first. */
 const STEPS = [6, 9, 12, 15, 18, 24, 30].flatMap((d) => [-d, d]);
+/** How far a pole stands from a point it passes, in px, centre to centre: its half pixel, the point's 2, the gap. */
+const PASS = 0.5 + 2 + 2;
+/** The steps a sweep of the poles tries (see `raiseLabels`), the least first: none, then on out to 120px. */
+const SWEEP = [0, ...STEPS, ...[36, 42, 48, 60, 72, 84, 96, 120].flatMap((d) => [-d, d])];
 
 /**
  * Raise the poles of labels that would meet, so that no two of them overlap on screen, none covers another's pole or
@@ -395,8 +400,9 @@ const STEPS = [6, 9, 12, 15, 18, 24, 30].flatMap((d) => [-d, d]);
  * place (whose pole would cross it). A pole that cannot rise straight past what is over its point (in a U, the point
  * of the back-row label straight above a front-row one, and its pole) steps across, as little as it can, before it
  * rises. Each is sized for the widest of the words `details` gives it (by default its own), so a label whose second
- * line changes with its status stands still. Returns the rise, the side and the step of each label, in order, and the
- * box each then takes (its focus ring included).
+ * line changes with its status stands still. Where no order of hanging leaves every label a place (at a small unit),
+ * the poles are swept from right to left instead (see `sweep`). Returns the rise, the side and the step of each label,
+ * in order, and the box each then takes (its focus ring included).
  */
 function raiseLabels(
   labels: IsoLabelProps[],
@@ -444,20 +450,15 @@ function raiseLabels(
       [ax + dx - 0.5, ay - r, ax + dx + 0.5, ay - up],
     ];
   };
-  /** The labels hung in this order: each one's rise, side and step, and how many found no place that clears all. */
-  const hang = (order: number[]) => {
-    const rise = [...base];
-    const side = labels.map((): "left" | "right" => "right");
-    const step = labels.map(() => 0);
-    const taken: Box[] = [...keep, ...points];
-    // what of the labels a pole must clear: the points, and the boxes and poles of the labels placed
-    const drawn: Box[] = [];
-    /**
-     * The shortest pole on that side, stepped across by `dx`, whose box clears everything in `clear`: up past whatever
-     * it meets, each step past one more thing. With `poles`, none where the pole would cross another label's point,
-     * box or pole: what stands over a pole only stands in its way the more as it rises.
-     */
-    const lowest = (i: number, s: "left" | "right", clear: Box[], dx = 0, poles = true) => {
+  /**
+   * The shortest pole on that side, stepped across by `dx`, whose box clears everything in `clear`: up past whatever
+   * it meets, each step past one more thing. With `poles`, none where the pole would cross another label's point,
+   * box or pole: what stands over a pole only stands in its way the more as it rises. `drawn` is what of the labels
+   * placed a pole must clear (their boxes and poles); every point is cleared.
+   */
+  const lowestIn =
+    (drawn: Box[]) =>
+    (i: number, s: "left" | "right", clear: Box[], dx = 0, poles = true) => {
       for (let r = base[i]; ;) {
         const box = boxOf(i, s, r, dx);
         const hit = clear.find((t) => meets(box, t));
@@ -470,6 +471,15 @@ function raiseLabels(
         r = Math.ceil(flags[i].bottom - hit[1] + LABEL_GAP + 1e-6);
       }
     };
+  /** The labels hung in this order: each one's rise, side and step, and how many found no place that clears all. */
+  const hang = (order: number[]) => {
+    const rise = [...base];
+    const side = labels.map((): "left" | "right" => "right");
+    const step = labels.map(() => 0);
+    const taken: Box[] = [...keep, ...points];
+    // what of the labels a pole must clear: the points, and the boxes and poles of the labels placed
+    const drawn: Box[] = [];
+    const lowest = lowestIn(drawn);
     let stuck = 0;
     order.forEach((i, k) => {
       // to the left, never over the point of a label still to place: its pole would run up through the box
@@ -497,6 +507,76 @@ function raiseLabels(
     });
     return { rise, side, step, stuck };
   };
+  /**
+   * Where no order leaves every label a place (at a small unit, where the labels stand far taller and wider than the
+   * stations under them, and a front row's labels have no room under the back row's), the poles are swept from right
+   * to left instead. Each time, of the labels still to place, the one whose pole stands furthest right, on its least
+   * step that passes every point and stands left of every pole placed, hangs to the right of it on the shortest pole
+   * that clears what is placed, and where the poles still to place first rise and step across. So no pole runs up
+   * through a box placed before it, and each box rises over the poles to its right.
+   */
+  const sweep = () => {
+    const rise = [...base];
+    const side = labels.map((): "left" | "right" => "right");
+    const step = labels.map(() => 0);
+    const taken: Box[] = [...keep, ...points];
+    const drawn: Box[] = [];
+    const lowest = lowestIn(drawn);
+    // how far left of a pole another must stand so that neither crosses the box hung to the right of the other
+    const apart = Math.max(...flags.map((f) => f.ax - f.right[0])) + 0.5 + LABEL_GAP;
+    const passes = (i: number, dx: number) =>
+      poleOf(i, Infinity, dx).every((p) => points.every((t, j) => j === i || !meets(p, t)));
+    const refused = labels.map(() => new Set<number>());
+    const left = new Set(labels.map((_, i) => i));
+    let edge = Infinity;
+    const put = (i: number, r: number, dx: number) => {
+      [rise[i], step[i]] = [r, dx];
+      left.delete(i);
+      const own = [boxOf(i, "right", r, dx), ...poleOf(i, r, dx)];
+      taken.push(...own);
+      drawn.push(...own);
+    };
+    while (left.size) {
+      let pick: { i: number; dx: number; x: number } | undefined;
+      for (const i of left) {
+        const { ax } = flags[i];
+        // the steps it tries, the least first: the kit's, and those that bring it just left of the poles placed or just
+        // clear of a point (to a quarter pixel)
+        const near = [
+          Math.floor((edge - apart - ax) * 4) / 4,
+          ...flags.flatMap((f, j) =>
+            j === i ? [] : [Math.floor((f.ax - PASS - ax) * 4) / 4, Math.ceil((f.ax + PASS - ax) * 4) / 4],
+          ),
+        ];
+        const tries = [...SWEEP, ...near.filter(Number.isFinite)].sort((a, b) => Math.abs(a) - Math.abs(b));
+        const dx = tries.find((d) => !refused[i].has(d) && ax + d <= edge - apart && passes(i, d));
+        if (dx === undefined) continue;
+        const x = ax + dx;
+        if (!pick || x > pick.x || (x === pick.x && flags[i].ay > flags[pick.i].ay)) pick = { i, dx, x };
+      }
+      if (!pick) {
+        // what is left has nowhere to go: as straight as before
+        const rest = [...left];
+        for (const i of rest) put(i, lowest(i, "right", taken, 0, false), 0);
+        return { rise, side, step, stuck: rest.length };
+      }
+      const { i, dx, x } = pick;
+      // where each pole still to place first rises from its point, and steps across to the left of this one
+      const rises = [...left]
+        .filter((j) => j !== i)
+        .map((j): Box => {
+          const { ax, ay } = flags[j];
+          return [Math.min(ax, x - apart) - 0.5, ay - LABEL_STEP_UP - 0.5, ax + 0.5, ay];
+        });
+      const r = lowest(i, "right", [...taken, ...rises], dx);
+      if (!Number.isFinite(r)) refused[i].add(dx);
+      else {
+        put(i, r, dx);
+        edge = x;
+      }
+    }
+    return { rise, side, step, stuck: 0 };
+  };
   // from right to left
   const right = flags.map((_, i) => i).sort((i, j) => flags[j].ax - flags[i].ax || flags[j].ay - flags[i].ay || i - j);
   let hung = hang(right);
@@ -514,6 +594,10 @@ function raiseLabels(
     right.forEach(visit);
     const again = hang(order);
     if (again.stuck < hung.stuck) hung = again;
+  }
+  if (hung.stuck) {
+    const swept = sweep();
+    if (swept.stuck < hung.stuck) hung = swept;
   }
   const { rise, side, step } = hung;
   return { rise, side, step, boxes: flags.map((_, i) => boxOf(i, side[i], rise[i], step[i])) };
