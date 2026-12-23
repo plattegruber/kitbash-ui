@@ -11,8 +11,8 @@ built-in light and dark themes.
 
 `src/styles/kitbash.css` holds two layers:
 
-1. **Raw values, per theme.** `:root` is the light theme and `[data-theme="dark"]` the dark one. These blocks are the
-   only place a colour value is written, and they are what a theme replaces.
+1. **Raw values, per theme.** `:root` (and `[data-theme="light"]`) is the light theme and `[data-theme="dark"]` the
+   dark one. These blocks are the only place a colour value is written, and they are what a theme replaces.
 2. **Semantic names.** `@theme inline` maps each raw value to a Tailwind colour (`--color-ink: var(--bl-ink)`), which
    gives the utilities (`text-ink`, `bg-surface`, `border-edge`) and the `var(--color-*)` that charts, scenes and
    critters use in SVG. Do not redefine `--color-*`; define the `--bl-*` value behind it.
@@ -38,9 +38,16 @@ Or edit `kitbash.css` itself: you own the copy. Four things to keep:
 - **Set a token in both blocks, or in neither.** `:root` and `[data-theme="dark"]` weigh the same, so the later rule
   wins: a token you set in `:root` after the import replaces the dark value too. Setting only `--bl-paper: #fff` in
   `:root` gives the dark theme a white page.
-- **Set a theme on `<html>`**, where `createTheme()` puts `data-theme`. Tailwind declares the `--color-*` names on
-  `:root`, and a custom property that names another is worked out where it is declared. So a `--bl-ink` set on an
-  inner element recolours `text-ink` there but not the SVG that reads `var(--color-ink)`.
+- **A theme on an inner element themes all of it.** `createTheme()` puts `data-theme` on `<html>`; given a `root`, or
+  with the attribute set by hand, it themes that element instead: a dark panel in a light page, a light one in a dark
+  page, charts and scenes included. Give that element its ground (`bg-paper` or `bg-surface`); its text and native
+  controls take its theme's ink, as the page's do. Tailwind declares the `--color-*` names on `:root`, and a custom
+  property that names another is worked out where it is declared, so `kitbash.css` declares them again on every element
+  below the root that carries `data-theme`. Two things follow. To restyle the light theme of such an element, set your
+  values on `:root, [data-theme="light"]`, not on `:root` alone. And the `dark:` variant and the grain key on any dark
+  ancestor: inside a light element in a dark page they still take their dark form. A `--bl-*` value set on an element
+  without `data-theme` is not a theme: a `--bl-ink` set there recolours `text-ink` but not the SVG that reads
+  `var(--color-ink)`.
 - **A dark theme is `data-theme="dark"`.** The `dark:` variant and the paper grain (`tx-grain`) key on that value. A
   third name works for colours (set the attribute yourself; `createTheme()` knows `light` and `dark`), but it gets the
   light variant and grain, so make a third theme a light one.

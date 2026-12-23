@@ -2,7 +2,17 @@ import { formatPercent } from "../format";
 import { STATUS_META, type Status, type Tone } from "../status";
 import { selectTarget } from "../ui/selectable";
 import { h, type VChild, type VNode } from "../vnode";
-import { COUNT_LAYER, FLOOR_SLOTS, LANE_CRATE, moreBox, pennantBox } from "./iso-internal";
+import {
+  COUNT_LAYER,
+  FLOOR_SLOTS,
+  LANE_CRATE,
+  checkNumber,
+  checkStatus,
+  checkText,
+  checkWord,
+  moreBox,
+  pennantBox,
+} from "./iso-internal";
 import { isoLane, type IsoLaneCrate } from "./lane";
 import {
   isoAgent,
@@ -23,6 +33,10 @@ import { isoStation, type IsoStationProps } from "./station";
 import type { IsoChild, IsoCtx, IsoPart, IsoSceneProps, ScreenBox } from "./scene";
 
 export interface FloorStation {
+  /**
+   * Identity, unique among the stations. Where the reader selects (`selected`, `onSelect`), no item may have the same
+   * id: one id names one thing (factoryFloor throws on a clash).
+   */
   id: string;
   label: string;
   status: Status;
@@ -39,7 +53,10 @@ export interface FloorStation {
 }
 
 export interface FloorItem {
-  /** Identity, e.g. "WO-1093". The crate glides along the belts when `at` changes. */
+  /**
+   * Identity, e.g. "WO-1093". The crate glides along the belts when `at` changes. Where the reader selects, it differs
+   * from every station's id.
+   */
   id: string;
   /** Id of the station it is at. */
   at: string;
@@ -100,7 +117,7 @@ export interface FactoryFloorProps {
   fit?: boolean;
   /**
    * Id of the station or item the reader chose (what `onSelect` reported): framed in ink, and a station's label
-   * raised on a hard shadow. A selected item is always given a place in its station's row, like `highlight`, so
+   * raised on a hard shadow. Stations and items share one set of ids for this, so no item may have a station's id. A selected item is always given a place in its station's row, like `highlight`, so
    * passing the same id to both is unnecessary: use `highlight` for what the app follows, `selected` for the
    * reader's choice.
    */
@@ -428,6 +445,59 @@ function raiseLabels(
   return { rise, side, boxes: flags.map((_, i) => boxOf(i, side[i], rise[i])) };
 }
 
+const VARIANTS = ["machine", "press", "scanner", "arm", "dock", "gate"] as const;
+
+/**
+ * Throw unless the line can be drawn from what it is given, naming the prop (`stations[2].status`): data that reached
+ * it unmapped, a word from another vocabulary, a count that is not a number. And where the reader selects, unless a
+ * station and an item never share an id: `selected` and `onSelect` carry one id, which would name both.
+ */
+function checkFloor({
+  stations,
+  layout,
+  items,
+  unit,
+  title,
+  selected,
+  selectable,
+}: Pick<FactoryFloorProps, "stations" | "layout" | "items" | "unit" | "title" | "selected" | "selectable">) {
+  if (!Array.isArray(stations)) throw new Error("factoryFloor: `stations` must be a list of stations, in line order");
+  if (layout !== undefined) checkWord("factoryFloor", "layout", layout, ["line", "u"]);
+  checkNumber("factoryFloor", "unit", unit, 0, true);
+  if (title !== undefined) checkText("factoryFloor", "title", title);
+  // by index: a hole in a list is a station or an item missing
+  for (let i = 0; i < stations.length; i++) {
+    const s = stations[i];
+    const at = `stations[${i}]`;
+    if (typeof s !== "object" || s === null)
+      throw new Error(`factoryFloor: \`${at}\` must be a station ({ id, label, status }) (got ${String(s)})`);
+    if (typeof s.label !== "string")
+      throw new Error(`factoryFloor: \`${at}.label\` must be a string (got ${typeof s.label})`);
+    checkStatus("factoryFloor", `${at}.status`, s.status);
+    if (s.variant !== undefined) checkWord("factoryFloor", `${at}.variant`, s.variant, VARIANTS);
+    if (s.queue !== undefined) checkNumber("factoryFloor", `${at}.queue`, s.queue, 0);
+    if (s.detail !== undefined) checkText("factoryFloor", `${at}.detail`, s.detail);
+  }
+  if (items === undefined) return;
+  if (!Array.isArray(items)) throw new Error("factoryFloor: `items` must be a list of tracked items");
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (typeof item !== "object" || item === null)
+      throw new Error(`factoryFloor: \`items[${i}]\` must be an item ({ id, at }) (got ${String(item)})`);
+    // an item's id names its crate to the reader and to the app: without one, every such crate is "undefined"
+    if (item.id == null) throw new Error(`factoryFloor: \`items[${i}].id\` must be given (got ${String(item.id)})`);
+    if (item.status !== undefined) checkStatus("factoryFloor", `items[${i}].status`, item.status);
+  }
+  if (!selectable && selected == null) return;
+  const ids = new Set(stations.map((s) => s.id));
+  const both = items.find((item) => ids.has(item.id));
+  if (both)
+    throw new Error(
+      `factoryFloor: \`stations\` and \`items\` share the id ${JSON.stringify(both.id)}, so \`selected\` and \`onSelect\` ` +
+        `cannot tell the station from the item: give them ids that differ (for example "stage-${both.id}" and "job-${both.id}")`,
+    );
+}
+
 /**
  * A whole production line from data: one station per stage, belts between them, queues in front, workers
  * alongside. A belt runs when the station it feeds is running; an `arm` station, and the strip across a `scanner`,
@@ -451,6 +521,7 @@ export function factoryFloor({
   label,
   class: className,
 }: FactoryFloorProps): IsoSceneProps {
+  checkFloor({ stations, layout, items, unit, title: named, selected, selectable });
   // without its floor, no title is painted, and the carts need not start past one
   const title = floor ? named : undefined;
   const n = stations.length;

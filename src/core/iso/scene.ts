@@ -1,5 +1,6 @@
 import { TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
+import { checkNumber, checkNumbers, checkPoint } from "./iso-internal";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { type Vec3 } from "./projection";
 
@@ -1544,6 +1545,9 @@ export interface IsoGroupProps {
  * [isoBox({ size: [2, 2, 0.3] }), isoBox({ at: [0.5, 0.5, 0.3], size: [1, 1, 1.4], tone: "info" })])`.
  */
 export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupProps, parts: IsoChild[]): IsoPart {
+  checkPoint("isoGroup", "at", at);
+  if (size !== undefined) checkNumbers("isoGroup", "size", size, 2, { min: 0, names: "[w, d]" });
+  if (height !== undefined) checkNumber("isoGroup", "height", height);
   const all = flatten(parts).filter((p): p is IsoPart => !!p);
   const shift = (ctx: IsoCtx): IsoCtx => ({ ...ctx, offset: add(ctx.offset, at) });
   // a part drawn beside the group's siblings, moved with it (flatten has already brought each child's own `apart`
@@ -1682,6 +1686,9 @@ export function isoScene(
   { extent, parts, unit = 32, padding = 16, label, fit, selectable, class: className }: IsoSceneProps,
   id: string,
 ): VNode {
+  checkNumbers("isoScene", "extent", extent, 3, { min: 0, names: "[w, d, h]" });
+  checkNumber("isoScene", "unit", unit, 0, true);
+  checkNumber("isoScene", "padding", padding);
   const [w, d, hgt] = extent;
   const pid = id.replace(/[^a-zA-Z0-9_-]/g, "");
   const ctx: IsoCtx = { unit, pid, offset: [0, 0, 0] };

@@ -2,7 +2,7 @@ import { STATUS_META, TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { drawBox, drawPlane } from "./parts";
 import { project, type Vec3 } from "./projection";
-import { routeTrack } from "./iso-internal";
+import { checkTone, checkWord, routeTrack } from "./iso-internal";
 import { routeMotion, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
 
@@ -49,6 +49,8 @@ export function isoRover(
   { held }: { held?: object } = {},
 ): IsoPart {
   const { variant = "cart", status = "running", carrying, depth, key } = props;
+  checkWord("isoRover", "variant", variant, ["cart", "drone"]);
+  if (carrying !== undefined) checkTone("isoRover", "carrying", carrying);
   const meta = STATUS_META[status];
   const hold = held !== undefined && !meta.active;
   const motion = routeMotion(hold ? { ...props, status: "running" } : props, "isoRover", {

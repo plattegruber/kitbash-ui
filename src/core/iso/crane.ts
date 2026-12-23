@@ -1,6 +1,7 @@
 import { STATUS_META, type Status, type Tone } from "../status";
 import { h } from "../vnode";
 import { drawBeacon, drawBox } from "./parts";
+import { checkAxis, checkNumber, checkPoint, checkStatus, checkTone } from "./iso-internal";
 import { add, ratio } from "./iso-math";
 import { project, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
@@ -54,7 +55,13 @@ export function isoCrane({
   key,
 }: IsoCraneProps): IsoPart[] {
   // room for both frames and the trolley between them
-  if (!(span >= 1.06)) throw new Error("isoCrane: `span` must be at least 1.06 world units");
+  if (!(span >= 1.06 && Number.isFinite(span)))
+    throw new Error("isoCrane: `span` must be a finite number of world units, at least 1.06");
+  checkPoint("isoCrane", "at", at);
+  checkNumber("isoCrane", "width", width, 0, true);
+  checkAxis("isoCrane", "axis", axis);
+  checkStatus("isoCrane", "status", status);
+  if (carrying !== undefined) checkTone("isoCrane", "carrying", carrying);
   // under 1.55 the load would hang into what passes under it, or above the beam
   if (!(height >= 1.55 && Number.isFinite(height)))
     throw new Error("isoCrane: `height` must be a finite number of world units, at least 1.55");
