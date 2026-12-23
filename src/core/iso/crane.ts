@@ -1,7 +1,8 @@
 import { STATUS_META, type Status, type Tone } from "../status";
 import { h } from "../vnode";
 import { drawBeacon, drawBox } from "./parts";
-import { add, project, ratio, type Vec3 } from "./projection";
+import { add, ratio } from "./iso-math";
+import { project, type Vec3 } from "./projection";
 import type { IsoPart } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -11,6 +12,7 @@ export interface IsoCraneProps {
   at?: Vec3;
   /** Distance between the two end frames, along `axis`. */
   span: number;
+  /** The axis the span runs along: its beam lies along it, and its trolley travels along it. Default "x". */
   axis?: "x" | "y";
   /** Footprint across the span. Default 1.4. */
   width?: number;
@@ -19,7 +21,7 @@ export interface IsoCraneProps {
    * belt's crates, a stack of up to 8, a cart and a walking isoAgent.
    */
   height?: number;
-  /** The trolley travels only while running. */
+  /** Default "idle". The trolley travels only while running. */
   status?: Status;
   /** Tone of the crate on the hook. Omit for an empty hook, which hangs where the load's top would be. */
   carrying?: Tone;

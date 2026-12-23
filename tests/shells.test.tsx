@@ -391,6 +391,17 @@ describe.each(["react", "svelte"] as const)("%s with a key two siblings share", 
     expect(errors.mock.calls.filter((c) => /same key|duplicate/i.test(String(c[0])))).toEqual([]);
     errors.mockRestore();
   });
+  it("a FactoryFloor passes its `label` on as the scene's name, and names itself from its stations without one", async () => {
+    const { FactoryFloor } = await import("../src/react/factory-floor");
+    const SvelteFactoryFloor = (await import("../src/svelte/FactoryFloor.svelte")).default;
+    const stations = [{ id: "build", label: "Build", status: "running" as const }];
+    const named = (props: { stations: typeof stations; label?: string }) => {
+      const { el } = shell === "react" ? react(<FactoryFloor {...props} />) : svelte(SvelteFactoryFloor, props);
+      return el.querySelector("svg[aria-label]")?.getAttribute("aria-label");
+    };
+    expect(named({ stations, label: "Line 3, building" })).toBe("Line 3, building");
+    expect(named({ stations })).toMatch(/^Factory floor\. /);
+  });
 });
 
 describe("react scene controllers attach before the first paint", () => {

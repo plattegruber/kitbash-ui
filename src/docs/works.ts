@@ -20,7 +20,6 @@ import {
 } from "@/core";
 
 export function worksScene({ run, failing, stored }: { run: Status; failing: boolean; stored: number }): IsoSceneProps {
-  const moving = run === "running";
   const verify: Status = failing ? "failed" : run;
   return {
     extent: [12, 9, 3.4],
@@ -45,7 +44,7 @@ export function worksScene({ run, failing, stored }: { run: Status; failing: boo
         ],
         items: 6,
         period: 10,
-        running: moving,
+        status: run,
       }),
       isoStation({ at: [6.2, 3.2, 0], variant: "scanner", status: verify, code: "QA" }),
       // rejects come off the line into a tray beside it, and the arm picks from the tray: a pick in the middle of the

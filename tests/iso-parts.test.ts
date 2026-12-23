@@ -3,7 +3,8 @@ import { toHtml, type VNode } from "../src/core/vnode";
 import { STATUS_META, STATUSES, type Status } from "../src/core/status";
 import { isoArm } from "../src/core/iso/arm";
 import { isoShed, isoTower } from "../src/core/iso/buildings";
-import { isoMast, mastRings } from "../src/core/iso/mast";
+import { mastRings } from "../src/core/iso/iso-internal";
+import { isoMast } from "../src/core/iso/mast";
 import { factoryFloor } from "../src/core/iso/factory-floor";
 import {
   drawBeacon,
@@ -260,7 +261,7 @@ describe("isoArm", () => {
     const pick: Vec3 = [1.9, 1.35, 0.4],
       place: Vec3 = [3.53, 1.35, 0.4];
     const into = isoConveyor({ at: [0.5, 1, 0], length: 1.6, items: 1, period: 3.2 });
-    const stopped = isoConveyor({ at: [3.33, 1, 0], length: 1.6, items: 0, period: 3.2, running: false });
+    const stopped = isoConveyor({ at: [3.33, 1, 0], length: 1.6, items: 0, period: 3.2, status: "idle" });
     const still = isoCrate({ at: [place[0] - 0.18, place[1] - 0.18, place[2]], tone: "neutral" });
     const load = isoArm({ key: "a", at: [2.38, 0.55, 0], pick, place, carrying: "info", period: 3.2 }).find(
       (p) => p.key === "a-load",

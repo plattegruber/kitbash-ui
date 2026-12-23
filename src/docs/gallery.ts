@@ -108,17 +108,17 @@ export function partGallery({
     {
       code: "I-03",
       name: "isoConveyor",
-      note: "Flow between stations. `period` sets speed.",
+      note: "Flow between stations. `period` sets speed; it moves only while its `status` is running (the default), and a stopped belt keeps its crates where they are.",
       scene: {
         extent: [4, 2.6, 1],
         unit: 30,
         label: "Two conveyors",
         parts: [
-          isoConveyor({ at: [0, 0.2, 0], length: 4, running: live, items: 4 }),
+          isoConveyor({ at: [0, 0.2, 0], length: 4, status: run, items: 4 }),
           isoConveyor({
             at: [0, 1.7, 0],
             length: 4,
-            running: false,
+            status: "failed",
             tone: "fail",
             crateFill: "cross",
             items: 2,
@@ -152,7 +152,7 @@ export function partGallery({
               [5, 0.6, 0],
               [7.6, 0.6, 0],
             ],
-            running: live,
+            status: run,
             items: 7,
             period: 12,
           }),
@@ -168,8 +168,8 @@ export function partGallery({
         unit: 30,
         label: "A robot arm between two belts",
         parts: [
-          isoConveyor({ at: [0, 1.4, 0], length: 1.5, items: 1, period: 4, running: live }),
-          isoConveyor({ at: [2.7, 1.4, 0], length: 1.5, items: 1, period: 4, running: live }),
+          isoConveyor({ at: [0, 1.4, 0], length: 1.5, items: 1, period: 4, status: run }),
+          isoConveyor({ at: [2.7, 1.4, 0], length: 1.5, items: 1, period: 4, status: run }),
           // 0.2 in from the end of the belt in and the start of the belt out, where their crates stop and start
           isoArm({
             at: [1.75, 1, 0],
@@ -431,13 +431,11 @@ export function partGallery({
 /** The cell composed by hand from parts: two build lines that merge into one test station, with a rework route. */
 export function cellScene({
   run,
-  live,
   blocked,
   testLoad,
   testQueue,
 }: {
   run: Status;
-  live: boolean;
   /** Line B is held up: its press is blocked, its belts stop and turn amber, and work flows back on the rework route. */
   blocked: boolean;
   /** The test station's load, 0–1, if known. */
@@ -454,12 +452,12 @@ export function cellScene({
       isoFloor({ size: [11, 7.4], title: "CELL B — MERGE" }),
       isoStation({ at: [1, 0.8, 0], variant: "press", status: run, code: "B1" }),
       isoStation({ at: [1, 4.4, 0], variant: "press", status: blocked ? "blocked" : run, code: "B2" }),
-      isoConveyor({ at: [3, 1.45, 0], length: 4.65, running: live, period: 5 }),
+      isoConveyor({ at: [3, 1.45, 0], length: 4.65, status: run, period: 5 }),
       isoConveyor({
         at: [3, 5.05, 0],
         length: 3.6,
         items: 2,
-        running: live && !blocked,
+        status: blocked ? "blocked" : run,
         tone: blocked ? "warn" : "signal",
       }),
       isoConveyor({
@@ -468,7 +466,7 @@ export function cellScene({
         length: 2.9,
         reverse: true,
         items: 2,
-        running: live && !blocked,
+        status: blocked ? "blocked" : run,
         tone: blocked ? "warn" : "signal",
       }),
       isoStation({ at: [7.65, 0.8, 0], status: run, load: testLoad, code: "T1" }),
@@ -528,7 +526,7 @@ export const CELL_SOURCE = `<IsoScene extent={[11, 7.4, 2.6]} unit={30}
 />
 
 // Held up, line B's press and idle agent are "blocked",
-// its belts running: false, tone: "warn", and the pipe
+// its belts status: "blocked", tone: "warn", and the pipe
 // flow: true.
 
 // The same call works in React and Svelte.

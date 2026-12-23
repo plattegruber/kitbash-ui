@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { attachMotion, shareLegs } from "../src/core/iso/motion";
+import { shareLegs } from "../src/core/iso/iso-internal";
+import { attachMotion } from "../src/core/iso/motion";
 
 /** A stand-in for a CSS animation: what attachMotion reads and writes. */
 const fake = (playState: string, iterations: number, startTime: number | null) => ({

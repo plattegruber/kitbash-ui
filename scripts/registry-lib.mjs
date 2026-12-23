@@ -29,3 +29,49 @@ export function itemOf(path) {
   if (/^src\/svelte\/(Tabs?|TabList|TabPanel|tabs-context)\./.test(file)) return "svelte-tabs";
   return `svelte-${kebab(base(file))}`;
 }
+
+/**
+ * What a barrel makes public, by the file that declares it: follows `export *` and `export { … } from` from `entry`
+ * through every file it reaches, read with the TypeScript parser. `read(file)` gives a file's source, `resolve(from,
+ * spec)` the file a relative specifier names. Returns a Map from each declaring file to the names it declares that
+ * the barrel exports, values and types alike. A file the barrel does not reach is not in it.
+ */
+export function publicNames(entry, read, resolve) {
+  const memo = new Map();
+  /** A file's exports: public name → [declaring file, declared name]. */
+  const exportsOf = (file) => {
+    if (memo.has(file)) return memo.get(file);
+    const out = new Map();
+    memo.set(file, out);
+    const sf = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+    const exported = (st) => ts.getModifiers?.(st)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    for (const st of sf.statements) {
+      if (ts.isExportDeclaration(st)) {
+        const spec = st.moduleSpecifier && ts.isStringLiteral(st.moduleSpecifier) ? st.moduleSpecifier.text : null;
+        const target = spec && resolve(file, spec);
+        if (spec && !target) throw new Error(`${file}: cannot resolve ${spec}`);
+        const theirs = target ? exportsOf(target) : null;
+        if (!st.exportClause) {
+          for (const [name, at] of theirs) if (!out.has(name)) out.set(name, at);
+        } else if (ts.isNamedExports(st.exportClause)) {
+          for (const el of st.exportClause.elements) {
+            const own = (el.propertyName ?? el.name).text;
+            out.set(el.name.text, theirs ? (theirs.get(own) ?? [target, own]) : [file, own]);
+          }
+        } else out.set(st.exportClause.name.text, [target, st.exportClause.name.text]);
+      } else if (exported(st)) {
+        if (ts.isVariableStatement(st)) {
+          for (const d of st.declarationList.declarations)
+            if (ts.isIdentifier(d.name)) out.set(d.name.text, [file, d.name.text]);
+        } else if (st.name && ts.isIdentifier(st.name)) out.set(st.name.text, [file, st.name.text]);
+      }
+    }
+    return out;
+  };
+  const byFile = new Map();
+  for (const [file, name] of exportsOf(entry).values()) {
+    if (!byFile.has(file)) byFile.set(file, new Set());
+    byFile.get(file).add(name);
+  }
+  return byFile;
+}

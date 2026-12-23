@@ -8,7 +8,8 @@ import { isoArm } from "./arm";
 import { BEACON_POLE } from "./iso-internal";
 import { withLabel, type LabelPoint } from "./part-label";
 import { drawBeacon, drawBox, isoCrate, type IsoPartLabel } from "./parts";
-import { add, planeMatrix, project, ratio, type Vec3 } from "./projection";
+import { add, ratio } from "./iso-math";
+import { planeMatrix, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
 const INK = "var(--color-ink)";
@@ -34,6 +35,7 @@ export interface IsoStationProps {
    * while running or done, lowered otherwise, and it swings only when that changes.
    */
   variant?: "machine" | "press" | "scanner" | "arm" | "dock" | "gate";
+  /** Default "idle". Shown by its colour wash and beacon; only a running station moves. */
   status?: Status;
   /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
   load?: number;
@@ -47,6 +49,10 @@ export interface IsoStationProps {
   reverse?: boolean;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }

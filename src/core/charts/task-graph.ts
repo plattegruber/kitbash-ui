@@ -34,7 +34,7 @@ const MIN_NODE_W = 60,
   NODE_GAP = 10;
 
 /** Split one layer into rows of as many nodes as fit across `width` at the minimum node width. */
-export function wrapLayer<T>(layer: T[], width: number): T[][] {
+function wrapLayer<T>(layer: T[], width: number): T[][] {
   const perRow = Math.max(1, Math.floor((width + NODE_GAP) / (MIN_NODE_W + NODE_GAP)));
   const rows: T[][] = [];
   for (let i = 0; i < layer.length; i += perRow) rows.push(layer.slice(i, i + perRow));
@@ -46,7 +46,7 @@ export function wrapLayer<T>(layer: T[], width: number): T[][] {
  * each row it passes, never behind a node. `rows` are the rows strictly between source and target; `gapY` is the
  * middle of the space below a row. Each row is `{ x0, count, y }`: where its first node starts and how many it has.
  */
-export function routeAround(
+function routeAround(
   from: { x: number; y: number },
   to: { x: number; y: number },
   rows: { x0: number; count: number; y: number }[],

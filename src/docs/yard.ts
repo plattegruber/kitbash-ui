@@ -90,7 +90,7 @@ export function yardScene({
         ],
       }),
       isoCrane({ key: "crane", at: [0.7, 4.3, 0], span: 4.5, width: 1.7, status: crane, carrying: "info" }),
-      isoConveyor({ at: [1.2, 4.8, 0], length: 3.4, running: run === "running", items: 2 }),
+      isoConveyor({ at: [1.2, 4.8, 0], length: 3.4, status: run, items: 2 }),
       isoStack({ at: [5.5, 4.5, 0], count: 3 + queue }),
       isoStation({ at: [7.6, 4.6, 0], variant: "dock", status: run }),
       // both stop during an incident: one parked on the other's circuit would be driven through

@@ -7,12 +7,12 @@ import { statusGlyph } from "../ui/status-lamp";
 import { h, type VChild, type VInput, type VNode } from "../vnode";
 import { CRITTER_KIT } from "./critter-default";
 import { critterTraits } from "./critter-genome";
+import { critterCtx } from "./critter-internal";
 import {
   critterPaint,
   critterPaintCheck,
   type CritterPaint,
   CRITTER_PX,
-  critterCtx,
   critterFix,
   critterLoopStyle,
   type CritterAnchors,

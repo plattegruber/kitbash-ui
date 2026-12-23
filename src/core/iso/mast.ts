@@ -1,8 +1,10 @@
 import { STATUS_META, TONE_VAR, type Status } from "../status";
 import { h, type VNode } from "../vnode";
+import { mastRings } from "./iso-internal";
 import { withLabel } from "./part-label";
 import { drawBeacon, drawBox, type IsoPartLabel } from "./parts";
-import { ISO_COS, ISO_SIN, add, planeMatrix, project, ratio, type Vec3 } from "./projection";
+import { ISO_COS, ISO_SIN, add } from "./iso-math";
+import { planeMatrix, project, type Vec3 } from "./projection";
 import type { IsoCtx, IsoPart } from "./scene";
 
 export interface IsoMastProps {
@@ -12,7 +14,7 @@ export interface IsoMastProps {
   height?: number;
   /**
    * running = serving requests: rings run out from the dish, one to three with `traffic`. blocked = rate-limited or
-   * paused (the dish is dotted); failed = down (the dish is crossed and sags). Default idle.
+   * paused (the dish is dotted); failed = down (the dish is crossed and sags). Default "idle".
    */
   status?: Status;
   /** 0–1: the share of its capacity being served while running. Picks how many rings run, one to three. */
@@ -23,6 +25,10 @@ export interface IsoMastProps {
   code?: string;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -74,9 +80,6 @@ function sagMatrix(across: [number, number], out: [number, number]) {
   ];
   return `matrix(${m.map((n) => +n.toFixed(4)).join(", ")}, 0, 0)`;
 }
-
-/** Rings that run for a share of capacity served: one to three, and one (as for 0) for a share that is not a number. */
-export const mastRings = (traffic: number | undefined) => 1 + Math.round(ratio(traffic) * 2);
 
 /**
  * A lattice mast with a dish: where shipped work serves the world (a deployed service, a model endpoint, a public

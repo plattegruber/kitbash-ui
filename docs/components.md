@@ -73,7 +73,7 @@ const parts = [
       [8, 7.8, 0],
       [8, 10, 0],
     ],
-    running: true,
+    status: "running",
     // the arm's beat (its default period): one crate every 4 s, in the tone the arm carries
     items: 2,
     period: 8,

@@ -1,6 +1,7 @@
 import { TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { ISO_COS, ISO_SIN, add, type Vec3 } from "./projection";
+import { ISO_COS, ISO_SIN, add } from "./iso-math";
+import { type Vec3 } from "./projection";
 
 /** What a part needs in order to draw itself. */
 export interface IsoCtx {
@@ -1453,6 +1454,10 @@ export interface IsoGroupProps {
   size?: [number, number];
   /** How far the group reaches up from `at`, for sorting against things above or below it. Default: its tallest part. */
   height?: number;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }

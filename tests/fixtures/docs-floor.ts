@@ -47,7 +47,7 @@ export const docsFloor = () => [
       [8, 7.8, 0],
       [8, 10, 0],
     ],
-    running: true,
+    status: "running",
     // the arm's beat (its default period): one crate every 4 s
     items: 2,
     period: 8,
