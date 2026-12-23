@@ -21,17 +21,23 @@ export interface WorkOrderListProps {
   items: WorkOrder[];
   /** Rows become buttons carrying `data-id`; the shell reports presses through its `onSelect`. */
   selectable?: boolean;
-  selectedId?: string;
+  /** Id of the order drawn as selected (`aria-pressed` on a selectable list). */
+  selected?: string;
   class?: string;
 }
 
+export interface WorkOrderListHandlers {
+  /** An order was pressed: its id. Passing it makes rows pressable. */
+  onSelect?: (id: string) => void;
+}
+
 /** The queue: units of work (tickets, PRs, tasks) and where each one is. */
-export function workOrderList({ items, selectable, selectedId, class: className }: WorkOrderListProps): VNode {
+export function workOrderList({ items, selectable, selected, class: className }: WorkOrderListProps): VNode {
   return h(
     "ul",
     { class: cn("divide-y divide-line", className) },
     items.map((item) => {
-      const selected = item.id === selectedId;
+      const isSelected = item.id === selected;
       return h(
         "li",
         { key: item.id, class: "animate-enter" },
@@ -40,11 +46,11 @@ export function workOrderList({ items, selectable, selectedId, class: className 
           {
             type: selectable ? "button" : undefined,
             "data-id": selectable ? item.id : undefined,
-            "aria-pressed": selectable ? String(selected) : undefined,
+            "aria-pressed": selectable ? String(isSelected) : undefined,
             class: cn(
               "group relative flex w-full items-center gap-3 px-3.5 py-2 text-left outline-none",
               selectable && "cursor-default hover:bg-paper focus-visible:focus-ring",
-              selected && "bg-paper",
+              isSelected && "bg-paper",
             ),
           },
           // A marker slides in from the edge: "you are pointing at this one".
@@ -52,7 +58,7 @@ export function workOrderList({ items, selectable, selectedId, class: className 
             "aria-hidden": "true",
             class: cn(
               "absolute inset-y-0 left-0 w-0.5 origin-left bg-ink transition-transform duration-150 ease-snap",
-              selected ? "scale-x-100" : "scale-x-0",
+              isSelected ? "scale-x-100" : "scale-x-0",
               selectable && "group-hover:scale-x-100",
             ),
           }),

@@ -31,6 +31,7 @@ export interface BoardBadge {
 export interface BoardCard extends WorkOrder {
   /** Id of the column the card is in. Order within a column is the order of the `cards` array. */
   column: string;
+  /** Short words drawn in the card's footer, joined with " · " (e.g. ["api", "p1"]). */
   tags?: string[];
   /** 0–1 progress, shown as a meter. */
   progress?: number;
@@ -59,7 +60,8 @@ export interface BoardAction {
 export interface BoardProps {
   columns: BoardColumn[];
   cards: BoardCard[];
-  selectedId?: string;
+  /** Id of the card drawn as selected (the one `onSelect` last reported, if the app keeps it). */
+  selected?: string;
   /** Cards can be dragged and keyboard-moved. Set by the shell when `onMove` is passed; without it the board is a live read-out. */
   movable?: boolean;
   /**
@@ -204,7 +206,7 @@ function boardCard(card: BoardCard, column: BoardColumn, selected: boolean, mova
  * A kanban board. Each column shows its count against its WIP limit as a row of pips; a column over its limit
  * gets a hatched warn bar, so the bottleneck is visible before you read a number.
  */
-export function board({ columns, cards, selectedId, movable = false, label, class: className }: BoardProps): VNode {
+export function board({ columns, cards, selected, movable = false, label, class: className }: BoardProps): VNode {
   return h(
     "div",
     {
@@ -273,7 +275,7 @@ export function board({ columns, cards, selectedId, movable = false, label, clas
           h(
             "ul",
             { class: "relative flex flex-1 flex-col gap-1.5 p-1.5" },
-            mine.map((c) => boardCard(c, col, c.id === selectedId, movable)),
+            mine.map((c) => boardCard(c, col, c.id === selected, movable)),
             mine.length === 0 &&
               h(
                 "li",
@@ -304,7 +306,6 @@ export function moveCard<T extends BoardCard>(cards: T[], id: string, column: st
   return rest;
 }
 
-/** How long a finger must rest on a card before it lifts. */
 /**
  * Where a keyboard move takes a card: Shift+←/→ to the neighbouring column (at the end), Shift+↑/↓ one place
  * within its column. `columns` are in reading order. Returns null when the key does nothing from there.
@@ -337,7 +338,8 @@ export function dropBefore(
   return cards.find((c) => c.id !== dragId && y < c.top + c.height / 2)?.id;
 }
 
-export const TOUCH_HOLD_MS = 320;
+/** How long, in milliseconds, a finger rests on a card before it lifts for a drag. */
+const TOUCH_HOLD_MS = 320;
 
 /** What, inside a card, takes a press itself. */
 const OWN_PRESS = "a[href], button, input, select, textarea, summary, label, [tabindex]";

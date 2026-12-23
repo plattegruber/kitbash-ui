@@ -41,7 +41,7 @@ export function PaneBoardPanel() {
             label="Work orders in Checkout"
             columns={PANE_COLUMNS}
             cards={PANE_CARDS}
-            selectedId={selected}
+            selected={selected}
             onSelect={setSelected}
             onAction={(id, act) => setAction(describeAction(id, act))}
           />

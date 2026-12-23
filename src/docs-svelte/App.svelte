@@ -369,7 +369,7 @@
 
         <Panel code="C-05" title="Work order list" flush>
           {#snippet actions()}<Badge>{sim.orders.length} open</Badge>{/snippet}
-          <WorkOrderList items={sim.orders} selectedId={selected} onSelect={(id) => (selected = id)} />
+          <WorkOrderList items={sim.orders} {selected} onSelect={(id) => (selected = id)} />
         </Panel>
 
         <Panel code="C-06" title="Log stream" flush>
@@ -472,7 +472,7 @@
             columns={RUN_COLUMNS}
             rows={sortRows(RUN_ROWS, tableSort)}
             sort={tableSort}
-            selectedId={tableSelected}
+            selected={tableSelected}
             onSelect={(id) => (tableSelected = id)}
             onSort={(c) => (tableSort = nextSort(tableSort, c))}
           />
@@ -568,7 +568,7 @@
             label="Work orders by stage"
             columns={BOARD_COLUMNS}
             {cards}
-            selectedId={boardSelected}
+            selected={boardSelected}
             onSelect={(id) => (boardSelected = id)}
             onMove={(id, column, before) => (cards = moveCard(cards, id, column, before))}
           />

@@ -67,7 +67,7 @@ export function Review({ sim, decide, arg }: TabProps) {
                     waiting: duration(sim.tick - o.since),
                   },
                 }))}
-                selectedId={open ? String(open.n) : undefined}
+                selected={open ? String(open.n) : undefined}
                 onSelect={(n) => (location.hash = href("review", n))}
               />
             </Panel>

@@ -980,7 +980,7 @@ function StampDemo() {
 
 function QueueDemo({ orders }: { orders: WorkOrder[] }) {
   const [selected, setSelected] = useState("WO-1093");
-  return <WorkOrderList items={orders} selectedId={selected} onSelect={setSelected} />;
+  return <WorkOrderList items={orders} selected={selected} onSelect={setSelected} />;
 }
 
 function BoardDemo() {
@@ -991,7 +991,7 @@ function BoardDemo() {
       label="Work orders by stage"
       columns={BOARD_COLUMNS}
       cards={cards}
-      selectedId={selected}
+      selected={selected}
       onSelect={setSelected}
       onMove={(id, column, before) => setCards((c) => moveCard(c, id, column, before))}
     />
@@ -1126,7 +1126,7 @@ function TableDemo() {
       columns={RUN_COLUMNS}
       rows={rows}
       sort={sort}
-      selectedId={selected}
+      selected={selected}
       onSelect={setSelected}
       onSort={(c) => setSort((s) => nextSort(s, c))}
     />

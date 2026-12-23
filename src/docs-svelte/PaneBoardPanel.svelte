@@ -21,7 +21,7 @@
         label="Work orders in Checkout"
         columns={PANE_COLUMNS}
         cards={PANE_CARDS}
-        selectedId={selected}
+        {selected}
         onSelect={(id) => (selected = id)}
         onAction={(id, act) => (action = describeAction(id, act))}
       />

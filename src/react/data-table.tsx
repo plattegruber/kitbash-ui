@@ -1,14 +1,14 @@
 "use client";
 
-import { dataTable, tableIntent, type DataTableProps as CoreDataTableProps } from "../core/ui/data-table";
+import {
+  dataTable,
+  tableIntent,
+  type DataTableHandlers,
+  type DataTableProps as CoreDataTableProps,
+} from "../core/ui/data-table";
 import { render, type ReactProps } from "./view";
 
-export type DataTableProps = ReactProps<Omit<CoreDataTableProps, "selectable">> & {
-  /** A sortable header was pressed. Apply it with the core's `nextSort` and `sortRows`. */
-  onSort?: (column: string) => void;
-  /** Makes rows pressable. */
-  onSelect?: (id: string) => void;
-};
+export type DataTableProps = ReactProps<Omit<CoreDataTableProps, "selectable">> & DataTableHandlers;
 export function DataTable({ onSort, onSelect, className, ...p }: DataTableProps) {
   return (
     <div
