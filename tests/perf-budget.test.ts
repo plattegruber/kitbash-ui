@@ -154,6 +154,8 @@ describe("the performance budget", () => {
       // PERF_PRINT=1 prints each scene's line, to write into TODAY
       if (process.env.PERF_PRINT) console.log(`  ${line},`);
       expect(today, line).toBeDefined();
+      // every scene compares boxes and draws parts: a count of none means the counted copy is not the one drawing
+      expect(cost.relates > 0 && cost.parts > 0, `nothing counted: ${line}`).toBe(true);
       const past = (Object.keys(cost) as (keyof Cost)[]).filter((k) => cost[k] > over(today[k]));
       expect(past, `past the budget (today ${JSON.stringify(today)}): now ${line}`).toEqual([]);
     });

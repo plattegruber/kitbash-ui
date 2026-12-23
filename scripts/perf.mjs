@@ -8,7 +8,8 @@
 // - In Chromium, on a machine four times slower (CPU throttling), the production build of the example's Control Room
 //   and of the docs page: the time to the first scene, then for 10 s of the simulation running, the longest task and the
 //   frames dropped, each in units of the same reference workload run in the page just before; and the main thread's
-//   own time (thread ticks) spent showing the first scene, which a busy machine stretches far less than the clock.
+//   own time (thread ticks) spent showing the first scene, which a busy machine stretches far less than the clock, in
+//   units of the workload's own thread time in a blank page opened before it.
 //   Each page is measured PERF_RUNS times (default 3) and judged by the median.
 //
 // Each measure has a budget with room: about twice the most it measured in five runs on a shared machine busy with
@@ -36,16 +37,17 @@ const ONLY = process.env.PERF_ONLY;
 /**
  * The budgets: about twice the most each measured in five runs at 456d361 on a shared 4-core machine, under load
  * averages from 4.6 to 12 (other jobs; in the last two, two busy loops of our own as well). Beside each, the five runs'
- * medians, lowest to highest, and what single runs took. The longest task, the noisiest, has a little more room. A
- * change that goes past a budget has made the page or the scene much slower; one that makes it much faster should
- * bring the budget down with it.
+ * medians, lowest to highest, and what single runs took. The longest task, the noisiest, has a little more room. The
+ * work of showing the first scene is in units measured in a blank page (`blankUnitBusy`); its budgets come from six
+ * runs at loads from 2.5 to 12 (two of them side by side, one beside two busy loops). A change that goes past a budget
+ * has made the page or the scene much slower; one that makes it much faster should bring the budget down with it.
  */
 const BUDGET = {
   // 0.85, 1.12, 1.13, 1.13, 1.14 (isoScene("nine cells") 76 to 193 ms here, as the load went)
   ratio: 2.3,
   example: {
-    // 3.9, 4.07, 4.11, 4.29, 4.37 (1.5 to 2.7 s of the main thread's time)
-    firstSceneBusy: 9,
+    // 4.6, 4.89, 5.25, 5.71, 6.47, 6.57 (1.4 to 3.0 s of the main thread's time)
+    firstSceneBusy: 13,
     // 2.84, 3.89, 4.04, 4.53, 5.74 (1.0 to 2.8 s)
     firstScene: 12,
     // 1.25, 1.39, 1.6, 1.73, 2.27 (0.4 to 2.8 s)
@@ -54,8 +56,8 @@ const BUDGET = {
     frame: 2,
   },
   docs: {
-    // 14.51, 16.12, 18.84, 24.66, 26.09 (8.4 to 12 s of the main thread's time)
-    firstSceneBusy: 53,
+    // 21.39, 21.47, 22.9, 24.61, 29.6, 29.93 (7.6 to 11.8 s of the main thread's time)
+    firstSceneBusy: 60,
     // 15.45, 19.85, 22.8, 22.95, 26.98 (6.6 to 15.1 s)
     firstScene: 54,
     // 3.22, 3.28, 3.64, 5.21, 9.68 (0.9 to 5.8 s)
@@ -203,9 +205,49 @@ const freePort = () =>
 /** A scene's texture patterns: what only an isometric scene draws. */
 const SCENE = 'svg pattern[id$="-hatch-neutral"]';
 
+/** The reference workload run three times in the page, as a script: the best time on its clock. */
+const REFERENCE_IN_PAGE = `(() => {
+  const reference = ${reference.toString()};
+  let best = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const start = performance.now();
+    reference();
+    best = Math.min(best, performance.now() - start);
+  }
+  return best;
+})()`;
+
+/**
+ * What one run of the reference workload takes of the main thread's own time on the slow machine (the best of three),
+ * in a blank page of its own where nothing else runs. Not in the page measured: there the simulation's tasks between
+ * two readings are counted with it, so a page made heavier raised its own unit and hid the change.
+ */
+async function blankUnitBusy(context) {
+  const page = await context.newPage();
+  try {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Performance.enable", { timeDomain: "threadTicks" });
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
+    const tasks = async () =>
+      ((await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "TaskDuration")?.value ?? 0) * 1000;
+    // the best of three runs, as on the clock below
+    await page.evaluate(`window.reference = ${reference.toString()}`);
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const before = await tasks();
+      await page.evaluate(() => window.reference());
+      best = Math.min(best, (await tasks()) - before);
+    }
+    return best;
+  } finally {
+    await page.close();
+  }
+}
+
 async function measure(browser, url) {
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   try {
+    const unitBusy = await blankUnitBusy(context);
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -240,19 +282,10 @@ async function measure(browser, url) {
     await page.waitForLoadState("load");
     await page.waitForTimeout(1000);
     // The same reference workload as in Node, in this page on this slow machine: what one unit of work takes here
-    // and now, on the clock and in the main thread's own time. The times below are judged in units of it.
-    const before = await busy();
-    const unit = await page.evaluate(`(() => {
-      const reference = ${reference.toString()};
-      let best = Infinity;
-      for (let i = 0; i < 3; i++) {
-        const start = performance.now();
-        reference();
-        best = Math.min(best, performance.now() - start);
-      }
-      return best;
-    })()`);
-    const unitBusy = ((await busy()).tasks - before.tasks) / 3;
+    // and now on the clock (the best of three runs, each one task, so the page's own tasks cannot lengthen it). The
+    // times below are judged in units of it; the main thread's time to the first scene in `unitBusy`, measured in a
+    // blank page before this one opened.
+    const unit = await page.evaluate(REFERENCE_IN_PAGE);
     // then watch the simulation run
     await page.evaluate(() => {
       const watch = (window.__watch = { long: [], frames: [] });
