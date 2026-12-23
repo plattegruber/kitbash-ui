@@ -3,17 +3,21 @@
 // dark: no page error and no console error or warning; every scene and chart drew, with no NaN in any attribute; the
 // iso kit's motion runs where something is running (a rover and a belt's crate move over a second); a selectable
 // factory floor takes Tab and the arrow keys; the docs' chat sends a message to its scripted agent and shows the reply.
-// Then each page once with reduced motion: nothing loops. One screenshot per page, browser and theme goes to
+// Then each page once with reduced motion: nothing loops. And the textures (tx-*), drawn at a known size in both themes:
+// a row of pixels across each crosses about as many stripes or dots as its period gives. One screenshot per page,
+// browser and theme goes to
 // tests/browsers/output/ (BROWSERS_OUT to put them elsewhere).
 // Run with `npm run browsers` after `npx playwright install firefox webkit`. BROWSERS picks the engines
 // (default `firefox,webkit`; `chromium` too, for screenshots to compare, with CHROMIUM_PATH for an installed one),
-// BROWSERS_ONLY visits only the pages whose address contains it, BROWSERS_DIST serves a build already made there.
+// BROWSERS_ONLY visits only the pages whose address contains it (`textures` for the textures alone), BROWSERS_DIST
+// serves a build already made there.
 // One line per check; the exit code is 1 when any failed.
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
+import { PNG } from "pngjs";
 import { build, preview } from "vite";
 
 const ENGINES = { chromium, firefox, webkit };
@@ -72,6 +76,27 @@ const VISITS = [
   // the recording is of finished runs: nothing on it is running
   { name: "live", path: "/live.html?fixture=1", ready: "table tbody tr" },
 ].filter((visit) => !process.env.BROWSERS_ONLY || visit.path.includes(process.env.BROWSERS_ONLY));
+
+/** The page the textures are drawn on: any page of the built site has kitbash.css; this one is the lightest. */
+const TEXTURE_PAGE = "/live.html?fixture=1";
+const checkTextures = !process.env.BROWSERS_ONLY || "textures".includes(process.env.BROWSERS_ONLY);
+/** How wide each texture is drawn, in CSS pixels; each is 48 px tall, as tall as a pending button and more. */
+const TEXTURE_WIDTH = 240;
+/**
+ * How many stripes or dots a row of pixels crosses across TEXTURE_WIDTH, from each texture's period in kitbash.css. A
+ * stripe at 45° crosses a row once every period × √2. `every`: each row crosses that many (a stripe that stops partway
+ * down fails it); otherwise the best row does.
+ */
+const TEXTURES = [
+  { name: "tx-hatch", expect: TEXTURE_WIDTH / (6 * Math.SQRT2), every: true },
+  { name: "tx-hatch-dense", expect: TEXTURE_WIDTH / (3.5 * Math.SQRT2), every: true },
+  // its tile is one period wide (8px along the gradient) and as tall as the box
+  { name: "tx-belt", expect: TEXTURE_WIDTH / (8 * Math.SQRT2), every: true },
+  // two families of lines: a row through their crossings counts each crossing once
+  { name: "tx-cross", expect: (2 * TEXTURE_WIDTH) / (6 * Math.SQRT2) },
+  // one dot per 6px tile, on the rows through their centres
+  { name: "tx-dots", expect: TEXTURE_WIDTH / 6 },
+];
 
 const freePort = () =>
   new Promise((resolve, reject) => {
@@ -388,6 +413,78 @@ async function visitReduced(engine, browser, origin, visit) {
   });
 }
 
+/**
+ * The fewest and the most stripes or dots a row of `png` crosses: runs of pixels that stand apart from the ground by a
+ * fifth of the way to the ink or more.
+ */
+function stripesAcross(png, ink, ground) {
+  const far = (i) => Math.hypot(png.data[i] - ground[0], png.data[i + 1] - ground[1], png.data[i + 2] - ground[2]);
+  const enough = Math.hypot(ink[0] - ground[0], ink[1] - ground[1], ink[2] - ground[2]) / 5;
+  let least = Infinity;
+  let most = 0;
+  for (let y = 0; y < png.height; y++) {
+    let runs = 0;
+    let inside = false;
+    for (let x = 0; x < png.width; x++) {
+      const on = far((y * png.width + x) * 4) >= enough;
+      if (on && !inside) runs++;
+      inside = on;
+    }
+    least = Math.min(least, runs);
+    most = Math.max(most, runs);
+  }
+  return { least, most };
+}
+
+/**
+ * Each texture drawn in ink on paper, TEXTURE_WIDTH wide: a row across it must cross about as many stripes or dots as
+ * its period gives. Reduced motion holds the belt still.
+ */
+async function visitTextures(engine, browser, origin, colorScheme) {
+  await check(`${engine.padEnd(8)} ${colorScheme.padEnd(5)} textures: each repeats across its width`, async () => {
+    const context = await browser.newContext({
+      viewport: { width: 800, height: 600 },
+      colorScheme,
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}${TEXTURE_PAGE}`);
+      await page.locator("h1").first().waitFor();
+      await page.evaluate(
+        ({ names, width, theme }) => {
+          document.documentElement.dataset.theme = theme;
+          const box = (cls) => `<div class="${cls}" style="width:${width}px;height:48px;margin:8px"></div>`;
+          // the swatches give the ink and the ground as this browser paints them
+          document.body.innerHTML = `<div id="textures" class="bg-paper text-ink" style="padding:8px">
+            ${box("bg-current")}${box("bg-paper")}${names.map((name) => box(name)).join("")}</div>`;
+        },
+        { names: TEXTURES.map((t) => t.name), width: TEXTURE_WIDTH, theme: colorScheme },
+      );
+      const shot = async (i) =>
+        PNG.sync.read(await page.locator("#textures > div").nth(i).screenshot({ animations: "disabled" }));
+      const centre = (png) => {
+        const i = (Math.floor(png.height / 2) * png.width + Math.floor(png.width / 2)) * 4;
+        return [png.data[i], png.data[i + 1], png.data[i + 2]];
+      };
+      const ink = centre(await shot(0));
+      const ground = centre(await shot(1));
+      const wrong = [];
+      for (const [i, { name, expect, every }] of TEXTURES.entries()) {
+        const { least, most } = stripesAcross(await shot(i + 2), ink, ground);
+        const seen = every ? least : most;
+        if (Math.abs(seen - expect) > Math.max(2, expect * 0.15))
+          wrong.push(
+            `${name}: ${every ? "a row" : "the best row"} crosses ${seen} stripes or dots in ${TEXTURE_WIDTH}px, ${Math.round(expect)} expected`,
+          );
+      }
+      return wrong.join("\n          ");
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 /* ── the run ── */
 
 const started = Date.now();
@@ -421,6 +518,8 @@ try {
           for (const visit of VISITS)
             for (const colorScheme of ["light", "dark"]) await visitPage(engine, browser, origin, visit, colorScheme);
           for (const visit of VISITS) await visitReduced(engine, browser, origin, visit);
+          if (checkTextures)
+            for (const colorScheme of ["light", "dark"]) await visitTextures(engine, browser, origin, colorScheme);
         } finally {
           await browser.close();
         }
