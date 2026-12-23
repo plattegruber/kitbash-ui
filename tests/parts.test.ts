@@ -8,7 +8,7 @@ import { collapsibleIds } from "../src/core/ui/collapsible";
 import { externalLinkParts, isPlainClick } from "../src/core/ui/external-link";
 import { suggestionList, suggestionsId } from "../src/core/ui/field";
 import { PANES } from "../src/core/ui/panes";
-import { statHead } from "../src/core/ui/stat";
+import { STAT_HOW, statHead, statParts } from "../src/core/ui/stat";
 import { STAT_ROW } from "../src/core/ui/stat-row";
 import { toHtml, type VNode } from "../src/core/vnode";
 
@@ -139,51 +139,93 @@ describe("statHead", () => {
       .join("");
     expect(html).toMatch(/<span[^>]*data-part="value"[^>]*>/);
     expect(html).toContain('data-part="label"');
+    expect(html).toContain('data-part="figure"');
+    expect(html).not.toContain('data-part="note"');
+  });
+  it("puts a note under the figure in the figure's type, one line that truncates", () => {
+    const head = statHead({ label: "Idea → merged", value: "3h 12m", note: "last 30 · p95 4h 04m" });
+    expect(head.map((n) => n.attrs["data-part"])).toEqual(["label", "figure", "note"]);
+    const note = head[2];
+    expect(note.children).toEqual(["last 30 · p95 4h 04m"]);
+    for (const cls of ["num", "truncate", "text-ink-3"]) expect(String(note.attrs.class).split(" ")).toContain(cls);
+  });
+  it("leaves `how` to the shells, and names the button by what it explains", () => {
+    const html = statHead({ label: "Shipped today", value: "12", how: "Merged today" })
+      .map((n) => toHtml(n))
+      .join("");
+    expect(html).not.toContain("Merged today");
+    expect(STAT_HOW.name("Shipped today")).toBe("How Shipped today is counted");
+    const { label, figure, note } = statParts({ label: "Shipped today", value: "12", note: "8.4/day" });
+    expect([label.attrs["data-part"], figure.attrs["data-part"], note?.attrs["data-part"]]).toEqual([
+      "label",
+      "figure",
+      "note",
+    ]);
   });
 });
 
 describe("STAT_ROW", () => {
-  type Width = "narrow" | "wide";
-  const WIDE_AT: Record<number, string> = { 3: "2xl", 4: "3xl" };
-  /** Which classes apply at a width: unprefixed, `@max-<bp>` (narrow) or `@<bp>` (wide). */
-  function rules(columns: 2 | 3 | 4, width: Width) {
-    const bp = WIDE_AT[columns];
+  /** Container breakpoints in rem, as Tailwind defines them. */
+  const BP: Record<string, number> = { "2xl": 42, "3xl": 48, "5xl": 64 };
+  type Columns = 2 | 3 | 4 | 6;
+  /** How many across at a width (rem): two when narrow; six goes three at a middle width. */
+  const across = (columns: Columns, rem: number) =>
+    columns === 6
+      ? rem >= 64
+        ? 6
+        : rem >= 42
+          ? 3
+          : 2
+      : columns === 2
+        ? 2
+        : rem >= BP[columns === 3 ? "2xl" : "3xl"]
+          ? columns
+          : 2;
+  /** The utility of a class and whether its container variants hold at a width; unknown variants fail the test. */
+  function at(cls: string, rem: number) {
+    const parts = cls.split(":");
+    const utility = parts.pop()!;
+    let holds = true;
+    while (parts[0]?.startsWith("@")) {
+      const v = parts.shift()!;
+      const max = v.startsWith("@max-");
+      const bp = BP[v.replace(/^@(max-)?/, "")];
+      expect(bp, `unknown breakpoint in ${cls}`).toBeDefined();
+      if (max ? rem >= bp : rem < bp) holds = false;
+    }
+    return { utility, rest: parts, holds };
+  }
+  /** Which classes draw a rule at a width, as selectors. */
+  function rules(columns: Columns, rem: number) {
     const out: { selector: string; side: "l" | "t" }[] = [];
     for (const cls of STAT_ROW.grid({ columns }).split(/\s+/)) {
-      const parts = cls.split(":");
-      const utility = parts.pop()!;
+      const { utility, rest, holds } = at(cls, rem);
       const side = utility === "border-l" ? "l" : utility === "border-t" ? "t" : null;
-      if (!side) continue;
-      let at: Width | "both" = "both";
-      if (parts[0]?.startsWith("@max-")) at = "narrow";
-      else if (parts[0]?.startsWith("@")) at = "wide";
-      if (at !== "both") {
-        expect(parts[0].replace("@max-", "@")).toBe(`@${bp}`);
-        parts.shift();
-      }
-      if (at !== "both" && at !== width) continue;
-      expect(parts[0]).toBe("*");
-      const pseudo = parts[1];
-      const nth = /^(not-)?nth-\[(.+)\]$/.exec(pseudo);
+      if (!side || !holds) continue;
+      expect(rest[0]).toBe("*");
+      const nth = /^(not-)?nth-\[(.+)\]$/.exec(rest[1]);
       expect(nth, `unexpected variant in ${cls}`).not.toBeNull();
-      const selector = nth![1] ? `:not(:nth-child(${nth![2]}))` : `:nth-child(${nth![2]})`;
-      out.push({ selector, side });
+      out.push({ selector: nth![1] ? `:not(:nth-child(${nth![2]}))` : `:nth-child(${nth![2]})`, side });
     }
     return out;
   }
-  const across = (columns: 2 | 3 | 4, width: Width) => (width === "narrow" ? 2 : columns);
+  /** The grid's column count at a width, from its `grid-cols-*` classes. */
+  const gridColumns = (columns: Columns, rem: number) =>
+    STAT_ROW.grid({ columns })
+      .split(/\s+/)
+      .map((cls) => at(cls, rem))
+      .filter((c) => c.holds && c.rest.length === 0 && /^grid-cols-\d$/.test(c.utility))
+      .map((c) => Number(c.utility.slice("grid-cols-".length)))
+      .pop();
 
-  it.each([2, 3, 4] as const)("%i across: the wide grid has that many columns", (columns) => {
-    const cls = STAT_ROW.grid({ columns });
-    expect(cls).toContain("grid-cols-2");
-    if (columns > 2) expect(cls).toContain(`@${WIDE_AT[columns]}:grid-cols-${columns}`);
-  });
-  for (const columns of [2, 3, 4] as const)
-    for (const width of ["narrow", "wide"] as const)
-      it(`${columns} across, ${width}: a rule before each cell not first in its row and over each row but the first, for 1 to 9 cells`, () => {
-        const n = across(columns, width);
-        const set = rules(columns, width);
-        for (let count = 1; count <= 9; count++) {
+  const WIDTHS = [30, 45, 50, 70];
+  for (const columns of [2, 3, 4, 6] as const)
+    for (const rem of WIDTHS)
+      it(`${columns} across, ${rem}rem: ${across(columns, rem)} columns, a rule before each cell not first in its row and over each row but the first, for 1 to 13 cells`, () => {
+        const n = across(columns, rem);
+        expect(gridColumns(columns, rem)).toBe(n);
+        const set = rules(columns, rem);
+        for (let count = 1; count <= 13; count++) {
           const grid = document.createElement("div");
           for (let i = 0; i < count; i++) grid.appendChild(document.createElement("div"));
           [...grid.children].forEach((cell, i) => {
@@ -193,4 +235,10 @@ describe("STAT_ROW", () => {
           });
         }
       });
+  it("six across, tightens its own cells and the stats' figures, not a figure inside a slot", () => {
+    const cls = STAT_ROW.grid({ columns: 6 }).split(/\s+/);
+    expect(cls).toContain("@5xl:*:px-3");
+    expect(cls).toContain("@5xl:[&>*>[data-part=figure]>[data-part=value]]:text-2xl");
+    expect(STAT_ROW.grid({ columns: 4 })).not.toContain("text-2xl");
+  });
 });

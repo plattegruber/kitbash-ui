@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs modules without types
 import { importsOf, itemOf } from "../scripts/registry-lib.mjs";
 // @ts-expect-error plain .mjs modules without types
-import { checkLine, slowMotion } from "../scripts/rules-lib.mjs";
+import { checkLine, EXAMPLE_STOCK, slowMotion } from "../scripts/rules-lib.mjs";
 
 const names = (rel: string, line: string): string[] => checkLine(rel, line).map((v: { name: string }) => v.name);
 
@@ -78,6 +78,42 @@ describe("design rule checker", () => {
     expect(names("src/docs/app.tsx", 'className="font-label text-lg font-bold uppercase"')).toEqual(["font-family"]);
     expect(names("src/core/ui/x.ts", 'class: "label num font-bold font-medium text-ink"')).toEqual([]);
     expect(names("src/styles/kitbash.css", "font-family: var(--font-label);")).toEqual([]);
+  });
+  it("holds the example to stock components: no restyling by part, no arbitrary type, colour or shadow", () => {
+    const stock = (line: string, rel = "src/example/tabs/x.tsx"): string[] =>
+      checkLine(rel, line, { exampleStock: true }).map((v: { name: string }) => v.name);
+    for (const line of [
+      'className="[&_[data-part=grid]>*]:px-3"',
+      'className="@[52rem]:[&>[data-part=label]]:col-span-2"',
+      'className="*:data-[part=title]:text-base"',
+    ])
+      expect(stock(line), line).toContain("example-restyle");
+    for (const line of [
+      'className="num text-[11px] leading-3"',
+      'className="bg-[var(--color-ink)]"',
+      'className="shadow-[inset_2px_0_0_var(--color-ink)]"',
+      'className="border-l-[3px]"',
+      'className="text-(--color-signal)"',
+      'className="tracking-[0.16em]"',
+      'className="rounded-[3px] font-[600]"',
+      'className="[font-size:11px]"',
+      'className="[color:var(--color-signal)]"',
+      'className="[box-shadow:inset_2px_0_0_var(--color-ink)]"',
+    ])
+      expect(stock(line), line).toContain("example-arbitrary");
+    // layout stays the app's: grid templates, areas, heights and widths; a query for a part is not a restyle
+    for (const line of [
+      'className="grid grid-cols-[minmax(0,1fr)_22rem] [grid-area:strip] max-h-[40rem] min-w-[18rem] w-[24rem]"',
+      'className="grid-rows-[auto_minmax(0,1fr)] gap-3 border-t border-line text-xs text-ink-3"',
+      'className="[scrollbar-width:none] [content-visibility:auto] [contain-intrinsic-size:auto_22rem]"',
+      "root.querySelector('[data-part=\"grid\"]')",
+    ])
+      expect(stock(line), line).toEqual([]);
+    // only the example, and only once it is turned on
+    expect(stock('className="text-[11px]"', "src/docs/app.tsx")).toEqual([]);
+    expect(names("src/example/tabs/x.tsx", 'className="text-[11px]"')).toEqual(
+      EXAMPLE_STOCK ? ["example-arbitrary"] : [],
+    );
   });
   it("leaves comments and explicitly ignored lines alone", () => {
     expect(names("src/core/ui/x.ts", "  // e.g. PR #381 fixed it")).toEqual([]);

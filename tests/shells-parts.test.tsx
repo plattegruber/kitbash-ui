@@ -21,6 +21,7 @@ import PartsCollapsibleBound from "./fixtures/PartsCollapsibleBound.svelte";
 import PartsInput from "./fixtures/PartsInput.svelte";
 import PartsLink from "./fixtures/PartsLink.svelte";
 import PartsPanes from "./fixtures/PartsPanes.svelte";
+import PartsStat from "./fixtures/PartsStat.svelte";
 import PartsStatRow from "./fixtures/PartsStatRow.svelte";
 import { reactive } from "./fixtures/props.svelte";
 
@@ -503,6 +504,50 @@ describe.each(SHELLS)("%s Panes", (shell) => {
     const { panes } = setup({ label: "Chat", scroll: false });
     expect(panes[0].hasAttribute("tabindex")).toBe(false);
     expect(panes[0].className).not.toContain("overflow-y-auto");
+  });
+});
+
+// ── Stat ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+describe.each(SHELLS)("%s Stat", (shell) => {
+  const mountStat = (props: { label: string; value: string; note?: string; how?: string }) =>
+    shell === "react"
+      ? react(() => (
+          <Stat {...props}>
+            <span data-testid="slot">slot</span>
+          </Stat>
+        )).el
+      : svelte(PartsStat, props).el;
+
+  it("with `how`, puts a button beside the label named for what it explains, described by the text", async () => {
+    const how = "Pull requests merged today so far";
+    const el = mountStat({ label: "Shipped today", value: "12", note: "8.4/day, 29d", how });
+    const button = el.querySelector("button")!;
+    expect(button.getAttribute("type")).toBe("button");
+    expect(button.dataset.part).toBe("how");
+    expect(button.getAttribute("aria-label")).toBe("How Shipped today is counted");
+    // the button stands in the label's row, after it
+    expect(button.closest("div")!.querySelector('[data-part="label"]')?.textContent).toBe("Shipped today");
+    // keyboard focus opens the tooltip and links it to the button
+    user(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      button.focus();
+    });
+    await vi.waitFor(() => {
+      const ids = (button.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+      expect(ids.map((id) => document.getElementById(id)?.textContent)).toContain(how);
+    });
+    // the note under the figure, and the slot after it
+    const note = el.querySelector('[data-part="note"]')!;
+    expect(note.textContent).toBe("8.4/day, 29d");
+    expect(note.compareDocumentPosition(el.querySelector('[data-testid="slot"]')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+  it("without `how` or `note`, has no button and no note", () => {
+    const el = mountStat({ label: "Shipped", value: "12" });
+    expect(el.querySelector("button")).toBeNull();
+    expect(el.querySelector('[data-part="note"]')).toBeNull();
+    expect(el.querySelector('[data-part="label"]')?.parentElement).toBe(el.firstElementChild);
   });
 });
 

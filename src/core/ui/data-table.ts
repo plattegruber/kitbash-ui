@@ -123,7 +123,7 @@ export function dataTable({
               class: cn(
                 "border-b border-line last:border-b-0",
                 selectable && "cursor-default hover:bg-sunk",
-                r.id === selectedId && "bg-sunk shadow-[inset_2px_0_0_var(--color-signal)]",
+                r.id === selectedId && "bg-sunk shadow-[inset_2px_0_0_var(--color-ink)]",
               ),
             },
             columns.map((c, i) => {

@@ -4,6 +4,7 @@ import { toHtml } from "../src/core/vnode";
 import { attachBoard, board } from "../src/core/ui/board";
 import { dataTable, tableIntent } from "../src/core/ui/data-table";
 import { attachMenu, menu } from "../src/core/ui/menu";
+import { workOrderList } from "../src/core/ui/work-order-list";
 import { describeWith } from "../src/core/ui/tooltip";
 
 const mount = (html: string) => {
@@ -211,6 +212,26 @@ describe("describeWith", () => {
   });
 });
 
+describe("workOrderList", () => {
+  it("marks the selected order in ink, the colour of selected state, not in signal", () => {
+    const html = toHtml(
+      workOrderList({
+        selectable: true,
+        selectedId: "WO-2",
+        items: [
+          { id: "WO-1", title: "One", status: "running" },
+          { id: "WO-2", title: "Two", status: "queued" },
+        ],
+      }),
+    );
+    const root = mount(html);
+    const marker = root.querySelector('[aria-pressed="true"] > span[aria-hidden="true"]')!;
+    expect(marker.className).toContain("bg-ink");
+    expect(marker.className).toContain("scale-x-100");
+    expect(marker.className).not.toContain("signal");
+  });
+});
+
 describe("dataTable", () => {
   const html = toHtml(
     dataTable({
@@ -230,6 +251,23 @@ describe("dataTable", () => {
     expect(tableIntent(root.querySelector("[data-sort] svg"))).toEqual({ sort: "n" });
     expect(tableIntent(root.querySelector("tbody td:last-child"))).toEqual({ select: "r1" });
     expect(tableIntent(root.querySelector("caption"))).toBeUndefined();
+  });
+  it("marks the selected row in ink, the colour of selected state, not in signal", () => {
+    const row = dataTable({
+      label: "Runs",
+      selectable: true,
+      selectedId: "r1",
+      columns: [{ id: "id", label: "Run" }],
+      rows: [
+        { id: "r1", cells: { id: "R-1" } },
+        { id: "r2", cells: { id: "R-2" } },
+      ],
+    });
+    const root = mount(toHtml(row));
+    const selected = root.querySelector('tr[aria-current="true"]')!;
+    expect(selected.getAttribute("data-id")).toBe("r1");
+    expect(selected.className).toContain("var(--color-ink)");
+    expect(selected.className).not.toContain("signal");
   });
   it("gives a selectable row a real button, and an empty table a message", () => {
     const root = mount(html);

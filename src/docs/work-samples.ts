@@ -169,7 +169,73 @@ export const STAT_ROW_SAMPLES = [
 ];
 export const STAT_ROW_TEXT = {
   note: "Five stats in rows of three: the rules go between cells and the short last row stays open. Narrower than 42rem, two across.",
+  six: "Six across from 64rem, three from 42rem, two below. Six across, the row tightens its cells and figures. A note under a figure says what it covers; the info button says how it is counted.",
 };
+/** Six figures for a six-across row: each says how it is counted, most carry a note, and four keep a slot. */
+export const STAT_SIX_SAMPLES: {
+  label: string;
+  value: string;
+  unit?: string;
+  delta?: number;
+  lowerIsBetter?: boolean;
+  note?: string;
+  how: string;
+  spark?: { data: number[]; label: string; tone?: "info" };
+  meter?: { value: number; label: string; valueLabel: string; tone: "ok" | "warn" | "info" };
+}[] = [
+  {
+    label: "Shipped today",
+    value: "14",
+    unit: "PRs",
+    note: "8.4/day, 29d",
+    how: "Pull requests merged today so far, beside the daily mean of the 29 days before.",
+    spark: { data: [6, 9, 8, 11, 7, 10, 12, 9, 8, 13, 11, 14], label: "Pull requests shipped per day, last 12 days" },
+  },
+  {
+    label: "Idea → merged",
+    value: "3h 12m",
+    unit: "p50",
+    delta: -0.08,
+    lowerIsBetter: true,
+    note: "last 30 · p95 4h 04m",
+    how: "From filed to merged: the median of the last 30 shipped orders, against the median of the 30 before.",
+    spark: {
+      data: [240, 210, 230, 190, 205, 180, 200, 195, 185, 192],
+      label: "Hours from idea to merged, last 10",
+      tone: "info",
+    },
+  },
+  {
+    label: "First pass",
+    value: "91%",
+    unit: "of 60 runs",
+    how: "Test runs that passed on the first try, of the last 60 runs.",
+    meter: { value: 0.91, label: "First-pass yield", valueLabel: "target 90%", tone: "ok" },
+  },
+  {
+    label: "Waiting on you",
+    value: "3",
+    unit: "of 5",
+    note: "oldest 22m",
+    how: "Pull requests at your gate. At 5 the line holds until you review one.",
+    meter: { value: 0.6, label: "Review queue", valueLabel: "3 / 5", tone: "info" },
+  },
+  {
+    label: "Spent today",
+    value: "$41.20",
+    unit: "of $60",
+    note: "cap at 17:40",
+    how: "Today's spend on every agent. At the last hour's burn the daily cap is reached at 17:40.",
+  },
+  {
+    label: "All-in per PR",
+    value: "$2.94",
+    delta: 0.04,
+    lowerIsBetter: true,
+    note: "29d mean $2.83",
+    how: "Everything the fleet spent today ÷ pull requests shipped today, against the mean of the 29 days before.",
+  },
+];
 
 // ── Searchable choice ────────────────────────────────────────────────────────────────────────────────────────────
 

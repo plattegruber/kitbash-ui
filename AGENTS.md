@@ -62,6 +62,13 @@ If you are about to compute a coordinate, pick a colour or branch on a status in
 Stack: TypeScript (strict) · Tailwind CSS v4 · React 19 with React Aria Components (tabs and tooltip only) ·
 Svelte 5 (runes). Charts and scenes are custom SVG drawn by the core: do not add a chart or 3D library.
 
+**The example app uses Kitbash as it ships.** In `src/example`, components are not restyled from outside (no
+`[&_[data-part=…]]` restyles, no arbitrary sizes, colours or shadows on them) and nothing imitates a component by
+hand. App code is layout, data and wiring. If the example needs something the kit lacks, add it to the kit.
+The rule checker enforces what a machine can (`EXAMPLE_STOCK` in `scripts/rules-lib.mjs`; until it is on,
+`node scripts/check-rules.mjs --example-stock`). Layout values such as `grid-cols-[…]`, `[grid-area:…]` and
+`max-h-[…]` stay allowed.
+
 ## Rules
 
 1. **Tokens only.** Use the semantic utilities: `bg-paper bg-surface bg-sunk`, `text-ink text-ink-2 text-ink-3`,
