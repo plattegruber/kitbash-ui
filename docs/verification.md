@@ -57,6 +57,18 @@
   docs floor and for 30 s on the example's Control Room, where a crate is hidden for a moment as it passes the arm:
   never on the page, never off a crate that is still there); and a crate's press area is at least 24 px wide where
   nothing is drawn before it.
+- **Checked by screenshots** (`npm run visual`): a fixed catalogue of what the core draws
+  (`tests/visual/catalogue.ts`), photographed in Chromium and compared with committed baselines
+  (`tests/visual/baselines/`): every station variant in every status, reversed, the belts (straight, lifted, turning
+  corners), the arm, rack, mast, halls, tank, tower, crane, carts and drones, agents, zones, pipes, labels and a group,
+  at units 32 and 16; a yard where parts sort over and under each other; FactoryFloor as a line and as a U with tracked
+  items; the charts; and the critters. Light and dark, and anything that moves at two moments of its cycle. The Svelte
+  shell draws part of it against the same baselines, so the two shells must agree to the pixel. Motion is frozen at
+  fixed moments, type comes only from the repository's own fonts, and Chromium is the build Playwright pins, so a
+  run draws the same pixels every time; the comparison allows a few pixels of antialiasing and nothing else. A shot
+  that differs is written to `tests/visual/output/` as expected, actual and difference (an artifact on CI), with the
+  React shell's drawing of it in `actual/`, ready to copy into the baselines. The baselines are Linux Chromium's: on
+  macOS or Windows text and edges differ, and a Playwright that moves to another Chromium needs them made again.
 - **Not checked**: the chat has never been run against a real agent process or inside Tauri (see
   [Chat over ACP](acp-chat.md)); nobody has used this with a screen reader yet; touch dragging has only been run in an emulated
   phone; native drag-and-drop is exercised by hand in Chromium, not in CI; nothing has been run in Safari, Firefox

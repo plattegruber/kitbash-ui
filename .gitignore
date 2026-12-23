@@ -5,3 +5,4 @@ dist-single*
 .DS_Store
 .consumer-check
 .claude/worktrees/
+tests/visual/output/
