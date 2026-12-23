@@ -12,6 +12,7 @@ Read AGENTS.md first: it holds the rules (tokens, status vocabulary, texture mea
 - If everything is installed, the barrels `kitbash/core`, `kitbash/react` and `kitbash/svelte` export it all.
 - Props are documented once, below, on the core types. Shells differ only where frameworks do:
   React uses `className`, `children` and `onClick`; Svelte uses `class`, snippets and `onclick`.
+  A prop typed `Content` (`PanelOptions<Content>`) takes markup: a `ReactNode` in React, a string or a `Snippet` in Svelte.
 - Isometric scenes take data, not children: `<IsoScene extent={[w, d, h]} label="…" parts={[isoFloor({…}), isoStation({…})]} />`.
 
 React components: AgentCard, AppFrame, AttentionCard, Badge, Board, Button, Callout, Chart, Chat, ChatComposer, ChatPlan, ChatQuestion, ChatThread, CheckItem, Checkbox, Choice, CodeBlock, Collapsible, CopyButton, Critter, CycleStrip, DataTable, Dialog, Diff, Disclosure, Divider, EmptyState, ExternalLink, FactoryFloor, Field, Fieldset, FlowRibbon, Icon, IdentityPlate, Input, InputGroup, IsoScene, ItemGroup, Kbd, KeyValues, LoadMatrix, LogStream, Markdown, Menu, Meter, NumberTicker, Pane, Panel, Panes, Pipeline, Radio, RadioGroup, RunTape, SchemaForm, ScrollFollow, Segmented, Select, Sparkline, Stamp, Stat, StatRow, StatusLamp, Switch, Tab, TabList, TabPanel, Tabs, TagInput, TaskGraph, Textarea, Texture, TextureText, Timeline, Toaster, Tooltip, TrendChart, UsageList, WorkOrderList, YieldGauge
@@ -65,8 +66,8 @@ export interface FlowRibbonProps {
 - `finite` — True for a real, drawable number (not NaN, not ±Infinity).
 - `niceMax` — Round a max value up to a clean axis bound: 87 → 100, 412 → 500, 0.34 → 0.4.
 - `niceTicks` — Evenly spaced, round tick values from 0 to a `niceMax` bound.
-- `linePath`
-- `clamp`
+- `linePath` — SVG path data for a line through screen points, in order: `M` to the first, `L` to each after it, to 0.1 px.
+- `clamp` — `v` held between `lo` and `hi`.
 - `quantile` — The value below which a share `q` (0–1) of `values` fall, interpolating between neighbours: `quantile(v, 0.5)` is the median, `quantile(v, 0.95)` the p95. Use this one function for a headline and for the chart beside it, so they cannot disagree. Returns 0 for no values.
 
 ```ts
@@ -171,8 +172,6 @@ export interface SparklineProps {
 
 ## src/core/charts/task-graph.ts
 
-- `wrapLayer` — Split one layer into rows of as many nodes as fit across `width` at the minimum node width.
-- `routeAround` — In the top-to-bottom layout, the path of an edge that skips rows: straight down the gaps between the nodes of each row it passes, never behind a node. `rows` are the rows strictly between source and target; `gapY` is the middle of the space below a row. Each row is `{ x0, count, y }`: where its first node starts and how many it has.
 - `taskGraph` — A dependency graph, laid out by how deep each task sits in the chain: left to right, or top to bottom when the container is narrow. An edge into a running task flows; edges out of finished tasks are solid; edges not yet reached are dotted.
 
 ```ts
@@ -702,6 +701,39 @@ export interface ComposerState {
   /** The button's name. */
   label: string;
   icon: IconName;
+}
+
+export interface ChatComposerOptions<Slot = unknown> extends Omit<ComposerStateOptions, "stop"> {
+  /**
+   * The text, when you hold it yourself (Svelte: bindable): `onChange` is how it changes. A new value replaces the
+   * text, with the caret kept where it was while the reader is in the box. Leave it out and the box holds the text.
+   */
+  value?: string;
+  /** The text the box starts with, when it holds the text itself. Read once: a new value later changes nothing. */
+  defaultValue?: string;
+  /** Called with the text when the reader changes it, and with "" once it has been sent. */
+  onChange?: (text: string) => void;
+  /** Send this text (never blank). Return `false`, or a promise that rejects or resolves to `false`: not sent, the text stays or comes back. */
+  onSubmit: (text: string) => unknown;
+  /** The reader pressed Stop while a turn runs. Without it there is no Stop: Send waits for the turn to end. */
+  onStop?: () => void;
+  /** The accessible name of the box. */
+  label: string;
+  /** Which key sends. Default `auto`: Enter, except where the pointer is a finger. */
+  submitOn?: ComposerSubmitOn;
+  /** Shown inside the frame before the text: an attach button, a mode menu (`side="top"`). */
+  start?: Slot;
+  /** Shown inside the frame after the text: a second action, such as Dictate. */
+  end?: Slot;
+  /** The line under the box, in the app's own words while it owns the state ("Recording · 0:12"). Leave it out: which key sends. */
+  hint?: string;
+  /** Commands offered when the reader types "/" at the start or after a space: a list above the box. Enter then takes one, and does not send. */
+  commands?: SlashCommand[];
+  /** A command was taken from the list: its `/label ` is in the box already. */
+  onCommand?: (id: string) => void;
+  /** Turns off the box and its button, for a chat with no session. */
+  disabled?: boolean;
+  class?: string;
 }
 
 export type ComposerSubmitOn = "auto" | "enter" | "mod-enter";
@@ -1508,6 +1540,53 @@ export interface ChatToolSlots {
 - `attachAnnouncer` — Two visually hidden live regions inside `root`, one polite and one assertive, there from the moment this is called (a region that arrives together with its first message is not read). `announce` adds each message as a new element and takes it out again after `ANNOUNCE_MS`. Give it an empty element of its own (`<div>`) that the shell draws nothing else into; `cleanup` removes the regions.
 
 ```ts
+export interface ChatOptions<Slot = unknown> {
+  /** The chat to show: the store's state (`useChat(store)`, `chatState(store).current`), or a `ChatState` you keep yourself. */
+  state: ChatState;
+  /** Names this chat: the transcript's accessible name, and the title until the session has one. Unique among the chats on a page. */
+  label: string;
+  /** Heading level of the title, to fit the page outline. Default 3. A `#` heading in the agent's Markdown is one deeper. */
+  level?: 2 | 3 | 4 | 5;
+  /** Who the agent's rows are attributed to, in place of `state.agent`. */
+  agent?: { name: string };
+  /**
+   * The composer's text, when your app holds it (Svelte: bindable): the box shows it, and a new value replaces the
+   * text (write a transcript into it, and the caret stays where the reader had it). Every change comes back through
+   * `onDraftChange`. Leave it out and the box holds the text.
+   */
+  draft?: string;
+  /** The text the composer starts with, when the box holds the text itself. Read once: a new value later changes nothing. */
+  defaultDraft?: string;
+  /** Called with the composer's text when the reader changes it, and with "" once it has been sent. */
+  onDraftChange?: (text: string) => void;
+  /** Send this text to the agent. Return `false`, or a promise that rejects or resolves to `false`: not sent, the text stays or comes back. */
+  onSubmit: (text: string) => unknown;
+  /** The reader pressed Stop while a turn runs. Without it there is no Stop: Send waits for the turn to end. */
+  onStop?: () => void;
+  /** The reader answered a question. Hand it to the store (`chat.answer(id, answer)`). Leave it out only where nothing asks. */
+  onAnswer?: (questionId: string, answer: ChatAnswer) => void;
+  /** The reader chose another mode or model in the header. Without it the header offers no menus. */
+  onOptionChange?: (optionId: string, value: string) => void;
+  /** Opens a link or a question's page for the reader, in place of the browser. Throw or reject: not opened. */
+  onOpen?: (href: string) => void | Promise<void>;
+  /** Copies text for the reader, in place of the page's clipboard. Throw or reject: not copied. */
+  onCopy?: (text: string) => void | Promise<void>;
+  /** Shown in the composer's frame before the text: a context chip, an attach button (`ChatComposer`'s `start`). */
+  composerStart?: Slot;
+  /** Shown in the composer's frame after the text: a second action, such as Dictate (`ChatComposer`'s `end`). */
+  composerEnd?: Slot;
+  /** The line under the composer, in the app's own words while it owns the state (`ChatComposer`'s `hint`). */
+  composerHint?: string;
+  /**
+   * Commands offered in the composer when the reader types "/" (`ChatComposer`'s `commands`). Left out: the
+   * ones the agent advertises (`chatCommands(state)`); `[]` offers none.
+   */
+  commands?: SlashCommand[];
+  /** A command was taken from the composer's list: its `/label ` is in the box already. */
+  onCommand?: (id: string) => void;
+  class?: string;
+}
+
 export interface ChatHeaderOptions {
   class?: string;
 }
@@ -1564,7 +1643,6 @@ export interface ChatAnnouncer {
 ## src/core/critter/critter-genome.ts
 
 - `pickStable` — Weighted rendezvous pick: the option that wins for (seed, slot). Adding an option moves only the seeds that now prefer it.
-- `critterPlanParts` — The parts a plan accepts in a slot, in kit order: its list, or every part when it has none.
 - `defaultCritterGenome` — The built-in deal: a plan of the kind, then each slot from the parts the plan accepts, a build, a side, a tool and a tint.
 - `critterTraits` — The traits a name draws: pure, instant, memoised per kit. Throws naming the slot when a pinned id is not in the kit.
 
@@ -1587,7 +1665,6 @@ export interface CritterTraitOptions {
 - `CRITTER_PX` — Pixels for each size: `sm` beside a line of text, `md` where an identity plate stands, `lg` on a card, `xl` on its own.
 - `CRITTER_PAINT` — The paint every critter draws with: the theme's critter tokens, so a critter follows the theme.
 - `CRITTER_PAINT_ROLES` — The roles of a paint, in order.
-- `CRITTER_COLOUR` — A colour a critter may paint with: a colour token, `currentColor` (the text colour where it stands) or `none`.
 - `critterPaintCheck` — Checks a paint override: every role a known one, every value a colour token. Throws naming `where` otherwise.
 - `critterPaint` — A paint from a base and its overrides in order, later ones winning; an undefined role leaves the one before.
 - `critterFix` — Rounds to 0.01; throws `critter: <where> is not a finite number` otherwise.
@@ -1598,7 +1675,6 @@ export interface CritterTraitOptions {
 - `CRITTER_KEYFRAME_NAME` — A custom motion name is a keyframe name your own CSS defines: lower-case letters, digits and dashes.
 - `isCritterLoopStyle` — Whether a style object came from a critter loop (a pose's or `ctx.loop`), not written by hand.
 - `critterLoopStyle` — The one gate for motion: the inline style of a loop, or undefined unless `active`. The phase is hashed from `seed` and `key`, so each critter's phase is its own and the same critter always has the same phase; loops that share a key (a pose's joints, a part's dots) share it, and their `beat` places them against each other. `unit` is one screen pixel in drawing units.
-- `critterCtx` — Internal, exported for lint and for tests: the context a part draws with.
 - `extendCritterKit` — A new kit from a base and a patch; the base is untouched. Throws naming the slot when a plan's slot list names no part at all.
 
 ```ts
@@ -1902,53 +1978,11 @@ export interface CritterKitPatch {
     Record<CritterSlot | "plans" | "props" | "marks" | "poses" | "aliases" | "tints", readonly string[]>
   >;
 }
-
-export interface CritterCtxInit {
-  seed: string;
-  traits: CritterTraits;
-  kind: CritterKind;
-  status: Status;
-  pose: ResolvedCritterPose;
-  size: CritterSize;
-  lod: 0 | 1 | 2;
-  /** One screen pixel in drawing units. */
-  line: number;
-  anchors: CritterAnchors;
-  box: CritterBox;
-  /** Default "R". */
-  side?: "L" | "R";
-  /** Names the part's seeded stream and its loops' phase: "part:<slot>:<id>", "prop:<id>", "mark:<id>". */
-  stream: string;
-  /** Default CRITTER_PAINT. */
-  paint?: CritterPaint;
-}
 ```
 
 ## src/core/critter/critter-lint.ts
 
 - `lintCritterKit` — Every rule a kit breaks, drawn across sample names × kinds × every pose × every status × every size: non-finite numbers, colours that are not tokens (in an attribute or a class), contours that are not 1 screen pixel (or a feature's 1.5), text, ids or url(), animation or transition written by a part, ids a plan names that do not exist, missing poses or marks, extends cycles, more than three loops, unsafe keyframe names, drawing far outside the box (by geometry, path or transform). Empty when clean.
-
-## src/core/critter/critter-parts-body.ts
-
-- `BODY_PARTS` — Torsos.
-- `HEAD_PARTS` — Heads.
-
-## src/core/critter/critter-parts-extra.ts
-
-- `GEAR_PARTS` — Gear: something a critter wears or carries.
-- `LIVERY_PARTS` — Livery: detail strokes on the torso, never texture.
-- `QUIRK_PARTS` — Quirks: one small thing that has happened to this critter.
-
-## src/core/critter/critter-parts-face.ts
-
-- `EYES_PARTS` — Eyes.
-- `MOUTH_PARTS` — Mouths.
-- `TOPPER_PARTS` — Toppers.
-
-## src/core/critter/critter-parts-limbs.ts
-
-- `ARMS_PARTS` — Arms. Every one draws an upper arm and a hand that the props can be held in.
-- `LEGS_PARTS` — Legs. Each reaches the ground at y = anchors.leg.
 
 ## src/core/critter/critter-parts.ts
 
@@ -2046,7 +2080,7 @@ export interface IsoArmProps {
    * it carries.
    */
   place?: Vec3;
-  /** It swings only while running; otherwise it rests over `pick`. */
+  /** Default "running". It swings only while running; otherwise it rests over `pick`. */
   status?: Status;
   /**
    * Tone of the crate it carries across, drawn as a belt's crates of that tone are. Omit for an empty gripper. Between
@@ -2063,6 +2097,11 @@ export interface IsoArmProps {
    * at 0 it keeps their beat.
    */
   delay?: number;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. A mover given one is drawn once, in that place in the order, instead of following its route
+   * through it. Leave it out and the scene works the order out as it moves.
+   */
   depth?: number;
   key?: string;
 }
@@ -2090,6 +2129,7 @@ export interface IsoShedProps {
   roof?: "sawtooth" | "flat";
   /** Roof teeth (or roof fans) along x, at least 1. Default: one per world unit of width. */
   bays?: number;
+  /** Default "idle". Its glazing and beacon take the status tone; it smokes (or its fans spin) only while running. */
   status?: Status;
   /** Short reference painted on the left wall. Left out where it does not fit, so keep it short. */
   code?: string;
@@ -2097,6 +2137,10 @@ export interface IsoShedProps {
   chimney?: boolean;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2110,9 +2154,14 @@ export interface IsoTankProps {
   height?: number;
   /** 0–1 fill, shown in the sight glass. Omit for a tank without one. */
   level?: number;
+  /** Default "idle". Its wash and sight glass take the status tone; an idle tank is drawn plain. */
   status?: Status;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2127,6 +2176,7 @@ export interface IsoTowerProps {
   size?: Vec3;
   /** Rows of windows. Default 4. */
   floors?: number;
+  /** Default "idle". Its windows and beacon take the status tone; an idle tower lights no floors. */
   status?: Status;
   /** 0–1. The share of floors that are lit, from the bottom up. */
   load?: number;
@@ -2134,6 +2184,10 @@ export interface IsoTowerProps {
   code?: string;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2149,6 +2203,7 @@ export interface IsoCraneProps {
   at?: Vec3;
   /** Distance between the two end frames, along `axis`. */
   span: number;
+  /** The axis the span runs along: its beam lies along it, and its trolley travels along it. Default "x". */
   axis?: "x" | "y";
   /** Footprint across the span. Default 1.4. */
   width?: number;
@@ -2157,7 +2212,7 @@ export interface IsoCraneProps {
    * belt's crates, a stack of up to 8, a cart and a walking isoAgent.
    */
   height?: number;
-  /** The trolley travels only while running. */
+  /** Default "idle". The trolley travels only while running. */
   status?: Status;
   /** Tone of the crate on the hook. Omit for an empty hook, which hangs where the load's top would be. */
   carrying?: Tone;
@@ -2171,8 +2226,7 @@ export interface IsoCraneProps {
 
 ## src/core/iso/factory-floor.ts
 
-- `FLOOR_SLOTS` — How many crates a station shows side by side. The last place becomes a pile when more are waiting.
-- `placeItems` — Decide where each tracked item sits at its station. Up to `FLOOR_SLOTS` stand in a row in arrival order (or as many as `slots` gives that station, by its index). Beyond that the last place is a pile: its top crate carries the count of those under it (`more`) and the rest are `hidden`. The highlighted item and the selected one always get a place in the row, so neither the one being followed nor the reader's choice is ever buried; the row stays in arrival order. Items at an unknown station are dropped.
+- `placeItems` — Decide where each tracked item sits at its station. Up to four stand in a row in arrival order (or as many as `slots` gives that station, by its index). Beyond that the last place is a pile: its top crate carries the count of those under it (`more`) and the rest are `hidden`. The highlighted item and the selected one always get a place in the row, so neither the one being followed nor the reader's choice is ever buried; the row stays in arrival order. Items at an unknown station are dropped.
 - `factoryFloor` — A whole production line from data: one station per stage, belts between them, queues in front, workers alongside. A belt runs when the station it feeds is running; an `arm` station, and the strip across a `scanner`, `gate` or `dock`, hands on only what reaches it, and what cannot go on stays where it lands. Everything else derives from each station's `status`. Returns scene props: pass them to `isoScene` or the shell's `IsoScene`, or add your own parts first.
 
 ```ts
@@ -2180,6 +2234,7 @@ export interface FloorStation {
   id: string;
   label: string;
   status: Status;
+  /** What the stage does, as on `isoStation`: machine, press, scanner, arm, dock or gate. Default machine. */
   variant?: IsoStationProps["variant"];
   /** 0–1 utilisation. */
   load?: number;
@@ -2196,6 +2251,7 @@ export interface FloorItem {
   id: string;
   /** Id of the station it is at. */
   at: string;
+  /** Default "queued". Shown by its texture or the glyph on its lid, as well as its colour. */
   status?: Status;
 }
 
@@ -2207,7 +2263,10 @@ export interface FactoryFloorProps {
    * which keeps long lines compact. Default: `u` when there are more than four stations.
    */
   layout?: "line" | "u";
-  /** Draws a rework loop from one station back to an earlier one (both by id). */
+  /**
+   * Draws a rework loop from one station back to an earlier one (both by id). `active` runs dashes along it, as an
+   * `isoPipe`'s `flow` does: it says work is being sent back, not a station's state, so it is a flag, not a status.
+   */
   rework?: { from: string; to: string; active?: boolean };
   /**
    * Tracked work items. Each is a crate waiting on the belt into its station (on the pad, for a dock; on the floor
@@ -2255,18 +2314,14 @@ export interface FactoryFloorProps {
    * machine works too), an item from the belt or pad it rests on. Set by the shell when `onSelect` is passed.
    */
   selectable?: boolean;
+  /** The scene's accessible name. Default: "Factory floor." followed by what each station is doing. */
+  label?: string;
   class?: string;
 }
 ```
 
-## src/core/iso/iso-internal.ts
-
-
 ## src/core/iso/lane.ts
 
-- `COUNT_LAYER` — The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels' boxes. FactoryFloor draws its labels' poles under it, so a pole passing behind a count is broken by its halo.
-- `moreBox` — The box on screen a crate's "+N" takes, its halo included, relative to where the crate's `at` projects (its far bottom corner). For laying out what stands near a pile: a label, say.
-- `pennantBox` — The box on screen the pennant on a followed crate takes, its strokes included, relative to where the crate's `at` projects (its far bottom corner): its pole stands on the middle of the lid, its flag flies right.
 - `isoLane` — A window onto tracked crates: it draws all of them, but only what is inside the volume above its surface shows. Put one over each belt and pad and give them all the same list. A crate that moves between two lanes is then visible on both and hidden in between, so it goes into a machine and comes out the other side.
 
 ```ts
@@ -2300,7 +2355,7 @@ export interface IsoLaneCrate {
   highlight?: boolean;
   /**
    * Draws "+N" above it: how many more crates are piled in the same spot, on a halo in the surface colour. The lane it
-   * rests in draws the count in a part of its own (in its `apart`, at `COUNT_LAYER`), over every object and under the
+   * rests in draws the count in a part of its own (in its `apart`, at layer 0.5), over every object and under the
    * labels.
    */
   more?: number;
@@ -2348,6 +2403,10 @@ export interface IsoLaneProps {
    * copies in the other lanes only answer the pointer, so the keyboard reaches each crate once.
    */
   selectable?: boolean;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2355,7 +2414,6 @@ export interface IsoLaneProps {
 
 ## src/core/iso/mast.ts
 
-- `mastRings` — Rings that run for a share of capacity served: one to three, and one (as for 0) for a share that is not a number.
 - `isoMast` — A lattice mast with a dish: where shipped work serves the world (a deployed service, a model endpoint, a public API). While it runs, rings run out from the dish, more of them the more traffic it serves; a failed mast's dish sags. The lamp on top shows its status as every beacon does. The rings sort apart from the mast, in a slab just in front of the dish (0.1 deep, 1.44 across and as tall, centred on the dish's axis): keep other tall parts out of it, as out of a hall's chimney.
 
 ```ts
@@ -2366,7 +2424,7 @@ export interface IsoMastProps {
   height?: number;
   /**
    * running = serving requests: rings run out from the dish, one to three with `traffic`. blocked = rate-limited or
-   * paused (the dish is dotted); failed = down (the dish is crossed and sags). Default idle.
+   * paused (the dish is dotted); failed = down (the dish is crossed and sags). Default "idle".
    */
   status?: Status;
   /** 0–1: the share of its capacity being served while running. Picks how many rings run, one to three. */
@@ -2377,6 +2435,10 @@ export interface IsoMastProps {
   code?: string;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2384,20 +2446,7 @@ export interface IsoMastProps {
 
 ## src/core/iso/motion.ts
 
-- `shareLegs` — Share the time a move's legs take between them by how far each goes, so a move turning corners keeps one pace on every leg: from the start of the first to the end of the last as written, each in turn. Legs written to run at the same time go together, as far as the furthest of them. Also returns `warp`, which takes a moment of the move as written to its moment in the shared one, for what is timed by the legs: an end of a leg to the same end (a crate showing as it turns a corner), any other moment as far from the nearer end of its leg as it was (a quick lift as the move starts, a set-down as it ends), within that leg. A move of one leg, or of none that goes anywhere, is kept as written.
 - `attachMotion` — Keep the motion under `root` (an isometric scene) right across updates: its loops on the page's clock, and its glides smooth however the renderer updates them. Shells call it from an effect; without a shell, call it once on the element you render scenes into. Returns a cleanup function.
-
-```ts
-export interface MotionLeg {
-  delay: number;
-  duration: number;
-  /** How far the leg goes, in any unit, the same for every leg. */
-  length: number;
-}
-```
-
-## src/core/iso/part-label.ts
-
 
 ## src/core/iso/parts.ts
 
@@ -2410,7 +2459,7 @@ export interface MotionLeg {
 - `isoZone` — A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor.
 - `isoCrate` — One unit of work: a ticket, a PR, a build artifact.
 - `isoStack` — A pile of waiting work on a pallet: queue depth you can see from across the room.
-- `isoConveyor` — A belt between two stations. Motion means flow: crates and rollers move only while `running`, at a speed set by `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its turntables and its crates as separate parts, so whatever stands in the bend sorts correctly. Lifted off the floor (`at` or `points` above z 0), it stands on a pair of stilts under each end and evenly between, no more than 2 apart, each sorted on its own: route a cart under it between them.
+- `isoConveyor` — A belt between two stations. Motion means flow: crates and rollers move only while its `status` is running, at a speed set by `period`. Give `points` instead of `at`, `axis` and `length` for a belt that turns corners: you get its legs, its turntables and its crates as separate parts, so whatever stands in the bend sorts correctly. Lifted off the floor (`at` or `points` above z 0), it stands on a pair of stilts under each end and evenly between, no more than 2 apart, each sorted on its own: route a cart under it between them.
 - `drawBeacon` — Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`. The lamp is 4.5 px across its radius from a unit of 32 up, and smaller in a compact scene, down to 2.5.
 - `isoBeacon` — A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still.
 - `isoLabel` — A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are.
@@ -2452,12 +2501,18 @@ export interface IsoBoxProps {
   size: Vec3;
   /** Colour role for tinted, solid and textured faces: neutral, signal, info, ok, warn or fail. */
   tone?: Tone;
-  /** Face fills. Defaults: light comes from the top-left, so the right face is hatched. */
+  /** Fill of the top face. Default paper. Light comes from the top-left, so by default only the right face is hatched. */
   top?: IsoFill;
+  /** Fill of the face toward the lower left (the side along x). Default paper. */
   left?: IsoFill;
+  /** Fill of the face toward the lower right (the side along y), in shade. Default hatch. */
   right?: IsoFill;
   /** Extra drawing on a face, in that face's flat pixel space (see IsoPlaneProps.decal). */
   decals?: { top?: VInput; left?: VInput; right?: VInput };
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2500,6 +2555,10 @@ export interface IsoCrateProps {
   tone?: Tone;
   /** Fill of the lit faces. `tint` for normal work, `cross` for scrap, `hatch` for in-progress. */
   fill?: IsoFill;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2511,6 +2570,10 @@ export interface IsoStackProps {
   /** Crates drawn before the top layer switches to a dense fill meaning "and more". Default 12. */
   max?: number;
   tone?: Tone;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2531,8 +2594,11 @@ export interface IsoConveyorProps {
   height?: number;
   /** Travel toward the origin instead of away from it (−x or −y). */
   reverse?: boolean;
-  /** Is work moving? A stopped belt keeps its crates but freezes them. Default true. */
-  running?: boolean;
+  /**
+   * Default "running". Its crates and rollers move only while the status is active (running); any other status stops
+   * the belt, which keeps its crates where they are.
+   */
+  status?: Status;
   /**
    * Crates on the belt (work in transit). Default 3. A belt carries at most as many as fit about two crate lengths
    * apart, so they never overlap.
@@ -2540,9 +2606,14 @@ export interface IsoConveyorProps {
   items?: number;
   /** Seconds for a crate to travel the belt. Lower = higher throughput. Default 4. */
   period?: number;
-  /** Crate colour role and fill. */
+  /** Colour role of its crates. Default signal. */
   tone?: Tone;
+  /** Fill of its crates' lit faces (see `IsoCrateProps.fill`). Default tint. */
   crateFill?: IsoFill;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2572,6 +2643,10 @@ export interface IsoBeaconProps {
   status: Status;
   /** Pole height in world units. */
   height?: number;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2601,7 +2676,10 @@ export interface IsoPipeProps {
   /** World points the line passes through, in order of flow. At least two. */
   points: [Vec3, Vec3, ...Vec3[]];
   tone?: Tone;
-  /** Animate dashes along the line in the direction of flow. */
+  /**
+   * Animate dashes along the line in the direction of flow. A flag, not a `status`: it says something moves along the
+   * line (a feed, work sent back), which is the pipe's dashes, not the work of a station at either end.
+   */
   flow?: boolean;
   /** Dashed even when not flowing (a planned or inactive route). */
   dashed?: boolean;
@@ -2611,7 +2689,13 @@ export interface IsoPipeProps {
 export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
   /** Far corner of where it stands. With a `route`, it walks that instead and `at` is not used. */
   at?: Vec3;
+  /** Default "running". With a `route`, it walks only while running; otherwise it stands where `progress` puts it. */
   status?: Status;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. A mover given one is drawn once, in that place in the order, instead of following its route
+   * through it. Leave it out and the scene works the order out as it moves.
+   */
   depth?: number;
   key?: string;
 }
@@ -2619,11 +2703,7 @@ export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
 
 ## src/core/iso/projection.ts
 
-- `ISO_COS`
-- `ISO_SIN`
-- `ratio` — A 0–1 prop made safe to draw: clamped, and 0 for a value that is not a number (a 0/0 load).
 - `project` — World → screen.
-- `add`
 - `planeMatrix` — SVG matrix that maps a face's flat local pixel space onto the screen, so anything drawn inside (textures, text, gauges) lies on that face.
 - `silhouette` — The outline of a box on screen, as SVG polygon points: its six outer corners, from the far corner `at`.
 
@@ -2655,7 +2735,10 @@ export interface IsoRackProps {
   count: number;
   /** Tone of the crates. Default info. */
   tone?: Tone;
-  /** Adds a beacon on top: the store's own state (full, blocked …). */
+  /**
+   * Adds a beacon on top: the store's own state (full, blocked …). Default none: no beacon, and a `stacker` stays
+   * parked as when idle.
+   */
   status?: Status;
   /**
    * Adds a stacker crane in an aisle along the near face that stores work while status is running; keep the aisle
@@ -2667,6 +2750,10 @@ export interface IsoRackProps {
   period?: number;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2676,8 +2763,6 @@ export interface IsoRackProps {
 
 - `routeMotion` — Follow a route. `name` is used in errors: the part that asked.
 - `setRouteStatus` — The same mover with its status changed and its place kept: stopping, it stands where it is now (its `progress`); setting off, it starts from where it stands (its `delay`), the way it was heading. Keep the props you rendered and pass them on through this whenever the status changes: `rover = setRouteStatus(rover, "idle")`. `now` is the page's clock in seconds, the one scenes move by; leave it out. With motion reduced a mover stands still while it runs, so neither stopping nor setting off moves it.
-- `shownDuring` — How a copy of a moving part is shown only during `show` (fractions of a cycle of `seconds`; null: always): its visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule that animation needs, to draw inside the copy.
-- `visibilityFrames` — The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle).
 
 ```ts
 export interface IsoRouteProps {
@@ -2689,8 +2774,8 @@ export interface IsoRouteProps {
    */
   loop?: "circuit" | "shuttle" | "once";
   /**
-   * It moves only while running; otherwise it stands where `progress` puts it. To stop a mover where it is and set it
-   * off again from there, change its status with `setRouteStatus`.
+   * Default "running". It moves only while running; otherwise it stands where `progress` puts it. To stop a mover
+   * where it is and set it off again from there, change its status with `setRouteStatus`.
    */
   status?: Status;
   /**
@@ -2752,7 +2837,11 @@ export interface IsoRoverProps extends IsoRouteProps {
   variant?: "cart" | "drone";
   /** Tone of the crate it carries. Omit for an empty deck. */
   carrying?: Tone;
-  /** Fix the draw order yourself. By default the rover works it out as it moves. */
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. A mover given one is drawn once, in that place in the order, instead of following its route
+   * through it. Leave it out and the scene works the order out as it moves.
+   */
   depth?: number;
   key?: string;
 }
@@ -2883,6 +2972,10 @@ export interface IsoGroupProps {
   size?: [number, number];
   /** How far the group reaches up from `at`, for sorting against things above or below it. Default: its tallest part. */
   height?: number;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2932,6 +3025,7 @@ export interface IsoStationProps {
    * while running or done, lowered otherwise, and it swings only when that changes.
    */
   variant?: "machine" | "press" | "scanner" | "arm" | "dock" | "gate";
+  /** Default "idle". Shown by its colour wash and beacon; only a running station moves. */
   status?: Status;
   /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
   load?: number;
@@ -2945,6 +3039,10 @@ export interface IsoStationProps {
   reverse?: boolean;
   /** A label standing on its top, its status this one's; with `select`, a click on it selects it too. */
   label?: IsoPartLabel;
+  /**
+   * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
+   * drawn in front. Leave it out and the scene sorts by boxes, which is right unless parts intersect.
+   */
   depth?: number;
   key?: string;
 }
@@ -2953,7 +3051,7 @@ export interface IsoStationProps {
 ## src/core/status.ts
 
 - `STATUSES` — The one status vocabulary shared by every Kitbash component (2D, chart and isometric). Anything in a factory — a work order, a station, an agent, a run — is in one of these states.
-- `STATUS_META`
+- `STATUS_META` — What each status is called (`label`), the tone it is drawn in and whether it animates (`active`). Read it instead of branching on a status: only `running` is active.
 - `TONE_VAR` — CSS colour for a tone, usable in `style`, SVG `fill` and `stroke`.
 - `TONE_TEXT` — Tailwind text-colour class for a tone (sets `currentColor`, which textures inherit).
 
@@ -2995,13 +3093,13 @@ export interface AgentCardProps {
 
 ## src/core/ui/attention-card.ts
 
-- `ATTENTION` — Classes for a card that needs its owner: an approval, a blocked run, a question. The header holds the status lamp, the title and the actions; under it the detail and the badges; then, when there is one, a body that opens and closes (a `Collapsible`). In a queue of many, exactly one card holds the primary action, as the oldest open question does in a chat: give the cards `primary={i === attentionPrimary(items)}`. A composer in the same view gives way the same way: pass `questions: 1` to `composerState` (or give Send `variant="secondary"`) while a card holds it.
+- `ATTENTION_CARD` — Classes for a card that needs its owner: an approval, a blocked run, a question. The header holds the status lamp, the title and the actions; under it the detail and the badges; then, when there is one, a body that opens and closes (a `Collapsible`). In a queue of many, exactly one card holds the primary action, as the oldest open question does in a chat: give the cards `primary={i === attentionPrimary(items)}`. A composer in the same view gives way the same way: pass `questions: 1` to `composerState` (or give Send `variant="secondary"`) while a card holds it.
 - `attentionTitle` — What a card's title reads: the status lamp (its name said to screen readers), then the title.
 - `attentionLead` — The variant for the leading action of a card.
 - `attentionPrimary` — Pure helper: the index of the card that holds the view's primary action, the first that waits on its owner (`blocked`, or what `waits` says), or -1 when none does: then no card has a primary and the view's own (a composer's Send) keeps it.
 
 ```ts
-export interface AttentionCardOptions extends CollapsibleOptions {
+export interface AttentionCardOptions extends Omit<CollapsibleOptions, "title" | "detail" | "actions"> {
   /** Where the thing stands, drawn as a lamp (shape and colour) before the title and read with it. */
   status: Status;
   /** What needs the owner, in a line. It may be someone else's words: marks that reorder letters are written out. */
@@ -3022,7 +3120,7 @@ export type AttentionLead = "primary" | "secondary";
 ## src/core/ui/badge.ts
 
 - `badgeClass` — Classes for a small metadata tag: branch names, model ids, counts. Wrap the text in `badgeTextClass`.
-- `badgeTextClass`
+- `badgeTextClass` — Classes for the text inside a badge: its padding, and ink that reads on the badge's `variant` (surface on solid).
 
 ```ts
 export interface BadgeOptions {
@@ -3039,7 +3137,6 @@ export interface BadgeOptions {
 - `moveCard` — Pure state update: move a card to a column, before another card or (by default) at the end of that column.
 - `keyboardMove` — Where a keyboard move takes a card: Shift+←/→ to the neighbouring column (at the end), Shift+↑/↓ one place within its column. `columns` are in reading order. Returns null when the key does nothing from there.
 - `dropBefore` — Which card a drop at height `y` lands before: the first card whose middle is below the pointer, not counting the card being dragged. Undefined means the end of the column.
-- `TOUCH_HOLD_MS`
 - `attachBoard` — Make a rendered board interactive. Mouse: drag a card to any column or between cards. Touch: press and hold a card, then drag; a short swipe still scrolls the board. Keyboard: focus a card, then Shift+←/→ moves it across columns and Shift+↑/↓ reorders it; moves are announced. Call once on the element that contains the board; returns a cleanup function.
 
 ```ts
@@ -3061,6 +3158,7 @@ export interface BoardBadge {
 export interface BoardCard extends WorkOrder {
   /** Id of the column the card is in. Order within a column is the order of the `cards` array. */
   column: string;
+  /** Short words drawn in the card's footer, joined with " · " (e.g. ["api", "p1"]). */
   tags?: string[];
   /** 0–1 progress, shown as a meter. */
   progress?: number;
@@ -3088,7 +3186,8 @@ export interface BoardAction {
 export interface BoardProps {
   columns: BoardColumn[];
   cards: BoardCard[];
-  selectedId?: string;
+  /** Id of the card drawn as selected (the one `onSelect` last reported, if the app keeps it). */
+  selected?: string;
   /** Cards can be dragged and keyboard-moved. Set by the shell when `onMove` is passed; without it the board is a live read-out. */
   movable?: boolean;
   /**
@@ -3113,7 +3212,7 @@ export interface BoardHandlers {
 
 - `buttonClass` — Classes for a native `<button>` (or an `<a>` that should look like one). A plate you press: the hard shadow is its travel and compresses on press.
 - `BUTTON_PENDING_CLASS` — The moving-hatch overlay shown inside a pending button.
-- `BUTTON_CONTENT_CLASS`
+- `BUTTON_CONTENT_CLASS` — Wraps a button's children: it sits above the pending hatch and keeps the button's gap between icon and words.
 - `blockWhilePending` — What a pending button must do with a press: nothing, including the browser's own action. Cancelling the click is what stops a `type="submit"` button from submitting the form again. The button stays focusable (it is `aria-disabled`, not `disabled`), so focus is not thrown away while the work runs. Returns true if it blocked.
 
 ```ts
@@ -3169,6 +3268,12 @@ export interface CheckItemOptions {
   detail?: string;
   /** A figure at the end of the row, already formatted: "25m", "$4.10". */
   value?: string;
+  /** Ticked. Leave it out and the checkbox keeps its own state, starting from `defaultChecked`. */
+  checked?: boolean;
+  /** Called with whether the row is now ticked, each time the reader changes it. */
+  onChange?: (checked: boolean) => void;
+  /** Opens the title's link in the app's own way (a router): called with the target on an ordinary click. */
+  onOpen?: (href: string) => void;
   class?: string;
 }
 
@@ -3188,8 +3293,8 @@ export interface ChoiceOptions {
   /** `radio` (default): one of the cards sharing a `name`. `checkbox`: any number of them. */
   type?: "radio" | "checkbox";
   title: string;
-  /** A line under the title saying what choosing this means. */
-  description?: string;
+  /** A second, quieter line under the title: what choosing this means. */
+  detail?: string;
   class?: string;
 }
 ```
@@ -3242,7 +3347,15 @@ export interface CopyHandlers {
 - `collapsibleIds` — The ids that tie a collapsible's toggle to its body, from one unique base (React `useId()`, Svelte `$props.id()`).
 
 ```ts
-export interface CollapsibleOptions {
+export interface CollapsibleOptions<Content = unknown> {
+  /** The heading: what the toggle says. */
+  title: Content;
+  /** Under the header, shown closed or open: a line of context, badges. */
+  detail?: Content;
+  /** Beside the title, outside the toggle: they stay visible and pressable while the body is closed. */
+  actions?: Content;
+  /** Called with the state the reader asked for. When `open` is set, apply it there: the component follows the prop. */
+  onOpenChange?: (open: boolean) => void;
   /** Whether the body is shown. Pass it with `onOpenChange` to control it; leave it out and the component keeps its own state. */
   open?: boolean;
   /** Open at first, then left to the reader. Ignored when `open` is set. Default false. */
@@ -3390,7 +3503,8 @@ export interface DataTableProps {
   columns: TableColumn[];
   rows: TableRow[];
   sort?: TableSort;
-  selectedId?: string;
+  /** Id of the row drawn as selected (`aria-current`). */
+  selected?: string;
   /** Makes rows pressable. Set by the shell when `onSelect` is passed. */
   selectable?: boolean;
   /** Accessible caption. */
@@ -3398,6 +3512,13 @@ export interface DataTableProps {
   /** Shown when there are no rows. */
   empty?: string;
   class?: string;
+}
+
+export interface DataTableHandlers {
+  /** A sortable header was pressed: the column's id. Apply it with `nextSort` and `sortRows`. */
+  onSort?: (column: string) => void;
+  /** A row was chosen: its id. Passing it makes rows pressable. */
+  onSelect?: (id: string) => void;
 }
 ```
 
@@ -3409,7 +3530,15 @@ export interface DataTableProps {
 ```ts
 export type DialogSide = "center" | "right" | "bottom";
 
-export interface DialogOptions {
+export interface DialogOptions<Content = unknown> {
+  /** Whether the dialog is shown (modal). */
+  open: boolean;
+  /** Called on Escape, a backdrop click or the close button. Set `open` to false in response. */
+  onClose: () => void;
+  /** The heading, which also names the dialog. */
+  title: string;
+  /** Buttons for the bottom edge, primary action last. */
+  footer?: Content;
   /** `right` = a full-height sheet (full width on a phone); `bottom` = a phone sheet. Default "center". */
   side?: DialogSide;
   class?: string;
@@ -3466,8 +3595,15 @@ export interface DiffProps {
 - `isSummaryPress` — Whether a click that reached a `<summary>` is a press on the row itself. It is not when it landed on a control placed inside the summary (a link, a button), or when a handler has already cancelled it. A shell that answers the press itself, instead of leaving it to the browser, asks this first.
 
 ```ts
-export interface DisclosureOptions {
-  /** Whether it is open. Pass it with `onToggle` to control it; leave it out and the element keeps its own state. */
+export interface DisclosureOptions<Content = unknown> {
+  /** The row that is always visible. */
+  summary: Content;
+  /**
+   * Called with the new state when the reader (or the browser: find-in-page, a `name` group) opens or closes it. When
+   * `open` is set, apply it there: the element follows the prop.
+   */
+  onOpenChange?: (open: boolean) => void;
+  /** Whether it is open. Pass it with `onOpenChange` to control it; leave it out and the element keeps its own state. */
   open?: boolean;
   /** Open at first, then left to the reader. Ignored when `open` is set. */
   defaultOpen?: boolean;
@@ -3485,11 +3621,12 @@ export interface DisclosureProps {
 
 ## src/core/ui/divider.ts
 
-- `dividerClass` — Classes for a plain hairline rule on a native `<hr>`.
-- `DIVIDER` — Classes for a rule with a caption in the middle ("Today", "Earlier"): an element with `role="separator"`.
+- `DIVIDER` — Classes for a rule: `rule` is a plain hairline on a native `<hr>`; `root` and `label` are a rule with a caption in the middle ("Today", "Earlier"), on an element with `role="separator"`.
 
 ```ts
 export interface DividerOptions {
+  /** A caption in the middle of the rule ("Today"), which also names the separator. Without one it is a plain `<hr>`. */
+  label?: string;
   class?: string;
 }
 ```
@@ -3539,9 +3676,9 @@ export interface LinkHandlers {
   /**
    * Opens a link in the app's own way (Electron's `shell.openExternal`, Tauri's opener) instead of the browser:
    * called on an ordinary click with the link's target as written, which `safeHref` already checked. Without it,
-   * links are the browser's.
+   * links are the browser's. Throw or reject: not opened, and nothing else happens.
    */
-  onOpen?: (href: string) => void;
+  onOpen?: (href: string) => void | Promise<void>;
 }
 ```
 
@@ -3569,6 +3706,7 @@ export interface LinkHandlers {
 export interface InputOptions {
   /** Marks the control as failing validation: fail-tone border, and `aria-invalid` in the shells. */
   invalid?: boolean;
+  /** `md` (default) is 36px tall, the height of a Button; `sm` is 28px, as a small Button. */
   size?: "sm" | "md";
   /**
    * `full` (default) fills its container. `auto` is as wide as a native control, for several in one wrapping row; for
@@ -3590,6 +3728,13 @@ export interface InputSuggestOptions {
 export interface TextareaOptions extends Omit<InputOptions, "size" | "width"> {
   /** Grows with its text, from one line (the height of an Input) to about nine, then scrolls. No drag handle. */
   autosize?: boolean;
+}
+
+export interface CheckboxOptions {
+  /** Ticked. Leave it out and the checkbox keeps its own state, starting from `defaultChecked`. */
+  checked?: boolean;
+  /** Called with whether the box is now ticked, each time the reader changes it. */
+  onChange?: (checked: boolean) => void;
 }
 
 export interface FieldOptions {
@@ -3660,12 +3805,28 @@ export interface FollowOptions {
 
 ## src/core/ui/frame.ts
 
-- `FRAME` — Classes for a full-height app layout in which exactly one region scrolls: a bar on top, an optional aside, and a main column made of a scrolling region with a dock pinned under it (a transcript above a composer). The safe-area paddings take effect when the page's viewport meta tag has `viewport-fit=cover`.
+- `APP_FRAME` — Classes for a full-height app layout in which exactly one region scrolls: a bar on top, an optional aside, and a main column made of a scrolling region with a dock pinned under it (a transcript above a composer). The safe-area paddings take effect when the page's viewport meta tag has `viewport-fit=cover`.
 
 ```ts
 export type FrameSide = "left" | "right";
 
 export type FrameContainer = "prose" | "page";
+
+export interface AppFrameOptions<Content = unknown> {
+  /** Top bar: the title, a status lamp, a menu. */
+  bar?: Content;
+  /** Side column, shown from `md:` up (a session list). On a phone put the same content in a `Dialog` sheet. */
+  aside?: Content;
+  /** Which edge the aside sits on. Default "left". */
+  side?: FrameSide;
+  /** Pinned under the content: a composer, a save bar. */
+  dock?: Content;
+  /** The content region scrolls. Default true; false when the child brings its own scroller (a `ScrollFollow`) and should fill the region. */
+  scroll?: boolean;
+  /** Draw the bar, the aside and the main column as page landmarks. Default true; false for a frame shown inside another page. */
+  landmarks?: boolean;
+  class?: string;
+}
 ```
 
 ## src/core/ui/icon.ts
@@ -3712,6 +3873,7 @@ export interface IdentityPlateProps {
 export interface InputGroupOptions {
   /** Draws the frame in the fail tone. Also set `aria-invalid` on the control inside. */
   invalid?: boolean;
+  /** `md` (default) is as tall as an Input, 36px; `sm` is 28px, as a small Input. */
   size?: "sm" | "md";
   /** `full` (default) fills its container; `auto` is as wide as what it holds, for several in one wrapping row. */
   width?: "full" | "auto";
@@ -3719,8 +3881,11 @@ export interface InputGroupOptions {
 }
 
 export interface InputGroupControlOptions {
-  /** For a `<textarea>`: one line tall, growing with its text to about nine lines, then scrolling. */
-  multiline?: boolean;
+  /**
+   * For a `<textarea>`, as on `Textarea`: one line tall, growing with its text to about nine lines, then scrolling.
+   * Give the text area `rows={1}`.
+   */
+  autosize?: boolean;
   class?: string;
 }
 
@@ -3741,7 +3906,17 @@ export interface InputGroupPress {
 - `focusRevealed` — After unfolding, move focus to the item at `index` (the first one revealed, which is `limit`). The item's `<li>` takes focus without becoming a tab stop. Does nothing if that item is not there (the app refused to unfold).
 
 ```ts
-export interface ItemGroupOptions {
+export interface ItemGroupOptions<T = unknown, Content = unknown, Draw = unknown> {
+  /** The heading. */
+  title: Content;
+  /** Everything in the group; only the first `limit` are drawn while it is folded. */
+  items: T[];
+  /** Draws one item, given the item and its index; it is placed in the group's `<li>`. */
+  item: Draw;
+  /** A stable key for each item. Default: its index. */
+  itemKey?: (item: T, index: number) => string | number;
+  /** Called with the state the reader asked for. When `expanded` is set, apply it there: the component follows the prop. */
+  onExpandedChange?: (expanded: boolean) => void;
   /** The number beside the heading. Default: the number of items; pass the server's total when it knows of more than it sent. */
   count?: number;
   /** Items shown while the group is folded. Default 3. */
@@ -4017,6 +4192,11 @@ export interface MenuProps extends Pick<ButtonOptions, "variant" | "size"> {
   side?: "bottom" | "top";
   class?: string;
 }
+
+export interface MenuHandlers {
+  /** An item was chosen (click, Enter or Space): its id. */
+  onSelect?: (id: string) => void;
+}
 ```
 
 ## src/core/ui/meter.ts
@@ -4036,16 +4216,12 @@ export interface MeterProps {
   hideLabel?: boolean;
   /** Text at the right of the label row, e.g. "42 / 60". Defaults to a percentage. */
   valueLabel?: string;
-  /**
-   * Accessible name when there is no visible `label`.
-   * @deprecated Use `label` with `hideLabel`. Still works: without a `label` it names the meter, as before.
-   */
-  ariaLabel?: string;
   tone?: Tone;
   /** Work is in flight: the filled part gets a moving hatch. */
   active?: boolean;
   /** 0–1 position of a target/limit tick. */
   target?: number;
+  /** `md` (default) draws a 12px bar; `sm` an 8px one, for a meter inside a row or a card. */
   size?: "sm" | "md";
   class?: string;
 }
@@ -4068,7 +4244,17 @@ export interface NumberTickerProps {
 - `PANEL` — Classes for the parts of a Panel: a hairline sheet with registration ticks in the corners.
 
 ```ts
-export interface PanelOptions {
+export interface PanelOptions<Content = unknown> {
+  /** Short uppercase heading. */
+  title?: Content;
+  /** Drawing-sheet style reference shown before the title, e.g. "A-02". */
+  code?: string;
+  /** Right-aligned header slot for buttons, badges or a status lamp. */
+  actions?: Content;
+  /** Bottom-edge slot under a rule: totals, a legend, the panel's own actions. */
+  footer?: Content;
+  /** Heading level of the title, to fit the page outline. Default 3. */
+  level?: 2 | 3 | 4 | 5;
   /** Remove body padding (for tables, logs and full-bleed charts). */
   flush?: boolean;
   /** Adds paper grain to the surface. */
@@ -4101,6 +4287,8 @@ export interface PanesOptions {
 }
 
 export interface PaneOptions {
+  /** Names the pane: it becomes a region landmark (`<section>`). Left out, it is a plain `<div>`. */
+  label?: string;
   /** The pane scrolls on its own. Default true; false when its child brings its own scroller (a `ScrollFollow`) and should fill the pane. */
   scroll?: boolean;
   /**
@@ -4158,6 +4346,8 @@ export interface RadioGroupOptions extends FieldsetOptions {
   /** The chosen value. Leave it out and the group keeps its own state, starting from `defaultValue`. */
   value?: string;
   defaultValue?: string;
+  /** Called with the value of the radio the reader chose. */
+  onChange?: (value: string) => void;
 }
 ```
 
@@ -4336,11 +4526,14 @@ export interface SegmentedOptions {
   /** The chosen value. Leave it out and the control keeps its own state, starting from `defaultValue`. */
   value?: string;
   defaultValue?: string;
+  /** Called with the value of the cell the reader chose, from a radio or from the "More" select. */
+  onChange?: (value: string) => void;
   /**
    * How many options are cells. The rest go into one last cell, a native select ("More", then the rest), which shows
    * the chosen option's name and is drawn chosen while the value is one of them. Leave it out: every option is a cell.
    */
   max?: number;
+  /** `md` (default) cells are 36px tall, as an Input; `sm` cells 28px, as a small one. */
   size?: "sm" | "md";
   /** Disables every cell, natively. */
   disabled?: boolean;
@@ -4350,8 +4543,8 @@ export interface SegmentedOptions {
 
 ## src/core/ui/selectable.ts
 
-- `SELECT_CLASS` — Classes for the element a reader focuses to select something. Its focus ring is drawn by `SELECT_RING_CLASS`.
-- `SELECT_RING_CLASS` — Classes for the focus ring drawn inside a selectable element: shown while it has keyboard focus. Draw it in `var(--color-info)`, 2px, just outside the shape, as `focus-ring` does for HTML.
+- `SELECTABLE_CLASS` — Classes for the element a reader focuses to select something. Its focus ring is drawn by `SELECTABLE_RING_CLASS`.
+- `SELECTABLE_RING_CLASS` — Classes for the focus ring drawn inside a selectable element: shown while it has keyboard focus. Draw it in `var(--color-info)`, 2px, just outside the shape, as `focus-ring` does for HTML.
 - `selectButton` — Attributes for the one element a reader focuses and activates to select `id`: a button named `label`, marked `aria-current` while it is the selected one. Give each selectable thing exactly one. It is drawn a stop for the keyboard (tabindex 0); `attachSelect` leaves only one stop per drawing.
 - `selectArea` — What a reader presses in a drawing: an invisible rectangle over the thing (`x`, `y`, `width`, `height` in the drawing's pixels) that takes the pointer, and the focus ring 3px outside it. Make these the only children of the element made with `selectButton` (or of a link), drawn over the thing, and mark the thing's own text `aria-hidden`: a button that holds no text is named by its label alone, which the visible words are part of.
 - `HIT_MIN` — The least a pointer target measures each way, in CSS pixels at a drawing's natural size (WCAG 2.5.8).
@@ -4405,7 +4598,7 @@ export interface StatRowOptions {
 
 - `statParts` — The label, the figure row and the note of a Stat, apart. `statHead` is the same three in order.
 - `statHead` — The label, rolling value, unit, direction-of-travel row and note of a Stat. Shells append a slot (e.g. a sparkline) after it. With `how`, the shells draw the label themselves, from `statParts`, so the info button stands beside it.
-- `statClass`
+- `statClass` — Classes for the Stat's root: its label, figure and note in a column.
 - `STAT_HOW` — The label row of a Stat that says how it is counted: the label, then a small info button that opens a `Tooltip` with `how` (`data-part="how"`). The button is 24px square and takes no more height than the label's own line.
 
 ```ts
@@ -4413,6 +4606,7 @@ export interface StatOptions {
   label: string;
   /** Formatted value. Digits animate when it changes. */
   value: string;
+  /** What the figure counts, after it in the label's type: "PRs", "%", "orders". */
   unit?: string;
   /** Signed change vs the comparison period, as a ratio: 0.12 = +12%. */
   delta?: number;
@@ -4443,13 +4637,14 @@ export interface StatParts {
 ```ts
 export interface StatusLampProps {
   status: Status;
-  /** Show the status name next to the lamp. Default true; when false it is still read by screen readers. */
-  showLabel?: boolean;
+  /** The words go to screen readers only: just the lamp is drawn. Default false, the words stand next to it. */
+  hideLabel?: boolean;
   /**
    * The words for the status, in place of its name: "Running · 3m", or your own state ("Needs you"). Shown, or read
-   * by screen readers when `showLabel` is false: the same words either way.
+   * by screen readers only with `hideLabel`: the same words either way.
    */
   label?: string;
+  /** `md` (default) draws a 12px lamp; `sm` a 10px one, for a dense row or a tab. */
   size?: "sm" | "md";
   class?: string;
 }
@@ -4459,11 +4654,52 @@ export interface StatusLampProps {
 
 - `SWITCH` — Classes for a breaker switch built on `<label><input type="checkbox" role="switch">`.
 
+```ts
+export interface SwitchOptions {
+  /** On. Leave it out and the switch keeps its own state, starting from `defaultChecked`. */
+  checked?: boolean;
+  /** Called with whether the switch is now on, each time the reader flips it. */
+  onChange?: (checked: boolean) => void;
+}
+```
+
 ## src/core/ui/tabs.ts
 
 - `TABS` — Classes for tabs. The selected tab carries `data-selected`; its marker grows from the centre. A list wider than its container scrolls sideways, so the rule under it is drawn inside the list and the focus ring inside the tab: neither can be clipped by the scroll box.
 - `nextTabIndex` — Roving-focus arithmetic for a tab list: which index a key press moves to (or null to ignore the key).
 - `resolveTab` — Which tab is current: the wanted one if it exists and is enabled, otherwise the first enabled tab, so the list always has a keyboard entry point. `undefined` only when every tab is disabled or there are none.
+
+```ts
+export interface TabsOptions {
+  /** The id of the tab that is shown. Leave it out (or use `defaultSelected`) to let the tabs keep their own state. Svelte: bindable. */
+  selected?: string;
+  /** The tab to start on when `selected` is not given. Default: the first enabled tab. */
+  defaultSelected?: string;
+  /** Called with the id of the tab that becomes current. */
+  onChange?: (id: string) => void;
+  class?: string;
+}
+
+export interface TabListOptions {
+  /** Names the set of tabs for assistive technology. */
+  label?: string;
+  class?: string;
+}
+
+export interface TabOptions {
+  /** Matches the `id` of the `TabPanel` it shows. */
+  id: string;
+  /** Cannot be chosen, and arrow keys skip it. */
+  disabled?: boolean;
+  class?: string;
+}
+
+export interface TabPanelOptions {
+  /** Matches the `id` of its `Tab`. */
+  id: string;
+  class?: string;
+}
+```
 
 ## src/core/ui/tag-input.ts
 
@@ -4495,6 +4731,7 @@ export interface TagInputHandlers {
   values: readonly string[];
   /** The list the reader asked for. */
   onChange: (values: string[]) => void;
+  /** Called for each value before it joins the list, as `TagInputOptions.check`: a sentence refuses it. */
   check?: TagCheck;
   /** Why a value was refused, to show under the field; null once it is corrected or changed. */
   onProblem?: (problem: string | null) => void;
@@ -4510,6 +4747,14 @@ export interface TagInputHandlers {
 
 ```ts
 export type TextureKind = "hatch" | "hatch-dense" | "cross" | "dots";
+
+export interface TextureOptions {
+  /** Which texture: `hatch` in progress, `hatch-dense` the same, denser, `cross` scrap, `dots` waiting. */
+  kind: TextureKind;
+  /** The colour the texture is drawn in. Default `neutral`. */
+  tone?: Tone;
+  class?: string;
+}
 
 export interface TextureTextOptions {
   /** What the texture is drawn on: the chip takes the same colour. Default `surface`. */
@@ -4622,17 +4867,23 @@ export interface Toast {
 }
 
 export interface ToastInput extends Omit<Toast, "id"> {
-  /** Milliseconds before it leaves on its own. 0 keeps it until dismissed. Default 5000; failures default to 0. */
-  timeout?: number;
+  /** Seconds before it leaves on its own. 0 (or `Infinity`) keeps it until dismissed. Default 5; failures default to 0. */
+  duration?: number;
 }
 
-export interface Toaster {
+export interface ToasterStore {
   /** The toasts currently showing, oldest first. A new array whenever it changes. */
   get: () => Toast[];
   push: (toast: ToastInput) => string;
   dismiss: (id: string) => void;
   /** Call `listener` whenever the list changes. Returns an unsubscribe function. */
   subscribe: (listener: () => void) => () => void;
+}
+
+export interface ToasterOptions {
+  /** The store to render, from `createToaster()`. */
+  toaster: ToasterStore;
+  class?: string;
 }
 
 export interface ToastListProps {
@@ -4644,7 +4895,18 @@ export interface ToastListProps {
 ## src/core/ui/tooltip.ts
 
 - `TOOLTIP_CLASS` — Classes for the tooltip bubble: ink-on-paper inverted so it reads as an annotation.
+- `tooltipDelayMs` — `openDelay` (seconds) as the milliseconds a timer takes: 0.3 s when left out, and never negative.
 - `describeWith` — Add `id` to an element's `aria-describedby` without disturbing what is already there (a field's hint or error). Returns a cleanup that takes out only that id.
+
+```ts
+export interface TooltipOptions<Content = unknown> {
+  /** What the tooltip says. */
+  content: Content;
+  /** Seconds the pointer rests on the trigger before the tooltip opens; keyboard focus opens it at once. Default 0.3. */
+  openDelay?: number;
+  class?: string;
+}
+```
 
 ## src/core/ui/usage-list.ts
 
@@ -4698,8 +4960,14 @@ export interface WorkOrderListProps {
   items: WorkOrder[];
   /** Rows become buttons carrying `data-id`; the shell reports presses through its `onSelect`. */
   selectable?: boolean;
-  selectedId?: string;
+  /** Id of the order drawn as selected (`aria-pressed` on a selectable list). */
+  selected?: string;
   class?: string;
+}
+
+export interface WorkOrderListHandlers {
+  /** An order was pressed: its id. Passing it makes rows pressable. */
+  onSelect?: (id: string) => void;
 }
 ```
 

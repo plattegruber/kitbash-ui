@@ -14,7 +14,7 @@
       "path": "src/svelte/WorkOrderList.svelte",
       "type": "registry:file",
       "target": "kitbash/svelte/WorkOrderList.svelte",
-      "content": "<script lang=\"ts\">\n  import { workOrderList, type WorkOrderListProps } from \"../core/ui/work-order-list\";\n  import View from \"./View.svelte\";\n\n  // `onSelect` makes rows pressable.\n  let { onSelect, ...props }: Omit<WorkOrderListProps, \"selectable\"> & { onSelect?: (id: string) => void } = $props();\n</script>\n\n<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->\n<div\n  onclick={(e) => {\n    const id = (e.target as HTMLElement).closest<HTMLElement>(\"[data-id]\")?.dataset.id;\n    if (id) onSelect?.(id);\n  }}\n>\n  <View node={workOrderList({ ...props, selectable: !!onSelect })} />\n</div>\n"
+      "content": "<script lang=\"ts\">\n  import { workOrderList, type WorkOrderListHandlers, type WorkOrderListProps } from \"../core/ui/work-order-list\";\n  import View from \"./View.svelte\";\n\n  let { onSelect, ...props }: Omit<WorkOrderListProps, \"selectable\"> & WorkOrderListHandlers = $props();\n</script>\n\n<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->\n<div\n  onclick={(e) => {\n    const id = (e.target as HTMLElement).closest<HTMLElement>(\"[data-id]\")?.dataset.id;\n    if (id) onSelect?.(id);\n  }}\n>\n  <View node={workOrderList({ ...props, selectable: !!onSelect })} />\n</div>\n"
     }
   ]
 }

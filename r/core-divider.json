@@ -13,7 +13,7 @@
       "path": "src/core/ui/divider.ts",
       "type": "registry:file",
       "target": "kitbash/core/ui/divider.ts",
-      "content": "import { cn } from \"../cn\";\n\nexport interface DividerOptions {\n  class?: string;\n}\n\n/** Classes for a plain hairline rule on a native `<hr>`. */\nexport function dividerClass({ class: className }: DividerOptions = {}) {\n  return cn(\"h-px w-full shrink-0 border-0 bg-line\", className);\n}\n\n/** Classes for a rule with a caption in the middle (\"Today\", \"Earlier\"): an element with `role=\"separator\"`. */\nexport const DIVIDER = {\n  root: (className?: string) =>\n    cn(\n      \"flex w-full items-center gap-3 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line\",\n      className,\n    ),\n  label: \"label shrink-0 text-ink-3\",\n};\n"
+      "content": "import { cn } from \"../cn\";\n\n/** A Divider's props. */\nexport interface DividerOptions {\n  /** A caption in the middle of the rule (\"Today\"), which also names the separator. Without one it is a plain `<hr>`. */\n  label?: string;\n  class?: string;\n}\n\n/**\n * Classes for a rule: `rule` is a plain hairline on a native `<hr>`; `root` and `label` are a rule with a caption in\n * the middle (\"Today\", \"Earlier\"), on an element with `role=\"separator\"`.\n */\nexport const DIVIDER = {\n  rule: (className?: string) => cn(\"h-px w-full shrink-0 border-0 bg-line\", className),\n  root: (className?: string) =>\n    cn(\n      \"flex w-full items-center gap-3 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line\",\n      className,\n    ),\n  label: \"label shrink-0 text-ink-3\",\n};\n"
     }
   ]
 }

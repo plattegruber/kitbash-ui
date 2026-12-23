@@ -14,7 +14,7 @@
       "path": "src/svelte/Menu.svelte",
       "type": "registry:file",
       "target": "kitbash/svelte/Menu.svelte",
-      "content": "<script lang=\"ts\">\n  import { attachMenu, menu, type MenuProps } from \"../core/ui/menu\";\n  import View from \"./View.svelte\";\n\n  let { onSelect, ...props }: MenuProps & { onSelect?: (id: string) => void } = $props();\n  let el: HTMLSpanElement;\n  $effect(() => attachMenu(el, { onSelect: (id) => onSelect?.(id) }));\n</script>\n\n<span bind:this={el} class=\"inline-flex\"><View node={menu(props)} /></span>\n"
+      "content": "<script lang=\"ts\">\n  import { attachMenu, menu, type MenuHandlers, type MenuProps } from \"../core/ui/menu\";\n  import View from \"./View.svelte\";\n\n  let { onSelect, ...props }: MenuProps & MenuHandlers = $props();\n  let el: HTMLSpanElement;\n  $effect(() => attachMenu(el, { onSelect: (id) => onSelect?.(id) }));\n</script>\n\n<span bind:this={el} class=\"inline-flex\"><View node={menu(props)} /></span>\n"
     }
   ]
 }

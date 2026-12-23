@@ -13,7 +13,7 @@
       "path": "src/svelte/Divider.svelte",
       "type": "registry:file",
       "target": "kitbash/svelte/Divider.svelte",
-      "content": "<script lang=\"ts\">\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { DIVIDER, dividerClass, type DividerOptions } from \"../core/ui/divider\";\n\n  // `label` is a caption in the middle of the rule (\"Today\"). Without one it is a plain <hr>.\n  let {\n    label,\n    class: className,\n    ...rest\n  }: DividerOptions & Omit<HTMLAttributes<HTMLElement>, \"class\" | \"children\"> & { label?: string } = $props();\n</script>\n\n{#if label}\n  <div role=\"separator\" aria-label={label} {...rest} class={DIVIDER.root(className)}>\n    <span data-part=\"label\" aria-hidden=\"true\" class={DIVIDER.label}>{label}</span>\n  </div>\n{:else}\n  <hr {...rest} class={dividerClass({ class: className })} />\n{/if}\n"
+      "content": "<script lang=\"ts\">\n  import type { HTMLAttributes } from \"svelte/elements\";\n  import { DIVIDER, type DividerOptions } from \"../core/ui/divider\";\n\n  let {\n    label,\n    class: className,\n    ...rest\n  }: DividerOptions & Omit<HTMLAttributes<HTMLElement>, \"class\" | \"children\"> = $props();\n</script>\n\n{#if label}\n  <div role=\"separator\" aria-label={label} {...rest} class={DIVIDER.root(className)}>\n    <span data-part=\"label\" aria-hidden=\"true\" class={DIVIDER.label}>{label}</span>\n  </div>\n{:else}\n  <hr {...rest} class={DIVIDER.rule(className)} />\n{/if}\n"
     }
   ]
 }

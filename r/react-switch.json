@@ -13,7 +13,7 @@
       "path": "src/react/switch.tsx",
       "type": "registry:file",
       "target": "kitbash/react/switch.tsx",
-      "content": "\"use client\";\n\nimport { type ComponentProps } from \"react\";\nimport { SWITCH } from \"../core/ui/switch\";\n\nexport interface SwitchProps extends Omit<ComponentProps<\"input\">, \"type\" | \"onChange\" | \"checked\"> {\n  checked?: boolean;\n  onChange?: (checked: boolean) => void;\n}\nexport function Switch({ className, children, onChange, ...props }: SwitchProps) {\n  return (\n    <label className={SWITCH.root(className)}>\n      <input\n        {...props}\n        type=\"checkbox\"\n        role=\"switch\"\n        className={SWITCH.input}\n        onChange={(e) => onChange?.(e.target.checked)}\n      />\n      <span className={SWITCH.track}>\n        <span className={SWITCH.handle} />\n      </span>\n      {children}\n    </label>\n  );\n}\n"
+      "content": "\"use client\";\n\nimport { type ComponentProps } from \"react\";\nimport { SWITCH, type SwitchOptions } from \"../core/ui/switch\";\n\nexport type SwitchProps = Omit<ComponentProps<\"input\">, \"type\" | \"onChange\" | \"checked\"> & SwitchOptions;\nexport function Switch({ className, children, onChange, ...props }: SwitchProps) {\n  return (\n    <label className={SWITCH.root(className)}>\n      <input\n        {...props}\n        type=\"checkbox\"\n        role=\"switch\"\n        className={SWITCH.input}\n        onChange={(e) => onChange?.(e.target.checked)}\n      />\n      <span className={SWITCH.track}>\n        <span className={SWITCH.handle} />\n      </span>\n      {children}\n    </label>\n  );\n}\n"
     }
   ]
 }

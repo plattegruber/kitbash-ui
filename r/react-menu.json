@@ -14,7 +14,7 @@
       "path": "src/react/menu.tsx",
       "type": "registry:file",
       "target": "kitbash/react/menu.tsx",
-      "content": "\"use client\";\n\nimport { useEffect, useRef } from \"react\";\nimport { attachMenu, menu, type MenuProps as CoreMenuProps } from \"../core/ui/menu\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type MenuProps = ReactProps<CoreMenuProps> & { onSelect?: (id: string) => void };\nexport function Menu({ onSelect, className, ...p }: MenuProps) {\n  const ref = useRef<HTMLSpanElement>(null);\n  const handler = useRef(onSelect);\n  handler.current = onSelect;\n  useEffect(() => attachMenu(ref.current!, { onSelect: (id) => handler.current?.(id) }), []);\n  return (\n    <span ref={ref} className=\"inline-flex\">\n      {render(menu({ ...p, class: className }))}\n    </span>\n  );\n}\n"
+      "content": "\"use client\";\n\nimport { useEffect, useRef } from \"react\";\nimport { attachMenu, menu, type MenuHandlers, type MenuProps as CoreMenuProps } from \"../core/ui/menu\";\nimport { render, type ReactProps } from \"./view\";\n\nexport type MenuProps = ReactProps<CoreMenuProps> & MenuHandlers;\nexport function Menu({ onSelect, className, ...p }: MenuProps) {\n  const ref = useRef<HTMLSpanElement>(null);\n  const handler = useRef(onSelect);\n  handler.current = onSelect;\n  useEffect(() => attachMenu(ref.current!, { onSelect: (id) => handler.current?.(id) }), []);\n  return (\n    <span ref={ref} className=\"inline-flex\">\n      {render(menu({ ...p, class: className }))}\n    </span>\n  );\n}\n"
     }
   ]
 }

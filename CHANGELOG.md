@@ -5,6 +5,90 @@ are by date and by the commit on `main` they end at. Each change names the feedb
 notes written while building Works. **Upgrade notes** list what can change an app that already uses Kitbash; read them
 before you pull.
 
+## Unreleased: the v1 API freeze
+
+One name per idea, every prop a shell takes documented on a core type, and the kit's plumbing out of the public API.
+These are clean renames with no deprecated aliases: TypeScript names each one that an app still uses.
+
+### Upgrade notes
+
+- **`selectedId` is now `selected`** on `Board`, `DataTable` and `WorkOrderList` (`board({ selected })`,
+  `dataTable({ selected })`, `workOrderList({ selected })` in the core), as on `TaskGraph` and `FactoryFloor`.
+  `selectedId` is no longer read, so a selection passed under the old name stops showing until you rename it.
+- **`StatusLamp` `showLabel` is now `hideLabel`**, with the opposite meaning, as on `Meter`. Replace
+  `showLabel={false}` with `hideLabel` (`statusLamp({ hideLabel: true })`) and drop `showLabel={true}`.
+- **`Meter`'s deprecated `ariaLabel` is removed.** Use `label`, with `hideLabel` if the name should not be drawn.
+- **`Choice` `description` is now `detail`**, as on `RadioOption`, `CheckItem` and the rest. The line under the
+  title is `data-part="detail"` (was `description`) in `Choice` and in a schema form's cards: change a
+  `[&_[data-part=description]]` restyle to `[&_[data-part=detail]]`. `CHOICE.description` is `CHOICE.detail`.
+- **`Disclosure` `onToggle` is now `onOpenChange`** (same `(open) => void`), as on `Collapsible` and `AttentionCard`.
+- **Times are seconds.** `Tooltip` `delay` (ms) is `openDelay` in seconds, default 0.3: `delay={500}` becomes
+  `openDelay={0.5}`. `toaster.push({ timeout })` (ms) is `toaster.push({ duration })` in seconds: `timeout: 8000`
+  becomes `duration: 8`; `duration: 0` still keeps the toast until it is dismissed.
+- **`isoConveyor({ running })` is now `isoConveyor({ status })`**, for a straight belt and a belt given `points`
+  alike. Leave it out for a running belt (the default); replace `running: false` with the status the belt is in
+  ("idle", "blocked", "failed" …). Any status but running stops it, its crates where they stand.
+- **`InputGroup`**: `inputGroupControlClass({ multiline: true })` is `inputGroupControlClass({ autosize: true })`,
+  the word `Textarea` uses.
+- **Recipes renamed:** `ATTENTION` → `ATTENTION_CARD`, `FRAME` → `APP_FRAME`, and the selectable ring classes
+  `SELECT_CLASS` / `SELECT_RING_CLASS` → `SELECTABLE_CLASS` / `SELECTABLE_RING_CLASS` (`SELECT` is still the native
+  select). `dividerClass({ class: x })` is removed: write `DIVIDER.rule(x)`.
+- **Types renamed:** the core `Toaster` (what `createToaster()` returns) is `ToasterStore`, so it no longer shares a
+  name with the `Toaster` component. React's `CheckboxProps`, `SwitchProps`, `ChatProps` and `ChatComposerProps` are
+  now type aliases over the core types: `interface X extends ChatProps` still works, declaration merging does not.
+- **Options types describe the whole component.** `DialogOptions`, `CollapsibleOptions`, `DisclosureOptions` and
+  `ItemGroupOptions` now carry their required props (`open`/`onClose`/`title`, `title`, `summary`,
+  `title`/`items`/`item`). A value you typed with one of them to hand to a recipe (`DIALOG.root({ side })`) may no
+  longer type-check: type it as `Pick<DialogOptions, "side" | "class">`, or drop the annotation. `ItemGroup`
+  `itemKey` returns a string or a number.
+- **`Chat` `draft`** is the composer's text whenever it is passed, and a new value replaces what is in the box, in
+  both shells. If you passed `draft` without `onDraftChange` only to set the starting text, pass `defaultDraft`
+  instead. In Svelte without `bind:draft`, a parent that works `draft` out again (spread props from a new object)
+  also puts it back over the reader's text: bind it, or use `defaultDraft`. React `Chat` with `onDraftChange`: a
+  `draft` of `undefined` no longer empties the box; pass `""` to empty it.
+- **`ChatComposer`**: remove any `stop` prop (it did nothing; React passed it to the `<textarea>`). Stop shows when
+  there is an `onStop`.
+- **`LinkHandlers.onOpen`** (and `Markdown`'s `onOpen`) is typed `(href) => void | Promise<void>`, like the chat's.
+  An arrow that returns a value (`(href) => (opened = href)`) no longer type-checks: write
+  `(href) => void (opened = href)`.
+- **No longer exported from the core** (the kit's internal plumbing): `ISO_COS`, `ISO_SIN`, `add`, `ratio`,
+  `shownDuring`, `visibilityFrames`, `shareLegs`, `MotionLeg`, `mastRings`, `moreBox`, `pennantBox`, `COUNT_LAYER`,
+  `FLOOR_SLOTS`, `wrapLayer`, `routeAround`, `critterPlanParts`, `CRITTER_COLOUR`, `critterCtx`, `CritterCtxInit`,
+  `TOUCH_HOLD_MS`. To draw a part of your own use `project`, `planeMatrix`, `silhouette` and the `draw*` helpers. In
+  installed source they are still in `iso/iso-math.ts`, `iso/iso-internal.ts` and `critter/critter-internal.ts`.
+
+### Added
+
+- **Every prop a shell takes is on a documented core type**, so `llms.txt` lists it: `PanelOptions`,
+  `CollapsibleOptions`, `ItemGroupOptions`, `DialogOptions`, `TabsOptions` (and `TabList`, `Tab`, `TabPanel`),
+  `TooltipOptions`, `TextureOptions`, `AppFrameOptions`, `DividerOptions`, `PaneOptions`, `DisclosureOptions`,
+  `CheckboxOptions`, `SwitchOptions`, `RadioGroupOptions.onChange`, `SegmentedOptions.onChange`, `CheckItemOptions`,
+  `ToasterOptions`, `ChatOptions`, `ChatComposerOptions`, `DataTableHandlers`, `WorkOrderListHandlers` and
+  `MenuHandlers` (`attachMenu(root, handlers)` takes one). A slot typed `Content` takes a `ReactNode` in React and a
+  string or `Snippet` in Svelte. React `Tabs` documents its shared props and still forwards React Aria's others.
+- **`Chat` `defaultDraft`**: the text the composer starts with when the box holds its text itself, like
+  `ChatComposer`'s `defaultValue`.
+- **`FactoryFloor` `label`**: the scene's accessible name. Without it the floor still names itself from its stations.
+- Every iso part's `depth` and default `status` is documented: movers (`isoArm`, `isoAgent`, `isoRover`, routes,
+  `isoConveyor`) default to "running"; buildings, stations, `isoCrane` and `isoMast` to "idle"; `isoRack` has none
+  (no beacon, its stacker parked). Doc comments too for `size` on `StatusLamp`, `Segmented`, `Input`, `InputGroup`
+  and `Meter`, `StatOptions.unit`, `TagInputHandlers.check`, `STATUS_META`, `badgeTextClass`, `BUTTON_CONTENT_CLASS`,
+  `statClass`, `BoardCard.tags` and `selected`.
+- `tooltipDelayMs(openDelay)` turns a tooltip's delay in seconds into the milliseconds a timer takes.
+
+### Fixed
+
+- Svelte `Panel` `title` and `Tooltip` `content` take a snippet, as they take markup in React; Svelte `Panel`
+  `actions`/`footer`, `Collapsible` `actions`, `AppFrame` `bar`/`aside`/`dock` and `Dialog` `footer` take a plain
+  string as well as a snippet.
+- A `draft` (or `ChatComposer` `value`) the app stops passing leaves the box as it is in both shells; Svelte used to
+  fall back to what the reader had typed before.
+- A link opener that throws or rejects no longer escapes the click; the link is simply not opened.
+- A toast with a duration longer than a browser timer can hold (`duration: Infinity`) stays until dismissed, as `0`
+  does; it used to vanish at once.
+- `llms.txt` lists only what the core's barrel exports: no names you could not import (the critter-parts constants
+  such as `BODY_PARTS`), no empty sections for internal files.
+
 ## Unreleased: the isometric kit
 
 ### Upgrade notes
@@ -552,8 +636,8 @@ onAction: ({ code }) => run(code) }]} />` puts buttons in the header of the fenc
 - **`CycleStrip`: the p50 and p95 labels are drawn from their left edge** (no `text-anchor`) at positions worked out
   for them, so they stay inside the chart and clear of each other. A style or test that read their anchor needs
   updating.
-- **`Meter`: name it with `label`.** `ariaLabel` still works but is deprecated. For a meter whose name should not be
-  drawn (inside a `Stat`), pass `label` with `hideLabel` (#29).
+- **`Meter`: name it with `label`.** For a meter whose name should not be drawn (inside a `Stat`), pass `label` with
+  `hideLabel` (#29). (`ariaLabel` is removed in the v1 API freeze.)
 - **`Callout` without a `status`** is now a neutral notice (info icon, hairline border, read as a status). If you
   used `status="queued"` or `"idle"` for a plain notice, drop the status (#31).
 - **A chrome-styled `ExternalLink` (`label` on it or around it) stays on one line and ends in an ellipsis** when
