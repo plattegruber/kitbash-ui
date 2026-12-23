@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { factoryFloor, type FactoryFloorProps, type FloorItem, type FloorStation } from "../src/core/iso/factory-floor";
 import { COUNT_LAYER, pennantBox } from "../src/core/iso/iso-internal";
 import { project, type Vec3 } from "../src/core/iso/projection";
+import { isoAgent } from "../src/core/iso/parts";
 import { isoScene, type IsoPart } from "../src/core/iso/scene";
 import { toHtml, type VChild, type VNode } from "../src/core/vnode";
 import { JOBS, STATIONS, toItems } from "../src/docs/guide/line";
@@ -37,15 +38,16 @@ function hull(points: Pt[]): Pt[] {
   return [...half(pts), ...half([...pts].reverse())];
 }
 
-/** Whether two convex outlines overlap: no edge of either separates them. */
-function overlap(a: Pt[], b: Pt[]): boolean {
+/** Whether two convex outlines overlap, or come within `gap` px of each other: no edge of either separates them. */
+function overlap(a: Pt[], b: Pt[], gap = 0): boolean {
   for (const poly of [a, b])
     for (let k = 0; k < poly.length; k++) {
       const [p, q] = [poly[k], poly[(k + 1) % poly.length]];
-      const n: Pt = [q[1] - p[1], p[0] - q[0]];
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const n: Pt = [(q[1] - p[1]) / l, (p[0] - q[0]) / l];
       const span = (ps: Pt[]) => ps.map((v) => v[0] * n[0] + v[1] * n[1]);
       const [sa, sb] = [span(a), span(b)];
-      if (Math.max(...sa) <= Math.min(...sb) || Math.max(...sb) <= Math.min(...sa)) return false;
+      if (Math.max(...sa) + gap <= Math.min(...sb) || Math.max(...sb) + gap <= Math.min(...sa)) return false;
     }
   return true;
 }
@@ -111,7 +113,8 @@ function crates(parts: IsoPart[], unit: number): Map<string, Pt> {
     return [0, 1].map((k) => (m ? Number(m[k + 1]) : 0) + (t ? Number(t[k + 1]) : 0));
   };
   const walk = (n: VChild, at: Pt, id: string | undefined) => {
-    if (typeof n !== "object" || n === null) return;
+    // (not the drawings of the looks that buried crates draw by reference)
+    if (typeof n !== "object" || n === null || n.tag === "defs") return;
     const [dx, dy] = shift(n);
     const here: Pt = [at[0] + dx, at[1] + dy];
     const own =
@@ -389,6 +392,29 @@ describe("FactoryFloor's labels", () => {
             expect(frame({ stations, items: moved, layout, unit, fit: true }), `${name}, work moved`).toBe(base);
           }
   }, 120_000);
+
+  it("keep the scene's frame where it was as the reader's choice changes, on a floor they cannot select from too", () => {
+    const frame = (props: FactoryFloorProps) => {
+      const svg = isoScene(factoryFloor(props), "f");
+      return `${svg.attrs.viewBox} ${svg.attrs.width}`;
+    };
+    const STATUSES = ["idle", "queued", "running", "blocked", "failed", "done"] as const;
+    // the case reported: the five-station U at 4, a status at each station, not selectable; `selected: "s0"` raised
+    // the frame's top by the 3px of the chosen label's ring and shadow (and at 12 and 20)
+    for (const unit of [4, 12, 20])
+      for (const n of [1, 5, 8])
+        for (const layout of ["u", "line"] as const)
+          for (const withItems of [false, true]) {
+            const stations = lineOf(n, "machine").map((s, i) => ({ ...s, status: STATUSES[i % 6] }));
+            const items = withItems ? fill(stations, 2) : undefined;
+            for (const selectable of [false, true]) {
+              const at = (selected?: string) => frame({ stations, items, layout, unit, selectable, selected });
+              const base = at();
+              for (const id of [...stations.map((s) => s.id), ...(items ?? []).slice(0, 1).map((it) => it.id)])
+                expect(at(id), `${n} in a ${layout} at ${unit}${withItems ? ", items" : ""}${selectable ? ", selectable" : ""}: ${id} chosen`).toBe(base); // prettier-ignore
+            }
+          }
+  }, 60_000);
 });
 
 describe("FactoryFloor's piles' counts", () => {
@@ -511,6 +537,89 @@ describe("FactoryFloor's crews", () => {
                 }
             }
   });
+
+  it("stand clear on screen of the queue's pile at every unit from 4 up, antennas and bobbing included", () => {
+    // what a part draws on screen, read from its markup: its faces through their matrices, its antenna's line and ball;
+    // what bobs (iso-hover) drawn at the top of its bob too, by its `--iso-bob` (else the 3px of the keyframes). Faint
+    // shapes (a shadow on the floor, a face's tint) are left out. Clear means half a pixel apart.
+    const drawn = (root: VChild): Pt[] => {
+      const out: Pt[] = [];
+      const times = (m: number[], n: number[]) => [
+        m[0] * n[0] + m[2] * n[1],
+        m[1] * n[0] + m[3] * n[1],
+        m[0] * n[2] + m[2] * n[3],
+        m[1] * n[2] + m[3] * n[3],
+        m[0] * n[4] + m[2] * n[5] + m[4],
+        m[1] * n[4] + m[3] * n[5] + m[5],
+      ];
+      const walk = (n: VChild, m: number[], bob: number) => {
+        if (typeof n !== "object" || n === null || n.attrs.opacity !== undefined) return;
+        const t = /^(matrix|translate)\(([^)]*)\)$/.exec(String(n.attrs.transform ?? ""));
+        const v = t?.[2].split(/[\s,]+/).map(Number);
+        const here = v ? times(m, t![1] === "matrix" ? v : [1, 0, 0, 1, v[0], v[1] || 0]) : m;
+        const hover = /iso-hover/.test(String(n.style?.animation ?? ""));
+        const up = hover ? bob + parseFloat(String(n.style?.["--iso-bob"] ?? "3px")) : bob;
+        const a = (k: string) => Number(n.attrs[k] ?? 0);
+        // a face's outline as its geometry (its ink stroke, 1.25px at any unit, is wider than an agent at 4); the
+        // antenna's line and ball with their strokes, which are what reaches past the agent's box
+        const half = n.attrs.stroke && n.tag !== "rect" ? a("stroke-width") / 2 : 0;
+        const box: [number, number, number, number] | null =
+          n.tag === "rect"
+            ? [a("x") - half, a("y") - half, a("x") + a("width") + half, a("y") + a("height") + half]
+            : n.tag === "line"
+              ? [Math.min(a("x1"), a("x2")) - half, Math.min(a("y1"), a("y2")) - half, Math.max(a("x1"), a("x2")) + half, Math.max(a("y1"), a("y2")) + half] // prettier-ignore
+              : n.tag === "circle"
+                ? [a("cx") - a("r") - half, a("cy") - a("r") - half, a("cx") + a("r") + half, a("cy") + a("r") + half] // prettier-ignore
+                : null;
+        if (box)
+          for (const [x, y] of [
+            [box[0], box[1]],
+            [box[2], box[1]],
+            [box[0], box[3]],
+            [box[2], box[3]],
+          ])
+            for (const lift of up ? [0, up] : [0])
+              out.push([here[0] * x + here[2] * y + here[4], here[1] * x + here[3] * y + here[5] - lift]);
+        n.children.forEach((c) => walk(c, here, up));
+      };
+      walk(root, [1, 0, 0, 1, 0, 0], 0);
+      return out;
+    };
+    // the case reported: five scanners in a U at 12, the turn station's crew on its pile, its antenna's ball on it
+    const VARIANTS = ["machine", "press", "scanner", "arm", "dock", "gate"] as const;
+    for (const unit of [4, 5, 6, 8, 12, 16, 24, 32])
+      for (const n of [3, 5, 6])
+        for (const layout of ["line", "u"] as const)
+          for (const variants of [
+            ...VARIANTS.map((v) => [v]),
+            VARIANTS,
+            [...VARIANTS.slice(3), ...VARIANTS.slice(0, 3)],
+          ])
+            for (const status of ["running", "idle"] as const) {
+              const stations = lineOf(n, "machine").map((s, i) => ({
+                ...s,
+                status,
+                variant: variants[i % variants.length],
+                agents: 3,
+                queue: 12,
+              }));
+              const parts = allParts(factoryFloor({ stations, unit, layout }));
+              const piles = parts
+                .filter((p) => /-queue$/.test(p.key ?? ""))
+                .map((p) => ({ key: p.key, outline: hull(drawn(p.render(CTX(unit)))) }));
+              for (const agent of parts.filter((p) => /-agent\d$/.test(p.key ?? ""))) {
+                // a crew member at work as drawn wherever its walk takes it, one waiting where it waits
+                const at = agent.travel ? [0, 0.25, 0.5, 0.75].map((f) => agent.travel!.pose(f).at) : [agent.at];
+                const outline = hull(
+                  at.flatMap((p) =>
+                    drawn(isoAgent({ at: p, status: agent.travel ? "running" : "idle" }).render(CTX(unit))),
+                  ),
+                );
+                for (const pile of piles)
+                  expect(overlap(outline, pile.outline, 0.5), `${n} ${variants.join("/")} in a ${layout} at ${unit}, ${status}: ${agent.key} on ${pile.key}`).toBe(false); // prettier-ignore
+              }
+            }
+  }, 120_000);
 
   it("are never covered by a label, and the labels stand still as the crews start and stop work: in a line or a U", () => {
     // a crew member as drawn wherever its work takes it: its body along its stretch (0.2), lifted 0.2 and bobbing 3px

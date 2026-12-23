@@ -95,9 +95,10 @@ export interface IsoLaneCrate {
    */
   moreShift?: [number, number];
   /**
-   * Buried in a pile. It keeps its place, so it can glide out when its turn comes, but draws nothing there. The last
-   * crate buried in one spot (in the order of `crates`, which FactoryFloor keeps in order of arrival) is drawn under
-   * the crate on top until its glide there is done: one sent to a pile travels to it, then goes into it.
+   * Buried in a pile. It keeps its place, so it can glide out when its turn comes, and is drawn under the crate on top
+   * until its glide there is done: each crate sent to a pile travels to it, then goes into it, however many are on
+   * their way there at once. Buried, it draws its box by reference to one drawing of its look in the lane, so a pile
+   * costs little more markup than its row.
    */
   hidden?: boolean;
   /** Framed in ink: the item the reader chose. */
@@ -271,11 +272,47 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
       const sorted = [...crates].sort(
         (a, b) => a.at[0] + a.at[1] + a.at[2] - (b.at[0] + b.at[1] + b.at[2]) || +!!b.hidden - +!!a.hidden,
       );
-      // The last crate buried in each spot is drawn until its glide there is done, and fades out as it lands: it may
-      // have been sent there just now. The others buried there draw nothing, so a pile costs no more than its row.
-      const sinking = new Map<string, IsoLaneCrate>();
-      for (const c of crates) if (c.hidden) sinking.set(c.at.join(), c);
-      const sunk = new Set(sinking.values());
+      /** A crate's box, and the glyph on its lid, as it looks: drawn round its far bottom corner. */
+      const lookOf = (c: IsoLaneCrate) => {
+        const status = c.status ?? "queued";
+        const look = CRATE_LOOK[status];
+        // both sides: in a row along x the next crate hides the right one, along y the left one
+        const side: IsoFill = c.highlight && look.glyph ? "solid" : look.side;
+        return { status, look, side, name: `${status}${c.highlight ? "-signal" : ""}` };
+      };
+      const drawLook = (c: IsoLaneCrate) => {
+        const { status, look, side } = lookOf(c);
+        const tone = STATUS_META[status].tone;
+        return [
+          {
+            ...drawBox(local, {
+              size: [LANE_CRATE, LANE_CRATE, LANE_CRATE],
+              tone: c.highlight ? "signal" : tone,
+              top: c.highlight ? "solid" : look.lid,
+              left: side,
+              right: side,
+            }),
+            key: "box",
+          },
+          // the glyph lies flat on the lid, facing the reader: in ink on the followed item's solid lid
+          look.glyph &&
+            h(
+              "g",
+              {
+                key: "glyph",
+                transform: `translate(${(tx - 6 * glyph).toFixed(1)} ${(ty - 6 * glyph).toFixed(1)}) scale(${glyph.toFixed(2)})`,
+                style: { color: c.highlight ? "var(--color-ink)" : TONE_VAR[tone] },
+              },
+              statusGlyph(status),
+            ),
+        ];
+      };
+      // Every crate buried in a pile is drawn until its glide there is done, and fades out as it lands: any of them may
+      // have been sent there just now, one after another or several at once. Each draws its look by reference to one
+      // drawing of it, so a pile costs little more than its row.
+      const buried = new Map<string, IsoLaneCrate>();
+      for (const c of sorted) if (c.hidden && !buried.has(lookOf(c).name)) buried.set(lookOf(c).name, c);
+      const lookId = (c: IsoLaneCrate) => `${clip}-${lookOf(c).name}`;
       // The pennant on a followed crate stands higher than the window its crate shows through, which is no taller than
       // a crate needs (something passing behind the lane would show through any more). Inside that window it is drawn
       // with its crate, so a crate nearer the reader covers it; above it, in a copy of its crate's moves of its own
@@ -309,11 +346,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
         const lead = !!c.cross && alongX;
         const status = c.status ?? "queued";
         const meta = STATUS_META[status];
-        const look = CRATE_LOOK[status];
-        // both sides: in a row along x the next crate hides the right one, along y the left one
-        const side: IsoFill = c.highlight && look.glyph ? "solid" : look.side;
         const button = !flag && selectable && !c.hidden && home([cx, cy, cz]);
-        const drawn = !c.hidden || sunk.has(c);
         const name = c.label ?? `${c.id}, ${meta.label.toLowerCase()}${c.more ? `, and ${c.more} more` : ""}`;
         // shown here or not (see `only`): it turns visible after the first leg of a move, and hidden at the end of
         // the leg that takes it out of the lane. The first leg runs along the other axis to the one it arrives by,
@@ -347,9 +380,7 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
             // where its line changes rows, its moves along x and y are legs run one after another (see `attachMotion`),
             // which share the move's time by how far each goes
             "data-leg": via !== undefined || undefined,
-            // (but where it draws nothing, buried under the last crate sent to its pile, which does: a pile costs no
-            // more markup than its row)
-            "data-place": drawn ? c.place : undefined,
+            "data-place": c.place,
             style: {
               transform: shift(project([xa, 0, 0], unit)),
               transition: only ? `${slideA}, visibility 1ms linear ${shown ? show : hide}ms` : slideA,
@@ -375,40 +406,18 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
             h(
               "g",
               {
-                // the last buried in its spot fades out at the end of its move (`attachMotion` keeps that moment in
-                // step with its legs); every crate on show names the fade, so that one which comes to be buried has it
-                // to change, and the rest buried, which draw nothing, stand faded
+                // a crate buried fades out at the end of its move (`attachMotion` keeps that moment in step with its
+                // legs); every crate on show names the fade, so that one which comes to be buried has it to change, and
+                // those buried before stand faded
                 style: {
                   transform: shift(project([0, 0, cz], unit)),
-                  transition: `${lift(cz, alongX && !lead)}${!c.hidden ? ", opacity 1ms" : drawn ? `, opacity 1ms linear ${STEP * 3}ms` : ""}`,
+                  transition: `${lift(cz, alongX && !lead)}, opacity 1ms${c.hidden ? ` linear ${STEP * 3}ms` : ""}`,
                   opacity: c.hidden ? 0 : 1,
                 },
               },
               button && selectHit(hit(i)),
-              !flag &&
-                drawn && {
-                  ...drawBox(local, {
-                    size: [LANE_CRATE, LANE_CRATE, LANE_CRATE],
-                    tone: c.highlight ? "signal" : meta.tone,
-                    top: c.highlight ? "solid" : look.lid,
-                    left: side,
-                    right: side,
-                  }),
-                  key: "box",
-                },
-              // the glyph lies flat on the lid, facing the reader: in ink on the followed item's solid lid
-              !flag &&
-                drawn &&
-                look.glyph &&
-                h(
-                  "g",
-                  {
-                    key: "glyph",
-                    transform: `translate(${(tx - 6 * glyph).toFixed(1)} ${(ty - 6 * glyph).toFixed(1)}) scale(${glyph.toFixed(2)})`,
-                    style: { color: c.highlight ? "var(--color-ink)" : TONE_VAR[meta.tone] },
-                  },
-                  statusGlyph(status),
-                ),
+              // buried, its look by reference (see `buried`)
+              !flag && (c.hidden ? h("use", { key: "box", href: `#${lookId(c)}` }) : drawLook(c)),
               (flag || (c.highlight && !c.hidden)) &&
                 h(
                   "g",
@@ -455,6 +464,12 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
         "g",
         null,
         h("clipPath", { id: clip }, h("polygon", { points: outline })),
+        buried.size > 0 &&
+          h(
+            "defs",
+            { key: "looks" },
+            [...buried.values()].map((c) => h("g", { key: lookOf(c).name, id: lookId(c) }, drawLook(c))),
+          ),
         flagged.length > 0 &&
           h(
             "clipPath",

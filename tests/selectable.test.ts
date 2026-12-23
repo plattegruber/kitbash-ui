@@ -109,8 +109,13 @@ describe("without the new props, the drawings are exactly as before", () => {
       // drawing is otherwise the same to the byte); and when the last crate buried in a pile began to be drawn, under
       // the one on top (buried crates first in their spot), fading out as its glide there ends, and every crate on show
       // to name that fade in its height's transition (`opacity`), so that one sent to a full station travels to its
-      // pile before it goes into it (here no count selects: this floor is not selectable)
-      "cc5915edbeedbe58f63dea53bcb74f0144b2d29fc397d0a61d6853864bae466f",
+      // pile before it goes into it (here no count selects: this floor is not selectable); and when every crate
+      // buried in a pile began to be drawn (WO-7 and WO-8 here), each by reference (`use`) to one drawing of its look
+      // in its lane, fading as its glide there ends, so that two on their way into one pile both get there; when an
+      // agent's antenna and bob began to shrink with a unit under 32 (here 24, `--iso-bob`); and when each cart began
+      // to keep its delay and where it parks whatever the count (here the first of two parks half way along, as it does
+      // alone, and the second a sixth of the way, its delay a third of its trip)
+      "eb8e459cf4938599092cd5997d7fb536d3f2c752fa83872445f98c1edde4290d",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

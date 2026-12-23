@@ -111,10 +111,11 @@ describe("a FactoryFloor's carts when the line stops", () => {
     expect(animations(moving)).toEqual([expect.stringMatching(/^iso-route 18s linear -?0\.000s infinite$/)]);
   });
   it("are still drawn as stopped carts, and the scene draws them", () => {
-    // two carts park a quarter and three quarters of the way along their aisles (18 s and 23 s there and back)
+    // two carts park half way and a sixth of the way along their aisles (18 s and 23 s there and back): where each
+    // parks is its own, whatever the count (the first half way, as it does alone)
     const html = toHtml(isoScene(factoryFloor({ stations: stations("idle"), rovers: 2 }), "f"));
-    expect(html).toMatch(/iso-route 18s linear -2\.250s infinite paused/);
-    expect(html).toMatch(/iso-route 23s linear -8\.625s infinite paused/);
+    expect(html).toMatch(/iso-route 18s linear -4\.500s infinite paused/);
+    expect(html).toMatch(/iso-route 23s linear -1\.917s infinite paused/);
   });
 });
 

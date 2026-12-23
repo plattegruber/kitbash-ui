@@ -787,6 +787,33 @@ describe("movers against movers", () => {
       }
   });
 
+  it("FactoryFloor's carts each keep their route and clock as carts come and go", () => {
+    // the case reported: from two carts to three, cart 1's delay went from half its trip to a third, and where it parks
+    // from 0.75 to 0.5; on a line with a title, every cart's start moved along the aisle with the count
+    const cart = (props: Parameters<typeof factoryFloor>[0], r: number) => {
+      const part = factoryFloor(props).parts.find((p): p is IsoPart => !!p && (p as IsoPart).key === `rover${r}`);
+      return part && toHtml(part.render(CTX));
+    };
+    const stations = ["Intake", "Build", "Test", "Ship", "Notify"].map((label, i) => ({ id: `s${i}`, label }));
+    for (const layout of ["line", "u"] as const)
+      for (const title of [undefined, "Line 2", "A long line name, painted on the floor"])
+        for (const status of ["running", "idle", "blocked"] as const)
+          for (const unit of [16, 32])
+            for (let r = 0; r < 3; r++) {
+              const props = (rovers: number) => ({
+                stations: stations.map((s) => ({ ...s, status })),
+                layout,
+                title,
+                unit,
+                rovers,
+              });
+              const one = cart(props(r + 1), r);
+              expect(one, `cart ${r}`).toBeDefined();
+              for (let rovers = r + 2; rovers <= 3; rovers++)
+                expect(cart(props(rovers), r), `${layout}${title ? ` "${title}"` : ""}, ${status} at ${unit}: cart ${r} of ${r + 1} and of ${rovers}`).toBe(one); // prettier-ignore
+            }
+  });
+
   it("FactoryFloor's arm stations and the crates on their belts never draw out of order", () => {
     // all running; and with stations stopped after arms (whose crates then land on the belt out and stay), with an arm
     // first and last in the line (lifting off a crate standing on its pad, and setting down on one)

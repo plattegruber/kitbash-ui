@@ -48,14 +48,42 @@ describe("a crate sent to a station whose row is full", () => {
     expect(toHtml(lanes(props)[0].render(ctx))).toMatch(/data-place="s2 3"/);
   });
 
-  it("draws only the last crate buried in a pile: the others there cost nothing", () => {
-    const props = { stations, items: arrivalOrder(items("s2"), arrivalOrder(items("s1"))), unit: 40 };
-    const lane = lanes(props)[2];
-    expect(copies(lane.render(ctx), "P5").map(boxed)).toEqual([false]);
-    expect(copies(lane.render(ctx), "X").map(boxed)).toEqual([true]);
-    // a crate on show names the fade too, so one that comes to be buried has it to change
-    expect(copies(lane.render(ctx), "P4")[0].style).toMatchObject({ opacity: 1 });
-    expect(String(copies(lane.render(ctx), "P4")[0].style!.transition)).toMatch(/, opacity 1ms$/);
+  it("draws every crate buried in a pile, each by reference to one drawing of its look", () => {
+    // the case reported: only the newest crate buried in a spot was drawn, so one sent to a pile less than 690 ms after
+    // another cut that one's glide short (it went from sight on its way), and of two sent in one update only the second
+    // was drawn at all
+    const once = arrivalOrder(
+      [...items("s2"), { id: "Y", at: "s2" }],
+      arrivalOrder([...items("s1"), { id: "Y", at: "s1" }]),
+    );
+    const after = arrivalOrder(
+      [...items("s2"), { id: "Y", at: "s2" }],
+      arrivalOrder([...items("s2"), { id: "Y", at: "s1" }], arrivalOrder([...items("s1"), { id: "Y", at: "s1" }])),
+    );
+    for (const [name, order] of [
+      ["in one update", once],
+      ["one after the other", after],
+    ] as const) {
+      const props = { stations, items: order, unit: 40 };
+      for (const id of ["P5", "X", "Y"]) {
+        const zs = lanes(props).flatMap((lane) => copies(lane.render(ctx), id));
+        expect(zs.length, `${name}: ${id}`).toBeGreaterThan(1);
+        for (const z of zs) {
+          // in every lane it may pass through, and from sight as its move (690 ms) ends
+          expect(boxed(z), `${name}: ${id}`).toBe(true);
+          expect(z.style, `${name}: ${id}`).toMatchObject({ opacity: 0 });
+          expect(String(z.style!.transition), `${name}: ${id}`).toMatch(/, opacity 1ms linear 690ms$/);
+        }
+      }
+      // buried, by reference to the drawing of its look in the lane: X's (failed) is the crossed crate's
+      const lane = lanes(props)[2];
+      const html = toHtml(lane.render(ctx));
+      const href = /<use href="#([^"]+)"/.exec(toHtml(copies(lane.render(ctx), "X")[0]))![1];
+      expect(html).toMatch(new RegExp(`<g id="${href}">.*-cross-`));
+      // a crate on show names the fade too, so one that comes to be buried has it to change
+      expect(copies(lane.render(ctx), "P4")[0].style).toMatchObject({ opacity: 1 });
+      expect(String(copies(lane.render(ctx), "P4")[0].style!.transition)).toMatch(/, opacity 1ms$/);
+    }
   });
 
   it("goes in under the crate on top of the pile", () => {

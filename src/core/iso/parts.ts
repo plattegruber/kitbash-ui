@@ -1312,6 +1312,13 @@ export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
 }
 
 const AGENT = 0.38;
+/**
+ * The unit at and above which an agent's antenna (9.3px over its top, its ball's stroke included) and its 3px bob are
+ * drawn at full size: the antenna then fits the 0.3 its box keeps over its top. Below it both shrink with the unit, as
+ * the rest of the agent does, so that at a small unit they reach no further, against what stands beside it, than at
+ * this one: a fixed 9px antenna over an agent 1.5px wide (at 4) reached over a whole station.
+ */
+const AGENT_FULL = 32;
 
 /** One drawing of an agent with its far corner at `at`. */
 function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
@@ -1323,13 +1330,22 @@ function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
   const [gx, gy] = project(add(offset, [x + s / 2, y + s / 2, z]), unit);
   const [tx, ty] = project(add(offset, [x + s / 2, y + s / 2, z + lift + s]), unit);
   const eye = unit * s;
+  // the antenna and the bob, which are sized in px, shrink with a unit under AGENT_FULL
+  const k = Math.min(1, unit / AGENT_FULL);
   return h(
     "g",
     null,
     h("ellipse", { cx: gx, cy: gy, rx: unit * 0.26, ry: unit * 0.13, fill: INK, opacity: 0.16 }),
     h(
       "g",
-      { style: meta.active ? { animation: "iso-hover 1.6s ease-in-out infinite" } : undefined },
+      {
+        style: meta.active
+          ? {
+              animation: "iso-hover 1.6s ease-in-out infinite",
+              ...(k < 1 && { "--iso-bob": `${+(3 * k).toFixed(2)}px` }),
+            }
+          : undefined,
+      },
       drawBox(ctx, {
         at: [x, y, z + lift],
         size: [s, s, s],
@@ -1343,8 +1359,15 @@ function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
           ],
         },
       }),
-      h("line", { x1: tx, y1: ty, x2: tx, y2: ty - 6, stroke: INK, "stroke-width": 1.25 }),
-      h("circle", { cx: tx, cy: ty - 7, r: 1.8, fill: TONE_VAR[meta.tone], stroke: INK, "stroke-width": 1 }),
+      h("line", { x1: tx, y1: ty, x2: tx, y2: ty - 6 * k, stroke: INK, "stroke-width": 1.25 * k }),
+      h("circle", {
+        cx: tx,
+        cy: ty - 7 * k,
+        r: 1.8 * k,
+        fill: TONE_VAR[meta.tone],
+        stroke: INK,
+        "stroke-width": k,
+      }),
     ),
   );
 }
@@ -1353,7 +1376,8 @@ function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
  * A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a
  * `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes
  * behind and in front of things as a rover does. Movers that share an aisle drive lanes of their own: offset their
- * routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46).
+ * routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46). Its antenna and its
+ * bob keep their size from unit 32 up, and shrink with a smaller unit.
  */
 export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...walk }: IsoAgentProps = {}): IsoPart {
   checkPoint("isoAgent", "at", at);

@@ -4,10 +4,10 @@
 // crate's glide, where nothing else on the page moves, which stops Firefox's clock), resting crates stay in place (no
 // hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns into a U),
 // with motion reduced a crate sent on lands where it goes in one change, a crate sent to a full station's pile travels
-// there before it goes into it, carts on one circuit (held by one object or each by its own) are drawn in order with
-// each other before they have run, wherever they stop at once (and stay there through an update) and while they come
-// onto the clock the first time they set off, and a stopped drone whose every copy an update makes anew stays where it
-// stopped.
+// there before it goes into it (one on its way there too, as another is sent after it), carts on one circuit (held by
+// one object or each by its own) are drawn in order with each other before they have run, wherever they stop at once
+// (and stay there through an update) and while they come onto the clock the first time they set off, and a stopped
+// drone whose every copy an update makes anew stays where it stopped.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
@@ -112,7 +112,12 @@ const PROBES = () => {
   window.failed = () =>
     window.seen(
       [...box().querySelectorAll("[clip-path] > g > g > g")]
-        .filter((z) => z.querySelector('[fill*="-cross-"]') && Number(getComputedStyle(z).opacity) > 0)
+        .filter((z) => {
+          // a crate buried draws its look by reference (`use`) to the drawing of it in its lane
+          const use = z.querySelector(":scope > use");
+          const look = use ? document.getElementById(use.getAttribute("href").slice(1)) : z;
+          return look?.querySelector('[fill*="-cross-"]') && Number(getComputedStyle(z).opacity) > 0;
+        })
         .map((z) => z.parentElement.parentElement),
     );
   /** Where the crates `els` (each its outer move) show: their copies inside the windows of their lanes. */
@@ -499,6 +504,50 @@ for (const shell of SHELLS) {
     const end = seen.filter((s) => s.t > 1000);
     if (end.some((s) => Array.isArray(s.v[0]))) return "it was still on show over the pile 1 s after it was sent";
   });
+
+  // Two crates on their way into one pile: sent in one update, or the second while the first is on its way (Y, 250 ms
+  // after X). The one sent first (X, failed) goes on to the pile, and into it, as one sent alone does.
+  for (const apart of [0, 250])
+    await check(
+      `${shell}: a crate on its way into a pile gets there when another is sent to it ${apart ? `${apart} ms after` : "with it"}`,
+      async () => {
+        const page = await open(shell);
+        const stations = ["intake", "build", "test", "ship"].map((id) => station(id, "running"));
+        const floor = (x, y) => ({
+          stations,
+          layout: "line",
+          unit: 40,
+          items: [
+            ...[1, 2, 3, 4, 5].map((k) => ({ id: `P${k}`, at: "test" })),
+            { id: "X", at: x, status: "failed" },
+            { id: "Y", at: y },
+          ],
+        });
+        await show(page, { kind: "floor", floor: floor("build", "build") });
+        await wait(page, 900);
+        const seen = await page.evaluate(
+          ([first, second, ms]) => {
+            // the second change, `ms` after the first (which `watch` makes 100 ms in)
+            if (ms) setTimeout(() => window.motion.show(second), 100 + ms);
+            return window.watch('[window.failed(), window.crate("P4")]', 1400, ms ? first : second);
+          },
+          [{ kind: "floor", floor: floor("test", "build") }, { kind: "floor", floor: floor("test", "test") }, apart],
+        );
+        await page.close();
+        if (page.errors.length) return page.errors[0];
+        const pile = seen.at(-1).v[1];
+        if (!Array.isArray(pile)) return "the pile's top crate was not on show";
+        const gone = seen.find((s) => !s.pre && s.t > 30 && s.t < 250 && !Array.isArray(s.v[0]));
+        if (gone) return `X went from sight ${Math.round(gone.t)} ms after it was sent, on its way`;
+        const last = seen.filter((s) => Array.isArray(s.v[0])).at(-1);
+        if (!last || last.t < 450 || dist(last.v[0], pile) > 1.5)
+          return last
+            ? `X was last seen ${Math.round(last.t)} ms after it was sent, ${dist(last.v[0], pile).toFixed(0)} px from the pile`
+            : "X was never seen";
+        if (seen.some((s) => s.t > 1000 && Array.isArray(s.v[0])))
+          return "X was still on show over the pile 1 s after it was sent";
+      },
+    );
 
   // Carts on one circuit, held by one object or each by one of its own (a line that stops at once stops them all).
   for (const own of [false, true])

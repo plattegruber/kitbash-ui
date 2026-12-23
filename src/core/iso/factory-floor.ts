@@ -95,8 +95,10 @@ export interface FactoryFloorProps {
    */
   highlight?: string;
   /**
-   * Carts that shuttle along the aisle. They drive while any station is running; when none is, each stops where it is
-   * (before the line has run, where it parks), and sets off from there when the line runs again. Default 0.
+   * Carts that shuttle along the aisle, at most three. They drive while any station is running; when none is, each
+   * stops where it is (before the line has run, where it parks), and sets off from there when the line runs again. Each
+   * keeps its lane, its route and its clock whatever the count, so carts added or taken away leave the others where
+   * they are. Default 0.
    */
   rovers?: number;
   /** Name painted on the floor. */
@@ -138,6 +140,8 @@ const AGENT_HALF = 0.19;
 /** The rovers' lanes: the first, clear of the queue piles, and the step to the next (a cart is 0.46 wide). */
 const LANE0 = 1.32,
   LANE = 0.5;
+/** The most rovers a floor draws, each in a lane of its own. */
+const ROVERS = 3;
 const W = 2,
   D = 2,
   GAP = 2.6,
@@ -385,8 +389,10 @@ function crateBox(at: Vec3, unit: number): ScreenBox {
 
 /**
  * The box on screen a member of a crew takes with its far bottom corner at `at`, wherever its work takes it: along its
- * stretch (0.2 along x), lifted (0.2) and bobbing (3px) as it works, its antenna 9.3px over its top's middle. As much
- * whatever its station's status, so the labels kept clear of it stand still as that changes.
+ * stretch (0.2 along x), lifted (0.2) and bobbing (3px) as it works, its antenna 9.3px over its top's middle (as at
+ * unit 32 and up: under it, the antenna and the bob are smaller, see isoAgent, and the labels keep the room all the
+ * same, so they stand where they did). As much whatever its station's status, so the labels kept clear of it stand
+ * still as that changes.
  */
 function crewBox(at: Vec3, unit: number): ScreenBox {
   const s = 2 * AGENT_HALF;
@@ -726,8 +732,10 @@ export function factoryFloor({
   const floorW = left + MARGIN + cols * W + (cols - 1) * GAP;
   // each rover drives a lane of its own across the aisle (see below); a line grows a little for a third
   // whole rovers, at most three: a count that is not a number draws none
-  const lanes = Math.min(3, Math.max(0, Math.floor(rovers) || 0));
-  const floorD = MARGIN + rows * D + (rows - 1) * GAP + (u ? 1.9 : Math.max(1.9, LANE0 + (lanes - 1) * LANE + 0.43));
+  const lanes = Math.min(ROVERS, Math.max(0, Math.floor(rovers) || 0));
+  /** How far the floor reaches in front of the front row with this many lanes: a line grows for its second and third. */
+  const front = (count: number) => (u ? 1.9 : Math.max(1.9, LANE0 + (count - 1) * LANE + 0.43));
+  const floorD = MARGIN + rows * D + (rows - 1) * GAP + front(lanes);
   // Back row runs left→right; the front row comes home right→left.
   const cell = (i: number) => (i < cols ? { col: i, row: 0 } : { col: cols - 1 - (i - cols), row: 1 });
   const pos = (i: number): [number, number] => [left + cell(i).col * (W + GAP), MARGIN + cell(i).row * (D + GAP)];
@@ -1319,18 +1327,21 @@ export function factoryFloor({
     if (i === 0 && s.variant !== "dock") lane(s.id, [x - GAP, y + (D - BELT) / 2, 0], [GAP + padIn(0), BELT]);
     // In front of each station, nothing shares space (shared space has no right drawing order): the queue's pile
     // on the left, the crew in lanes of their own to its right, and the rovers' aisle beyond both.
-    if (s.queue && !items)
-      parts.push(isoStack({ key: `${s.id}-queue`, at: [x - 0.3, y + D + 0.12, 0], count: s.queue }));
-    // the crew, in one row in front of the station: at work each walks a stretch of its own along it, otherwise
+    // The crew, in one row in front of the station: at work each walks a stretch of its own along it, otherwise
     // they wait at its start. One row, never passing each other, so each is drawn in the right order against the
     // others and the rovers, whatever their clocks. The row starts past the station's code, which it would stand in
     // front of; where the line turns, a belt runs down the middle of the front, so it starts past that. Where the line
     // turns into a scanner, a gate or an arm, the code stands in the pad's near right corner (see isoStation): the row
     // stands half a step further out, where it passes in front of the code on screen without standing on it, and
-    // starts where a turning station's does, clear on screen of the queue's pile on its left.
+    // starts where a turning station's does; the queue's pile there stands 0.3 further out too, so the crew bobbing
+    // at its side stays clear of it on screen at any unit (an agent's antenna and bob shrink with a small unit).
     const crew = Math.min(s.agents ?? 0, 3);
     const turns = !!next && cell(i + 1).row !== row;
     const codeRight = turnsInto(i) && (s.variant === "scanner" || s.variant === "gate" || s.variant === "arm");
+    if (s.queue && !items)
+      parts.push(
+        isoStack({ key: `${s.id}-queue`, at: [x - 0.3, y + D + (codeRight ? 0.42 : 0.12), 0], count: s.queue }),
+      );
     const cy = y + D + (codeRight ? 0.8 : 0.3);
     for (let a = 0; a < crew; a++) {
       const cx = x + (turns || codeRight ? 1.55 : 1.4) + a * 0.6;
@@ -1524,8 +1535,12 @@ export function factoryFloor({
       codes: codes.length > 0,
       labels: placed.map((p) => isoLabel(p)),
       // each label as it stands with each of the words it is sized for: its space on screen is the widest of them, so
-      // the scene's frame (and with `fit`, the drawing's scale) stands still as its second line changes
-      sized: placed.map((p, k) => labels[k].details.map((detail) => isoLabel({ ...p, detail }))),
+      // the scene's frame (and with `fit`, the drawing's scale) stands still as its second line changes. With the 3px
+      // its focus ring and its shadow take as a button or when chosen, whether it is either now (as where it is placed,
+      // see `raiseLabels`): the frame stands still as `selected` changes, on a floor the reader cannot select from too
+      sized: placed.map((p, k) =>
+        labels[k].details.map((detail) => isoLabel({ ...p, detail, select: p.select ?? "" })),
+      ),
       crates: crates(countsAt(unit, [...hung.boxes, ...codes])),
     };
     layouts.set(unit, layout);
@@ -1603,14 +1618,19 @@ export function factoryFloor({
   const lastX = left + (cols - 1) * (W + GAP);
   const end = u ? lastX + (W - BELT) / 2 - 0.4 : floorW - MARGIN - 0.3;
   // In a line the aisle runs along the floor's near edge, where its title is painted (11px type, 10px in from the
-  // corner): the carts start past it, far enough along that the nearest lane's cart (0.62 long, 0.46 wide, centred
-  // on its lane) stands clear of it on screen.
+  // corner): each cart starts past it, far enough along that it (0.62 long, 0.46 wide, centred on its lane) stands clear
+  // of it on screen.
   const titleEnd = title && !u ? (10 + labelWidth(title, 11)) / unit : 0;
-  const pastTitle = titleEnd && titleEnd + LANE0 + (lanes - 1) * LANE + 0.6 - (floorD - MARGIN - D) + 22 / unit;
-  const start = Math.min(Math.max(MARGIN + 0.3, pastTitle), end - 1);
+  // Each cart's route and clock are its own, whatever the count, so the carts already there stay where they are as
+  // carts come and go: its start clears the title on the shallowest floor that draws it (the floor grows for a second
+  // and a third lane, taking its near edge and the title further from the carts), and its delay and where it parks
+  // before the line has run are kept for it among the most a floor draws. The first parks halfway along.
+  const PARK = [1 / 2, 1 / 6, 5 / 6];
   for (let r = 0; r < lanes; r++) {
     const period = 9 + r * 2.5;
     const ly = MARGIN + D + LANE0 + r * LANE;
+    const pastTitle = titleEnd && titleEnd + (ly - MARGIN - D) + 0.6 - front(r + 1) + 22 / unit;
+    const start = Math.min(Math.max(MARGIN + 0.3, pastTitle), end - 1);
     const route: [Vec3, Vec3] = [
       [start, ly, 0],
       [end, ly, 0],
@@ -1624,8 +1644,8 @@ export function factoryFloor({
           status: working ? "running" : "idle",
           carrying: r % 2 === 0 ? "info" : undefined,
           period,
-          delay: (r * period) / lanes,
-          progress: (r + 0.5) / lanes,
+          delay: (r * period) / ROVERS,
+          progress: PARK[r],
         },
         // when the line stops, a cart stops where it is, and sets off from there when the line runs again
         { held: route },
