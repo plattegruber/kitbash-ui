@@ -147,6 +147,27 @@ describe("checkTheme on an app's theme", () => {
     expect(new Set(THEME_TOKENS)).toEqual(new Set(Object.keys(themeFromCss(css, '[data-theme="dark"]'))));
   });
 
+  it("themes an element that carries data-theme, not only the page: its SVG colours too (createTheme({ root }))", () => {
+    // A dark element in a light page drew its scene's faces and outlines (var(--color-*), worked out on :root) in the
+    // light theme under dark text, and a light element in a dark page took nothing of the light theme. The light values
+    // hold on [data-theme="light"] as on :root, and every element with a theme declares the --color-* names again, so
+    // they are worked out from its own values: the same names as the @theme block's colours, each naming the same value.
+    const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(text).toMatch(/(^|[};])\s*\[data-theme="light"\],\s*:root\s*\{/);
+    const theme = text.slice(text.indexOf("@theme inline {"));
+    const colours = Object.fromEntries(
+      [...theme.slice(0, theme.indexOf("--font-sans")).matchAll(/(--color-[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+    // every theme token but the plate's (a shadow, which the utilities read as --bl-plate) is a colour by that name
+    expect(Object.keys(colours)).toEqual(
+      THEME_TOKENS.filter((t) => t !== "--bl-plate").map((t) => t.replace("--bl-", "--color-")),
+    );
+    expect(themeFromCss(css, "[data-theme]")).toEqual(colours);
+  });
+
   it("reads hex and rgb, and nothing translucent", () => {
     expect(contrastRatio("#000", "#ffffff")).toBeCloseTo(21);
     expect(contrastRatio("rgb(0,0,0)", "rgb(255 255 255 / 100%)")).toBeCloseTo(21);

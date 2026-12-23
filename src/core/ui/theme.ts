@@ -15,7 +15,10 @@ export interface ThemeOptions {
   initial?: ThemeChoice;
   /** Keep the reader's choice in `localStorage` under this key, and start from it. Leave out to keep nothing. */
   storageKey?: string;
-  /** The element that carries `data-theme`. Default the document's root element. */
+  /**
+   * The element that carries `data-theme`. Default the document's root element. Another element (a panel in the other
+   * theme) themes everything inside it, charts and scenes included; see docs/theming.md for what keys on a dark ancestor.
+   */
   root?: HTMLElement;
 }
 

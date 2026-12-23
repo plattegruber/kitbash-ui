@@ -10,6 +10,8 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ── 1. Raw values, per theme ─────────────────────────────────────────────── */
+/* the page's theme unless it says otherwise, and the light theme of an element inside a dark page */
+[data-theme="light"],
 :root {
   color-scheme: light;
   --bl-paper: #f3f0e8; /* page: drafting paper */
@@ -200,6 +202,46 @@
       transform: scaleY(0);
     }
   }
+}
+
+/*
+ * The same names again on every element that carries a theme. A custom property that names another is worked out
+ * where it is declared, and Tailwind declares these on :root: without this, an element given its own `data-theme`
+ * (`createTheme({ root })`) would recolour the utilities inside it (they read --bl-* directly) but not the SVG of a
+ * chart, a scene or a critter, which reads var(--color-*). Keep it to the colours of the block above, name for name.
+ */
+[data-theme] {
+  --color-paper: var(--bl-paper);
+  --color-surface: var(--bl-surface);
+  --color-sunk: var(--bl-sunk);
+  --color-ink: var(--bl-ink);
+  --color-ink-2: var(--bl-ink-2);
+  --color-ink-3: var(--bl-ink-3);
+  --color-line: var(--bl-line);
+  --color-edge: var(--bl-edge);
+  --color-shade: var(--bl-shade);
+  --color-signal: var(--bl-signal);
+  --color-signal-ink: var(--bl-signal-ink);
+  --color-on-signal: var(--bl-on-signal);
+  --color-info: var(--bl-info);
+  --color-ok: var(--bl-ok);
+  --color-warn: var(--bl-warn);
+  --color-fail: var(--bl-fail);
+  --color-series-1: var(--bl-series-1);
+  --color-series-2: var(--bl-series-2);
+  --color-series-3: var(--bl-series-3);
+  --color-series-4: var(--bl-series-4);
+  --color-critter-line: var(--bl-critter-line);
+  --color-critter-face: var(--bl-critter-face);
+  --color-critter-shade: var(--bl-critter-shade);
+  --color-critter-detail: var(--bl-critter-detail);
+  --color-critter-eye: var(--bl-critter-eye);
+  --color-critter-1: var(--bl-critter-1);
+  --color-critter-2: var(--bl-critter-2);
+  --color-critter-3: var(--bl-critter-3);
+  --color-critter-4: var(--bl-critter-4);
+  --color-critter-5: var(--bl-critter-5);
+  --color-critter-6: var(--bl-critter-6);
 }
 
 /* ── 3. Base ─────────────────────────────────────────────────────────────── */
