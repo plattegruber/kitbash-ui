@@ -251,6 +251,9 @@ review), and a third round cleared what the reviewers left. These are the fixes.
 - **Wide text.** `isoLabel` measures its `detail` sign by sign, as it already measured its `title`. A detail in CJK,
   Hangul, full-width characters or emoji now stays inside its plate and inside the scene's frame; before, it ran up to
   30 px past the plate. This covers a part's own `label` and `FactoryFloor` station labels.
+- **PanZoom.** A press in the frame that was let go outside it before it had moved far enough to be a drag (a press
+  near the frame's edge, a quick flick out) was never heard to end: the view then followed the pointer with no button
+  held, and the next click was swallowed. `attachPanZoom` now hears the release on the document.
 - **Docs.** The large scenes scroll sideways inside their panel on a phone instead of shrinking their labels to 4–5
   px, and a station or crate reached with the keyboard is scrolled into view.
 - **Second hunt: motion.**

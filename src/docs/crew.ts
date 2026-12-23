@@ -46,8 +46,8 @@ export function crewScene({ stations, selected }: { stations: FloorStation[]; se
             label: { title: s.label, detail: s.detail, select: s.id, selected: selected === s.id },
           }),
           isoCritter({
-            // beside its station, clear of the labels of the row in front
-            at: [x + 2.6, y + 1.4, 0],
+            // beside its station along x, where no label of either row stands over it
+            at: [x + 2.7, y + 0.3, 0],
             name: `${s.id}-01`,
             status: working(s.status),
             pose: POSE[s.id],

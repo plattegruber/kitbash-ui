@@ -550,6 +550,24 @@ describe("attachPanZoom", () => {
     station.click();
     expect(clicks).toHaveBeenCalledTimes(1);
   });
+  it("a press let go outside the frame before it was a drag is over: nothing follows the pointer back in", () => {
+    const s = stage();
+    s.attach();
+    const station = s.thing("build", [100, 100]);
+    const clicks = vi.fn();
+    station.addEventListener("click", clicks);
+    s.pointer("pointerdown", 1, [2, 150]);
+    // out of the frame in one move, so the frame never saw it wander and holds no capture: the release is heard
+    // on the document
+    s.pointer("pointerup", 1, [-6, 150], document.body);
+    s.pointer("pointermove", 1, [150, 170]);
+    expect(s.view()).toEqual(FIT);
+    expect(s.frame.hasAttribute("data-dragging")).toBe(false);
+    expect(s.states).toEqual([{ scale: 0.5, fitted: true }]);
+    // and the next click is a click
+    station.click();
+    expect(clicks).toHaveBeenCalledTimes(1);
+  });
   it("only the main button of a mouse drags, and a press on the controls does not", () => {
     const s = stage();
     s.attach();

@@ -465,18 +465,19 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     if (next !== shown) take(next, "step");
   };
 
+  const doc = frame.ownerDocument;
   const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure());
   sizes?.observe(frame);
   sizes?.observe(content);
   const marks = new MutationObserver(() => measure());
   marks.observe(frame, { attributes: true, attributeFilter: ["data-spotlight"] });
 
-  const doc = frame.ownerDocument;
   frame.addEventListener("wheel", wheel, { passive: false });
   frame.addEventListener("pointerdown", down);
   frame.addEventListener("pointermove", move);
-  frame.addEventListener("pointerup", up);
-  frame.addEventListener("pointercancel", up);
+  // on the document: a press let go outside the frame, before it was a drag and captured, still ends
+  doc.addEventListener("pointerup", up, true);
+  doc.addEventListener("pointercancel", up, true);
   frame.addEventListener("click", swallow, true);
   frame.addEventListener("click", press);
   frame.addEventListener("focusin", reveal);
@@ -487,8 +488,8 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     frame.removeEventListener("wheel", wheel);
     frame.removeEventListener("pointerdown", down);
     frame.removeEventListener("pointermove", move);
-    frame.removeEventListener("pointerup", up);
-    frame.removeEventListener("pointercancel", up);
+    doc.removeEventListener("pointerup", up, true);
+    doc.removeEventListener("pointercancel", up, true);
     frame.removeEventListener("click", swallow, true);
     frame.removeEventListener("click", press);
     frame.removeEventListener("focusin", reveal);
