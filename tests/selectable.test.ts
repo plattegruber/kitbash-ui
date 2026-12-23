@@ -68,8 +68,9 @@ describe("without the new props, the drawings are exactly as before", () => {
       // and when a scanner's, a gate's and an arm's label began to stand on
       // the top of its lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be
       // hatched and a neutral solid face to be in shade (--color-shade), the codes to be painted on every station or
-      // none, and a scanner's code to sit snug in its corner, clear of its arch's near post
-      "d97eaf2838870cc781c8d752786294fe4302c1aac26c8736b9314778d58691eb",
+      // none, and a scanner's code to sit snug in its corner, clear of its arch's near post; and when a label's plate
+      // began to be as wide as its title's letters measure, where that is wider than 6.9 px a letter
+      "813751def25de3b38df70096e8d68a48672f60ff1a05864be023c8fe6e03e333",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
@@ -96,8 +97,9 @@ describe("without the new props, the drawings are exactly as before", () => {
       // and when a scanner's, a gate's and an arm's label began to stand on the top of its
       // lamp (a press's on its crossbar), the lamps to size with the unit, an idle pad's side to be hatched and a
       // neutral solid face to be in shade (--color-shade), the codes to be painted on every station or none, and a
-      // scanner's code to sit snug in its corner, clear of its arch's near post
-      "199392604bab73bfa228c683ca7647546ad78dfa24e6e2c1b61e09d1e72f5ea7",
+      // scanner's code to sit snug in its corner, clear of its arch's near post; and when a label's plate began to be as
+      // wide as its title's letters measure, where that is wider than 6.9 px a letter
+      "459ba20bdb04d07344e69c09fb7d60b118c4d56299c7996242493f6e1f0387da",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

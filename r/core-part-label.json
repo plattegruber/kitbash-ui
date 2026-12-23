@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "core-part-label",
+  "type": "registry:item",
+  "title": "core-part-label",
+  "description": "Framework-free drawing and logic for part-label.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core",
+    "@kitbash/core-iso",
+    "@kitbash/core-iso-internal",
+    "@kitbash/core-selectable"
+  ],
+  "files": [
+    {
+      "path": "src/core/iso/part-label.ts",
+      "type": "registry:file",
+      "target": "kitbash/core/iso/part-label.ts",
+      "content": "/**\n * The `label` of a building, a station, a rack or a mast, and where it stands: the iso kit's own, not part of the API.\n * This file is not in the barrel, and its helpers are exported by name at the end, so llms.txt does not offer them.\n */\nimport type { Status } from \"../status\";\nimport { selectTarget } from \"../ui/selectable\";\nimport { h } from \"../vnode\";\nimport { beaconRadius } from \"./iso-internal\";\nimport { isoLabel, type IsoPartLabel } from \"./parts\";\nimport type { Vec3 } from \"./projection\";\nimport type { IsoPart } from \"./scene\";\n\n/**\n * The point of a part a label refers to: a point on something drawn, or `{ lamp }`, the top of the ball of a beacon\n * whose pole ends at `lamp` (drawBeacon's `at` raised by its `height`). A lamp's ball is a size in px, not in world\n * units, so where its top stands depends on the unit. `clear`: how far over the lamp's middle the part reaches on\n * screen beside it (a gate's boom raised), in px at a unit of 1, which the label's box stands clear of unless it sets\n * its own `rise`.\n */\ntype LabelPoint = Vec3 | { lamp: Vec3; clear?: number };\n\n/** The world point `point` stands at, at this unit: a lamp's top is its radius (drawBeacon's) over its middle. */\nfunction labelPointAt(point: LabelPoint, unit: number): Vec3 {\n  if (Array.isArray(point)) return point;\n  const [x, y, z] = point.lamp;\n  return [x, y, z + beaconRadius(unit) / unit];\n}\n\n/**\n * `part` with its label at `point`, the point of the part the label refers to, and with `select`, its body (and what\n * stands apart from it, but for what travels) a target that selects the same id. `status` is the part's own (its\n * default where none was given), shown unless the label gives one; leave it out for a part that shows no state.\n */\nfunction withLabel(part: IsoPart, label: IsoPartLabel | undefined, point: LabelPoint, status?: Status): IsoPart {\n  if (!label) return part;\n  const id = label.select;\n  const target = (p: IsoPart): IsoPart =>\n    id === undefined || p.travel ? p : { ...p, render: (ctx) => h(\"g\", selectTarget(id), p.render(ctx)) };\n  const flag = (at: Vec3, rise = label.rise) =>\n    isoLabel({ ...label, status: label.status ?? status, at, rise, key: part.key && `${part.key}-label` });\n  // on a lamp, the label is placed again at the unit it is drawn at, its box 4 px over what reaches past the lamp (on\n  // a pole no shorter than isoLabel's 26 px); it sorts as it stands at the lamp's middle\n  const atUnit = (lamp: { lamp: Vec3; clear?: number }, unit: number) =>\n    flag(\n      labelPointAt(lamp, unit),\n      label.rise ?? (lamp.clear ? Math.max(26, Math.ceil(lamp.clear * unit) + 4) : undefined),\n    );\n  const placed: IsoPart = Array.isArray(point)\n    ? flag(point)\n    : {\n        ...flag(point.lamp),\n        render: (ctx) => atUnit(point, ctx.unit).render(ctx),\n        screen: (ctx) => atUnit(point, ctx.unit).screen!(ctx),\n      };\n  return { ...target(part), apart: [...(part.apart ?? []).map(target), placed] };\n}\n\nexport { labelPointAt, withLabel, type LabelPoint };\n"
+    }
+  ]
+}

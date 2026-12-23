@@ -185,7 +185,8 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
-        "@kitbash/core-iso"
+        "@kitbash/core-iso",
+        "@kitbash/core-part-label"
       ],
       "files": [
         {
@@ -1047,6 +1048,7 @@
         "@kitbash/core",
         "@kitbash/core-iso",
         "@kitbash/core-lane",
+        "@kitbash/core-part-label",
         "@kitbash/core-rover",
         "@kitbash/core-selectable",
         "@kitbash/core-station"
@@ -1210,6 +1212,7 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
+        "@kitbash/core-iso-internal",
         "@kitbash/core-route",
         "@kitbash/core-selectable",
         "@kitbash/core-status-lamp"
@@ -1229,6 +1232,25 @@
           "path": "src/core/iso/scene.ts",
           "type": "registry:file",
           "target": "kitbash/core/iso/scene.ts"
+        }
+      ]
+    },
+    {
+      "name": "core-iso-internal",
+      "type": "registry:item",
+      "title": "core-iso-internal",
+      "description": "Framework-free drawing and logic for iso-internal.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-iso",
+        "@kitbash/core-route"
+      ],
+      "files": [
+        {
+          "path": "src/core/iso/iso-internal.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/iso-internal.ts"
         }
       ]
     },
@@ -1381,7 +1403,8 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
-        "@kitbash/core-iso"
+        "@kitbash/core-iso",
+        "@kitbash/core-part-label"
       ],
       "files": [
         {
@@ -1495,6 +1518,26 @@
       ]
     },
     {
+      "name": "core-part-label",
+      "type": "registry:item",
+      "title": "core-part-label",
+      "description": "Framework-free drawing and logic for part-label.",
+      "dependencies": [],
+      "registryDependencies": [
+        "@kitbash/core",
+        "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
+        "@kitbash/core-selectable"
+      ],
+      "files": [
+        {
+          "path": "src/core/iso/part-label.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/iso/part-label.ts"
+        }
+      ]
+    },
+    {
       "name": "core-pipeline",
       "type": "registry:item",
       "title": "core-pipeline",
@@ -1535,7 +1578,8 @@
       "dependencies": [],
       "registryDependencies": [
         "@kitbash/core",
-        "@kitbash/core-iso"
+        "@kitbash/core-iso",
+        "@kitbash/core-part-label"
       ],
       "files": [
         {
@@ -1590,6 +1634,7 @@
       "registryDependencies": [
         "@kitbash/core",
         "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
         "@kitbash/core-route"
       ],
       "files": [
@@ -1771,7 +1816,9 @@
       "registryDependencies": [
         "@kitbash/core",
         "@kitbash/core-arm",
-        "@kitbash/core-iso"
+        "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
+        "@kitbash/core-part-label"
       ],
       "files": [
         {
@@ -2116,6 +2163,7 @@
         "@kitbash/core-identity-plate",
         "@kitbash/core-input-group",
         "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
         "@kitbash/core-item-group",
         "@kitbash/core-kbd",
         "@kitbash/core-key-values",
@@ -2131,6 +2179,7 @@
         "@kitbash/core-number-ticker",
         "@kitbash/core-panel",
         "@kitbash/core-panes",
+        "@kitbash/core-part-label",
         "@kitbash/core-pipeline",
         "@kitbash/core-prose",
         "@kitbash/core-rack",
@@ -3746,6 +3795,7 @@
         "@kitbash/core-identity-plate",
         "@kitbash/core-input-group",
         "@kitbash/core-iso",
+        "@kitbash/core-iso-internal",
         "@kitbash/core-item-group",
         "@kitbash/core-kbd",
         "@kitbash/core-key-values",
@@ -3761,6 +3811,7 @@
         "@kitbash/core-number-ticker",
         "@kitbash/core-panel",
         "@kitbash/core-panes",
+        "@kitbash/core-part-label",
         "@kitbash/core-pipeline",
         "@kitbash/core-prose",
         "@kitbash/core-rack",

@@ -2259,6 +2259,9 @@ export interface FactoryFloorProps {
 }
 ```
 
+## src/core/iso/iso-internal.ts
+
+
 ## src/core/iso/lane.ts
 
 - `COUNT_LAYER` — The layer a pile's count is drawn in: over every object (a lane drawing a pile's crates included), under the labels' boxes. FactoryFloor draws its labels' poles under it, so a pole passing behind a count is broken by its halo.
@@ -2393,12 +2396,16 @@ export interface MotionLeg {
 }
 ```
 
+## src/core/iso/part-label.ts
+
+
 ## src/core/iso/parts.ts
 
 - `drawPlane` — Draw a single flat face. Anything in `decal` lies on that face. (A drawing helper: returns a VNode, not a part.) Points are in the part's own space: it adds `ctx.offset`.
 - `drawPolygon` — Draw a flat polygon between any world points. Textures on it are not skewed to the face. (A drawing helper.) Points are in the part's own space: it adds `ctx.offset`.
 - `drawBox` — Draw a box. (A drawing helper for building parts: returns a VNode.) `at` is in the part's own space: it adds `ctx.offset`.
 - `isoBox` — The basic solid. Everything else in the kit is made of these.
+- `labelWidth` — How wide `text` set in the label type at `px` runs, at most. It is set in capitals, as the type shows it.
 - `isoFloor` — The ground slab. Always drawn first. The grid is the same one you position parts on.
 - `isoZone` — A painted area of floor: a dashed border and a texture that says what the area is for. Drawn under everything but the floor.
 - `isoCrate` — One unit of work: a ticket, a PR, a build artifact.
@@ -2407,7 +2414,6 @@ export interface MotionLeg {
 - `drawBeacon` — Draw a signal lamp on a pole. (A drawing helper for building parts: returns a VNode.) It adds `ctx.offset` to `at`. The lamp is 4.5 px across its radius from a unit of 32 up, and smaller in a compact scene, down to 2.5.
 - `isoBeacon` — A signal lamp on a pole. Pulses while running, blinks when failed, otherwise sits still.
 - `isoLabel` — A callout. Labels are drawn flat, facing the reader, above everything else: the drawing is isometric, the words never are.
-- `withLabel` — `part` with its label at `top`, the point of the part the label refers to, and with `select`, its body (and what stands apart from it, but for what travels) a target that selects the same id. `status` is the part's, as given.
 - `isoPipe` — A line on the ground between things: a rework loop, a data feed, a dependency. Ends in an arrowhead. Give points above the floor (z > 0) for a pipe overhead between buildings: a tube at that height, on legs down to the floor where it runs more than 2 units or turns in the air, sorted among the machines so a cart drives under it. Start and end it at a building's face, not inside it.
 - `isoAgent` — A worker on the floor: a small hovering unit. It bobs while it is working and sits down when it is not. Give it a `route` and it walks between places (from station to station, to a rack and back) while it is running; it passes behind and in front of things as a rover does. Movers that share an aisle drive lanes of their own: offset their routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46).
 
@@ -2669,8 +2675,7 @@ export interface IsoRackProps {
 ## src/core/iso/route.ts
 
 - `routeMotion` — Follow a route. `name` is used in errors: the part that asked.
-- `routeTrack` — The route painted on the floor: a dashed line along it, under where it climbs, closed for a circuit. A marking, as a zone is: it does not move. Null for a route of one waypoint, or without `track`.
-- `setRouteStatus` — The same mover with its status changed and its place kept: stopping, it stands where it is now (its `progress`); setting off, it starts from where it stands (its `delay`), the way it was heading. Keep the props you rendered and pass them on through this whenever the status changes: `rover = setRouteStatus(rover, "idle")`. `now` is the page's clock in seconds, the one scenes move by; leave it out.
+- `setRouteStatus` — The same mover with its status changed and its place kept: stopping, it stands where it is now (its `progress`); setting off, it starts from where it stands (its `delay`), the way it was heading. Keep the props you rendered and pass them on through this whenever the status changes: `rover = setRouteStatus(rover, "idle")`. `now` is the page's clock in seconds, the one scenes move by; leave it out. With motion reduced a mover stands still while it runs, so neither stopping nor setting off moves it.
 - `shownDuring` — How a copy of a moving part is shown only during `show` (fractions of a cycle of `seconds`; null: always): its visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule that animation needs, to draw inside the copy.
 - `visibilityFrames` — The body of a `step-end` keyframes rule that shows an element only during `show` (fractions of the cycle).
 
@@ -2722,6 +2727,15 @@ export interface IsoRouteMotion {
    * the ground). Draw it around the origin, on the floor.
    */
   ground: (ctx: IsoCtx, children: VNode[], key?: string) => VNode;
+}
+
+export interface RouteStatusOptions {
+  /**
+   * Whether the page shows motion reduced (`prefers-reduced-motion`): a running mover then stands still where
+   * `progress` puts it, so stopping it keeps its `progress` rather than taking its place from the clock. Read from the
+   * page; leave it out.
+   */
+  reduced?: boolean;
 }
 ```
 

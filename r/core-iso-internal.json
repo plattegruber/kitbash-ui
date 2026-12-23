@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "core-iso-internal",
+  "type": "registry:item",
+  "title": "core-iso-internal",
+  "description": "Framework-free drawing and logic for iso-internal.",
+  "dependencies": [],
+  "registryDependencies": [
+    "@kitbash/core",
+    "@kitbash/core-iso",
+    "@kitbash/core-route"
+  ],
+  "files": [
+    {
+      "path": "src/core/iso/iso-internal.ts",
+      "type": "registry:file",
+      "target": "kitbash/core/iso/iso-internal.ts",
+      "content": "/**\n * The iso kit's own helpers, shared between its files and not part of the API. This file is not in the barrel, and its\n * helpers are declared first and exported by name at the end, so llms.txt (which lists the core's `export function`\n * and `export const` declarations) does not offer them either. It imports nothing from parts.ts, which imports it.\n */\nimport { h } from \"../vnode\";\nimport { add, project, type Vec3 } from \"./projection\";\nimport type { IsoRouteProps } from \"./route\";\nimport type { IsoCtx, IsoPart } from \"./scene\";\n\n/** A beacon's pole, from its foot to the middle of its lamp, in world units (drawBeacon's default). */\nconst BEACON_POLE = 0.45;\n\n/**\n * The radius of a beacon's lamp in px (drawBeacon's): it follows the scale of the scene down to 2.5 px, so a compact\n * one is not a field of balls bigger than its crates; from a unit of 32 up it is 4.5.\n */\nfunction beaconRadius(unit: number): number {\n  return Math.round(Math.min(4.5, Math.max(2.5, unit * 0.14)) * 10) / 10;\n}\n\n/**\n * The route painted on the floor: a dashed line along it, under where it climbs, closed for a circuit. A marking, as a\n * zone is: it does not move. Null for a route of one waypoint, or without `track`.\n */\nfunction routeTrack({ route, loop = \"circuit\", track }: IsoRouteProps, key?: string): IsoPart | null {\n  if (!track || !route || route.length < 2) return null;\n  const ground = route.map((p): Vec3 => [p[0], p[1], 0]);\n  const min = [0, 1].map((k) => Math.min(...ground.map((p) => p[k])));\n  const max = [0, 1].map((k) => Math.max(...ground.map((p) => p[k])));\n  const points = (ctx: IsoCtx) => ground.map((p) => project(add(ctx.offset, p), ctx.unit));\n  return {\n    at: [min[0], min[1], 0],\n    footprint: [max[0] - min[0], max[1] - min[1]],\n    height: 0,\n    layer: -1,\n    key,\n    render: (ctx) =>\n      h(\"path\", {\n        d: `${points(ctx)\n          .map(([x, y], i) => `${i ? \"L\" : \"M\"}${x.toFixed(1)} ${y.toFixed(1)}`)\n          .join(\"\")}${loop === \"circuit\" && route.length > 2 ? \"Z\" : \"\"}`,\n        fill: \"none\",\n        stroke: \"var(--color-ink-3)\",\n        \"stroke-width\": 1.5,\n        \"stroke-dasharray\": \"6 5\",\n        \"stroke-linejoin\": \"round\",\n        \"stroke-linecap\": \"round\",\n      }),\n    screen: (ctx) => {\n      const pts = points(ctx);\n      const xs = pts.map(([x]) => x),\n        ys = pts.map(([, y]) => y);\n      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];\n    },\n  };\n}\n\nexport { BEACON_POLE, beaconRadius, routeTrack };\n"
+    }
+  ]
+}

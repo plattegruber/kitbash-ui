@@ -183,6 +183,14 @@ before you pull.
 - **A machine station draws only the vent slots that fit its base**, and a scanner's code sits clear of its arch's post.
 - **`FactoryFloor` label points stand on the station** (an arm's, a gate's and a scanner's on its lamp, a press's on
   its crossbar) instead of floating over the pad.
+- **An `isoStation`'s own `label` stands on its lamp** (arm, gate, scanner) or its crossbar (press), as
+  `FactoryFloor`'s do, instead of floating in mid-air. A building's label shows its status (idle when none is given).
+- **`setRouteStatus` keeps a mover in place under reduced motion too.** Stopping one there used to move it to where
+  the page's clock said it would be. It reads `prefers-reduced-motion` itself; `setRouteStatus(props, status, {
+reduced })` is for an app with its own motion switch.
+- **Floor and zone titles, and label plates, are measured by letter** (`labelWidth(text, px)`), so wide letters (M,
+  W) and signs from another font (CJK, emoji) no longer run past their edge or out of their plate. Ordinary titles
+  keep their size.
 - **Roaming robots no longer jump across the floor when their status changes**, if you pass their props through
   `setRouteStatus`. The docs yard's rovers now stop where they are during an incident.
 - **Docs:** I-08's carts no longer drive through each other; I-20's source is exactly the I-19 cell; I-18 shows a pipe

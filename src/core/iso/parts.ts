@@ -882,7 +882,8 @@ export function isoLabel({
   key,
 }: IsoLabelProps): IsoPart {
   const glyph = status ? 14 : 0;
-  const w = Math.max(title.length * 6.9, (detail?.length ?? 0) * 6.1) + 14 + glyph;
+  // the title's plate grows for wide letters (MW…) and signs from another font, as floor and zone titles are measured
+  const w = Math.max(title.length * 6.9, labelWidth(title, 11), (detail?.length ?? 0) * 6.1) + 14 + glyph;
   const hgt = detail ? 31 : 19;
   const said = status && STATUS_META[status].label.toLowerCase();
   const name = [title, said, detail && detail.toLowerCase() !== said ? detail : undefined].filter(Boolean).join(", ");

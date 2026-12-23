@@ -5,7 +5,16 @@ import { isoArm } from "../src/core/iso/arm";
 import { isoShed, isoTower } from "../src/core/iso/buildings";
 import { isoMast, mastRings } from "../src/core/iso/mast";
 import { factoryFloor } from "../src/core/iso/factory-floor";
-import { drawBeacon, isoConveyor, isoCrate, isoFloor, isoPipe, isoZone, labelWidth } from "../src/core/iso/parts";
+import {
+  drawBeacon,
+  isoConveyor,
+  isoCrate,
+  isoFloor,
+  isoLabel,
+  isoPipe,
+  isoZone,
+  labelWidth,
+} from "../src/core/iso/parts";
 import { isoRack } from "../src/core/iso/rack";
 import { routeMotion } from "../src/core/iso/route";
 import { isoRover } from "../src/core/iso/rover";
@@ -927,5 +936,18 @@ describe("FactoryFloor's still crates", () => {
         expect(html.length, `${layout} ${after}`).toBeGreaterThan(0);
         for (const h of html) expect(h, `${layout} ${after}`).not.toMatch(/signal/);
       }
+  });
+});
+
+describe("isoLabel", () => {
+  const plate = (title: string) => {
+    const g = isoLabel({ at: [0, 0, 0], title }).render({ unit: 32, pid: "p", offset: [0, 0, 0] }) as VNode;
+    return Number((g.children.find((c) => typeof c === "object" && c?.key === "box") as VNode).attrs.width);
+  };
+
+  it("keeps the plate of an ordinary title and widens it for wide letters and signs from another font", () => {
+    expect(plate("BUILD")).toBeCloseTo(5 * 6.9 + 14, 0);
+    for (const title of ["MMMMMMMM", "WWWW", "倉庫エリア", "🚚🚚🚚"])
+      expect(plate(title)).toBeGreaterThanOrEqual(labelWidth(title, 11) + 14);
   });
 });
