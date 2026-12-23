@@ -538,7 +538,7 @@ describe("FactoryFloor's crews", () => {
             }
   });
 
-  it("stand clear on screen of the queue's pile at every unit from 4 up, antennas and bobbing included", () => {
+  it("stand clear on screen of the piles at every unit from 4 up, the queue's and the tracked work's, antennas and bobbing included", () => {
     // what a part draws on screen, read from its markup: its faces through their matrices, its antenna's line and ball;
     // what bobs (iso-hover) drawn at the top of its bob too, by its `--iso-bob` (else the 3px of the keyframes). Faint
     // shapes (a shadow on the floor, a face's tint) are left out. Clear means half a pixel apart.
@@ -595,31 +595,38 @@ describe("FactoryFloor's crews", () => {
             VARIANTS,
             [...VARIANTS.slice(3), ...VARIANTS.slice(0, 3)],
           ])
-            for (const status of ["running", "idle"] as const) {
-              const stations = lineOf(n, "machine").map((s, i) => ({
-                ...s,
-                status,
-                variant: variants[i % variants.length],
-                agents: 3,
-                queue: 12,
-              }));
-              const parts = allParts(factoryFloor({ stations, unit, layout }));
-              const piles = parts
-                .filter((p) => /-queue$/.test(p.key ?? ""))
-                .map((p) => ({ key: p.key, outline: hull(drawn(p.render(CTX(unit)))) }));
-              for (const agent of parts.filter((p) => /-agent\d$/.test(p.key ?? ""))) {
-                // a crew member at work as drawn wherever its walk takes it, one waiting where it waits
-                const at = agent.travel ? [0, 0.25, 0.5, 0.75].map((f) => agent.travel!.pose(f).at) : [agent.at];
-                const outline = hull(
-                  at.flatMap((p) =>
-                    drawn(isoAgent({ at: p, status: agent.travel ? "running" : "idle" }).render(CTX(unit))),
-                  ),
-                );
-                for (const pile of piles)
+            for (const status of ["running", "idle"] as const)
+              for (const tracked of [false, true]) {
+                const stations = lineOf(n, "machine").map((s, i) => ({
+                  ...s,
+                  status,
+                  variant: variants[i % variants.length],
+                  agents: 3,
+                  queue: tracked ? undefined : 12,
+                }));
+                // with `items`, a pile is the last place in a station's row: where its last item (always buried) stands
+                const parts = allParts(factoryFloor({ stations, unit, layout, items: tracked ? fill(stations, 7) : undefined })); // prettier-ignore
+                const piles = tracked
+                  ? [...crates(parts, unit)]
+                    .filter(([id]) => id.endsWith("-w6"))
+                    .map(([key, [px, py]]) => ({ key, outline: hull([0, 1, 2, 3, 4, 5, 6, 7].map((c): Pt => { const [x, y] = project([c & 1 ? 0.36 : 0, c & 2 ? 0.36 : 0, c & 4 ? 0.36 : 0], unit); return [px + x, py + y]; })) })) // prettier-ignore
+                  : parts
+                      .filter((p) => /-queue$/.test(p.key ?? ""))
+                      .map((p) => ({ key: p.key, outline: hull(drawn(p.render(CTX(unit)))) }));
+                expect(piles.length, `${n} ${variants.join("/")} in a ${layout} at ${unit}, ${status}${tracked ? ", items" : ""}`).toBe(n); // prettier-ignore
+                for (const agent of parts.filter((p) => /-agent\d$/.test(p.key ?? ""))) {
+                  // a crew member at work as drawn wherever its walk takes it, one waiting where it waits
+                  const at = agent.travel ? [0, 0.25, 0.5, 0.75].map((f) => agent.travel!.pose(f).at) : [agent.at];
+                  const outline = hull(
+                    at.flatMap((p) =>
+                      drawn(isoAgent({ at: p, status: agent.travel ? "running" : "idle" }).render(CTX(unit))),
+                    ),
+                  );
+                  for (const pile of piles)
                   expect(overlap(outline, pile.outline, 0.5), `${n} ${variants.join("/")} in a ${layout} at ${unit}, ${status}: ${agent.key} on ${pile.key}`).toBe(false); // prettier-ignore
+                }
               }
-            }
-  }, 120_000);
+  }, 240_000);
 
   it("are never covered by a label, and the labels stand still as the crews start and stop work: in a line or a U", () => {
     // a crew member as drawn wherever its work takes it: its body along its stretch (0.2), lifted 0.2 and bobbing 3px
