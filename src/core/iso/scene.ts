@@ -1384,7 +1384,9 @@ function sortParts(parts: IsoChild[]): Node[] {
   const freshBoxes = new Map<number, IsoBox | null>();
   const freshBox = (m: Node) => {
     if (!freshBoxes.has(m.i)) {
-      const pose = travels.get(m.i)!.pose(standOf(m));
+      // on a corner, the copy shown is the one for the moments that start there: facing the next leg
+      const f = standOf(m) + 1e-6;
+      const pose = travels.get(m.i)!.pose(f >= 1 ? f - 1 : f);
       freshBoxes.set(m.i, pose.hidden ? null : poseInto(pose, scratch()));
     }
     return freshBoxes.get(m.i)!;

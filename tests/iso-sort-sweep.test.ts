@@ -654,6 +654,21 @@ describe("with motion reduced, movers on one clock where each stands", () => {
     // and as they run, unchanged
     expect(wrongInMotion([cart, drone], 4, 240)).toEqual([]);
   });
+
+  // A cart stopped on a corner shows the copy for the moments that start there, facing the next leg, which is longer
+  // along it. Ordered as it stood facing the last leg, the cart in front along x went behind the one beside it.
+  it("carts standing on a corner, facing the next leg", () => {
+    const a = isoRover({ key: "a", route: [[1.3, 1.4, 0], [3, 1.4, 0], [3, 3.1, 0]], loop: "shuttle", period: 4, delay: 7.2, progress: 0.5 }); // prettier-ignore
+    const b = isoRover({ key: "b", route: [[2, 1.9, 0], [2.5, 1.9, 0], [2.5, 2.4, 0]], loop: "shuttle", period: 4, delay: 0.2, progress: 0.5 }); // prettier-ignore
+    expect(wrongReduced([a, b])).toEqual([]);
+    expect(wrongReduced([b, a])).toEqual([]);
+    expect(wrongInMotion([a, b], 8, 240)).toEqual([]);
+    // and one on a lap of the other's cycle (4 s round a square, 8 s out and back)
+    const c = isoRover({ key: "c", route: [[6.5, 0.9, 0], [8.02, 0.9, 0], [8.02, 2.42, 0], [6.5, 2.42, 0]], period: 4, delay: 2, progress: 0.75 }); // prettier-ignore
+    const d = isoRover({ key: "d", route: [[0.5, 5.1, 0], [6.7, 5.1, 0], [6.7, 2.65, 0]], loop: "shuttle", period: 4, delay: 0.5, progress: 0.9, carrying: "info" }); // prettier-ignore
+    expect(wrongReduced([c, d])).toEqual([]);
+    expect(wrongReduced([d, c])).toEqual([]);
+  });
 });
 
 describe("random scenes with stopped movers held where they stood, drawn in order", () => {
