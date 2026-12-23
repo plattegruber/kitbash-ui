@@ -74,7 +74,7 @@ export function Smoke() {
           parts={[
             isoFloor({ size: [9, 4] }),
             isoStation({ at: [0.5, 1, 0], variant: "press", status: "running" }),
-            isoConveyor({ at: [2.5, 1.65, 0], length: 2, running: true }),
+            isoConveyor({ at: [2.5, 1.65, 0], length: 2, status: "running" }),
             isoShed({ at: [5, 0.5, 0], status: "running" }),
           ]}
         />
