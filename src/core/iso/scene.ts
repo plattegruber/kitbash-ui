@@ -111,6 +111,13 @@ export interface IsoTravel {
    * differently are ordered both ways.
    */
   clock?: { seconds: number; delay: number; held?: object; ran?: number };
+  /**
+   * Where it stands while it runs with motion reduced (every animation ends at once): a fraction 0–1 of its cycle, the
+   * one its copies' still styles put it at (a rover's `progress`). Leave it out where that is where its clock has it at
+   * the page's time 0 (`delay` ÷ `seconds`). Movers on one clock that stand apart otherwise than their clocks put them
+   * are ordered against each other there too.
+   */
+  still?: number;
 }
 
 /** A box on screen in pixels: `[minX, minY, maxX, maxY]`. */
@@ -302,6 +309,8 @@ function lapsOf(t: IsoTravel, k: number): IsoTravel {
     pose: (f) => t.pose(inner(f)),
     copy: (show, look, key) => t.copy(show, look, key, k),
     clock: { ...t.clock!, seconds: t.clock!.seconds * k },
+    // standing still, it is in its first lap
+    ...(t.still !== undefined && { still: t.still / k }),
   };
 }
 /** The moments whose poses are kept: every sample, and every sweep sample. */
@@ -1364,16 +1373,41 @@ function sortParts(parts: IsoChild[]): Node[] {
     const [ca, cb] = [clocks.get(a.i)!, clocks.get(b.i)!];
     return apart(a, b) ? (cb.ran! - ca.ran!) / ca.seconds : (cb.delay - ca.delay) / ca.seconds;
   };
+  // Where each stands while it does not move: a held mover before it has run, at its `delay`; with motion reduced, one
+  // that runs where its `still` says (its `progress`), which can put partners apart otherwise than their clocks do.
+  const standOf = (m: Node) => {
+    const c = clocks.get(m.i)!,
+      still = travels.get(m.i)!.still;
+    const f = c.held === undefined && still !== undefined && Number.isFinite(still) ? still : c.delay / c.seconds;
+    return ((f % 1) + 1) % 1;
+  };
   const freshBoxes = new Map<number, IsoBox | null>();
   const freshBox = (m: Node) => {
     if (!freshBoxes.has(m.i)) {
-      const c = clocks.get(m.i)!;
-      const pose = travels.get(m.i)!.pose((((c.delay / c.seconds) % 1) + 1) % 1);
+      const pose = travels.get(m.i)!.pose(standOf(m));
       freshBoxes.set(m.i, pose.hidden ? null : poseInto(pose, scratch()));
     }
     return freshBoxes.get(m.i)!;
   };
-  const pins = new Map(
+  // Partners that run, with motion reduced: where they stand differs from where the clock has them at one moment, and
+  // they stand where one can hide the other. Where the copies they show there are not drawn in that order, each is
+  // given a copy of its own for where it stands (a pin, below), and the two are ordered as they stand there (`fresh`),
+  // as held ones are before they have run.
+  const standApart = (a: Node, b: Node) => {
+    const id = `still ${a.i} ${b.i}`;
+    let known = aparts.get(id);
+    if (known === undefined) {
+      known = false;
+      if (clocks.get(a.i)?.held === undefined && partnersOf(a).includes(b)) {
+        const d = standOf(b) - standOf(a) - shiftOf(a, b);
+        const [p, q] = [freshBox(a), freshBox(b)];
+        known = Math.abs(d - Math.round(d)) > 1e-6 && !!p && !!q && overlapOnScreen(p, q);
+      }
+      aparts.set(id, known);
+    }
+    return known;
+  };
+  const pins = new Map<number, number>(
     movers.flatMap((m) => {
       const c = clocks.get(m.i);
       return c?.held && partnersOf(m).some((o) => apart(m, o)) ? [[m.i, c.delay / c.seconds] as const] : [];
@@ -1580,9 +1614,10 @@ function sortParts(parts: IsoChild[]): Node[] {
       const r = relate(A.swept!, B.swept!);
       if (r !== null) return r;
     }
-    // held partners' copies for where they stand before they have run, as they stand then
+    // partners' copies for where they stand still (held, before they have run; running, with motion reduced), as they
+    // stand then
     if (A.fresh && B.fresh) {
-      if (apart(a, b)) {
+      if (apart(a, b) || standApart(a, b)) {
         const [p, q] = [freshBox(a), freshBox(b)];
         const r = p && q ? relate(p, q) : 0;
         if (r === null) return centreDepth(p!) <= centreDepth(q!) ? -1 : 1;
@@ -1612,7 +1647,7 @@ function sortParts(parts: IsoChild[]): Node[] {
   const walked = new Map<string, Node[]>();
   const copiesFor = (m: Node, exact: boolean) => {
     const split = splitOf(m, exact);
-    const id = `${m.i} ${exact} ${split ? [...split].join(",") : ""}`;
+    const id = `${m.i} ${exact} ${split ? [...split].join(",") : ""} ${pins.get(m.i) ?? ""}`;
     let mine = walked.get(id);
     if (!mine) walked.set(id, (mine = copiesOf(m, exact, split)));
     if (exact) for (const c of mine) c.exact = true;
@@ -1623,6 +1658,33 @@ function sortParts(parts: IsoChild[]): Node[] {
     return members.length > 1 && looped(mine, order) ? members.flatMap((m) => copiesFor(m, true)) : mine;
   };
   const made = groups.map(copiesOfGroup);
+  // With motion reduced, each partner that runs shows the copy for where it stands (its `still`). Where two that stand
+  // apart otherwise than their clocks put them would be drawn there out of the order they stand in, each is pinned
+  // where it stands, and the group is walked again (until none is).
+  const standing = (m: Node, mine: Node[]) => {
+    const f = standOf(m);
+    return mine.find(
+      (c) => c.mover === m.i && (!c.show || c.show.some(([a, b]) => f >= a - EPS && (f < b - EPS || b >= 1 - EPS))),
+    );
+  };
+  made.forEach((_, g) => {
+    const members = groups[g];
+    for (let changed = true; changed && members.length > 1;) {
+      changed = false;
+      for (let x = 0; x < members.length; x++)
+        for (let y = x + 1; y < members.length; y++) {
+          const [a, b] = [members[x], members[y]];
+          if ((pins.has(a.i) && pins.has(b.i)) || !standApart(a, b)) continue;
+          const [A, B] = [standing(a, made[g]), standing(b, made[g])];
+          // (two that stand in each other's space have no order to keep)
+          const want = relate(freshBox(a)!, freshBox(b)!);
+          if (!A || !B || !want || order(A, B) === want) continue;
+          for (const m of [a, b]) if (!pins.has(m.i)) pins.set(m.i, standOf(m));
+          changed = true;
+        }
+      if (changed) made[g] = copiesOfGroup(members);
+    }
+  });
   // A joined copy is drawn after the objects any of its moments is drawn after, and before those any is drawn before:
   // through the other movers' copies, those orders can close a loop that its moments apart would not. Each joined
   // copy in such a loop is given as the copies it joins, until none is.

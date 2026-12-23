@@ -414,6 +414,8 @@ function armDrawing({ at = [0, 0, 0], pick, place, status = "running", carrying,
               },
             }),
             clock: { seconds: period, delay: into },
+            // with motion reduced it stands where its copies' still style shows it: waiting on `pick`
+            still: 0,
             lapped: true,
           },
         }

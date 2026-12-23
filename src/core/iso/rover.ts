@@ -134,6 +134,7 @@ export function isoRover(
       },
       copy: (show, look, copyKey, laps) => copy(show, look, copyKey, laps),
       clock: motion.clock,
+      still: motion.still,
       lapped: true,
     },
   };
