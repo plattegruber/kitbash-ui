@@ -262,17 +262,22 @@ export function attachMotion(root: Element): () => void {
   const held = new WeakMap<Element, Map<string, number>>();
   /** The delay each running loop was last seen with. */
   const ran = new WeakMap<Animation, number>();
+  /** The paused loops whose time has been written since they last ran. */
+  const pinned = new WeakSet<Animation>();
   // and each element's running loops, by name, with the catch-up they were on: a renderer that moves an element as its
   // mover stops (to keep copies in depth order) starts its loops again, and its place is then read from the clock
   const going = new WeakMap<Element, { delays: Map<string, number>; plan?: Catch }>();
   // A held loop that runs again sets off from where it stood and gains on the page's clock (or lets it come round, if
   // that is sooner) until it is back on it: no jump. Every loop of its element keeps one pace, so a mover's copies and
-  // the stretches they show in keep together; a copy the renderer makes as it sets off joins its siblings (by the
-  // loop's name and timing).
+  // the stretches they show in keep together; a copy the renderer makes as it sets off joins its siblings (by its
+  // mover's name and the loop's name and timing: another mover on the same timing, whose copies the update makes anew
+  // too, is not on its way back).
   type Catch = { from: number; at: number; rate: number; until: number; cycle: number };
   const catching = new WeakMap<Element, Catch>();
   const catchBy = new Map<string, Catch>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
+  // catch-ups whose time is up by the timers while the page's clock stood still (see wake)
+  const overdue = new WeakSet<Catch>();
   const delayOf = (a: Animation) => Number(a.effect?.getTiming().delay ?? 0);
   const nameOf = (a: Animation) => (a as CSSAnimation).animationName ?? "";
   const signature = (a: Animation) => {
@@ -297,6 +302,8 @@ export function attachMotion(root: Element): () => void {
     const on = el.closest(`[${name}]`);
     return on && root.contains(on) ? `${sceneOf(on)} ${on.getAttribute(name)}` : null;
   };
+  /** The catch-up a copy of `el`'s mover made as it sets off joins: its mover's, for the loop's name and timing. */
+  const catchKey = (el: Element, a: Animation) => `${tag(el, "data-mover") ?? ""} ${signature(a)}`;
   // a current time for `a` at the same place in its cycle as `t`, and never before its start (a loop with a negative
   // delay given a negative time would stand before its first cycle, where it is not drawn at all)
   const cycleOf = (a: Animation) => {
@@ -319,13 +326,26 @@ export function attachMotion(root: Element): () => void {
     const take = Math.max(CATCH_MIN, Math.min(gain, wait));
     const rate = gain <= wait ? 1 + behind / take : 1 - wait / take;
     const plan = { from, at: t, rate, until: t + take, cycle };
-    const timer = setTimeout(() => {
-      timers.delete(timer);
-      sync();
-    }, take + 20);
-    timers.add(timer);
+    wake(plan, take + 20);
     return plan;
   };
+  // A catch-up is looked at again once its time is up. A timer can fire a little before the page's clock gets there
+  // (the clock moves on with the frames): it looks again soon. And some browsers stop the clock while nothing on the
+  // page animates (a mover standing for the clock to come round may be all there is): a clock that has not moved
+  // between two looks has stopped, and the catch-up is over by the timers, so its loops go back onto the clock, which
+  // runs again with them.
+  const wake = (plan: Catch, ms: number, last = NaN) => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      const t = now();
+      if (t < plan.until && t !== last) return wake(plan, Math.min(plan.until - t, 100) + 20, t);
+      if (t < plan.until) overdue.add(plan);
+      sync();
+    }, ms);
+    timers.add(timer);
+  };
+  /** When a catch-up is over: at its time, or now if the timers have it over while the page's clock stood. */
+  const over = (plan: Catch, t: number) => (t >= plan.until || overdue.has(plan) ? Math.max(t, plan.until) : null);
   // A loop joins its catch-up once, set to where the catch-up has got to; after that the browser runs it. It is given
   // the moment its catch-up started from, not where it is to be now: one that was paused a moment ago would otherwise
   // start a frame later than asked, behind its plan (and behind a mover that sets off with it). (Put back on the plan's
@@ -369,7 +389,7 @@ export function attachMotion(root: Element): () => void {
   const sync = () => {
     const t = now();
     scenes = null;
-    for (const [key, plan] of catchBy) if (t >= plan.until) catchBy.delete(key);
+    for (const [key, plan] of catchBy) if (over(plan, t) !== null) catchBy.delete(key);
     // only loops: a one-off (a crate gliding, a stamp landing) should play from when it starts
     const loops = new Map<Element, Animation[]>();
     for (const a of root.getAnimations({ subtree: true })) {
@@ -387,7 +407,10 @@ export function attachMotion(root: Element): () => void {
       held.set(el, keep);
       if (!keep.has(nameOf(a))) keep.set(nameOf(a), place);
       const at = ahead(a, keep.get(nameOf(a))! + delayOf(a));
-      if (a.currentTime !== at) a.currentTime = at;
+      // written once as it stops, though it reads so already: WebKit, once the pause takes effect, would otherwise hold
+      // a loop whose start a script set at the time from the start it gave it itself
+      if (a.currentTime !== at || !pinned.has(a)) a.currentTime = at;
+      pinned.add(a);
       const id = tag(el, "data-mover");
       if (id !== null) {
         const mine = stands.get(id) ?? new Map<string, { place: number; cycle: number }>();
@@ -414,21 +437,22 @@ export function attachMotion(root: Element): () => void {
     // A catch-up ends a little after its time (a timer is late, a frame is long), a little past the clock: what is
     // left is caught up the same way, at a pace too close to its own to see, rather than jumped.
     const renewed = new Map<Catch, Catch | null>();
-    const renew = (plan: Catch, running: Animation[]) => {
-      if (!renewed.has(plan)) {
-        const next = catchUp(reached(plan, running, t), plan.cycle, t);
-        renewed.set(plan, next);
-        if (next) for (const b of running) catchBy.set(signature(b), next);
-      }
-      return renewed.get(plan) ?? undefined;
+    const renew = (plan: Catch, el: Element, running: Animation[], end: number) => {
+      if (!renewed.has(plan)) renewed.set(plan, catchUp(reached(plan, running, end), plan.cycle, end));
+      const next = renewed.get(plan);
+      if (next) for (const b of running) catchBy.set(catchKey(el, b), next);
+      return next ?? undefined;
     };
     for (const [el, mine] of loops) {
       let plan = catching.get(el);
+      const end = plan && over(plan, t);
       if (plan && mine.some((a) => a.playState === "paused")) catching.delete(el);
-      else if (plan && t >= plan.until) {
+      else if (plan && end != null) {
         const next = renew(
           plan,
+          el,
           mine.filter((a) => a.playState === "running"),
+          end,
         );
         if (next) catching.set(el, next);
         else catching.delete(el);
@@ -469,7 +493,7 @@ export function attachMotion(root: Element): () => void {
     const start = (s: (typeof starters)[number], plan: Catch | null | undefined) => {
       if (!plan) return;
       catching.set(s.el, plan);
-      for (const b of s.running) catchBy.set(signature(b), plan);
+      for (const b of s.running) catchBy.set(catchKey(s.el, b), plan);
     };
     const lineOf = new Map<string, typeof starters>();
     for (const s of starters) {
@@ -479,19 +503,22 @@ export function attachMotion(root: Element): () => void {
     }
     for (const [line, set] of lineOf) {
       // the others of its line that run already: other movers, not the parts of its own that loop on their own (a
-      // drone's rotors spin whether it flies or not)
+      // drone's rotors spin whether it flies or not), and not one that was not running at the last look (a mover that
+      // is not held, drawn standing while it stopped, runs on the clock again in this same update)
       const setting = new Set(set.map((s) => tag(s.el, "data-mover")));
-      const mates = [...loops].filter(
-        ([el, mine]) =>
+      const mates = [...loops].filter(([el, mine]) => {
+        const id = tag(el, "data-mover");
+        return (
           tag(el, "data-line") === line &&
-          !setting.has(tag(el, "data-mover")) &&
-          mine.some((a) => a.playState === "running"),
-      );
+          !setting.has(id) &&
+          mine.some((a) => a.playState === "running" && (id === null ? ran.has(a) : ranThen.has(id)))
+        );
+      });
       // the cycle they all keep: the longest, if the others fit it (a lapped line's copies show over it)
       const cycles = set.map((s) => longest(s.running));
       const most = Math.max(...cycles);
       if (mates.length) {
-        const plan = mates.map(([el]) => catching.get(el)).find((p) => p && t < p.until);
+        const plan = mates.map(([el]) => catching.get(el)).find((p) => p && over(p, t) === null);
         for (const s of set) start(s, plan);
       } else if (!cycles.every((c) => c > 0 && Math.abs(most / c - Math.round(most / c)) < 1e-6))
         for (const s of set) start(s, catchUp(s.from, longest(s.running), t));
@@ -538,9 +565,10 @@ export function attachMotion(root: Element): () => void {
       for (const a of mine) {
         if (a.playState !== "running") continue;
         held.get(el)?.delete(nameOf(a));
+        pinned.delete(a);
         // a copy made as its mover sets off
         if (!plan && !ran.has(a)) {
-          plan = catchBy.get(signature(a));
+          plan = catchBy.get(catchKey(el, a));
           if (plan) catching.set(el, plan);
         }
         ran.set(a, delayOf(a));

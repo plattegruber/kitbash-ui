@@ -6,13 +6,16 @@
 // object or each by its own) are drawn in order with each other before they have run, wherever they stop at once (and
 // stay there through an update) and while they come onto the clock the first time they set off, and a stopped drone
 // whose every copy an update makes anew stays where it stopped.
-// Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
+// Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
+// `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
-import { chromium } from "playwright";
+import * as playwright from "playwright";
 import { createServer } from "vite";
 
 const SHELLS = ["react", "svelte"];
+const ENGINE = process.env.ENGINE || "chromium";
+if (!["chromium", "firefox", "webkit"].includes(ENGINE)) throw new Error(`ENGINE: no engine called ${ENGINE}`);
 
 const freePort = () =>
   new Promise((resolve, reject) => {
@@ -28,8 +31,14 @@ const port = await freePort();
 const server = await createServer({ server: { port, strictPort: true, host: "127.0.0.1" }, logLevel: "error" });
 await server.listen();
 const executablePath =
-  process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH) ? process.env.CHROMIUM_PATH : undefined;
-const browser = await chromium.launch(executablePath ? { executablePath } : undefined);
+  ENGINE === "chromium" && process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH)
+    ? process.env.CHROMIUM_PATH
+    : undefined;
+const browser = await playwright[ENGINE].launch({
+  executablePath,
+  // Firefox takes a page that a script opens again and again with no click for a bounce tracker: not this page's
+  firefoxUserPrefs: ENGINE === "firefox" ? { "privacy.bounceTrackingProtection.mode": 0 } : undefined,
+});
 
 let failed = 0;
 let passed = 0;
@@ -164,9 +173,11 @@ const PROBES = () => {
       }, at);
       const frame = (time) => {
         // `pre`: read before the change was made (a frame's time can be earlier than the change it already shows)
-        out.push({ t: changed === null ? time - t0 - at : time - changed, v: read(), pre: changed === null });
+        out.push({ time, v: read(), pre: changed === null });
         if (performance.now() - t0 < ms) requestAnimationFrame(frame);
-        else resolve(out);
+        // every frame's time from the change, those before it too: from when it was asked for instead, a timer that
+        // runs late (a busy machine) would shorten the step across the change, and its speed would read as a hop
+        else resolve(out.map(({ time, ...rest }) => ({ t: time - changed, ...rest })));
       };
       requestAnimationFrame(frame);
     });
@@ -503,7 +514,8 @@ for (const shell of SHELLS) {
               [spec("running"), stopAfter ?? 3200],
             );
             const before = frames.filter((x) => x.pre).at(-1)?.v;
-            let first = null;
+            let first = null,
+              next = null;
             for (const { t, v, pre } of frames) {
               if (pre || t < 0) continue;
               const mine = running.map((d) => v.filter((c) => c.delay === d));
@@ -513,7 +525,8 @@ for (const shell of SHELLS) {
                 continue;
               }
               const [a, b] = mine.map((m) => m[0]);
-              first ??= [a.f, b.f];
+              if (!first) first = { t, f: [a.f, b.f] };
+              else next ??= { t, f: [a.f, b.f] };
               const off = Math.abs(((b.f - a.f - apart + 1.5) % 1) - 0.5);
               if (off > 0.004) {
                 problems.push(`${name}: ${Math.round(t)} ms in, they stood ${(b.f - a.f).toFixed(3)} apart`);
@@ -532,7 +545,13 @@ for (const shell of SHELLS) {
             if (Array.isArray(before) && first) {
               const was = held.map((d) => before.find((c) => c.delay === d)?.f);
               const need = Math.abs(((convoy[1][1] - convoy[0][1] - apart + 1.5) % 1) - 0.5) / 2;
-              const moved = first.map((f, k) => Math.abs(((f - was[k] + 1.5) % 1) - 0.5));
+              // where they were as they set off: the first frame after, less the way they have gone since (a busy
+              // machine draws that frame late), as the frame after that has them going
+              const turn = (d) => ((d + 1.5) % 1) - 0.5;
+              const set = first.f.map((f, k) =>
+                next && next.t > first.t ? f - turn(next.f[k] - f) * (first.t / (next.t - first.t)) : f,
+              );
+              const moved = set.map((f, k) => Math.abs(turn(f - was[k])));
               if (moved.some((m) => m > need + 0.03))
                 problems.push(`${name}: they moved ${moved.map((m) => m.toFixed(3))} of the cycle as they set off`);
             }
@@ -583,7 +602,12 @@ for (const shell of SHELLS) {
       await show(page, null);
       await show(page, spec("running", from));
       await wait(page, 900);
-      await show(page, spec("idle", from));
+      // stopped well away from its progress (where the clock has it could be there too)
+      const running = -Math.round(1.3 * 1000);
+      if ((await page.evaluate(([d, f, s]) => window.showAt(d, f, s), [running, 0.2, spec("idle", from)])) === null) {
+        problems.push(`${from} to ${to}: it never came to 0.2 of its cycle`);
+        continue;
+      }
       await wait(page, 200);
       const stood = await where();
       await show(page, spec("idle", to));
@@ -602,5 +626,5 @@ for (const shell of SHELLS) {
 
 await browser.close();
 await server.close();
-console.log(`\n${passed} passed, ${failed} failed`);
+console.log(`\n${ENGINE}: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
