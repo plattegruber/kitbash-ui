@@ -64,7 +64,10 @@
   a rover on its route and a belt's crate move within a second; the selectable factory floor (on both docs pages and
   on the Control Room's line) takes Tab from the control before it, and the arrow keys, Home and End move focus between
   its stations and crates without leaving it; and on the docs pages the chat sends a message to the scripted agent and
-  shows its reply. Each page once more with reduced motion: nothing loops. A full-page screenshot of each visit is
+  shows its reply. Each page once more with reduced motion: nothing loops. And the CSS textures (`tx-hatch`,
+  `tx-hatch-dense`, `tx-cross`, `tx-belt`, `tx-dots`), each drawn 240 px wide and 48 px tall in both themes: a row of
+  pixels across each crosses about as many stripes or dots as its period gives (Firefox once painted a repeating
+  gradient with a `color-mix()` stop as a stripe or two). A full-page screenshot of each visit is
   kept in `tests/browsers/output/` (an artifact on CI when the job fails); they are looked at, not compared with
   baselines.
 - **Checked by screenshots** (`npm run visual`): a fixed catalogue of what the core draws
@@ -85,7 +88,4 @@
   macOS or iOS), in a released Firefox (only Playwright's build), or on Windows. Firefox and WebKit are checked for
   errors, drawing (each scene and chart has a size, marks and no `NaN`; not what it looks like), motion, the floor's keys
   and the chat, not pixel by pixel, and the accessibility audit, the chat end to end and the screenshots run in Chromium
-  alone. In Playwright's Firefox (162) the CSS textures `tx-hatch`, `tx-hatch-dense` and `tx-cross` paint a stripe or
-  two instead of a repeating pattern, and `tx-belt` breaks into dashes wherever it is taller than a few pixels (a pending
-  `Button`; a `Meter`'s thin belt looks right): a `repeating-linear-gradient` whose stop colour is a `color-mix()` stops
-  repeating there. The scenes' and charts' textures are SVG patterns and draw as in Chromium.
+  alone.
