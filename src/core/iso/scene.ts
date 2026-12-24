@@ -1,6 +1,15 @@
 import { TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { checkName, checkNumber, checkNumbers, checkPoint, depthUnder, groundAreas, lapStill } from "./iso-internal";
+import {
+  checkName,
+  checkNumber,
+  checkNumbers,
+  checkPoint,
+  depthUnder,
+  groundAreas,
+  lapStill,
+  sortsAs,
+} from "./iso-internal";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { type Vec3 } from "./projection";
 
@@ -248,6 +257,8 @@ interface Node {
   box: IsoBox;
   /** For a group: the boxes of what it draws (see `groupBoxes`). */
   inner?: Inner[];
+  /** The box it is ordered by against what its own box shares space with (`sortsAs`), if not that one. */
+  shared?: IsoBox;
   /** Identity for an unkeyed part: its slot in the list, and for a copy of a travelling part, which copy. */
   name: string;
   /** For a copy: the objects (by node index) it must be drawn after, and before. */
@@ -312,6 +323,12 @@ function pairOrder(a: Node, b: Node): -1 | 0 | 1 {
   if (a.fixed || b.fixed) return byDepth(a, b) <= 0 ? -1 : 1;
   const r = relate(a.box, b.box);
   if (r !== null) return r;
+  // one ordered as another box where its own shares space (a chosen part's outline, as its body): as that box is,
+  // free where that one is
+  if (a.shared || b.shared) {
+    const s = relate(a.shared ?? a.box, b.shared ?? b.box);
+    if (s !== null) return s;
+  }
   return byDepth(a, b) <= 0 ? -1 : 1;
 }
 
@@ -669,7 +686,9 @@ function followTravel(
     if (o.fixed) return o.depth <= depth ? 1 : -1;
     const r = relate(box, o.box);
     if (r !== null) return r;
-    const centres = centreDepth(o.box) <= depth ? 1 : -1;
+    const s = o.shared ? relate(box, o.shared) : null;
+    if (s !== null) return s;
+    const centres = o.depth <= depth ? 1 : -1;
     if (!o.inner) return centres;
     // In a group's box, by what the group draws there: in front of (or behind) each of its parts it can cover or be
     // covered by. Where they disagree, the group is drawn as one all the same: on the side of those it covers more of
@@ -1296,19 +1315,27 @@ function loopsOf(n: number, next: number[][], copies: Node[]): number[] {
   return found;
 }
 
+/** The box a part is ordered by where its own shares space with another's, if not its own (`sortsAs`), in the scene. */
+function sharedBox(p: IsoPart): IsoBox | null {
+  const rel = sortsAs.get(p);
+  return rel ? { min: add(rel.min, p.at), max: add(rel.max, p.at) } : null;
+}
+
 /** Painter's algorithm: lower layers first; within the object layer, back to front. */
 function sortParts(parts: IsoChild[]): Node[] {
   const flat: Node[] = slotted(parts).map(({ p, slot }, i) => {
     const box = boxOf(p.at, p.footprint, p.height);
     const inner = groupBoxes.get(p);
+    const shared = sharedBox(p);
     return {
       p,
       i,
       name: slot,
       box,
       fixed: p.depth !== undefined,
-      depth: p.depth ?? centreDepth(box),
+      depth: p.depth ?? centreDepth(shared ?? box),
       ...(inner && { inner }),
+      ...(shared && { shared }),
     };
   });
   const still = flat.filter((s) => !s.p.travel || s.p.depth !== undefined);

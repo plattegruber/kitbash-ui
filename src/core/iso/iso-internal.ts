@@ -8,7 +8,7 @@ import { h } from "../vnode";
 import { add, ratio } from "./iso-math";
 import { project, type Vec3 } from "./projection";
 import type { IsoRouteProps } from "./route";
-import type { IsoCtx, IsoPart, IsoSpan, ScreenBox } from "./scene";
+import type { IsoBox, IsoCtx, IsoPart, IsoSpan, ScreenBox } from "./scene";
 
 const EPS = 1e-6;
 
@@ -441,6 +441,19 @@ function lagTogether(movers: { behind: number; cycle: number }[], cycle: number)
  */
 const groundAreas = new WeakMap<IsoPart, { at: Vec3; footprint: [number, number] }>();
 
+/**
+ * The box, relative to a part's `at`, that the scene orders it by against what its own box shares space with (where
+ * geometry says nothing): a chosen part's outline, whose box reaches round its body's, is ordered there as its body is
+ * (before, after or free, and by its centre where that too shares space), just after it. Under a symbol, so a copy of
+ * the part (moved into a group, made a target) keeps it.
+ */
+const SORTS_AS = Symbol("iso sorts as");
+type SortsAs = { [SORTS_AS]?: IsoBox };
+const sortsAs = {
+  get: (p: IsoPart): IsoBox | undefined => (p as SortsAs)[SORTS_AS],
+  set: <P extends IsoPart>(p: P, box: IsoBox): P => Object.assign(p, { [SORTS_AS]: box }),
+};
+
 /** The floor round these points, `pad` wider on every side: for `groundAreas`. */
 function groundRound(points: readonly Vec3[], pad = 0): { at: Vec3; footprint: [number, number] } {
   const [x0, y0] = [0, 1].map((k) => Math.min(...points.map((p) => p[k])) - pad);
@@ -503,6 +516,7 @@ export {
   routeTrack,
   shareLegs,
   shownDuring,
+  sortsAs,
   stationFrame,
   visibilityFrames,
   type MotionLeg,

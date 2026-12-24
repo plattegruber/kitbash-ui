@@ -30,7 +30,7 @@ import {
 import { ISO_COS } from "./iso-math";
 import { project, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
-import { chosenOutline, labelPointAt, type LabelPoint } from "./part-label";
+import { chosenPart, labelPointAt, type LabelPoint } from "./part-label";
 import { isoStation, type IsoStationProps } from "./station";
 import type { IsoChild, IsoCtx, IsoPart, IsoSceneProps, ScreenBox } from "./scene";
 
@@ -1183,19 +1183,20 @@ export function factoryFloor({
     // order, then. Each is drawn at its own depth, or just after the label before it where the line comes back toward
     // the reader (a U's front row), which no label there overlaps.
     labelDepth = Math.max(labelAt[0] + labelAt[1] + labelAt[2] * 0.01, labelDepth + 1e-3);
+    // chosen, it is outlined by a part of its own, sorted by the outline's box, as a hand-placed station is
+    const outline = chosen
+      ? [chosenPart(stationFrame(s.variant, [x, y, 0], [W, D, 1.3]), selectable ? s.id : undefined, station)]
+      : [];
     parts.push(
       selectable || chosen
         ? {
             ...station,
-            apart: selectable ? station.apart?.map((p) => (p.travel ? p : target(p))) : station.apart,
+            apart: [
+              ...((selectable ? station.apart?.map((p) => (p.travel ? p : target(p))) : station.apart) ?? []),
+              ...outline,
+            ],
             // a click on the machine selects it too; the label is the one stop for the keyboard
-            render: (ctx) =>
-              h(
-                "g",
-                selectable ? selectTarget(s.id) : null,
-                station.render(ctx),
-                chosen && chosenOutline(ctx, ...stationFrame(s.variant, [x, y, 0], [W, D, 1.3])),
-              ),
+            render: selectable ? (ctx) => h("g", selectTarget(s.id), station.render(ctx)) : station.render,
           }
         : station,
     );

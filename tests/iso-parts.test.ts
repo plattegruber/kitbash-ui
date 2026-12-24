@@ -1139,11 +1139,13 @@ describe("a part whose label is selected", () => {
     ["mast", (s) => isoMast({ at: [1, 1, 0], status: "running", label: label(s) })],
     ["station", (s) => isoStation({ at: [1, 1, 0], status: "running", label: label(s) })],
   ];
+  /** The outlines drawn by a part and what it draws apart from it. */
   const outlines = (p: IsoPart) => {
     const found: VNode[] = [];
-    walk(p.render(ctx) as VNode, (n) => {
-      if (n.tag === "polygon" && n.key === "selected") found.push(n);
-    });
+    for (const q of [p, ...(p.apart ?? [])])
+      walk(q.render(ctx) as VNode, (n) => {
+        if (n.tag === "polygon" && n.key === "selected") found.push(n);
+      });
     return found;
   };
 
@@ -1255,17 +1257,23 @@ describe("a part whose label is selected", () => {
 
   it("adds only the outline as it is chosen: the body keeps every node it had, so a renderer redraws none of it", () => {
     // a group put round the body as it was chosen made the shells draw the whole body again: its loops started over
-    // and a glide under way (a tank's level) was lost
-    for (const [name, make] of makers) {
-      const [was, now] = [make(false).render(ctx) as VNode, make(true).render(ctx) as VNode];
-      expect(now.attrs, name).toEqual(was.attrs);
-      expect(now.children.slice(0, -1), name).toEqual(was.children);
-      expect((now.children.at(-1) as VNode).key, name).toBe("selected");
-    }
-    // with no `select` (nothing to press), a group round it while it is chosen
+    // and a glide under way (a tank's level) was lost. The outline is a part of its own, last among what the part
+    // draws apart, so nothing else is renamed either; only the label (which shows the choice too) changes
+    const drawn = (p: IsoPart) => [p, ...(p.apart ?? []).filter((q) => q.layer <= 0)].map((q) => q.render(ctx));
     const plain = (selected?: boolean) =>
       isoTower({ at: [1, 1, 0], status: "running", label: { title: "It", selected } });
-    const [was, now] = [plain(false).render(ctx) as VNode, plain(true).render(ctx) as VNode];
-    expect(now.children).toEqual([was, expect.objectContaining({ key: "selected" })]);
+    for (const [name, make] of [...makers, ["tower, no select", plain] as const]) {
+      const [was, now] = [make(false), make(true)];
+      expect(drawn(now).slice(0, -1), name).toEqual(drawn(was));
+      const outline = now.apart!.at(-1)!;
+      expect(outlines({ ...outline, apart: undefined }), name).toHaveLength(1);
+    }
+    // keyed, the outline is named after the part
+    const keyed = isoStation({ at: [1, 1, 0], status: "running", label: label(true), key: "st" });
+    expect(keyed.apart!.at(-1)!.key).toBe("st-selected");
+    // it selects what the part selects; with no `select`, it is no target
+    const target = (p: IsoPart) => (p.apart!.at(-1)!.render(ctx) as VNode).attrs["data-select"];
+    expect(target(keyed)).toBe("it");
+    expect(target(plain(true))).toBeUndefined();
   });
 });

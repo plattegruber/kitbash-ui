@@ -5,7 +5,7 @@
 import type { Status } from "../status";
 import { screenStroke, selectTarget } from "../ui/selectable";
 import { h, type VNode } from "../vnode";
-import { beaconRadius } from "./iso-internal";
+import { beaconRadius, sortsAs } from "./iso-internal";
 import { add } from "./iso-math";
 import { isoLabel, type IsoPartLabel } from "./parts";
 import { silhouette, type Vec3 } from "./projection";
@@ -47,6 +47,30 @@ function chosenOutline(ctx: IsoCtx, at: Vec3, [w, d, hgt]: Vec3): VNode {
 }
 
 /**
+ * The outline of a chosen part framed by `frame`, [at, size], as a part of its own: its box is the outline's (the frame
+ * grown as chosenOutline grows it), so it is drawn over what stands behind it and under what stands in front of it.
+ * Among what shares its space (the pieces of `body`, the part it frames, and what touches it) it is ordered as `body`
+ * is, just after it, so what stands up out of the frame (a lamp, a gate's boom raised, a chimney) is drawn over its far
+ * edges. With `select`, a target that selects that id. Its key is the body's with `-selected`.
+ */
+function chosenPart(frame: [Vec3, Vec3], id: string | undefined, body: IsoPart): IsoPart {
+  const [[x, y, z], [w, d, hgt]] = frame;
+  const at: Vec3 = [x - 0.12, y - 0.12, z];
+  const [bx, by, bz] = body.at;
+  const outline: IsoPart = {
+    at,
+    footprint: [w + 0.24, d + 0.24],
+    height: hgt + 0.12,
+    layer: 0,
+    key: body.key && `${body.key}-selected`,
+    render: (ctx) => h("g", id === undefined ? null : selectTarget(id), chosenOutline(ctx, ...frame)),
+  };
+  const min: Vec3 = [bx - at[0], by - at[1], bz - at[2]];
+  const height = body.height ?? Infinity;
+  return sortsAs.set(outline, { min, max: [min[0] + body.footprint[0], min[1] + body.footprint[1], min[2] + height] });
+}
+
+/**
  * `part` with its label at `point`, the point of the part the label refers to, and with `select`, its body (and what
  * stands apart from it, but for what travels) a target that selects the same id; with `selected`, its body outlined.
  * `status` is the part's own (its default where none was given), shown unless the label gives one; leave it out for a
@@ -65,16 +89,12 @@ function withLabel(
   const target = (p: IsoPart): IsoPart =>
     id === undefined || p.travel ? p : { ...p, render: (ctx) => h("g", selectTarget(id), p.render(ctx)) };
   // the chosen part is outlined round its frame, its body's box unless it says otherwise (what stands apart from it is
-  // not framed: a chimney, a mast's rings), after the body in its target, as FactoryFloor outlines a station: choosing
-  // it adds that one child, and a renderer keeps all the body had (its loops, a glide under way). With no `select`
-  // there is no target, and a group is put round it only while chosen
-  const outline = (ctx: IsoCtx) => label.selected && chosenOutline(ctx, ...frame);
-  const body: IsoPart =
-    id !== undefined && !part.travel
-      ? { ...part, render: (ctx) => h("g", selectTarget(id), part.render(ctx), outline(ctx)) }
-      : label.selected
-        ? { ...part, render: (ctx) => h("g", null, part.render(ctx), outline(ctx)) }
-        : part;
+  // not framed: a chimney, a mast's rings), by a part of its own sorted by the outline's box, which reaches past the
+  // body's: in the body's place, something beside it that the body misses would be drawn on the wrong side of the
+  // outline. Choosing adds that part, last, and leaves the body as it was: a renderer keeps all the body had (its
+  // loops, a glide under way)
+  const body = target(part);
+  const outline = label.selected ? [chosenPart(frame, id, part)] : [];
   const flag = (at: Vec3, rise = label.rise) =>
     isoLabel({ ...label, status: label.status ?? status, at, rise, key: part.key && `${part.key}-label` });
   // on a lamp, the label is placed again at the unit it is drawn at, its box 4 px over what reaches past the lamp (on
@@ -91,7 +111,7 @@ function withLabel(
         render: (ctx) => atUnit(point, ctx.unit).render(ctx),
         screen: (ctx) => atUnit(point, ctx.unit).screen!(ctx),
       };
-  return { ...body, apart: [...(part.apart ?? []).map(target), placed] };
+  return { ...body, apart: [...(part.apart ?? []).map(target), placed, ...outline] };
 }
 
-export { chosenOutline, labelPointAt, withLabel, type LabelPoint };
+export { chosenOutline, chosenPart, labelPointAt, withLabel, type LabelPoint };
