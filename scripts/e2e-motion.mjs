@@ -129,6 +129,23 @@ const PROBES = () => {
     const [a, b] = [g, carriage].map((el) => new DOMMatrix(getComputedStyle(el).transform));
     return [a.e, a.f, b.f];
   };
+  /**
+   * How far the stacker's run and lift as they are drawn now stand from those it is given (its inline values), in px:
+   * 0 but while it glides.
+   */
+  window.stackDrift = () => {
+    const els = [...box().querySelectorAll('g[style*="--iso-stack-"]')];
+    if (!els.length) return null;
+    return Math.max(
+      ...els.flatMap((el) =>
+        ["--iso-stack-dx", "--iso-stack-dy", "--iso-stack-lift"]
+          .filter((p) => el.style.getPropertyValue(p))
+          .map((p) =>
+            Math.abs(parseFloat(getComputedStyle(el).getPropertyValue(p)) - parseFloat(el.style.getPropertyValue(p))),
+          ),
+      ),
+    );
+  };
   /** How far through its store cycle the stacker is, 0–1. */
   window.stackPhase = () => {
     const a = stackerOf()
@@ -620,6 +637,28 @@ for (const shell of SHELLS) {
     await page.close();
     if (page.errors.length) return page.errors[0];
     if (problems.length) return problems.join("; ");
+  });
+
+  // Its run and lift are px at the scene's unit: another unit, while it is out at the slot, draws the rack anew under it,
+  // and it stands at the same slot at once (it names the slot, `data-place`), not gliding there from where the old
+  // unit put it.
+  await check(`${shell}: a running stacker stays at its slot when the unit changes, never glides`, async () => {
+    const page = await open(shell);
+    const rack = (unit) => ({ kind: "rack", status: "running", count: 27, unit });
+    await show(page, rack(40));
+    await wait(page, 300);
+    const seen = await page.evaluate(
+      ([what, then]) => window.watchAtPhase(0.45, 0.48, what, 900, then),
+      ["window.stackDrift()", rack(28)],
+    );
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (!seen) return "it never came to the slot";
+    // the frame that shows the change, and the one after, may still be on their way
+    const after = seen.filter((s) => !s.pre).slice(2);
+    const worst = Math.max(...after.map((s) => s.v ?? Infinity));
+    if (!after.length || worst > 0.5)
+      return `it stood up to ${worst.toFixed(1)} px off its slot after the change (${after.length} frames)`;
   });
 
   // With motion reduced, a running stacker stands parked at the in-feed, its carriage down, as its resting pose is, and

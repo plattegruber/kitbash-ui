@@ -2,6 +2,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { shareLegs } from "../src/core/iso/iso-internal";
 import { attachMotion } from "../src/core/iso/motion";
+import { isoRack } from "../src/core/iso/rack";
+import { isoScene } from "../src/core/iso/scene";
+import { toHtml } from "../src/core/vnode";
 
 /** A stand-in for a CSS animation: what attachMotion reads and writes. */
 const fake = (playState: string, iterations: number, startTime: number | null) => ({
@@ -735,6 +738,48 @@ describe("attachMotion", () => {
     await settle();
     expect(played).toHaveLength(1);
     expect(played[0].anim.playState).toBe("idle");
+    off();
+    root.remove();
+  });
+
+  it("a running stacker stands at its slot at once when the unit changes, and glides only to a new slot", async () => {
+    // its run and lift are px at the scene's unit: another unit made it glide off its slot for 600 ms
+    const draw = (unit: number, count: number) => {
+      const box = document.createElement("div");
+      box.innerHTML = toHtml(
+        isoScene(
+          {
+            extent: [6, 3, 3],
+            unit,
+            label: "store",
+            parts: [isoRack({ at: [0.5, 0.5, 0], bays: 8, levels: 4, count, status: "running", stacker: true })],
+          },
+          "s",
+        ),
+      );
+      return [...box.querySelectorAll<SVGElement>('g[style*="--iso-stack-"]')];
+    };
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const shown = draw(40, 27);
+    expect(shown).toHaveLength(2);
+    root.append(shown[0]);
+    const played: unknown[] = [];
+    for (const el of shown) Object.assign(el, { animate: (frames: unknown) => (played.push(frames), { cancel() {} }) });
+    const off = attachMotion(root);
+    // a renderer updates the stacker and its carriage in place
+    const update = (unit: number, count: number) =>
+      draw(unit, count).forEach((next, k) => {
+        for (const { name, value } of [...next.attributes]) shown[k].setAttribute(name, value);
+      });
+    update(28, 27);
+    await settle();
+    expect(played).toEqual([]);
+    // the count changes: on to the slot after the new last full one, in a glide
+    update(28, 31);
+    await settle();
+    expect(played.length).toBeGreaterThan(0);
     off();
     root.remove();
   });

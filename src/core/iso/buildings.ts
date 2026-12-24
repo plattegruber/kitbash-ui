@@ -562,6 +562,10 @@ export function isoTower({
       );
     },
   };
-  // its label stands on the cab's roof at its right corner, clear of the mast in the middle
-  return withLabel(tower, label, [x + w - 0.1, y + 0.1, z + hgt], status);
+  // its label stands on the cab's roof at its right corner, clear of the mast in the middle; chosen, the whole tower
+  // is framed, round the cab's overhang, so the cab (drawn after the shaft) covers none of the outline
+  return withLabel(tower, label, [x + w - 0.1, y + 0.1, z + hgt], status, [
+    [x - 0.12, y - 0.12, z],
+    [w + 0.24, d + 0.24, hgt],
+  ]);
 }

@@ -197,9 +197,11 @@ export function isoRack({
       return h("g", null, out);
     },
   };
-  // its label stands on its top shelf at the far end, away from its beacon
+  // its label stands on its top shelf at the far end, away from its beacon; chosen, its shelves are framed, not the
+  // beacon over them (as a tower's mast is not)
   const top = P(Math.min(0.3, length / 2), DEPTH / 2, height);
-  if (!mode) return withLabel(rack, label, top, status);
+  const frame: [Vec3, Vec3] = [at, [...rack.footprint, height]];
+  if (!mode) return withLabel(rack, label, top, status, frame);
   const home = length + FEED / 2;
   // The aisle sorts on its own, wholly in front of the rack's near face, so the two order cleanly. Its box is still:
   // the stacker moves inside it with CSS and never leaves it, and lets its crate go at the rack's face.
@@ -248,7 +250,12 @@ export function isoRack({
           carrying: carrying ? tone : undefined,
           motion:
             mode === "store"
-              ? { period, shift: project(S(slotMid - home, 0, 0), ctx.unit), rise: level * SHELF * ctx.unit }
+              ? {
+                  period,
+                  slot: target,
+                  shift: project(S(slotMid - home, 0, 0), ctx.unit),
+                  rise: level * SHELF * ctx.unit,
+                }
               : undefined,
         }),
         // work waiting its turn on the pad
@@ -268,7 +275,7 @@ export function isoRack({
       );
     },
   };
-  return withLabel({ ...rack, apart: [aisle] }, label, top, status);
+  return withLabel({ ...rack, apart: [aisle] }, label, top, status, frame);
 }
 
 /** How a running stacker goes on to a new slot when the count changes: as it runs between the in-feed and a slot. */
@@ -312,7 +319,8 @@ function drawStacker(
     lift: number;
     top: number;
     carrying: Tone | undefined;
-    motion?: { period: number; shift: [number, number]; rise: number };
+    /** `slot`: the slot it stores into, which it names (`data-place`); its run and lift to there, in px. */
+    motion?: { period: number; slot: number; shift: [number, number]; rise: number };
   },
 ): VNode {
   const mid = DEPTH + AISLE / 2;
@@ -348,7 +356,10 @@ function drawStacker(
     {
       key: "stacker",
       // its loop moves --iso-stack-at, 0 at the in-feed to 1 at the slot, and never reads the slot: a new one (the
-      // count changed) is glided to, whatever the moment of its cycle, rather than the path rescaled under it
+      // count changed) is glided to, whatever the moment of its cycle, rather than the path rescaled under it. It names
+      // the slot, as a lane's crate names its place, so a run and a lift that change with it alone (another unit) are
+      // not glided (attachMotion): it stands at its slot at once, as the rack is drawn anew under it
+      "data-place": motion && String(motion.slot),
       style: motion && {
         "--iso-stack-dx": `${motion.shift[0].toFixed(1)}px`,
         "--iso-stack-dy": `${motion.shift[1].toFixed(1)}px`,

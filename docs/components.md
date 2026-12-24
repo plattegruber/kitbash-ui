@@ -171,7 +171,9 @@ cart = setRouteStatus(cart, "running"); // goes on from there, the way it was he
   give `size` and `height`; labels, zones and pipes on the floor in it still draw in their own layers. Props come first, then the
   parts, placed in the group's own space: `isoGroup({ at: [6, 2, 0] }, [isoBox({ size: [2, 2, 0.3] }), …])`. In a part of your own,
   `drawBox`, `drawPlane`, `drawPolygon` and `drawBeacon` take points in the part's own space and add the group's
-  offset themselves.
+  offset themselves. To make a machine you built selectable, give it an `isoLabel` with `select` (its button, the stop
+  for the keyboard) and draw its body as a target for the same id:
+  `{ ...group, render: (ctx) => h("g", selectTarget("ship"), group.render(ctx)) }`.
 - Zones and pipes lie on the floor under everything, so draw areas first in your head and put machines on them. A
   pipe whose points are above the floor (z > 0) runs overhead instead: a tube on legs, sorted among the machines so a
   cart drives under it. Start and end it at a building's face, not inside it.
