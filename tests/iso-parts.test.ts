@@ -1200,6 +1200,18 @@ describe("a part whose label is selected", () => {
       const hgt = variant === "dock" ? 0.22 : variant === "press" ? 1.46 : 1.3;
       expect(outlines(part)[0].attrs.points, variant).toBe(ring([1, 1, 0], [1.8, 1.6, hgt]));
     }
+    // an arm is as high as it stands, whatever the station's height (its arm is isoArm's, the same for any): framed to
+    // its `size`, a low station's outline cut through the arm, and a tall one's stood empty over it
+    for (const tall of [0.4, 2.4]) {
+      const part = isoStation({
+        at: [1, 1, 0],
+        size: [1.8, 1.6, tall],
+        variant: "arm",
+        status: "running",
+        label: label(true),
+      });
+      expect(outlines(part)[0].attrs.points, `arm ${tall} high`).toBe(ring([1, 1, 0], [1.8, 1.6, 1.3]));
+    }
     // FactoryFloor's own, for the same box (an arm's pad stands inside its cell there, so not the arm)
     for (const variant of variants.filter((v) => v !== "arm")) {
       const { parts: floor } = factoryFloor({

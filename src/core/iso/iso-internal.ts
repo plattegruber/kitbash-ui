@@ -22,13 +22,21 @@ const STATION_PAD = 0.22;
 const PRESS_BAR = 0.16;
 
 /**
+ * How high an arm station's arm stands over the floor, to the top of its turret and its lamp: the arm is isoArm's, the
+ * same whatever the station's height.
+ */
+const ARM_STANDS = 1.3;
+
+/**
  * The box a chosen station is framed by, [at, size], for one of `variant` standing at `at` of `size` [w, d, h]: the
- * whole machine over its pad (a press's crossbar on top of it), or a dock's pad; what stands over it (a beacon, a
- * gate's boom raised) is not framed. FactoryFloor's chosen station and a hand-placed one whose label is `selected` have
- * the same.
+ * whole machine over its pad (a press's crossbar on top of it, an arm as high as it stands, which is not `h`), or a
+ * dock's pad; what stands over it (a beacon, a gate's boom raised) is not framed. FactoryFloor's chosen station and a
+ * hand-placed one whose label is `selected` have the same.
  */
 function stationFrame(variant: string | undefined, at: Vec3, [w, d, hgt]: Vec3): [Vec3, Vec3] {
-  return [at, [w, d, variant === "dock" ? STATION_PAD : variant === "press" ? hgt + PRESS_BAR : hgt]];
+  const top =
+    variant === "dock" ? STATION_PAD : variant === "press" ? hgt + PRESS_BAR : variant === "arm" ? ARM_STANDS : hgt;
+  return [at, [w, d, top]];
 }
 
 /**
