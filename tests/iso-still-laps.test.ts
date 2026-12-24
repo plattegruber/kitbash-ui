@@ -91,7 +91,10 @@ describe("with motion reduced, lapped movers stand in the lap their clock is in"
 
   it("a `delay` past one cycle, or below 0, draws what the same place within the first does", () => {
     const first = shown(scene(0.39)).map(({ copy }) => copy);
-    expect(first.indexOf("a-4")).toBeGreaterThan(-1);
+    // a is drawn as several copies over the 12 s cycle it keeps with b and the drone, and the one it shows standing
+    // still is not the first
+    expect(drawOrder(scene(0.39)).filter((p) => /^a-\d+$/.test(p.key ?? "")).length).toBeGreaterThan(2);
+    expect(first.indexOf("a-1")).toBeGreaterThan(-1);
     for (const delay of [0.39, 2.39, 4.39, 6.39, 10.39, 12.39, 26.39, -1.61, -5.61, -11.61]) {
       expect(wrong(scene(delay)), `delay ${delay}`).toEqual([]);
       // a stands behind b, and the drone

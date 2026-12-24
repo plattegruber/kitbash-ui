@@ -257,6 +257,40 @@ export function uFloor() {
 }
 
 /**
+ * Belts packed with crates: a straight belt with as many as it holds, a long one, and one that turns twice (a U, 40
+ * long). Their crates ride close enough to be ordered against one another; drawn as items² copies, these were the most
+ * markup a scene could make from one part.
+ */
+export const beltScenes = (): PerfScene[] => [
+  {
+    name: "packed belt",
+    extent: [25, 3, 1],
+    label: "Packed belt",
+    parts: [isoConveyor({ key: "belt", at: [0, 1, 0], length: 25, items: 25 })],
+  },
+  {
+    name: "long belt",
+    extent: [60, 3, 1],
+    label: "Long belt",
+    parts: [isoConveyor({ key: "belt", at: [0, 1, 0], length: 60, items: 46 })],
+  },
+  {
+    name: "U path belt",
+    extent: [21, 5, 1],
+    label: "Belt in a U",
+    parts: isoConveyor({
+      key: "belt",
+      points: [
+        [0, 1, 0],
+        [20, 1, 0],
+        [20, 4, 0],
+        [3, 4, 0],
+      ],
+    }),
+  },
+];
+
+/**
  * Every scene the budget measures. Call it once in a process: the docs yard remembers its rovers from the call before,
  * so a second call can draw them elsewhere.
  */
@@ -270,6 +304,7 @@ export function perfScenes(): PerfScene[] {
     ...exampleScenes(exampleAt(200), "t200"),
     { name: "nine cells", extent: [14, 14, 4], label: "Nine cells", parts: nineCells() },
     { name: "U of 8, 30 items", ...uFloor() },
+    ...beltScenes(),
   ];
 }
 

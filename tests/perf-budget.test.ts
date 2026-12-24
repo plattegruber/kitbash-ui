@@ -9,8 +9,8 @@
 // changed. When one of those lines changes, the first test says which; change its anchor with it.
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { isoScene, toHtml } from "../src/core";
-import { perfScenes, type PerfScene } from "./fixtures/perf-scenes";
+import { isoScene, toHtml, type IsoChild, type IsoPart } from "../src/core";
+import { beltScenes, perfScenes, type PerfScene } from "./fixtures/perf-scenes";
 
 const counter = await vi.hoisted(async () => {
   const fs = await import("node:fs");
@@ -103,6 +103,11 @@ const TODAY: Record<string, Cost> = {
   "nine cells": { parts: 541, copies: 503, most: 132, keyframes: 498, bytes: 1319163, poses: 50099, relates: 138952 },
   // every lane is given every crate: about 10 KB of markup for each of the first crates, 5 KB from the 30th
   "U of 8, 30 items": { parts: 76, copies: 8, most: 1, keyframes: 0, bytes: 789849, poses: 6470, relates: 8232 },
+  // belts packed with crates, about two copies a crate (each crate was drawn once per crate on its belt: 625 copies and
+  // 796 KB for the packed belt, 2,116 and 2.7 MB for the long one, 961 and 1.25 MB for the U)
+  "packed belt": { parts: 50, copies: 49, most: 2, keyframes: 48, bytes: 72784, poses: 44486, relates: 27647 },
+  "long belt": { parts: 92, copies: 91, most: 2, keyframes: 90, bytes: 133504, poses: 164770, relates: 117756 },
+  "U path belt": { parts: 66, copies: 61, most: 2, keyframes: 60, bytes: 96757, poses: 94633, relates: 77823 },
 };
 
 const over = (today: number) => Math.max(today + 1, Math.ceil(today * 1.15));
@@ -145,6 +150,19 @@ describe("the performance budget", () => {
     for (const { name, extent, parts, label, unit } of scenes) {
       const props = { extent, parts, label, unit };
       expect(toHtml(isoScene(props, "s")) === toHtml(actual.isoScene(props, "s")), name).toBe(true);
+    }
+  });
+
+  it("a belt's crates are drawn as two copies each at most, in markup that grows with the crates", slow, () => {
+    const flat = (parts: IsoChild[]): IsoPart[] =>
+      parts.flatMap((p) => (Array.isArray(p) ? flat(p) : p ? [p, ...(p.apart ? flat(p.apart) : [])] : []));
+    for (const scene of beltScenes()) {
+      const crates = flat(scene.parts).filter((p) => p.travel).length;
+      const cost = costOf(scene);
+      expect(crates, scene.name).toBeGreaterThan(20);
+      expect(cost.copies, scene.name).toBeLessThanOrEqual(2 * crates);
+      expect(cost.most, scene.name).toBeLessThanOrEqual(2);
+      expect(cost.bytes, scene.name).toBeLessThanOrEqual(4000 * crates);
     }
   });
 
