@@ -334,6 +334,64 @@ for (const shell of SHELLS) {
     if (dist(go.at(-1).v, go[0].v) < 2) return "it did not set off";
   });
 
+  // Set off at the end of a long task, the page's clock is a long frame behind the time: the frame that shows it can
+  // be timed before the moment it set off at (Chromium), where it must not stand behind where it stood.
+  await check(`${shell}: a floor's cart set off just after a long task does not step back`, async () => {
+    const page = await open(shell);
+    const worst = [];
+    for (let k = 0; k < 2; k++) {
+      await show(page, { kind: "floor", floor: line() });
+      await wait(page, 1500);
+      await show(page, { kind: "floor", floor: line("idle") });
+      await wait(page, 1500);
+      const seen = await page.evaluate(
+        (spec) =>
+          new Promise((resolve) => {
+            const out = [];
+            let [n, going] = [0, false];
+            // something else on the page animates, so a frame is asked for while the long task runs
+            const busy = () => {
+              if (!going) out.push({ v: window.cart(), pre: true });
+              if (++n === 3)
+                setTimeout(() => {
+                  const t0 = performance.now();
+                  while (performance.now() - t0 < 80);
+                  going = true;
+                  // each frame as it is painted: read after the callbacks the change asked for (attachMotion's asked
+                  // as it saw the change, before this page's watch on the same box is told of it)
+                  const told = new MutationObserver(() => {
+                    told.disconnect();
+                    requestAnimationFrame(frame);
+                  });
+                  told.observe(document.getElementById("box"), { subtree: true, childList: true, attributes: true });
+                  window.motion.show(spec);
+                });
+              if (n < 16) requestAnimationFrame(busy);
+            };
+            const frame = () => {
+              out.push({ v: window.cart(), pre: false });
+              if (out.length < 16) requestAnimationFrame(frame);
+              else resolve(out);
+            };
+            requestAnimationFrame(busy);
+          }),
+        { kind: "floor", floor: line() },
+      );
+      const at = seen.filter((s) => s.pre).at(-1)?.v,
+        after = seen.filter((s) => !s.pre).map((s) => s.v);
+      if (!at || after.some((v) => !v)) return "no cart on show";
+      // how far along its way from where it stood each frame shows it: the way it goes, by where it gets to
+      const way = [after.at(-1)[0] - at[0], after.at(-1)[1] - at[1]];
+      const len = Math.hypot(...way);
+      if (len < 2) return "it did not set off";
+      worst.push(Math.min(...after.map((v) => ((v[0] - at[0]) * way[0] + (v[1] - at[1]) * way[1]) / len)));
+    }
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (Math.min(...worst) < -2)
+      return `it stepped back ${worst.map((w) => (-w).toFixed(1)).join(", ")} px as it set off`;
+  });
+
   await check(
     `${shell}: resting crates stay in place when the unit changes, a station is added or the line turns`,
     async () => {

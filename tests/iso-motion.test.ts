@@ -1560,6 +1560,58 @@ describe("attachMotion over time", () => {
     clock.mockRestore();
   });
 
+  it("sets a stopped mover off from where it stood in the first frame after a long task, timed before it set off", async () => {
+    // Chromium: a frame asked for while a long task runs is timed from when it was due, before the task's end
+    let [page, timeline] = [1000, 1000];
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    Object.defineProperty(document, "timeline", {
+      value: {
+        get currentTime() {
+          return timeline;
+        },
+      },
+      configurable: true,
+    });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => frames.push(fn));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const cart = copyOf("k:a");
+    const list = [clockLoop(cart, { duration: 4000 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    const stood = place(list[0], 4000);
+    // 1.5 s later, at the end of an 80 ms task: the page's clock was last read at the frame before it
+    timeline = 2500;
+    page = 2590;
+    list[0].playState = "running";
+    root.append(document.createElement("i"));
+    await settle();
+    expect(place(list[0], 4000)).toBe(stood);
+    // the next frame is timed 2510, before it set off: there it stands where it stood, then sets off from there
+    page = timeline = 2510;
+    frames.splice(0).forEach((fn) => fn(2510));
+    expect(place(list[0], 4000)).toBe(stood);
+    page = timeline = 2526;
+    expect(place(list[0], 4000)).toBeGreaterThan(stood);
+    // and comes back onto the page's clock when its time is up: 1510 ms behind it in that frame, at three times its
+    // pace, 755 ms on
+    page = timeline = 2510 + 755;
+    await settle(1100);
+    expect(list[0].startTime).toBe(0);
+    expect(list[0].playbackRate).toBe(1);
+    expect(place(list[0], 4000)).toBeCloseTo(3265, 6);
+    off();
+    root.remove();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document, "timeline");
+    clock.mockRestore();
+  });
+
   it("sets movers that are in no line off each on its own, from where each stood", async () => {
     let page = 1000;
     const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
