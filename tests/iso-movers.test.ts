@@ -12,6 +12,7 @@ import {
   isoGroup,
   isoMast,
   isoShed,
+  isoZone,
   isoStation,
   isoTower,
   isoConveyor,
@@ -1295,5 +1296,62 @@ describe("movers in a group", () => {
     const group = isoGroup({ key: "g", at: [1, 1, 0] }, [belt]);
     expect(group.apart).toBeUndefined();
     expect(group.height).toBeGreaterThan(belt.height!);
+  });
+
+  // The copy of a mover on show at time t (by the keyframes it renders), as a browser would show it.
+  const shownAt = (order: IsoPart[], key: string, t: number) =>
+    order.findIndex((p) => {
+      if (!p.key || !(p.key === key || new RegExp(`^${key}-\\d+$`).test(p.key))) return false;
+      const time = timing(p);
+      if (!time || !time.show) return true;
+      const f = ((((t + time.delay) / time.seconds) % 1) + 1) % 1;
+      return time.show.some(([a, b]) => f >= a && f < b);
+    });
+  // and the copy on show with motion reduced, by its still style
+  const stillShown = (order: IsoPart[], key: string) =>
+    order.findIndex(
+      (p) =>
+        !!p.key &&
+        (p.key === key || new RegExp(`^${key}-\\d+$`).test(p.key)) &&
+        /^<g[^>]*visibility: ?visible/.test(toHtml(p.render(CTX))),
+    );
+
+  it("a nested group with a label or a zone is ordered by what it draws, as one without", () => {
+    // An inner group with something drawn apart (a label, a zone) was copied without it into the outer group, and the
+    // copy lost the boxes of what it draws: the outer group fell back to the inner one's whole box, and a cart passing
+    // in front of the shed was drawn under it.
+    const cart = (progress?: number) =>
+      isoRover({
+        route: [
+          [3.3, 0.3, 0],
+          [3.3, 8, 0],
+        ],
+        loop: "shuttle",
+        period: 6,
+        key: "c",
+        status: "running",
+        progress,
+      });
+    for (const kind of ["label", "zone", "plain"] as const) {
+      const shed = isoShed({
+        at: [0, 0, 0],
+        size: [2, 2, 1.5],
+        status: "running",
+        label: kind === "label" ? { title: "Build" } : undefined,
+      });
+      const extra = kind === "zone" ? [isoZone({ at: [3, 3, 0], size: [1, 1], fill: "dots" })] : [];
+      const cell = isoGroup({ at: [1, 1, 0], size: [6, 6], height: 2, key: "I" }, [shed, ...extra]);
+      for (const nested of [true, false]) {
+        const parts = (c: IsoPart) => [isoFloor({ size: [9, 9] }), nested ? isoGroup({ key: "G" }, [cell]) : cell, c];
+        const order = drawOrder(parts(cart()));
+        const g = order.findIndex((p) => p.key === (nested ? "G" : "I"));
+        for (const t of [0.9, 1.2])
+          expect(shownAt(order, "c", t), `${kind}, nested ${nested}, t ${t}`).toBeGreaterThan(g);
+        const still = drawOrder(parts(cart(0.12)));
+        expect(stillShown(still, "c"), `${kind}, nested ${nested}, still`).toBeGreaterThan(
+          still.findIndex((p) => p.key === (nested ? "G" : "I")),
+        );
+      }
+    }
   });
 });

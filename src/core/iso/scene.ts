@@ -262,6 +262,15 @@ const STRANGER = 2;
  */
 const groupBoxes = new WeakMap<IsoPart, IsoBox[]>();
 
+/** A part without what it draws apart, still known by what it draws if it is a group. */
+function bare(p: IsoPart): IsoPart {
+  if (!p.apart) return p;
+  const out = { ...p, apart: undefined };
+  const inner = groupBoxes.get(p);
+  if (inner) groupBoxes.set(out, inner);
+  return out;
+}
+
 const byDepth = (a: Node, b: Node) => a.depth - b.depth || a.i - b.i;
 
 /** -1 = a first, 1 = b first, 0 = no constraint, for two fixed objects. */
@@ -1824,9 +1833,7 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
     return out;
   };
   const travels = (p: IsoPart) => p.layer === 0 && !!p.travel && p.depth === undefined;
-  const objects = all
-    .filter((p) => p.layer === 0 && !travels(p))
-    .map((p) => (p.apart ? { ...p, apart: undefined } : p));
+  const objects = all.filter((p) => p.layer === 0 && !travels(p)).map(bare);
   // what the group is sorted by: what it was given, or the box round its parts
   let round = objects
     .map((p) => boxOf(p.at, p.footprint, p.height))
@@ -1854,7 +1861,7 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
       });
       continue;
     }
-    objects.push(p.apart ? { ...p, apart: undefined } : p);
+    objects.push(bare(p));
     const swept = travelBox(p.travel!);
     if (swept) round = union(round!, swept);
   }
@@ -1895,7 +1902,7 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
  * stands on it, sorted by the floor they cover together. With a `depth`, still drawn before the group (see `depthUnder`).
  */
 function groundOf(marks: IsoPart[], at: Vec3, depth: number | undefined, key: string | undefined): IsoPart {
-  const own = marks.map((p) => (p.apart ? { ...p, apart: undefined } : p));
+  const own = marks.map(bare);
   const area = marks
     .map((p) => {
       const a = groundAreas.get(p) ?? p;
