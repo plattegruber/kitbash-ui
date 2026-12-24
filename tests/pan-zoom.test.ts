@@ -906,6 +906,63 @@ describe("attachPanZoom", () => {
     expect(r.top - 50).toBeGreaterThanOrEqual(8);
     expect(r.bottom - 50).toBeLessThanOrEqual(292);
   });
+  it("measures a spotlit SVG group by the shapes it holds, not by the box the browser gives the group", async () => {
+    // Firefox gives a group that holds a looping transform (an arm's swing, a critter at work) a box far larger than
+    // what it draws, and larger or smaller as the loop turns: the view moved and zoomed each time the content changed
+    const s = stage();
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = s.content.appendChild(document.createElementNS(NS, "svg"));
+    const place = (el: Element, at: () => PanZoomPoint, size: () => PanZoomPoint) => {
+      el.getBoundingClientRect = () => {
+        const v = s.view();
+        const [[x, y], [w, h]] = [at(), size()];
+        return box(100 + v.x + x * v.scale, 50 + v.y + y * v.scale, w * v.scale, h * v.scale);
+      };
+    };
+    const arm = svg.appendChild(document.createElementNS(NS, "g"));
+    arm.setAttribute("data-select", "arm");
+    let swing = 300;
+    place(
+      arm,
+      () => [100, 100],
+      () => [swing, swing],
+    );
+    const link = arm.appendChild(document.createElementNS(NS, "g"));
+    place(
+      link,
+      () => [100, 100],
+      () => [swing, swing],
+    );
+    place(
+      link.appendChild(document.createElementNS(NS, "rect")),
+      () => [200, 200],
+      () => [40, 30],
+    );
+    place(
+      link.appendChild(document.createElementNS(NS, "line")),
+      () => [210, 230],
+      () => [20, 0],
+    );
+    // a shape not drawn (hidden) is nowhere
+    place(
+      arm.appendChild(document.createElementNS(NS, "circle")),
+      () => [0, 0],
+      () => [0, 0],
+    );
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "arm");
+    await settle();
+    // what it draws, (200, 200) to (240, 230): small, so 2.5 times the fit, about its middle
+    expect(s.view().scale).toBeCloseTo(1.25, 10);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(220, 1);
+    expect(under(s.view(), [200, 150])[1]).toBeCloseTo(215, 1);
+    // the group's own box swings as the loop turns: the view stands still
+    const still = s.content.style.transform;
+    swing = 120;
+    s.content.appendChild(document.createElement("i"));
+    await nextFrame();
+    expect(s.content.style.transform).toBe(still);
+  });
   it("a spotlight never takes the reader's view; Fit goes to it, and something not there is no spotlight", async () => {
     const s = stage();
     s.thing("ship", [600, 400], [40, 40]);

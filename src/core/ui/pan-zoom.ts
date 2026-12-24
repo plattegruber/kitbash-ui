@@ -176,6 +176,14 @@ export const isDrag = (dx: number, dy: number, start = PAN_ZOOM_DRAG) => Math.hy
 
 /** How far from the frame's edges, in pixels, a spotlit thing is kept, and what the keyboard brings into the frame. */
 const MARGIN = 8;
+const SVG = "http://www.w3.org/2000/svg";
+/** The box round two boxes. */
+const union = (a: PanZoomBox, b: PanZoomBox): PanZoomBox => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+];
 
 /**
  * The view that moves in on `centre`, a point of the content in its own pixels: in the middle of the frame, at two
@@ -438,6 +446,25 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     }
     return [...out];
   };
+  /**
+   * Where `el` is drawn, on screen: an SVG group (`g`, `a`) as the box round the shapes it holds, anything else as its
+   * own box; none where nothing of it is drawn. Firefox measures a group that holds a looping transform (an arm's
+   * swing, a critter at work) as far larger than it is drawn, and by more or less as the loop turns, which would move
+   * and zoom the view each time the content changes.
+   */
+  const drawnBox = (el: Element): PanZoomBox | undefined => {
+    if (el.namespaceURI === SVG && (el.localName === "g" || el.localName === "a")) {
+      let box: PanZoomBox | undefined;
+      for (const child of el.children) {
+        const r = drawnBox(child);
+        if (r) box = box ? union(box, r) : r;
+      }
+      return box;
+    }
+    const r = el.getBoundingClientRect();
+    // not drawn (hidden, or a group with nothing in it): it is nowhere
+    return r.width === 0 && r.height === 0 ? undefined : [r.left, r.top, r.right, r.bottom];
+  };
   /** Each spotlight measured gives its glides' end a turn of its own: the one before it is forgotten. */
   let aimed = 0;
   /** Where the spotlit thing is, as a view; none when nothing is spotlit or it is not in the content. */
@@ -464,13 +491,10 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
       for (const [effect] of aside) effect.target = null;
       origin = content.getBoundingClientRect();
       for (const el of els) {
-        const r = el.getBoundingClientRect();
-        // not drawn (hidden, or a group with nothing in it): it is nowhere
-        if (r.width === 0 && r.height === 0) continue;
-        if (!pressed && el.getAttribute("role") === "button") pressed = [r.left, r.top, r.right, r.bottom];
-        box = box
-          ? [Math.min(box[0], r.left), Math.min(box[1], r.top), Math.max(box[2], r.right), Math.max(box[3], r.bottom)]
-          : [r.left, r.top, r.right, r.bottom];
+        const r = drawnBox(el);
+        if (!r) continue;
+        if (!pressed && el.getAttribute("role") === "button") pressed = r;
+        box = box ? union(box, r) : r;
       }
     } finally {
       for (const [effect, target] of aside) effect.target = target;

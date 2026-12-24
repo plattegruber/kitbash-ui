@@ -1218,6 +1218,41 @@ for (const shell of SHELLS) {
   );
 
   await check(
+    `${shell}: a spotlit station whose arm swings stands still in the frame as the floor updates`,
+    async () => {
+      const page = await open(shell);
+      // Firefox measured a group holding a looping transform as larger than it is drawn, by more or less as the loop
+      // turned: each update moved the view (by up to 280px) and zoomed it (1.41 to 1.95)
+      const arm = (tick) => ({
+        kind: "floor",
+        pan: { height: 300, spotlight: "pick" },
+        floor: {
+          stations: [
+            station("intake", "done", "dock"),
+            { ...station("pick", "running", "arm"), agents: 2, load: (tick % 10) / 10 },
+            station("test", "idle", "scanner"),
+            station("ship", "idle", "dock"),
+          ],
+          items: [{ id: "WO-1", at: "pick", status: "running" }],
+          layout: "u",
+          unit: 24,
+        },
+      });
+      await show(page, arm(0));
+      await wait(page, 1500);
+      const views = new Set();
+      for (let tick = 1; tick <= 12; tick++) {
+        await show(page, arm(tick));
+        await wait(page, 350);
+        views.add(await page.evaluate(() => document.querySelector("[data-part=content]").style.transform));
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (views.size > 1) return `the view moved ${views.size - 1} times in 12 updates: ${[...views].slice(0, 4)}`;
+    },
+  );
+
+  await check(
     `${shell}: a PanZoom shown from a hidden box is fitted from the first frame, without a glide`,
     async () => {
       const page = await open(shell);
