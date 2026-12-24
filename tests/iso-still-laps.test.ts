@@ -102,3 +102,40 @@ describe("with motion reduced, lapped movers stand in the lap their clock is in"
     }
   });
 });
+
+describe("with motion reduced, partners on one route, one standing at its `progress`", () => {
+  const R: [Vec3, ...Vec3[]] = [
+    [5.85, 5.85, 0],
+    [2.45, 5.85, 0],
+    [2.45, 2.45, 0],
+    [5.85, 2.45, 0],
+  ];
+  const scene = (period: number, delay: number): IsoChild[] => [
+    isoFloor({ size: [10, 10] }),
+    isoAgent({ route: R, period: 8, delay: 0.08, key: "a" }),
+    isoAgent({ route: R, period: 8, delay: 4.27, progress: 0.96, key: "b" }),
+    // crossing their route, on a clock that laps theirs (6 s each way: 24 s, three of theirs) or not
+    isoRover({
+      route: [
+        [2.45, 0.2, 0],
+        [2.45, 9.4, 0],
+      ],
+      loop: "shuttle",
+      period,
+      delay,
+      carrying: "info",
+      key: "cart",
+    }),
+  ];
+
+  it("are drawn as they stand, whatever the clock of a mover crossing their route", () => {
+    for (const period of [4, 6, 8, 3, 12])
+      for (const delay of [0, 18.24, 2.5]) {
+        expect(wrong(scene(period, delay)), `cart ${period} s, delay ${delay}`).toEqual([]);
+        // b, short of the corner, stands behind a, just past it
+        const on = shown(scene(period, delay));
+        const at = (key: string) => on.find((c) => c.key === key)!.index;
+        expect(at("b"), `cart ${period} s, delay ${delay}`).toBeLessThan(at("a"));
+      }
+  });
+});

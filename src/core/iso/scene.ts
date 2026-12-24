@@ -762,9 +762,10 @@ function followTravel(
   };
   // walk the cycle; where the place changes between two samples, bisect to the moment it changes
   // to well within the precision a cut is written at (a thousandth of a percent of the cycle)
-  // (and the edges of the moments about its pin, which can lie between two samples)
+  // (and the moments about its pin, which can lie between two samples: the pin itself, as an edge worked out in
+  // floating point can fall a hair outside them, and its edges)
   const halvings = Math.ceil(Math.log2(1 / (samples * CUT)));
-  const edges = pin === null ? [] : [pin - PIN, pin + PIN].map((e) => e - Math.floor(e)).filter((e) => e > 0);
+  const edges = pin === null ? [] : [pin - PIN, pin, pin + PIN].map((e) => e - Math.floor(e)).filter((e) => e > 0);
   const moments = Array.from({ length: samples }, (_, n) => (n + 1) / samples);
   if (edges.length) moments.push(...edges.flatMap((e) => (moments.includes(e) ? [] : [e])));
   moments.sort((a, b) => a - b);
