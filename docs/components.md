@@ -259,9 +259,11 @@ give the frame a height:
   those buttons, and kept there if the view is gliding somewhere else.
 - `spotlight` is the id of something in the content, as it carries it in `data-select` (a station, an item, an
   `isoCritter` with `select`). While it is given and the view is not the reader's, the view moves in on that thing: a
-  display nobody is touching shows where something just happened. It stays with the thing: to where a crate is going
-  as it glides there, after it when it is sent on later, and to it when it comes onto the floor after the spotlight
-  named it. Take it away and the view goes back to the fit.
+  display nobody is touching shows where something just happened. All of the thing is in the frame: two and a half times
+  the fitted size, or less where that would leave some of it out (a selectable group round a long belt). What is too
+  large to frame whole even at the fit keeps its label's button in the frame. It stays with the thing: to where a crate
+  is going as it glides there, after it when it is sent on later, and to it when it comes onto the floor after the
+  spotlight named it. Take it away and the view goes back to the fit.
 - The view glides only when the frame moves it (to a spotlight, to the fit, for a button), never under the reader's
   hand, and not at all with `prefers-reduced-motion`. `onViewChange` reports `{ scale, fitted }`, and `maxZoom`
   (default 6) is how far the reader can zoom in.

@@ -1159,6 +1159,65 @@ for (const shell of SHELLS) {
   );
 
   await check(
+    `${shell}: a spotlight frames all of what it names: a selectable group round a long belt, its button in the frame`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      /**
+       * Each drawn [data-select] of `id` that is not wholly in the frame, how much of the frame all of them take (the
+       * larger of their width and height over the frame's, less its 8px margins), and the scale the content is drawn at.
+       */
+      const framed = (id) =>
+        page.evaluate((id) => {
+          const frame = document.querySelector('[role="group"][aria-label="The yard"]');
+          const f = frame.getBoundingClientRect();
+          const [l, t] = [f.left + frame.clientLeft, f.top + frame.clientTop];
+          const [r, b] = [l + frame.clientWidth, t + frame.clientHeight];
+          const out = [];
+          const all = [Infinity, Infinity, -Infinity, -Infinity];
+          for (const el of frame.querySelectorAll("[data-select]")) {
+            if (el.getAttribute("data-select") !== id) continue;
+            const e = el.getBoundingClientRect();
+            if (e.width === 0 && e.height === 0) continue;
+            [all[0], all[1]] = [Math.min(all[0], e.left), Math.min(all[1], e.top)];
+            [all[2], all[3]] = [Math.max(all[2], e.right), Math.max(all[3], e.bottom)];
+            const what = el.getAttribute("role") === "button" ? "its button" : el.tagName.toLowerCase();
+            if (e.left < l - 0.5 || e.top < t - 0.5 || e.right > r + 0.5 || e.bottom > b + 0.5)
+              out.push(`${what} at ${[e.left - l, e.top - t, e.right - l, e.bottom - t].map(Math.round).join(",")}`);
+          }
+          const content = frame.querySelector("[data-part=content]");
+          const fill = Math.max((all[2] - all[0]) / (r - l - 16), (all[3] - all[1]) / (b - t - 16));
+          return { out, fill, scale: content.getBoundingClientRect().width / content.offsetWidth };
+        }, id);
+      // the docs' recipe: at 2.5 times the fit, a 16-long belt's middle filled the frame and its label's button stood
+      // 55–101 px above it
+      for (const length of [8, 16, 24]) {
+        const spec = (spotlight) => ({ kind: "group", length, unit: 40, pan: { height: 400, spotlight } });
+        // (fitted again once the 700 ms glide to the new size is over)
+        await show(page, spec());
+        await wait(page, 1200);
+        const { scale: fitted } = await framed("line");
+        for (const id of ["line", "hall"]) {
+          await show(page, spec(id));
+          await wait(page, 1500);
+          const { out, fill, scale } = await framed(id);
+          const name = `${id} beside a ${length}-long belt`;
+          if (out.length) problems.push(`${name}: ${out.join("; ")} out of the frame`);
+          // as near as it can be: 2.5 times the fit (no more than twice its own size), or filling the frame
+          const want = Math.max(fitted, Math.min(2, fitted * 2.5));
+          if (Math.abs(scale / want - 1) > 0.01 && Math.abs(fill - 1) > 0.01 && scale > fitted * 1.01)
+            problems.push(`${name} at ${scale.toFixed(3)} (fit ${fitted.toFixed(3)}), filling ${fill.toFixed(3)}`);
+          await show(page, spec());
+          await wait(page, 1000);
+        }
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
     `${shell}: a PanZoom shown from a hidden box is fitted from the first frame, without a glide`,
     async () => {
       const page = await open(shell);
