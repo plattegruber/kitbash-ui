@@ -1794,13 +1794,31 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
     .reduce<IsoBox | null>((b, p) => (b ? union(b, p) : p), null);
   // A part that travels and never enters that box (a cart doing its rounds about a machine) is sorted by the scene
   // with the group's siblings, as a mover: it goes in front of a building and behind it as it would outside a group.
-  // One that does (a belt's crates, an arm's load) stays in the group, and the group's box grows to hold its route.
-  const roamers: IsoPart[] = [];
-  const still = round;
-  for (const p of all.filter(travels)) {
-    if (!still || !entersBox(p.travel!, still)) {
+  // One that does (a belt's crates, an arm's load) stays in the group, and the group's box grows to hold its route; so
+  // does one that enters the box the group is sorted by, as that grows (a cart beside a machine, in the aisle a worker
+  // walks across): sorted with the whole group by centres, it would be drawn behind it or over it.
+  const sortBox = (b: IsoBox): IsoBox => ({
+    min: size ? [0, 0, 0] : b.min,
+    max: [size ? size[0] : b.max[0], size ? size[1] : b.max[1], height ?? b.max[2]],
+  });
+  const movers = all.filter(travels);
+  const inside = new Set<IsoPart>();
+  for (let grew = !!round; grew;) {
+    grew = false;
+    for (const p of movers) {
+      if (inside.has(p) || (!entersBox(p.travel!, round!) && !entersBox(p.travel!, sortBox(round!)))) continue;
+      inside.add(p);
+      const swept = travelBox(p.travel!);
+      if (swept) round = union(round!, swept);
+      grew = true;
+    }
+  }
+  for (const p of movers) if (inside.has(p)) objects.push(p.apart ? { ...p, apart: undefined } : p);
+  const roamers: IsoPart[] = movers
+    .filter((p) => !inside.has(p))
+    .map((p) => {
       const t = p.travel!;
-      roamers.push({
+      return {
         ...moved(p),
         travel: {
           ...t,
@@ -1810,13 +1828,8 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
           },
           copy: (show, look, copyKey, laps) => moved(t.copy(show, look, copyKey, laps), false),
         },
-      });
-      continue;
-    }
-    objects.push(p.apart ? { ...p, apart: undefined } : p);
-    const swept = travelBox(p.travel!);
-    if (swept) round = union(round!, swept);
-  }
+      };
+    });
   // What it paints on its floor (a zone, a pipe, a drone's mark, an arm's ring, a route's track), when the group stands
   // on something: in the ground layers it would be painted under what the group stands on. It is drawn on its top
   // instead, as one flat part sorted with the objects, the markings in it in the order the floor's own are drawn in.
