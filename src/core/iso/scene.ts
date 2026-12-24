@@ -1065,7 +1065,9 @@ function followTravel(
  * `shift` of a cycle ahead of the first's. Null spans: always shown.
  */
 function together(a: IsoSpan[] | null, b: IsoSpan[] | null, shift: number): boolean {
-  const overlap = (s: number, e: number, p: number, q: number) => Math.min(e, q) - Math.max(s, p) > 1e-9;
+  // (two spans that end and begin at one moment, each found on its own clock to within `CUT`, can overlap by a hair:
+  // that is not being together)
+  const overlap = (s: number, e: number, p: number, q: number) => Math.min(e, q) - Math.max(s, p) > 5 * CUT;
   for (const [s, e] of b ?? ALWAYS) {
     // b's span, in a's time (a moment f of a is moment f + shift of b), split where it runs past the end of the cycle
     const lo = s - shift - Math.floor(s - shift),
@@ -1787,14 +1789,13 @@ function sortParts(parts: IsoChild[]): Node[] {
     // cut at the leader's jumps alone, a member has a copy from its own jump to the leader's and one from the leader's
     // to its own, and those of a chain taken together keep one order: the members that have jumped since the leader
     // did, in the order they jumped, the leader, then those yet to jump. So a belt's crates are drawn as about two
-    // copies each, not one per crate each. (The leader is cut at none of its chain's jumps; a member that does not
-    // meet its leader, at the jumps of all of the chain it meets.)
+    // copies each, not one per crate each. And so against another chain (a belt crossing over this one): cut at its
+    // leader's jumps, not at each of its members'. (The leader is cut at none of its chain's jumps; a member that does
+    // not meet its leader, at the jumps of all of the line it meets.)
     const leader = chain.get(mover.i);
     const lone = leader !== mover.i && !met.some((p) => p.i === leader);
     const jumper = (o: Node) =>
-      jumps.get(o.i)! &&
-      lineOf(o.i) === lineOf(mover.i) &&
-      (all || lone || leader === undefined || chain.get(o.i) !== leader || o.i === leader);
+      jumps.get(o.i)! && lineOf(o.i) === lineOf(mover.i) && (all || lone || o.i === (chain.get(o.i) ?? o.i));
     const out: Node[] = [];
     // where each partner it met is in the walk's list
     const place = new Map(met.map((o, k) => [o.i, k]));
@@ -1877,8 +1878,10 @@ function sortParts(parts: IsoChild[]): Node[] {
     if (!mine) return 0;
     const theirs = B.beside![A.mover!];
     if (mine !== -(theirs === STRANGER ? 0 : theirs)) return 0;
-    // (ordered against the copy of the partner shown while they overlapped, not each one shown while it is)
-    return together(A.met![A.place!.get(B.mover!)!] ?? A.show!, B.show!, shiftOf(a, b)) ? (mine as Beside) : 0;
+    // (ordered where each overlapped the other while both were shown, not wherever both are shown: one copy's moments
+    // with a partner, widened by a sample, can run a little into the next copy of the partner's, which never met it)
+    const met = (C: Node, D: Node) => C.met?.[C.place?.get(D.mover!) ?? -1] ?? C.show!;
+    return together(met(A, B), met(B, A), shiftOf(a, b)) ? (mine as Beside) : 0;
   };
   // Partners' copies run on through moments they do not meet, so a cart keeps a few copies however long its convoy.
   // But a convoy is a loop: each cart in front of the one behind it, at one moment or another. Where its copies'

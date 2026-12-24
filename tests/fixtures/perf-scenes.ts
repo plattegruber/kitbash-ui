@@ -257,9 +257,9 @@ export function uFloor() {
 }
 
 /**
- * Belts packed with crates: a straight belt with as many as it holds, a long one, and one that turns twice (a U, 40
- * long). Their crates ride close enough to be ordered against one another; drawn as items² copies, these were the most
- * markup a scene could make from one part.
+ * Belts packed with crates: a straight belt with as many as it holds, a long one, one that turns twice (a U, 40 long),
+ * and two that cross, one lifted over the other. Their crates ride close enough to be ordered against one another; drawn
+ * as items² copies (or one belt's crates times the other's), these were the most markup a scene could make from a part.
  */
 export const beltScenes = (): PerfScene[] => [
   {
@@ -287,6 +287,15 @@ export const beltScenes = (): PerfScene[] => [
         [3, 4, 0],
       ],
     }),
+  },
+  {
+    name: "crossing belts",
+    extent: [25, 25, 2],
+    label: "One belt lifted over another",
+    parts: [
+      isoConveyor({ key: "under", at: [0, 10, 0], length: 25, items: 25 }),
+      isoConveyor({ key: "over", at: [10, 0, 1.2], axis: "y", length: 25, items: 25 }),
+    ],
   },
 ];
 

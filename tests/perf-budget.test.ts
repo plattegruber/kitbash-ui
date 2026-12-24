@@ -108,6 +108,9 @@ const TODAY: Record<string, Cost> = {
   "packed belt": { parts: 50, copies: 49, most: 2, keyframes: 48, bytes: 72784, poses: 44486, relates: 27647 },
   "long belt": { parts: 92, copies: 91, most: 2, keyframes: 90, bytes: 133504, poses: 164770, relates: 117756 },
   "U path belt": { parts: 66, copies: 61, most: 2, keyframes: 60, bytes: 96757, poses: 94633, relates: 77823 },
+  // two belts of 25 crates, one lifted over the other: each crate was cut at every jump of the other belt's (1,250
+  // copies, 1.6 MB)
+  "crossing belts": { parts: 128, copies: 98, most: 2, keyframes: 96, bytes: 161387, poses: 122191, relates: 117611 },
 };
 
 const over = (today: number) => Math.max(today + 1, Math.ceil(today * 1.15));

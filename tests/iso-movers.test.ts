@@ -595,7 +595,52 @@ describe("movers against movers", () => {
       const seconds = belt.find((p) => p.travel)!.travel!.clock!.seconds;
       expect(wrongOrders(belt, Math.max(seconds, period) * 2, seconds / 300), name).toEqual([]);
     }
-  });
+  }, 30_000);
+
+  it("a packed belt of any length, and packed belts that meet, draw about two copies a crate, in order", () => {
+    // Two copies of crates on one belt, cut at one moment worked out on each one's clock, were taken to be shown together
+    // when the two cuts lay a hair apart, and a crate's moments beside the next, widened by a sample, ran into that
+    // one's next copy: orders that close a loop, so a belt 14 long with 19 crates was cut at every crate's jump again
+    // (361 copies). And a belt that crosses another was cut at every jump of the other's crates (1,250 copies for two of
+    // 25 crates).
+    const straight = (belt: IsoPart): IsoPart[] => [{ ...belt, apart: undefined }, ...belt.apart!];
+    const run = (parts: IsoPart[]) => drawOrder(parts).filter((p) => /crate/.test(p.key ?? "")).length;
+    // every length a packed straight belt can have, within a few
+    for (let length = 4; length <= 30; length += 1.37)
+      for (const spacing of [0.7, 0.74]) {
+        const items = Math.floor(length / spacing);
+        const copies = run(straight(isoConveyor({ key: "b", at: [0, 1, 0], length, items })));
+        expect(copies, `${length.toFixed(2)} long, ${items} crates`).toBeLessThanOrEqual(2 * items);
+      }
+    const belts: [string, IsoPart[]][] = [
+      ["14 long", straight(isoConveyor({ key: "b", at: [0, 1, 0], length: 14, items: 19 }))],
+      ["14 long, stopped", straight(isoConveyor({ key: "b", at: [0, 1, 0], length: 14, items: 19, status: "idle" }))],
+      [
+        "along y, reversed, slower",
+        straight(isoConveyor({ key: "b", at: [1, 0, 0], axis: "y", length: 9.6, items: 13, period: 6, reverse: true })),
+      ],
+      [
+        "crossing over another",
+        [
+          ...straight(isoConveyor({ key: "a", at: [0, 6.5, 0], length: 14, items: 15 })),
+          ...straight(isoConveyor({ key: "b", at: [6, 0, 1.2], axis: "y", length: 14, items: 15 })),
+        ],
+      ],
+      [
+        "side by side, the other way",
+        [
+          ...straight(isoConveyor({ key: "a", at: [0, 1, 0], length: 8, items: 10 })),
+          ...straight(isoConveyor({ key: "b", at: [0, 1.75, 0], length: 8, items: 10, reverse: true })),
+        ],
+      ],
+    ];
+    for (const [name, parts] of belts) {
+      const crates = parts.filter((p) => p.travel).length;
+      expect(run(parts), `${name}: ${crates} crates`).toBeLessThanOrEqual(2 * crates);
+      const seconds = parts.find((p) => p.travel)!.travel!.clock!.seconds;
+      expect(wrongOrders(parts, seconds * 2, seconds / 300), name).toEqual([]);
+    }
+  }, 30_000);
 
   it("carts whose periods are equal but for rounding are a convoy all the same", () => {
     const carts = [0, 1, 2, 3, 4].map((i) =>
