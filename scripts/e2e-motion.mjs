@@ -11,8 +11,9 @@
 // through an update) and while they come onto the clock the first time they set off, and a stopped drone whose every
 // copy an update makes anew stays where it stopped; and round a floor, a PanZoom's spotlight stays with its crate, it is
 // fitted from the first frame it is shown from a hidden box, a drag or the wheel begun while it glides takes the
-// content where it is drawn, the frame does not move it from under a press, and what a key focuses stays in sight of a
-// glide under way.
+// content where it is drawn, a click or two fingers that rest and lift let the glide go on, what it spotlights moves by
+// its own CSS transition or animation as if it were not, the frame does not move it from under a press, and what a
+// key focuses stays in sight of a glide under way.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
@@ -1068,6 +1069,167 @@ for (const shell of SHELLS) {
             `${how}: moved ${moved.map((v) => v.toFixed(1)).join(", ")} px and ×${(after[2] / before[2]).toFixed(3)}, not ${want.join(", ")}`,
           );
         await page.click("[data-zoom=fit]");
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a click, or two fingers that rest and lift, while a PanZoom glides lets the glide go on`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      // In the page: start a glide, press the content `at` ms into it with `fingers` pointers and let go at once,
+      // without moving; read the content's width every frame. What the press held, the first frame after it is let go
+      // (and how long after), and where it ends.
+      const run = (start, fingers, at) =>
+        page.evaluate(
+          ([start, fingers, at]) =>
+            new Promise((resolve) => {
+              const frame = document.querySelector('[role="group"][aria-label="The yard"]');
+              const content = frame.querySelector("[data-part=content]");
+              const width = () => content.getBoundingClientRect().width;
+              const r = frame.getBoundingClientRect();
+              const press = (type) => {
+                for (let id = 1; id <= fingers; id++)
+                  content.dispatchEvent(
+                    new PointerEvent(type, {
+                      bubbles: true,
+                      cancelable: true,
+                      pointerId: 40 + id,
+                      pointerType: fingers > 1 ? "touch" : "mouse",
+                      isPrimary: id === 1,
+                      button: 0,
+                      clientX: r.x + 120 + id * 60,
+                      clientY: r.y + 120,
+                    }),
+                  );
+              };
+              const out = { held: null, glide: null, after: null, end: null };
+              let up = null;
+              if (start === "in") frame.querySelector("[data-zoom=in]").click();
+              else window.motion.show(start);
+              setTimeout(() => {
+                out.glide = content.dataset.glide ?? "";
+                press("pointerdown");
+                out.held = width();
+                press("pointerup");
+                up = performance.now();
+                const next = () => {
+                  out.after = [width(), Math.round(performance.now() - up)];
+                  setTimeout(() => resolve({ ...out, end: width() }), 1200);
+                };
+                requestAnimationFrame(next);
+              }, at);
+            }),
+          [start, fingers, at],
+        );
+      const fit = async () => {
+        await page.click("[data-zoom=fit]");
+        await wait(page, 1000);
+      };
+      await show(page, yard("intake"));
+      await wait(page, 1000);
+      // a zoom button's 200 ms glide, and a click 60 ms in: it goes on from there, not to its end in one frame
+      for (let tries = 0; ; tries++) {
+        const { held, glide, after, end } = await run("in", 1, 60);
+        await fit();
+        // the press came too late, or the frame after it too late, to tell (a busy machine): again
+        if ((glide !== "step" || after[1] > 120 || Math.abs(end - held) < 20) && tries < 3) continue;
+        if (glide !== "step") problems.push(`button: the press came after the glide (${glide})`);
+        else if (Math.abs(after[0] - end) < 0.5)
+          problems.push(`button: at its end (${end.toFixed(1)} px wide) ${after[1]} ms after the click`);
+        else if (!((after[0] - held) * (end - held) >= 0))
+          problems.push(`button: went back from ${held} to ${after[0]}`);
+        break;
+      }
+      // a spotlight given back sets off a 700 ms glide to the fit; two fingers rest on it 150 ms in, then lift
+      const want = await page.evaluate(
+        () => document.querySelector("[data-part=content]").getBoundingClientRect().width,
+      );
+      await show(page, yard("done", "WO-1"));
+      await wait(page, 1500);
+      const { glide, end } = await run(yard("done"), 2, 150);
+      const fitted = await page.evaluate(() => document.querySelector("[data-zoom=fit]").getAttribute("aria-disabled"));
+      if (glide !== "view") problems.push(`fingers: they came after the glide (${glide})`);
+      if (Math.abs(end - want) > 0.5 || fitted !== "true")
+        problems.push(
+          `fingers: ${end.toFixed(1)} px wide once lifted, not the fit's ${want.toFixed(1)} (Fit ${fitted})`,
+        );
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: what a PanZoom spotlights moves by its own CSS transition or animation as if it were not spotlit`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await show(page, yard("intake"));
+      await wait(page, 800);
+      // the app's own content in the frame: a thing and its twin, each moved by a CSS transition (or a CSS
+      // animation) of its own; the thing is spotlit
+      for (const how of ["transition", "animation"]) {
+        const seen = await page.evaluate(
+          (how) =>
+            new Promise((resolve) => {
+              const frame = document.querySelector('[role="group"][aria-label="The yard"]');
+              const content = frame.querySelector("[data-part=content]");
+              const style = document.head.appendChild(document.createElement("style"));
+              style.textContent = "@keyframes e2e-along { from { translate: 0 } to { translate: 600px } }";
+              const make = (id, top, select) => {
+                const el = content.appendChild(document.createElement("div"));
+                el.id = id;
+                if (select) el.setAttribute("data-select", select);
+                Object.assign(el.style, {
+                  position: "absolute",
+                  left: "100px",
+                  top: `${top}px`,
+                  width: "40px",
+                  height: "40px",
+                  background: "var(--color-info)",
+                  transition: "transform 1500ms linear",
+                  transform: "translateX(0px)",
+                });
+                return el;
+              };
+              const els = [make("e2e-thing", 60, "e2e-x"), make("e2e-twin", 160)];
+              frame.setAttribute("data-spotlight", "e2e-x");
+              setTimeout(() => {
+                const cb = () => content.getBoundingClientRect();
+                const x = (el) => (el.getBoundingClientRect().x - cb().x) / (cb().width / content.offsetWidth);
+                for (const el of els)
+                  if (how === "transition") el.style.transform = "translateX(600px)";
+                  else el.style.animation = "e2e-along 1500ms linear forwards";
+                let worst = 0;
+                const t0 = performance.now();
+                const read = () => {
+                  worst = Math.max(worst, Math.abs(x(els[0]) - x(els[1])));
+                  if (performance.now() - t0 < 1600) return requestAnimationFrame(read);
+                  setTimeout(() => {
+                    const [a, f] = [els[0], frame].map((el) => el.getBoundingClientRect());
+                    const off = Math.hypot(
+                      a.x + a.width / 2 - (f.x + f.width / 2),
+                      a.y + a.height / 2 - (f.y + f.height / 2),
+                    );
+                    frame.removeAttribute("data-spotlight");
+                    for (const el of els) el.remove();
+                    style.remove();
+                    resolve({ worst: Math.round(worst), off: Math.round(off) });
+                  }, 1200);
+                };
+                requestAnimationFrame(read);
+              }, 1200);
+            }),
+          how,
+        );
+        if (seen.worst > 4) problems.push(`${how}: ${seen.worst} px from its twin`);
+        if (seen.off > 24) problems.push(`${how}: ${seen.off} px off the frame's middle at the end`);
+        await wait(page, 1000);
       }
       await page.close();
       if (page.errors.length) return page.errors[0];

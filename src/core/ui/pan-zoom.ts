@@ -408,9 +408,15 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     if (id === null) return undefined;
     const els = [...content.querySelectorAll("[data-select]")].filter((el) => el.getAttribute("data-select") === id);
     // where it is going: measured with its glides set aside for the moment (nothing is drawn in between), and found
-    // again once they have ended
+    // again once they have ended. The page's own CSS transitions and animations are only waited for: WebKit does not
+    // put one back as it was (a transition jumps to its end, an animation to its start)
     const glides = typeof KeyframeEffect === "undefined" ? [] : glidesOf(els);
-    const aside = glides.map((a) => [a.effect as KeyframeEffect, (a.effect as KeyframeEffect).target] as const);
+    const css = (a: Animation) =>
+      (typeof CSSTransition !== "undefined" && a instanceof CSSTransition) ||
+      (typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation);
+    const aside = glides
+      .filter((a) => !css(a))
+      .map((a) => [a.effect as KeyframeEffect, (a.effect as KeyframeEffect).target] as const);
     let box: PanZoomBox | undefined;
     let origin: DOMRect;
     try {
@@ -454,6 +460,9 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     unseen = false;
     fit = fitView(frameAt, contentAt);
     lit = spotlight();
+    // the reader's view, held where a strip of the content is still in the frame: content that shrank (a line that
+    // lost stations) does not leave it looking at nothing
+    if (own) own = keepInFrame(own, frameAt, contentAt);
     if (!snap && !halted && near(own ?? lit ?? fit, shown, drift && !own && lit ? DRIFT : 0.5)) return;
     // a hand holds the content: it is not moved from under it (a drag would take it from where it was held)
     if (!snap && pointers.size > 0) {
@@ -513,7 +522,6 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     grip = ids.length
       ? { ids, at: ids.map((id) => pointers.get(id)!), view: shown, moving: ids.length > 1 }
       : undefined;
-    if (grip?.moving) dragged = true;
   };
   const capture = (id: number) => {
     try {
@@ -537,7 +545,11 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     pointers.set(event.pointerId, inFrame(event));
     if (!grip?.ids.includes(event.pointerId)) return;
     const now = grip.ids.map((id) => pointers.get(id)!);
-    if (now.length === 2) return take(pinchView(grip.view, [grip.at[0], grip.at[1]], [now[0], now[1]], range()));
+    // two fingers that move pinch (and their click is swallowed); two that only rest and lift are a click
+    if (now.length === 2) {
+      dragged = true;
+      return take(pinchView(grip.view, [grip.at[0], grip.at[1]], [now[0], now[1]], range()));
+    }
     const [dx, dy] = [now[0][0] - grip.at[0][0], now[0][1] - grip.at[0][1]];
     if (!grip.moving) {
       if (!isDrag(dx, dy)) return;
@@ -553,7 +565,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     if (pointers.size > 0) return;
     delete frame.dataset.dragging;
     // only a click: the glide it held goes on
-    if ((halted || due) && !dragged) draw(own ? undefined : (halted ?? "view"));
+    if ((halted || due) && !dragged) draw(halted ?? (own ? undefined : "view"));
     // the click of this press comes before any timer: a drag that ends in none (the pointer was cancelled) is forgotten
     forget = setTimeout(() => (dragged = false));
   };
