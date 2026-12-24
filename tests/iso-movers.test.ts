@@ -1205,8 +1205,18 @@ describe("movers in a group", () => {
   it("a cart beside a dock in a group whose box another member's route has grown is drawn as outside one", () => {
     // The worker's aisle grows the group's box over the cart's lane, which comes near no part of the group: sorted with
     // the whole group by centres, the cart was drawn behind it, under the dock's pad (with motion, as it set off; with
-    // motion reduced, always). It stays in the group, sorted among its parts, in front of the dock.
+    // motion reduced, always). It is ordered by what the group draws there: in front of the dock.
     const dock = isoStation({ at: [7.1, 0.3, 0], size: [1.8, 1.6, 0.25], variant: "dock", status: "running" });
+    const cart = isoRover({
+      route: [
+        [9.25, 0.2, 0],
+        [9.25, 9.4, 0],
+      ],
+      loop: "shuttle",
+      period: 4,
+      delay: 0.06,
+      key: "cart",
+    });
     const parts = [
       dock,
       isoBox({ at: [0.3, 7.7, 0], size: [1.5, 1.5, 1.5] }),
@@ -1220,41 +1230,63 @@ describe("movers in a group", () => {
         delay: 1,
         key: "walker",
       }),
-      isoRover({
-        route: [
-          [9.25, 0.2, 0],
-          [9.25, 9.4, 0],
-        ],
-        loop: "shuttle",
-        period: 4,
-        delay: 0.06,
-        key: "cart",
-      }),
+      cart,
     ];
     const drawn = toHtml(dock.render({ ...CTX, pid: "s" }));
-    for (const grouped of [false, true]) {
+    // a group given a size is sorted by it: a cart that comes into it is ordered by the dock too
+    const sized = isoGroup({ key: "g", size: [9.6, 9.6] }, [dock, cart]);
+    for (const [name, inner] of [
+      ["loose", parts],
+      ["grouped", isoGroup({ key: "g" }, parts)],
+      ["sized", sized],
+    ] as const) {
       const html = toHtml(
-        isoScene(
-          {
-            extent: [10, 10, 2],
-            label: "Yard",
-            parts: [isoFloor({ size: [10, 10] }), grouped ? isoGroup({ key: "g" }, parts) : parts],
-          },
-          "s",
-        ),
+        isoScene({ extent: [10, 10, 2], label: "Yard", parts: [isoFloor({ size: [10, 10] }), inner] }, "s"),
       );
       // the cart's copy on show with motion reduced, and at the page's time 0, comes after the dock
-      const cart = /<g data-mover="k:(g\/)?cart"[^>]*visibility:visible/.exec(html);
-      expect(html.indexOf(drawn), grouped ? "grouped" : "loose").toBeGreaterThan(-1);
-      expect(cart!.index, grouped ? "grouped" : "loose").toBeGreaterThan(html.indexOf(drawn));
+      const shown = /<g data-mover="k:(g\/)?cart"[^>]*visibility:visible/.exec(html);
+      expect(html.indexOf(drawn), name).toBeGreaterThan(-1);
+      expect(shown!.index, name).toBeGreaterThan(html.indexOf(drawn));
     }
-    // (what a group sorts with its siblings, as movers: its roamers)
-    const roamers = (g: IsoPart) => (g.apart ?? []).filter((p) => p.travel).map((p) => p.key);
-    expect(roamers(isoGroup({ key: "g" }, parts))).toEqual([]);
-    // a group given a size is sorted by it: a cart that enters it stays in the group too
-    expect(roamers(isoGroup({ key: "g", size: [9.6, 9.6] }, [dock, parts[3]]))).toEqual([]);
-    // and one that keeps out of the box the group is sorted by roams, as before
-    expect(roamers(isoGroup({ key: "g" }, [dock, parts[3]]))).toEqual(["g/cart"]);
+  });
+
+  it("a cart of a group that crosses a worker's aisle is drawn in front of a shed beside its road", () => {
+    // The cart never enters the machine, so it is sorted with the scene's parts, as a mover; the worker's aisle grows
+    // the group's box over the cart's road, but not over the whole road. Drawn inside the group, the cart would be
+    // sorted with the shed as the group is: by centres, behind the shed it passes in front of.
+    const shed = isoShed({ at: [3.2, 6, 0], size: [2, 2, 1], status: "running", key: "shed" });
+    const drawn = toHtml(shed.render({ ...CTX, pid: "s" }));
+    for (const delay of [5.2, 5.6, 6, 6.4, 6.8]) {
+      const group = isoGroup({ key: "g" }, [
+        isoStation({ at: [0.3, 0.3, 0], size: [1.8, 1.6, 1.2], variant: "machine", status: "running" }),
+        isoAgent({
+          route: [
+            [0.6, 1.7, 0],
+            [7, 1.7, 0],
+          ],
+          loop: "shuttle",
+          period: 6,
+          delay: 1,
+          key: "w",
+        }),
+        isoRover({
+          route: [
+            [5.5, 0.2, 0],
+            [5.5, 9.6, 0],
+          ],
+          loop: "shuttle",
+          period: 8,
+          delay,
+          key: "cart",
+        }),
+      ]);
+      const html = toHtml(
+        isoScene({ extent: [10, 10, 2], label: "Yard", parts: [isoFloor({ size: [10, 10] }), group, shed] }, "s"),
+      );
+      const shown = /<g data-mover="k:(g\/)?cart"[^>]*visibility:visible/.exec(html);
+      expect(html.indexOf(drawn), `delay ${delay}`).toBeGreaterThan(-1);
+      expect(shown!.index, `delay ${delay}`).toBeGreaterThan(html.indexOf(drawn));
+    }
   });
 
   it("a mover that enters its group's parts stays in the group, which grows to hold its route", () => {

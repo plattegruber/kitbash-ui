@@ -226,6 +226,8 @@ interface Node {
   /** Explicit depth: compared by number with everything. */
   fixed: boolean;
   box: IsoBox;
+  /** For a group: the boxes of what it draws (see `groupBoxes`). */
+  inner?: IsoBox[];
   /** Identity for an unkeyed part: its slot in the list, and for a copy of a travelling part, which copy. */
   name: string;
   /** For a copy: the objects (by node index) it must be drawn after, and before. */
@@ -252,6 +254,13 @@ interface Node {
 
 /** In a copy's `beside`: not a partner of its part. */
 const STRANGER = 2;
+
+/**
+ * What a group draws, by the part `isoGroup` returns: the box of each of its parts and the space each of its movers
+ * passes through, in the scene. A mover that is not one of its parts, in the box the group is sorted by, is ordered by
+ * these rather than by the group's centre.
+ */
+const groupBoxes = new WeakMap<IsoPart, IsoBox[]>();
 
 const byDepth = (a: Node, b: Node) => a.depth - b.depth || a.i - b.i;
 
@@ -588,7 +597,20 @@ function followTravel(
     const o = objects[near[n]];
     if (o.fixed) return o.depth <= depth ? 1 : -1;
     const r = relate(box, o.box);
-    return r === null ? (centreDepth(o.box) <= depth ? 1 : -1) : r;
+    if (r !== null) return r;
+    const centres = centreDepth(o.box) <= depth ? 1 : -1;
+    if (!o.inner) return centres;
+    // In a group's box, by what the group draws there: in front of (or behind) each of its parts it can cover or be
+    // covered by, when all agree. What its movers sweep through says nothing of where they are at that moment.
+    let side: Beside = 0,
+      unsure = false;
+    for (const b of o.inner) {
+      const q = relate(box, b);
+      if (q === null) unsure = true;
+      else if (q && side && q !== side) return centres;
+      else if (q) side = q;
+    }
+    return side || (unsure ? centres : 0);
   };
   // a partner that jumps back to its start comes in behind the rest: each stretch lies between two such jumps
   // (a partner followed over several laps of its own jumps back once per lap)
@@ -1178,7 +1200,16 @@ function loopsOf(n: number, next: number[][], copies: Node[]): number[] {
 function sortParts(parts: IsoChild[]): Node[] {
   const flat: Node[] = slotted(parts).map(({ p, slot }, i) => {
     const box = boxOf(p.at, p.footprint, p.height);
-    return { p, i, name: slot, box, fixed: p.depth !== undefined, depth: p.depth ?? centreDepth(box) };
+    const inner = groupBoxes.get(p);
+    return {
+      p,
+      i,
+      name: slot,
+      box,
+      fixed: p.depth !== undefined,
+      depth: p.depth ?? centreDepth(box),
+      ...(inner && { inner }),
+    };
   });
   const still = flat.filter((s) => !s.p.travel || s.p.depth !== undefined);
   const below = still
@@ -1795,33 +1826,15 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
     .reduce<IsoBox | null>((b, p) => (b ? union(b, p) : p), null);
   // A part that travels and never enters that box (a cart doing its rounds about a machine) is sorted by the scene
   // with the group's siblings, as a mover: it goes in front of a building and behind it as it would outside a group.
-  // One that does (a belt's crates, an arm's load) stays in the group, and the group's box grows to hold its route; so
-  // does one that enters the box the group is sorted by, as that grows (a cart beside a machine, in the aisle a worker
-  // walks across): sorted with the whole group by centres, it would be drawn behind it or over it.
-  const sortBox = (b: IsoBox): IsoBox => ({
-    min: size ? [0, 0, 0] : b.min,
-    max: [size ? size[0] : b.max[0], size ? size[1] : b.max[1], height ?? b.max[2]],
-  });
-  const enters = (t: IsoTravel, b: IsoBox) =>
-    entersBox(t, b) || ((!!size || height !== undefined) && entersBox(t, sortBox(b)));
-  const movers = all.filter(travels);
-  const inside = new Set<IsoPart>();
-  for (let grew = !!round; grew;) {
-    grew = false;
-    for (const p of movers) {
-      if (inside.has(p) || !enters(p.travel!, round!)) continue;
-      inside.add(p);
-      const swept = travelBox(p.travel!);
-      if (swept) round = union(round!, swept);
-      grew = true;
-    }
-  }
-  for (const p of movers) if (inside.has(p)) objects.push(p.apart ? { ...p, apart: undefined } : p);
-  const roamers: IsoPart[] = movers
-    .filter((p) => !inside.has(p))
-    .map((p) => {
+  // One that does (a belt's crates, an arm's load) stays in the group, and the group's box grows to hold its route.
+  // Where a roamer comes into that box all the same (another member's route grew it, or the group was given a `size`),
+  // it is ordered by what the group draws there (`groupBoxes`), not by the group's centre.
+  const roamers: IsoPart[] = [];
+  const still = round;
+  for (const p of all.filter(travels)) {
+    if (!still || !entersBox(p.travel!, still)) {
       const t = p.travel!;
-      return {
+      roamers.push({
         ...moved(p),
         travel: {
           ...t,
@@ -1831,8 +1844,13 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
           },
           copy: (show, look, copyKey, laps) => moved(t.copy(show, look, copyKey, laps), false),
         },
-      };
-    });
+      });
+      continue;
+    }
+    objects.push(p.apart ? { ...p, apart: undefined } : p);
+    const swept = travelBox(p.travel!);
+    if (swept) round = union(round!, swept);
+  }
   // What it paints on its floor (a zone, a pipe, a drone's mark, an arm's ring, a route's track), when the group stands
   // on something: in the ground layers it would be painted under what the group stands on. It is drawn on its top
   // instead, as one flat part sorted with the objects, the markings in it in the order the floor's own are drawn in.
@@ -1846,7 +1864,11 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
   ];
   const top = height ?? (round && Number.isFinite(round.max[2]) ? round.max[2] : undefined);
   const corner: Vec3 = size || !round ? at : add(at, round.min);
-  return {
+  const inner = objects.flatMap((p) => {
+    const own = p.travel ? [travelBox(p.travel)] : (groupBoxes.get(p) ?? [boxOf(p.at, p.footprint, p.height)]);
+    return own.flatMap((b) => (b ? [{ min: add(b.min, at), max: add(b.max, at) }] : []));
+  });
+  const group: IsoPart = {
     at: corner,
     footprint: size ?? (round ? [round.max[0] - round.min[0], round.max[1] - round.min[1]] : [0, 0]),
     height: top === undefined ? undefined : top - (corner[2] - at[2]),
@@ -1857,6 +1879,8 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
     screen: (ctx) => screenOf(objects, shift(ctx)) ?? [Infinity, Infinity, -Infinity, -Infinity],
     apart: layered.length ? layered : undefined,
   };
+  groupBoxes.set(group, inner);
+  return group;
 }
 
 /**
