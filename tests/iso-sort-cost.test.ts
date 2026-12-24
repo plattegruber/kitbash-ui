@@ -161,8 +161,10 @@ describe("what the depth sort draws", () => {
     // yard 46 (14), the docs floor 103 (82), the example's yard 21 (6), the pinned floors 37 (18) and 50 (11)
     const budget: [string, IsoChild[], number, number][] = [
       ["works", worksScene({ run: "running", failing: true, stored: 5 }).parts, 60, 30],
-      ["docs yard", yardScene({ run: "running", blocked: false, load: 0.6, queue: 3 }).parts, 40, 6],
-      ["docs floor", docsFloor(), 36, 10],
+      // 40, and four more once each of a crane's end frames began to sort as its two legs and its crossbar
+      ["docs yard", yardScene({ run: "running", blocked: false, load: 0.6, queue: 3 }).parts, 44, 6],
+      // 36, and four more as for the yard
+      ["docs floor", docsFloor(), 40, 10],
       [
         "example yard",
         exampleYard({

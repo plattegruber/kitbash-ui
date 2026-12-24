@@ -297,6 +297,21 @@ function isoShots(unit: number): Shot[] {
       ],
     },
     {
+      // a belt laid along the span, between the legs: each leg in front of the belt or behind it as it stands
+      name: `crane-along-belt-u${unit}`,
+      items: [
+        scene({
+          extent: [9, 3, 2.6],
+          unit,
+          label: "A crane along a belt that runs between its legs",
+          parts: [
+            isoConveyor({ at: at(0.5, 1.15), length: 8, status: "running", items: 4 }),
+            isoCrane({ at: at(2.5, 0.8), span: 4, status: "running", carrying: "info" }),
+          ],
+        }),
+      ],
+    },
+    {
       name: `rover-u${unit}`,
       both: unit === 32,
       items: [
@@ -437,7 +452,7 @@ function isoShots(unit: number): Shot[] {
   ];
 }
 
-/** Parts that sort among each other: a cart under a crane beam and a lifted belt, a drone over a hall and a tower. */
+/** Parts that sort among each other: a cart in front of a crane over a belt, a drone over a hall and a tower. */
 const yard = (unit: number): Shot => ({
   name: `yard-u${unit}`,
   items: [
@@ -452,10 +467,11 @@ const yard = (unit: number): Shot => ({
         isoConveyor({ at: [4.8, 2.6, 0], length: 3.8, items: 3, period: 5 }),
         isoCrane({ at: [5, 2.2, 0], span: 3, status: "running", carrying: "warn", height: 2, period: 4 }),
         isoRack({ at: [5, 0.3, 0], count: 7, bays: 4, status: "blocked" }),
+        // its near lane clear of the mast, the belt and the crane's near legs, which it drove through at 3.4
         isoRover({
           route: [
-            [0.6, 3.4, 0],
-            [8.4, 3.4, 0],
+            [0.6, 3.85, 0],
+            [8.4, 3.85, 0],
             [8.4, 4.5, 0],
             [0.6, 4.5, 0],
           ],

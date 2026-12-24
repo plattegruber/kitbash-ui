@@ -661,6 +661,26 @@ describe("movers against movers", () => {
     expect(wrongOrders(parts, 30)).toEqual([]);
   });
 
+  it("a belt laid along a crane's span, between its legs, is drawn in front of the far legs and behind the near", () => {
+    // each end frame was one part from leg to leg, whose box such a belt shared: sorted by centres, the far frame's
+    // near leg went behind the belt and the near frame's far leg over its rollers
+    for (const axis of ["x", "y"] as const) {
+      const along = (a: number, c: number): Vec3 => (axis === "x" ? [a, c, 0] : [c, a, 0]);
+      const belt = isoConveyor({ at: along(0.5, 1.15), axis, length: 8, status: "running", items: 4, key: "belt" });
+      const crane = isoCrane({ at: along(2.5, 0.8), span: 4, axis, status: "running", carrying: "info", key: "c" });
+      // nothing of the crane shares space with the belt, so nothing falls back to centres
+      for (const piece of crane) expect(relate(boxOf(belt), boxOf(piece)), `${axis} ${piece.key}`).not.toBeNull();
+      const order = drawOrder([isoFloor({ size: [12, 12] }), belt, ...crane]).map((p) => p.key);
+      for (const end of ["far", "near"]) {
+        expect(order.indexOf(`c-${end}-a`), `${axis}: ${order}`).toBeLessThan(order.indexOf("belt"));
+        expect(order.indexOf(`c-${end}-b`), `${axis}: ${order}`).toBeGreaterThan(order.indexOf("belt"));
+        expect(order.indexOf(`c-${end}-bar`), `${axis}: ${order}`).toBeGreaterThan(order.indexOf(`c-${end}-b`));
+      }
+      // and its crates, under the load and between the legs, at every moment
+      expect(wrongOrders([belt, crane], 12, 0.02), axis).toEqual([]);
+    }
+  });
+
   it("a worker and a cart walk under a crane's moving load, drawn under it, their boxes clear of it", () => {
     const crane = isoCrane({
       key: "cr",

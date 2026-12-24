@@ -39,8 +39,9 @@ export interface IsoCraneProps {
 
 /**
  * A gantry crane: two end frames, a beam and a trolley that carries work across. Place it over belts, docks or
- * stacks of up to 8 crates, and let carts and workers drive and walk under it: its load clears them. Returns its pieces as separate parts (the frames, the beam on top, and the trolley with its load under
- * the beam), so whatever stands or drives underneath sorts between them.
+ * stacks of up to 8 crates, and let carts and workers drive and walk under it: its load clears them. Returns its
+ * pieces as separate parts (each frame's two legs and its crossbar, the beam on top, and the trolley with its load
+ * under the beam), so whatever stands or drives underneath, across the span or along it, sorts between them.
  */
 export function isoCrane({
   at = [0, 0, 0],
@@ -83,21 +84,27 @@ export function isoCrane({
   const hang = Math.max(0.15, height - 0.12 - 0.38 - CLEAR);
   const low = height - 0.12 - hang - (carrying ? 0.38 : 0.12); // the bottom of the load, or of the hook
 
-  const frame = (a: number, name: string): IsoPart => ({
-    at: P(a, 0, 0),
-    footprint: F(POST, width),
-    height: BEAM,
-    layer: 0,
-    key: key && `${key}-${name}`,
-    render: (ctx) =>
-      h(
-        "g",
-        null,
-        drawBox(ctx, { at: P(a, 0, 0), size: S(POST, POST, height), right: "dense" }),
-        drawBox(ctx, { at: P(a, width - POST, 0), size: S(POST, POST, height), right: "dense" }),
-        drawBox(ctx, { at: P(a, 0, height), size: S(POST, width, 0.14), right: "solid" }),
-      ),
-  });
+  // An end frame is three parts: its two legs and the crossbar on them. As one, its box ran from leg to leg, so a belt
+  // laid along the span between them shared it and was sorted by centres, a leg drawn on the wrong side of it; each
+  // leg on its own is wholly in front of or behind such a belt, and the crossbar wholly over it.
+  const frame = (a: number, name: string): IsoPart[] => [
+    ...[0, width - POST].map((c, n): IsoPart => ({
+      at: P(a, c, 0),
+      footprint: F(POST, POST),
+      height,
+      layer: 0,
+      key: key && `${key}-${name}-${n ? "b" : "a"}`,
+      render: (ctx) => drawBox(ctx, { at: P(a, c, 0), size: S(POST, POST, height), right: "dense" }),
+    })),
+    {
+      at: P(a, 0, height),
+      footprint: F(POST, width),
+      height: 0.14,
+      layer: 0,
+      key: key && `${key}-${name}-bar`,
+      render: (ctx) => drawBox(ctx, { at: P(a, 0, height), size: S(POST, width, 0.14), right: "solid" }),
+    },
+  ];
 
   const lamp: IsoPart = {
     at: P(span - POST / 2, width - POST / 2, BEAM),
@@ -185,7 +192,7 @@ export function isoCrane({
       );
     },
   };
-  return [frame(0, "far"), trolley, beam, frame(span - POST, "near"), lamp];
+  return [...frame(0, "far"), trolley, beam, ...frame(span - POST, "near"), lamp];
 }
 
 /** The moment (0–1 of a trip) at which `ease-in-out`, the trolley's easing, has gone `p` of the way. */
