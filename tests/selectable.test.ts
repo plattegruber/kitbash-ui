@@ -571,4 +571,72 @@ describe("focus rings and selection marks keep their width on screen", () => {
     const crate = floor({ selectable: true, selected: "WO-1" });
     steady(crate.querySelector('[data-select="WO-1"] polygon[stroke="var(--color-ink)"]'), 1.5);
   });
+
+  /** A declaration of `el`'s style, worked out as a browser does at a PanZoom's `scale` (px dropped). */
+  const at = (el: Element, name: string, scale: number) => {
+    const decl = (el.getAttribute("style") ?? "").split(";").find((d) => d.split(":")[0].trim() === name);
+    expect(decl, `${name} in the style`).toBeDefined();
+    const js = decl!
+      .slice(decl!.indexOf(":") + 1)
+      .replace(/var\(--pan-zoom-scale, 1\)/g, String(scale))
+      .replace(/(\d)px/g, "$1")
+      .replace(/\bcalc\(/g, "(")
+      .replace(/\bmin\(/g, "Math.min(")
+      .replace(/^\s*scale\((.*)\)\s*$/, "$1");
+    expect(js).toMatch(/^[\d\s.+\-*/(),Mathmin]+$/);
+    return Number(new Function(`return ${js}`)());
+  };
+  const ZOOMS = [0.3, 1, 6];
+
+  it("and their gap: a ring stays just clear of what it frames however far a PanZoom enlarges it", () => {
+    // a node's ring and a station label's: 3px out at the drawing's own size; on screen, 2px clear of a 1px outline
+    // at 30% and at 600% too (not on it far out, nor 17px off close in)
+    const node = graph({ selectable: true }).querySelector('[data-select="api"]')!;
+    const station = floor({ selectable: true }).querySelector('[data-select="build"][role="button"]')!;
+    for (const press of [node, station]) {
+      const [hit, ring] = [...press.querySelectorAll("rect")];
+      const num = (el: Element, a: string) => Number(el.getAttribute(a));
+      expect(num(hit, "x") - num(ring, "x")).toBe(3);
+      for (const s of ZOOMS) {
+        const out = (num(hit, "x") - at(ring, "x", s)) * s;
+        expect(out).toBeCloseTo(s + 2, 5);
+        expect((num(hit, "y") - at(ring, "y", s)) * s).toBeCloseTo(out, 5);
+        expect(((at(ring, "width", s) - num(hit, "width")) / 2) * s).toBeCloseTo(out, 5);
+        expect(((at(ring, "height", s) - num(hit, "height")) / 2) * s).toBeCloseTo(out, 5);
+        // between the ring's inner edge (its 2px line straddles the path) and a 1px outline's outer edge
+        expect(out - 1 - s / 2).toBeGreaterThanOrEqual(1);
+        expect(out - 1 - s / 2).toBeLessThanOrEqual(4 + 1e-9);
+      }
+      expect(at(ring, "x", 1)).toBeCloseTo(num(ring, "x"), 5);
+      expect(at(ring, "width", 1)).toBeCloseTo(num(ring, "width"), 5);
+    }
+  });
+  it("and a crate's ring and its selection mark, nested, a few pixels out on screen, and inside the lane far out", () => {
+    const crate = floor({ selectable: true, selected: "WO-1" }).querySelector('[data-select="WO-1"][role="button"]')!;
+    const [mark, ring] = [
+      crate.querySelector('polygon[stroke="var(--color-ink)"]')!,
+      crate.querySelector("polygon.pointer-events-none")!,
+    ];
+    // drawn round the crate's middle: its outline, a hexagon as wide as twice the distance to its sides
+    const xs = mark
+      .getAttribute("points")!
+      .trim()
+      .split(/\s+/)
+      .map((p) => Number(p.split(",")[0]));
+    const inner = (Math.max(...xs) - Math.min(...xs)) / 2;
+    const unit = inner / 0.36 / Math.cos(Math.PI / 6);
+    /** How far out the outline is grown, on screen. */
+    const out = (el: Element, s: number) => (at(el, "transform", s) - 1) * inner * s;
+    for (const s of ZOOMS) {
+      // close in, at a set distance on screen past the crate's own lines (one drawing pixel); far out, no further out
+      // than a fraction of a unit in the drawing, inside the lane's window
+      expect(out(mark, s)).toBeCloseTo(Math.min(s + 1.5, 0.12 * unit * s), 1);
+      expect(out(ring, s)).toBeCloseTo(Math.min(s + 5, 0.26 * unit * s), 1);
+      // the ring's line (2px) clear of the mark's (1.5px), from the drawing's own size in (far out, on a crate a few
+      // pixels across, they meet, as they always did)
+      if (s >= 1) expect(out(ring, s) - 1 - (out(mark, s) + 0.75)).toBeGreaterThan(0.5);
+    }
+    expect(out(ring, 6)).toBeLessThan(12);
+    expect(out(mark, 6)).toBeLessThan(8);
+  });
 });
