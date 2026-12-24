@@ -1,16 +1,18 @@
-// End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on
-// the page's clock however a scene comes to run (shown from a hidden box, reduced motion turned off), a FactoryFloor's
-// cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump (a belt too, and a
-// crate's glide, where nothing else on the page moves, which stops Firefox's clock), resting crates stay in place (no
-// hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns into a U),
-// with motion reduced a crate sent on lands where it goes in one change, a crate sent to a full station's pile travels
-// there before it goes into it (one on its way there too, as another is sent after it), carts on one circuit (held by
-// one object or each by its own) are drawn in order with each other before they have run, wherever they stop at once
-// (and stay there through an update) and while they come onto the clock the first time they set off, and a stopped
-// drone whose every copy an update makes anew stays where it stopped; and round a floor, a PanZoom's spotlight stays
-// with its crate, it is fitted from the first frame it is shown from a hidden box, a drag or the wheel begun while it
-// glides takes the content where it is drawn, the frame does not move it from under a press, and what a key focuses
-// stays in sight of a glide under way.
+// End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on the
+// page's clock however a scene comes to run (shown from a hidden box, from the first frame it paints; reduced motion
+// turned off), a FactoryFloor's cart, a crane's trolley and a belt's crates stop where they are and set off again
+// without a jump (a cart too just after a long task, and one stopped again before a frame shows it set off; a belt too,
+// and a crate's glide, where nothing else on the page moves, which stops Firefox's clock), resting crates stay in place
+// (no hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns into a
+// U), with motion reduced a crate sent on lands where it goes in one change and carts spread along one circuit by their
+// `delay` alone stand apart (held, also as they stop), a crate sent to a full station's pile travels there before it
+// goes into it (one on its way there too, as another is sent after it), carts on one circuit (held by one object or
+// each by its own) are drawn in order with each other before they have run, wherever they stop at once (and stay there
+// through an update) and while they come onto the clock the first time they set off, and a stopped drone whose every
+// copy an update makes anew stays where it stopped; and round a floor, a PanZoom's spotlight stays with its crate, it is
+// fitted from the first frame it is shown from a hidden box, a drag or the wheel begun while it glides takes the
+// content where it is drawn, the frame does not move it from under a press, and what a key focuses stays in sight of a
+// glide under way.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
@@ -244,6 +246,63 @@ for (const shell of SHELLS) {
     if (off.length) return `${off.length} loops off the clock: ${off.slice(0, 3).join(", ")}`;
   });
 
+  // in the first frame it paints: the browser starts the loops of a box shown from hidden after it has run the frame's
+  // callbacks, and tells of them (animationstart) only once that frame is on screen
+  await check(`${shell}: a floor shown from a hidden box paints its first frame on the page's clock`, async () => {
+    const page = await open(shell);
+    const floor = { ...line(), stations: line().stations.map((s, k) => (k === 2 ? { ...s, status: "running" } : s)) };
+    await show(page, { kind: "floor", floor: { ...floor, rovers: 2 }, hidden: true });
+    await wait(page, 1300);
+    const seen = await page.evaluate(
+      (spec) =>
+        new Promise((resolve) => {
+          const box = document.getElementById("box");
+          const out = {};
+          // after layout, before the frame is painted: what that frame shows
+          const ro = new ResizeObserver(() => {
+            if (out.first || !box.getBoundingClientRect().width) return;
+            const loops = box
+              .getAnimations({ subtree: true })
+              .filter((a) => a.effect.getTiming().iterations === Infinity);
+            out.first = {
+              off: window.offClock(),
+              loops: loops.length,
+              cart: window.cart(),
+              t: document.timeline.currentTime,
+            };
+          });
+          ro.observe(box);
+          requestAnimationFrame(() => {
+            window.motion.show(spec);
+            requestAnimationFrame(() => {
+              out.next = window.cart();
+              out.t = document.timeline.currentTime;
+              requestAnimationFrame(() => {
+                out.after = window.cart();
+                out.t2 = document.timeline.currentTime;
+                ro.disconnect();
+                resolve(out);
+              });
+            });
+          });
+        }),
+      { kind: "floor", floor: { ...floor, rovers: 2 }, hidden: false },
+    );
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (!seen.first) return "the box was not seen shown";
+    if (!seen.first.loops) return "no loops ran";
+    if (seen.first.off.length)
+      return `${seen.first.off.length} of ${seen.first.loops} loops off the clock: ${seen.first.off.slice(0, 3).join(", ")}`;
+    if (!seen.first.cart || !seen.next || !seen.after) return "no cart on show";
+    // from the first frame to the next, as far as its pace takes it (a frame that takes long to draw, a long way)
+    const pace = dist(seen.next, seen.after) / Math.max(1, seen.t2 - seen.t);
+    const far = dist(seen.first.cart, seen.next),
+      due = pace * (seen.t - seen.first.t);
+    if (far > due + 3)
+      return `the cart moved ${far.toFixed(0)} px from the first frame to the next, ${Math.round(seen.t - seen.first.t)} ms later (${due.toFixed(0)} px at its pace)`;
+  });
+
   await check(`${shell}: turning reduced motion off puts the loops on the page's clock`, async () => {
     const page = await open(shell, { reducedMotion: "reduce" });
     await show(page, { kind: "floor", floor: line() });
@@ -277,6 +336,109 @@ for (const shell of SHELLS) {
     if (go.some((s) => !s.v)) return "the cart went missing";
     if (fast.speed > 0.3) return `setting off, it jumped (${fast.at})`;
     if (dist(go.at(-1).v, go[0].v) < 2) return "it did not set off";
+  });
+
+  // Set off at the end of a long task, the page's clock is a long frame behind the time: the frame that shows it can
+  // be timed before the moment it set off at (Chromium), where it must not stand behind where it stood.
+  await check(`${shell}: a floor's cart set off just after a long task does not step back`, async () => {
+    const page = await open(shell);
+    const worst = [];
+    for (let k = 0; k < 2; k++) {
+      await show(page, { kind: "floor", floor: line() });
+      await wait(page, 1500);
+      await show(page, { kind: "floor", floor: line("idle") });
+      await wait(page, 1500);
+      const seen = await page.evaluate(
+        (spec) =>
+          new Promise((resolve) => {
+            const out = [];
+            let [n, going] = [0, false];
+            // something else on the page animates, so a frame is asked for while the long task runs
+            const busy = () => {
+              if (!going) out.push({ v: window.cart(), pre: true });
+              if (++n === 3)
+                setTimeout(() => {
+                  const t0 = performance.now();
+                  while (performance.now() - t0 < 80);
+                  going = true;
+                  // each frame as it is painted: read after the callbacks the change asked for (attachMotion's asked
+                  // as it saw the change, before this page's watch on the same box is told of it)
+                  const told = new MutationObserver(() => {
+                    told.disconnect();
+                    requestAnimationFrame(frame);
+                  });
+                  told.observe(document.getElementById("box"), { subtree: true, childList: true, attributes: true });
+                  window.motion.show(spec);
+                });
+              if (n < 16) requestAnimationFrame(busy);
+            };
+            const frame = () => {
+              out.push({ v: window.cart(), pre: false });
+              if (out.length < 16) requestAnimationFrame(frame);
+              else resolve(out);
+            };
+            requestAnimationFrame(busy);
+          }),
+        { kind: "floor", floor: line() },
+      );
+      const at = seen.filter((s) => s.pre).at(-1)?.v,
+        after = seen.filter((s) => !s.pre).map((s) => s.v);
+      if (!at || after.some((v) => !v)) return "no cart on show";
+      // how far along its way from where it stood each frame shows it: the way it goes, by where it gets to
+      const way = [after.at(-1)[0] - at[0], after.at(-1)[1] - at[1]];
+      const len = Math.hypot(...way);
+      if (len < 2) return "it did not set off";
+      worst.push(Math.min(...after.map((v) => ((v[0] - at[0]) * way[0] + (v[1] - at[1]) * way[1]) / len)));
+    }
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (Math.min(...worst) < -2)
+      return `it stepped back ${worst.map((w) => (-w).toFixed(1)).join(", ")} px as it set off`;
+  });
+
+  // and stopped again by the next change, before a frame has shown it set off: it stays where it stood (it neither
+  // steps back as it stops nor is set going by the frame the set-off asked for)
+  await check(`${shell}: a floor's cart set off after a long task and stopped before a frame stays put`, async () => {
+    const page = await open(shell);
+    await show(page, { kind: "floor", floor: line() });
+    await wait(page, 1500);
+    await show(page, { kind: "floor", floor: line("idle") });
+    await wait(page, 1500);
+    const seen = await page.evaluate(
+      ([go, stop]) =>
+        new Promise((resolve) => {
+          const stood = window.cart();
+          // something else on the page animates, so a frame is asked for while the long task runs
+          let n = 0;
+          const busy = () => {
+            if (++n < 60) requestAnimationFrame(busy);
+          };
+          requestAnimationFrame(busy);
+          setTimeout(() => {
+            const t0 = performance.now();
+            while (performance.now() - t0 < 80);
+            window.motion.show(go);
+            queueMicrotask(() => window.motion.show(stop));
+            setTimeout(() => {
+              const loops = document
+                .getElementById("box")
+                .getAnimations({ subtree: true })
+                .filter((a) => a.effect.getTiming().iterations === Infinity && a.effect.target.closest("[data-mover]"));
+              resolve({ stood, then: window.cart(), running: loops.filter((a) => a.playState === "running").length });
+            }, 1000);
+          }, 50);
+        }),
+      [
+        { kind: "floor", floor: line() },
+        { kind: "floor", floor: line("idle") },
+      ],
+    );
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (!seen.stood || !seen.then) return "no cart on show";
+    if (seen.running) return `${seen.running} of its loops run while it stands`;
+    if (dist(seen.stood, seen.then) > 1.5)
+      return `it moved ${dist(seen.stood, seen.then).toFixed(1)} px while it stood`;
   });
 
   await check(
@@ -473,6 +635,52 @@ for (const shell of SHELLS) {
     const late = seen.find((s) => s.t > 60 && (!Array.isArray(s.v) || dist(s.v, end) > 1));
     if (late) return `it was not at its end ${Math.round(late.t)} ms after it was sent`;
   });
+
+  await check(
+    `${shell}: with motion reduced, carts spread along one circuit by their delay stand apart, and stay as they stop`,
+    async () => {
+      const page = await open(shell, { reducedMotion: "reduce" });
+      // half of its 8 s circuit apart by `delay` alone, no `progress` (null in the page's props, as not given); held by
+      // one object, as a convoy that stops together is, and each by its own
+      const carts = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('#box [style*="offset-path"]')]
+            .filter((el) => getComputedStyle(el).visibility !== "hidden")
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return [r.x + r.width / 2, r.y + r.height / 2];
+            })
+            .sort((a, b) => a[0] - b[0]),
+        );
+      const problems = [];
+      for (const own of [false, true]) {
+        const spec = (status) => ({
+          kind: "convoy",
+          status,
+          own,
+          convoy: [
+            [0, null],
+            [4, null],
+          ],
+        });
+        await show(page, spec("running"));
+        await wait(page, 400);
+        const going = await carts();
+        await show(page, spec("idle"));
+        await wait(page, 400);
+        const stopped = await carts();
+        const name = own ? "each held by its own" : "held by one";
+        if (going.length !== 2) problems.push(`${name}: ${going.length} carts on show`);
+        else if (dist(going[0], going[1]) < 40)
+          problems.push(`${name}: they stand ${dist(going[0], going[1]).toFixed(0)} px apart`);
+        else if (stopped.length !== 2 || going.some((c, k) => dist(c, stopped[k]) > 1))
+          problems.push(`${name}: stopped, they stand at ${JSON.stringify(stopped)}, not ${JSON.stringify(going)}`);
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
 
   await check(`${shell}: a crate sent to a full station's pile travels there, then goes into it`, async () => {
     const page = await open(shell);

@@ -71,8 +71,10 @@ describe("without the new props, the drawings are exactly as before", () => {
       // none, and a scanner's code to sit snug in its corner, clear of its arch's near post; and when a label's plate
       // began to be as wide as its title's letters measure, where that is wider than 6.9 px a letter; and when each
       // copy of a mover began to name its mover (`data-mover`), so that attachMotion keeps where a stopped one stands
-      // when every copy of it is made anew (the drawing is otherwise the same to the byte)
-      "2885c1983d10b9c3d0ba8587bc43a64012d06cca9fefd3d4899c12a48e381f25",
+      // when every copy of it is made anew (the drawing is otherwise the same to the byte); and when a running mover
+      // without a `progress` began to stand, with motion reduced, where its `delay` puts it (Build's second walker
+      // here, 1.3 s into its walk: its still style's offset-distance)
+      "a3edc2721eac50f260d7c6dbabd3f349c5f363cb261149403b4109e8aedfd9da",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
@@ -114,8 +116,9 @@ describe("without the new props, the drawings are exactly as before", () => {
       // in its lane, fading as its glide there ends, so that two on their way into one pile both get there; when an
       // agent's antenna and bob began to shrink with a unit under 32 (here 24, `--iso-bob`); and when each cart began
       // to keep its delay and where it parks whatever the count (here the first of two parks half way along, as it does
-      // alone, and the second a sixth of the way, its delay a third of its trip)
-      "eb8e459cf4938599092cd5997d7fb536d3f2c752fa83872445f98c1edde4290d",
+      // alone, and the second a sixth of the way, its delay a third of its trip); and when a running mover without a
+      // `progress` began to stand, with motion reduced, where its `delay` puts it (Build's second walker here)
+      "237ab86e43fba527073c165a105c818bc3d2ccd247ac12a636cb994fcf6edc54",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

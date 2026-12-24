@@ -1374,7 +1374,7 @@ function sortParts(parts: IsoChild[]): Node[] {
     return apart(a, b) ? (cb.ran! - ca.ran!) / ca.seconds : (cb.delay - ca.delay) / ca.seconds;
   };
   // Where each stands while it does not move: a held mover before it has run, at its `delay`; with motion reduced, one
-  // that runs where its `still` says (its `progress`), which can put partners apart otherwise than their clocks do.
+  // that runs where its `still` says (a rover's `progress`), which can put partners apart otherwise than clocks do.
   const standOf = (m: Node) => {
     const c = clocks.get(m.i)!,
       still = travels.get(m.i)!.still;

@@ -325,8 +325,8 @@ export function attachMotion(root: Element): () => void {
     const cycle = cycleOf(a);
     return t >= 0 || !(cycle > 0) ? t : t + Math.ceil(-t / cycle) * cycle;
   };
-  /** How to set off from `from` (a current time) at time `t` and come back onto the page's clock, on a `cycle` ms long. */
-  const catchUp = (from: number, cycle: number, t: number): Catch | null => {
+  /** The pace at which to set off from `from` (a current time) at time `t`, and how long until it is back on the clock. */
+  const paceOf = (from: number, cycle: number, t: number) => {
     if (!(cycle > 0)) return null;
     const behind = (((t - from) % cycle) + cycle) % cycle;
     if (behind < 1 || cycle - behind < 1) return null;
@@ -334,10 +334,45 @@ export function attachMotion(root: Element): () => void {
     const gain = behind / (CATCH_UP - 1),
       wait = cycle - behind;
     const take = Math.max(CATCH_MIN, Math.min(gain, wait));
-    const rate = gain <= wait ? 1 + behind / take : 1 - wait / take;
-    const plan = { from, at: t, rate, until: t + take, cycle };
-    wake(plan, take + 20);
+    return { rate: gain <= wait ? 1 + behind / take : 1 - wait / take, take };
+  };
+  /** How to set off from `from` (a current time) at time `t` and come back onto the page's clock, on a `cycle` ms long. */
+  const catchUp = (from: number, cycle: number, t: number): Catch | null => {
+    const pace = paceOf(from, cycle, t);
+    if (!pace) return null;
+    const plan = { from, at: t, rate: pace.rate, until: t + pace.take, cycle };
+    wake(plan, pace.take + 20);
+    if (t - clock() > STALE) settle(plan);
     return plan;
+  };
+  // A catch-up planned while the page's clock stands a long frame behind the time (at the end of a long task) starts at
+  // the time. The frame that first shows it may be timed before that (Chromium times a frame from when it was due), and
+  // would show its loops behind where they stood: in that frame, a catch-up that starts later than the frame starts at
+  // the frame's time instead, its loops with it, so that it sets off from where it stood in the first frame it shows.
+  const unsettled = new Set<Catch>();
+  let settling = 0;
+  const settle = (plan: Catch) => {
+    unsettled.add(plan);
+    if (settling || typeof requestAnimationFrame !== "function") return;
+    settling = requestAnimationFrame(() => {
+      settling = 0;
+      const frame = clock();
+      const plans = [...unsettled].filter((p) => p.at > frame);
+      unsettled.clear();
+      if (!plans.length) return;
+      for (const plan of plans) {
+        const pace = paceOf(plan.from, plan.cycle, frame);
+        Object.assign(plan, { at: frame, rate: pace?.rate ?? 1, until: frame + (pace?.take ?? 0) });
+        wake(plan, (pace?.take ?? 0) + 20);
+      }
+      for (const a of root.getAnimations({ subtree: true })) {
+        const plan = following.get(a);
+        // (not one that stopped again before this frame: set going, it would run while its mover stands)
+        if (!plan || !plans.includes(plan) || a.playState !== "running") continue;
+        following.delete(a);
+        follow(a, plan, frame);
+      }
+    });
   };
   // A catch-up is looked at again once its time is up. A timer can fire a little before the page's clock gets there
   // (the clock moves on with the frames): it looks again soon. And some browsers stop the clock while nothing on the
@@ -393,9 +428,14 @@ export function attachMotion(root: Element): () => void {
   // mover stood, or where its clock had it if it stops in that update, not where its `progress` says.
   let stands = new Map<string, Map<string, { place: number; cycle: number }>>();
   let runs = new Map<string, { loops: Seen; plan?: Catch }>();
-  /** Where a mover that ran with `delay` on `plan` (or on the clock) is at `t`: the place it stops at then. */
+  /**
+   * Where a mover that ran with `delay` on `plan` (or on the clock) is at `t`: the place it stops at then. Before its
+   * plan starts (a frame timed before a set-off planned at the end of a long task), where it set off from.
+   */
   const clockPlace = (plan: Catch | undefined, delay: number, t: number) =>
-    (plan ? plan.from + plan.rate * (Math.min(t, plan.until) - plan.at) + Math.max(0, t - plan.until) : t) - delay;
+    (plan
+      ? plan.from + plan.rate * (Math.min(Math.max(t, plan.at), plan.until) - plan.at) + Math.max(0, t - plan.until)
+      : t) - delay;
   const sync = () => {
     // the time, for what sets off; and the page's clock, by which what stops now was last drawn
     const [t, drawn] = [now(), clock()];
@@ -484,7 +524,11 @@ export function attachMotion(root: Element): () => void {
             stopped.set(signature(a), place);
           } else if (was === undefined) fresh.push([el, a]);
           else {
-            const place = (Number(a.currentTime) || 0) - was;
+            // stopped again before a frame has shown it set off on a plan made at the end of a long task: the browser
+            // has it behind where it set off from, by the time the page's clock stands behind that plan (see settle)
+            const planned = following.get(a);
+            const place =
+              planned && planned.at > drawn ? clockPlace(planned, was, drawn) : (Number(a.currentTime) || 0) - was;
             hold(el, a, place);
             stopped.set(signature(a), place);
           }
@@ -599,9 +643,46 @@ export function attachMotion(root: Element): () => void {
       else going.delete(el);
     }
   };
+  // Loops the browser starts with nothing changed under root: a scene shown from a hidden box (a closed Collapsible, a
+  // pane), or reduced motion turned off. Those of one frame start together: the first to start syncs them all.
+  let synced = NaN;
+  const started = () => {
+    const t = clock();
+    if (t !== synced) ((synced = t), sync());
+  };
+  // animationstart is told once the frame they start in is on screen, a frame late: shown from a hidden box, the loops
+  // would paint that frame each at the start of its cycle. The scene's box comes to have a size in the same frame, after
+  // layout and before it is painted, which is when a ResizeObserver is told: they are put on the clock then. Root's box,
+  // or its children's where it draws none of its own (a shell's `display: contents` wrapper). (A browser may tell of a
+  // hidden box's size as it is first observed, or not: it starts as hidden.)
+  let shown = false;
+  const boxes = new Map<Element, boolean>();
+  const sized =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver((seen) => {
+          for (const { target, contentRect: r } of seen) boxes.set(target, r.width > 0 || r.height > 0);
+          const now = [...boxes.values()].some(Boolean);
+          if (now && !shown) ((synced = clock()), sync());
+          shown = now;
+        })
+      : null;
+  const measure = () => {
+    if (!sized) return;
+    for (const el of boxes.keys()) {
+      if (el === root || el.parentElement === root) continue;
+      sized.unobserve(el);
+      boxes.delete(el);
+    }
+    for (const el of [root, ...root.children]) {
+      if (boxes.has(el)) continue;
+      boxes.set(el, false);
+      sized.observe(el);
+    }
+  };
   const update = () => {
     glide();
     sync();
+    measure();
   };
   update();
   const watch = new MutationObserver(update);
@@ -612,20 +693,15 @@ export function attachMotion(root: Element): () => void {
     attributes: true,
     attributeFilter: ["style", "class"],
   });
-  // Loops the browser starts with nothing changed under root: a scene shown from a hidden box (a closed Collapsible, a
-  // pane), or reduced motion turned off. Those of one frame start together: the first to start syncs them all.
-  let synced = NaN;
-  const started = () => {
-    const t = clock();
-    if (t !== synced) ((synced = t), sync());
-  };
   root.addEventListener("animationstart", started);
   const reduced = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   reduced?.addEventListener?.("change", sync);
   return () => {
     watch.disconnect();
+    sized?.disconnect();
     root.removeEventListener("animationstart", started);
     reduced?.removeEventListener?.("change", sync);
     timers.forEach(clearTimeout);
+    if (settling) cancelAnimationFrame(settling);
   };
 }
