@@ -1,7 +1,8 @@
 // End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on the
 // page's clock however a scene comes to run (shown from a hidden box, from the first frame it paints; reduced motion
 // turned off), a FactoryFloor's cart, a crane's trolley and a belt's crates stop where they are and set off again
-// without a jump (a belt too, and a crate's glide, where nothing else on the page moves, which stops Firefox's clock),
+// without a jump (a cart too just after a long task, and one stopped again before a frame shows it set off; a belt
+// too, and a crate's glide, where nothing else on the page moves, which stops Firefox's clock),
 // resting crates stay in place (no hiding, no glide) when the layout changes under them (another `unit`, a station
 // added, a line that turns into a U), with motion reduced a crate sent on lands where it goes in one change and carts
 // spread along one circuit by their `delay` alone stand apart, a crate sent to a full station's pile travels there
@@ -390,6 +391,51 @@ for (const shell of SHELLS) {
     if (page.errors.length) return page.errors[0];
     if (Math.min(...worst) < -2)
       return `it stepped back ${worst.map((w) => (-w).toFixed(1)).join(", ")} px as it set off`;
+  });
+
+  // and stopped again by the next change, before a frame has shown it set off: it stays where it stood (it neither
+  // steps back as it stops nor is set going by the frame the set-off asked for)
+  await check(`${shell}: a floor's cart set off after a long task and stopped before a frame stays put`, async () => {
+    const page = await open(shell);
+    await show(page, { kind: "floor", floor: line() });
+    await wait(page, 1500);
+    await show(page, { kind: "floor", floor: line("idle") });
+    await wait(page, 1500);
+    const seen = await page.evaluate(
+      ([go, stop]) =>
+        new Promise((resolve) => {
+          const stood = window.cart();
+          // something else on the page animates, so a frame is asked for while the long task runs
+          let n = 0;
+          const busy = () => {
+            if (++n < 60) requestAnimationFrame(busy);
+          };
+          requestAnimationFrame(busy);
+          setTimeout(() => {
+            const t0 = performance.now();
+            while (performance.now() - t0 < 80);
+            window.motion.show(go);
+            queueMicrotask(() => window.motion.show(stop));
+            setTimeout(() => {
+              const loops = document
+                .getElementById("box")
+                .getAnimations({ subtree: true })
+                .filter((a) => a.effect.getTiming().iterations === Infinity && a.effect.target.closest("[data-mover]"));
+              resolve({ stood, then: window.cart(), running: loops.filter((a) => a.playState === "running").length });
+            }, 1000);
+          }, 50);
+        }),
+      [
+        { kind: "floor", floor: line() },
+        { kind: "floor", floor: line("idle") },
+      ],
+    );
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (!seen.stood || !seen.then) return "no cart on show";
+    if (seen.running) return `${seen.running} of its loops run while it stands`;
+    if (dist(seen.stood, seen.then) > 1.5)
+      return `it moved ${dist(seen.stood, seen.then).toFixed(1)} px while it stood`;
   });
 
   await check(

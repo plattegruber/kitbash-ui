@@ -367,7 +367,8 @@ export function attachMotion(root: Element): () => void {
       }
       for (const a of root.getAnimations({ subtree: true })) {
         const plan = following.get(a);
-        if (!plan || !plans.includes(plan)) continue;
+        // (not one that stopped again before this frame: set going, it would run while its mover stands)
+        if (!plan || !plans.includes(plan) || a.playState !== "running") continue;
         following.delete(a);
         follow(a, plan, frame);
       }
@@ -427,9 +428,14 @@ export function attachMotion(root: Element): () => void {
   // mover stood, or where its clock had it if it stops in that update, not where its `progress` says.
   let stands = new Map<string, Map<string, { place: number; cycle: number }>>();
   let runs = new Map<string, { loops: Seen; plan?: Catch }>();
-  /** Where a mover that ran with `delay` on `plan` (or on the clock) is at `t`: the place it stops at then. */
+  /**
+   * Where a mover that ran with `delay` on `plan` (or on the clock) is at `t`: the place it stops at then. Before its
+   * plan starts (a frame timed before a set-off planned at the end of a long task), where it set off from.
+   */
   const clockPlace = (plan: Catch | undefined, delay: number, t: number) =>
-    (plan ? plan.from + plan.rate * (Math.min(t, plan.until) - plan.at) + Math.max(0, t - plan.until) : t) - delay;
+    (plan
+      ? plan.from + plan.rate * (Math.min(Math.max(t, plan.at), plan.until) - plan.at) + Math.max(0, t - plan.until)
+      : t) - delay;
   const sync = () => {
     // the time, for what sets off; and the page's clock, by which what stops now was last drawn
     const [t, drawn] = [now(), clock()];
@@ -518,7 +524,11 @@ export function attachMotion(root: Element): () => void {
             stopped.set(signature(a), place);
           } else if (was === undefined) fresh.push([el, a]);
           else {
-            const place = (Number(a.currentTime) || 0) - was;
+            // stopped again before a frame has shown it set off on a plan made at the end of a long task: the browser
+            // has it behind where it set off from, by the time the page's clock stands behind that plan (see settle)
+            const planned = following.get(a);
+            const place =
+              planned && planned.at > drawn ? clockPlace(planned, was, drawn) : (Number(a.currentTime) || 0) - was;
             hold(el, a, place);
             stopped.set(signature(a), place);
           }

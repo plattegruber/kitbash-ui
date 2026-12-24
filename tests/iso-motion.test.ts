@@ -1612,6 +1612,57 @@ describe("attachMotion over time", () => {
     clock.mockRestore();
   });
 
+  it("leaves a mover stopped again before the first frame after a long task standing, where it stood", async () => {
+    let [page, timeline] = [1000, 1000];
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
+    Object.defineProperty(document, "timeline", {
+      value: {
+        get currentTime() {
+          return timeline;
+        },
+      },
+      configurable: true,
+    });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => frames.push(fn));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const cart = copyOf("k:a");
+    const list = [clockLoop(cart, { duration: 4000 })];
+    const root = scene(list);
+    root.append(cart);
+    const off = attachMotion(root);
+    await settle();
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    const stood = place(list[0], 4000);
+    // set off at the end of an 80 ms task, and stopped again by the next change, before a frame has shown it
+    timeline = 2500;
+    page = 2590;
+    list[0].playState = "running";
+    root.append(document.createElement("i"));
+    await settle();
+    list[0].playState = "paused";
+    root.append(document.createElement("i"));
+    await settle();
+    const [start, rate] = [list[0].startTime, list[0].playbackRate];
+    expect(place(list[0], 4000)).toBe(stood);
+    // the frame the set-off asked for does not set it going again, nor at its catch-up's pace
+    page = timeline = 2510;
+    frames.splice(0).forEach((fn) => fn(2510));
+    expect(list[0].playState).toBe("paused");
+    expect([list[0].startTime, list[0].playbackRate]).toEqual([start, rate]);
+    expect(rate).toBe(1);
+    page = timeline = 4000;
+    await settle(1100);
+    expect(place(list[0], 4000)).toBe(stood);
+    off();
+    root.remove();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document, "timeline");
+    clock.mockRestore();
+  });
+
   it("sets movers that are in no line off each on its own, from where each stood", async () => {
     let page = 1000;
     const clock = vi.spyOn(performance, "now").mockImplementation(() => page);
