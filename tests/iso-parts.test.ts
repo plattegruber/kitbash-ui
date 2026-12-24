@@ -464,18 +464,38 @@ describe("isoRack with a stacker", () => {
   it("stores into the next free slot: out to its bay and up to its shelf, one cycle per period", () => {
     // 4 stored in 3 bays: the next slot is bay 1 on shelf 1, 1.0 back from the in-feed and one shelf (0.5) up
     const { find, animations, keys } = look({ count: 4, status: "running", stacker: true, period: 5 });
-    expect(find("--iso-dx")).toBe(`${(-1 * C * 40).toFixed(1)}px`);
-    expect(find("--iso-dy")).toBe("-20.0px");
-    expect(find("--iso-lift")).toBe("-20.0px");
-    expect(animations).toEqual(["iso-stack 5s infinite", "iso-lift 5s infinite", "iso-grip 5s step-end infinite"]);
+    expect(find("--iso-stack-dx")).toBe(`${(-1 * C * 40).toFixed(1)}px`);
+    expect(find("--iso-stack-dy")).toBe("-20.0px");
+    expect(find("--iso-stack-lift")).toBe("-20.0px");
+    expect(animations).toEqual(["iso-stack 5s infinite", "iso-stack 5s infinite", "iso-grip 5s step-end infinite"]);
     expect(keys.has("storing")).toBe(true);
     expect(keys.has("load")).toBe(true);
   });
 
+  it("glides to a new slot as the count changes: its loop moves how far out it is, never where the slot is", () => {
+    // its loop rescaled at once under a crane out at the rack (inline lengths read by the keyframes) made it jump a slot
+    const styles: Record<string, string>[] = [];
+    const [aisle] = isoRack({ count: 4, status: "running", stacker: true }).apart!;
+    walk(aisle.render(ctx), (n) => {
+      if (n.style && String((n.style as Record<string, string>).animation).startsWith("iso-stack"))
+        styles.push(n.style as Record<string, string>);
+    });
+    const [crane, carriage] = styles;
+    expect(crane.transform).toMatch(/var\(--iso-stack-at\) \* var\(--iso-stack-dx\)/);
+    expect(crane.transition).toMatch(/^--iso-stack-dx \d+ms .+, --iso-stack-dy \d+ms /);
+    expect(carriage.transform).toMatch(/var\(--iso-stack-at\) \* var\(--iso-stack-lift\)/);
+    expect(carriage.transition).toMatch(/^--iso-stack-lift \d+ms /);
+    const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
+    const loop = /@keyframes iso-stack \{([\s\S]*?)\n\}/.exec(css)![1];
+    expect(loop).not.toMatch(/var\(/);
+    // registered, so that they animate, and glide
+    for (const name of ["at", "dx", "dy", "lift"]) expect(css).toMatch(new RegExp(`@property --iso-stack-${name} \\{`));
+  });
+
   it("treats a count that is not a number as empty: the first slot", () => {
     const { find } = look({ count: Number.NaN, status: "running", stacker: true });
-    expect(find("--iso-dx")).toBe(`${(-1.5 * C * 40).toFixed(1)}px`);
-    expect(find("--iso-lift")).toBe("0.0px");
+    expect(find("--iso-stack-dx")).toBe(`${(-1.5 * C * 40).toFixed(1)}px`);
+    expect(find("--iso-stack-lift")).toBe("0.0px");
     expect(html([isoRack({ count: Number.NaN, stacker: true, status: "running" })])).not.toMatch(/NaN/);
   });
 

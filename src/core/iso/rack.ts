@@ -30,7 +30,8 @@ export interface IsoRackProps {
   /**
    * Adds a stacker crane in an aisle along the near face that stores work while status is running; keep the aisle
    * clear. The aisle is 0.45 deep and runs 0.5 past the rack's near end, where an in-feed pad takes work in (end a
-   * belt there).
+   * belt there). It stores into the slot after the last full one: as `count` changes, it glides on to the new slot,
+   * wherever it is in its cycle.
    */
   stacker?: boolean;
   /** Seconds per store cycle with stacker. Default 4. */
@@ -270,6 +271,9 @@ export function isoRack({
   return withLabel({ ...rack, apart: [aisle] }, label, top, status);
 }
 
+/** How a running stacker goes on to a new slot when the count changes: as it runs between the in-feed and a slot. */
+const GLIDE = "600ms cubic-bezier(0.6, 0, 0.35, 1)";
+
 /**
  * What the stacker does. store: one store cycle per period (running, room left). held: parked at the in-feed with a
  * crate it cannot put away (blocked, or work comes to a full rack). failed: stopped at the target slot with its
@@ -287,9 +291,9 @@ function stackerMode(status: Status | undefined, full: boolean) {
 
 /**
  * The stacker crane, its bogie at `along` on the aisle's middle line and its carriage `lift` up. With `motion` it
- * runs the store cycle: out to the slot and back (iso-stack), up to the shelf and down (iso-lift), holding its crate
- * from the in-feed to the rack's face (iso-grip). Its resting pose is parked at the in-feed, loaded: what it shows
- * with reduced motion.
+ * runs the store cycle: out to the slot and back, its carriage up to the shelf and down on the same loop (iso-stack),
+ * holding its crate from the in-feed to the rack's face (iso-grip). Its resting pose is parked at the in-feed, loaded:
+ * what it shows with reduced motion.
  */
 function drawStacker(
   ctx: IsoCtx,
@@ -343,10 +347,15 @@ function drawStacker(
     "g",
     {
       key: "stacker",
+      // its loop moves --iso-stack-at, 0 at the in-feed to 1 at the slot, and never reads the slot: a new one (the
+      // count changed) is glided to, whatever the moment of its cycle, rather than the path rescaled under it
       style: motion && {
-        "--iso-dx": `${motion.shift[0].toFixed(1)}px`,
-        "--iso-dy": `${motion.shift[1].toFixed(1)}px`,
+        "--iso-stack-dx": `${motion.shift[0].toFixed(1)}px`,
+        "--iso-stack-dy": `${motion.shift[1].toFixed(1)}px`,
+        transform:
+          "translate(calc(var(--iso-stack-at) * var(--iso-stack-dx)), calc(var(--iso-stack-at) * var(--iso-stack-dy)))",
         animation: `iso-stack ${motion.period}s infinite`,
+        transition: `--iso-stack-dx ${GLIDE}, --iso-stack-dy ${GLIDE}`,
       },
     },
     drawBox(ctx, {
@@ -363,8 +372,10 @@ function drawStacker(
       {
         key: "carriage",
         style: motion && {
-          "--iso-lift": `${(-motion.rise).toFixed(1)}px`,
-          animation: `iso-lift ${motion.period}s infinite`,
+          "--iso-stack-lift": `${(-motion.rise).toFixed(1)}px`,
+          transform: "translateY(calc(var(--iso-stack-at) * var(--iso-stack-lift)))",
+          animation: `iso-stack ${motion.period}s infinite`,
+          transition: `--iso-stack-lift ${GLIDE}`,
         },
       },
       drawBox(ctx, {

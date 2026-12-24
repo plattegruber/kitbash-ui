@@ -741,39 +741,46 @@
     opacity: 1;
   }
 }
-/* A rack's stacker crane: rest at the in-feed, run out to the slot, wait there, run back. --iso-dx / --iso-dy are the
-   run on screen. Its carriage climbs to the shelf on the same beat (iso-lift, --iso-lift up), and its crate is held
-   from the in-feed to the rack's face on the iso-grip beat. */
+/* A rack's stacker crane: rest at the in-feed, run out to the slot, wait there, run back. The loop moves
+   --iso-stack-at, how far out it is (0 at the in-feed, 1 at the slot); the crane's own style turns that into where it
+   stands (--iso-stack-dx / -dy, the run on screen) and how high its carriage is (--iso-stack-lift, up), on the same
+   beat, and its crate is held from the in-feed to the rack's face on the iso-grip beat. The loop never reads the slot:
+   a new one (the rack's count changed) is glided to by a transition on the run and the lift, wherever the crane is in
+   its cycle, instead of rescaling the path under it at once. Registered, so that they animate. */
+@property --iso-stack-at {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --iso-stack-dx {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --iso-stack-dy {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --iso-stack-lift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 @keyframes iso-stack {
   0%,
   12% {
-    transform: translate(0px, 0px);
+    --iso-stack-at: 0;
     animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
   }
   42%,
   62% {
-    transform: translate(var(--iso-dx), var(--iso-dy));
+    --iso-stack-at: 1;
     animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
   }
   92%,
   100% {
-    transform: translate(0px, 0px);
-  }
-}
-@keyframes iso-lift {
-  0%,
-  12% {
-    transform: translateY(0px);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
-  }
-  42%,
-  62% {
-    transform: translateY(var(--iso-lift));
-    animation-timing-function: cubic-bezier(0.6, 0, 0.35, 1);
-  }
-  92%,
-  100% {
-    transform: translateY(0px);
+    --iso-stack-at: 0;
   }
 }
 @keyframes iso-spin {

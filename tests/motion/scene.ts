@@ -6,6 +6,7 @@ import {
   isoConveyor,
   isoCrane,
   isoFloor,
+  isoRack,
   isoRover,
   relate,
   type FactoryFloorProps,
@@ -51,9 +52,9 @@ const carts = (convoy: Convoy, status: Status, { own, drone }: ConvoyStyle = {})
 export interface MotionSpec {
   /**
    * floor: a FactoryFloor with `floor` as its props; crane, belt: one over a floor, `status` its status; convoy: carts
-   * on one circuit, held by one object, `status` their status.
+   * on one circuit, held by one object, `status` their status; rack: a rack with a stacker, `count` crates in it.
    */
-  kind: "floor" | "crane" | "belt" | "convoy";
+  kind: "floor" | "crane" | "belt" | "convoy" | "rack";
   floor?: FactoryFloorProps;
   convoy?: Convoy;
   /** convoy: a box stands inside the circuit (added while they stand, it cuts their copies otherwise). */
@@ -63,6 +64,8 @@ export interface MotionSpec {
   /** convoy: drones over the circuit (alone, one is drawn as one copy; round the inner box, taller, as several). */
   drone?: boolean;
   status?: Status;
+  /** rack: how many crates it holds (8 bays, 4 levels). */
+  count?: number;
   /** The box holding the drawing is hidden (as a closed Collapsible's body is). */
   hidden?: boolean;
   /** The drawing is in a PanZoom this tall (px), with this spotlight. */
@@ -70,23 +73,25 @@ export interface MotionSpec {
 }
 
 export const parts = (
-  kind: "crane" | "belt" | "convoy",
+  kind: "crane" | "belt" | "convoy" | "rack",
   status: Status = "running",
   convoy: Convoy = [],
   inner = false,
-  style: ConvoyStyle = {},
+  style: ConvoyStyle & { count?: number } = {},
 ): IsoChild[] => [
   isoFloor({ size: [8, 4] }),
-  ...(kind === "convoy"
-    ? [
-        ...carts(convoy, status, style),
-        inner && isoBox({ at: [3, 1.32, 0], size: [1, 0.18, style.drone ? 1.6 : 0.9], key: "inner" }),
-      ]
-    : [
-        kind === "crane"
-          ? isoCrane({ at: [1, 1, 0], span: 6, status, carrying: "info", key: "crane" })
-          : isoConveyor({ at: [0.5, 1, 0], length: 7, items: 3, period: 4, status, key: "belt" }),
-      ]),
+  ...(kind === "rack"
+    ? [isoRack({ at: [1, 0.6, 0], bays: 8, levels: 4, count: style.count ?? 0, status, stacker: true, key: "rack" })]
+    : kind === "convoy"
+      ? [
+          ...carts(convoy, status, style),
+          inner && isoBox({ at: [3, 1.32, 0], size: [1, 0.18, style.drone ? 1.6 : 0.9], key: "inner" }),
+        ]
+      : [
+          kind === "crane"
+            ? isoCrane({ at: [1, 1, 0], span: 6, status, carrying: "info", key: "crane" })
+            : isoConveyor({ at: [0.5, 1, 0], length: 7, items: 3, period: 4, status, key: "belt" }),
+        ]),
 ];
 
 /**
