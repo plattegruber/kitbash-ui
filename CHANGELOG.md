@@ -9,7 +9,8 @@ an app that already uses Kitbash; read them before you pull.
 
 A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, labels at every unit, motion across updates,
 every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
-review), and a third round cleared what the reviewers left. These are the fixes.
+review), and a third round cleared what the reviewers left. A third hunt found 14 more, mostly in `PanZoom`, and four
+more turned up in review. These are the fixes.
 
 ### Upgrade notes
 
@@ -122,6 +123,27 @@ review), and a third round cleared what the reviewers left. These are the fixes.
   their own keys; groups on the floor are unchanged. An app that found one of these markings by its old key should look
   inside the `-ground` element.
 
+- **Focus rings and selection outlines keep their width on screen.** The rings drawn by `selectArea` and crates, and
+  the selection outlines of stations and crates, now carry `vector-effect="non-scaling-stroke"` and an inline
+  `stroke-width`. A `stroke-width` you set on them from your own CSS no longer applies: override the inline style, or
+  draw your own ring with `screenStroke`. In a scene with `fit` drawn smaller or larger than its own size, they are now
+  2px (a crate's 1.5px) on screen rather than scaled with the scene.
+- **A press holds a `PanZoom` still.** While a press is held on its content, a glide under way stops where it is drawn,
+  and a spotlight or a fit waits until the press ends (and happens then if the press was only a click).
+- **Movers spread by `delay` stand somewhere else when still.** A mover that has a `delay` and no `progress` now
+  stands where its `delay` puts it, not at its route's start, with reduced motion while it runs, and, held by an object
+  (a convoy), before it has run, with motion on too. In FactoryFloor this moves only the second and third worker of a
+  crew a little along their short walk. To keep a mover at its start, give it `progress: 0`. `setRouteStatus` now
+  always returns a `progress` when it sets a mover off (`0` if it had none), and with `{ reduced: true }` stopping a
+  mover that had no `progress` writes the place its `delay` gave it into `progress`. An app that compares these props
+  by value will see the new field.
+- **Inputs that used to draw something now throw.** `IsoScene` without a `label`, or with `""`, whitespace only or a
+  non-string, throws: give every scene a label that says what it shows. An `isoLabel` (or a part's `label`) with
+  `select` and an empty title, no `status` and no `detail` throws: give a label you can press a title. `FactoryFloor`
+  with `label={null}` or another non-string throws: leave it out for the default name.
+- **Iso label markup.** The title and detail `<text>` elements gained `data-part` attributes. Anything that compares
+  the markup exactly, such as a snapshot or a hash, needs updating.
+
 ### Added
 
 - `isoCritter({ at, name, status, pose, size, select })`: a critter standing on the floor of a scene, for the worker
@@ -152,6 +174,19 @@ review), and a third round cleared what the reviewers left. These are the fixes.
   way; FactoryFloor uses it where a label's pole cannot rise straight past another label.
 - `IsoLaneCrate.place`: a lane's crate can name where it rests (drawn as `data-place`); it glides only when that
   changes.
+- `screenStroke(px)`: attributes for an SVG line `px` pixels wide on screen however the drawing is scaled. Use it for
+  focus rings and selection marks of your own, alongside `SELECTABLE_RING_CLASS`.
+- `revealView(view, box, frame, margin, avoid)` takes an optional `avoid` list of `PanZoomBox` boxes (a new type) to
+  keep what it reveals clear of.
+- `PanZoom`'s content carries `--pan-zoom-scale`, the scale it is drawn at. It is written at most every 120 ms while
+  the scale changes, because each write restyles the whole content.
+- A label you place yourself (`isoLabel`, or a part's `label`, such as `isoTank({ label })`) takes `details`: the other
+  words its second line may show, for example `details: ["100%"]`. The label keeps room on screen for the widest of
+  them, so a scene whose label reaches past `extent` no longer moves each time a ticking `detail` changes width: inside
+  `PanZoom` the content stays put, and with `fit` the drawing stays at one scale. The plate is still drawn for the
+  current `detail`. FactoryFloor's labels already worked this way and now use the same prop.
+- An iso label's two lines carry `data-part="title"` and `data-part="detail"`, so you can restyle them with
+  `[&_[data-part=detail]]:…`.
 - `IsoTravel.still`, optional: for a mover you write, the fraction of its cycle where it stands with motion reduced.
   Leave it out when that is `clock.delay ÷ clock.seconds`.
 - A theme set on an inner element now themes everything inside it: `createTheme({ root: panel })`, or `data-theme` on
@@ -308,6 +343,45 @@ review), and a third round cleared what the reviewers left. These are the fixes.
     less than 690 ms after it. This applies to `items`, and to `isoLane` crates with `hidden`.
   - `live.html` no longer gives two stages one id when a repeated job name meets one that ends in a number ("Build",
     "Build", "Build 2").
+- **Third hunt: PanZoom.**
+  - `PanZoom` stays with its `spotlight`. If the spotlit crate is sent on in the same update, the view goes straight to
+    where it is going. It also follows a thing sent on after it was spotlit, and moves in on one that arrives after
+    `spotlight` named it. A drift of a few pixels (a label whose text grows) does not move the view.
+  - A `PanZoom` inside a box that is hidden and shown (a `Collapsible`, `Panes`) keeps its view while hidden. It shows
+    from the first frame fitted, or as the reader left it, instead of painting at full size and gliding 700 ms to the
+    fit on every open.
+  - Dragging, pinching or scrolling a `PanZoom` while it glides (after Fit, a spotlight or a zoom button) moves the
+    content from where it is drawn, instead of jumping to where the glide was going. A press that is only a click lets
+    the glide carry on.
+  - A `PanZoom` no longer moves its content from under a press: what it would do meanwhile (follow the spotlight, fit
+    to a new size) waits until the press ends.
+  - What a key moves focus to inside a `PanZoom` is brought into view clear of the −, + and Fit controls. If the view
+    is gliding at the time (to a spotlight, to the fit), focus is kept in sight at the glide's end.
+  - Focus rings and selection outlines in scenes, on a `FactoryFloor` and in a `TaskGraph` stay 2px on screen (a
+    crate's selection outline 1.5px) at every zoom of a `PanZoom`, and in scenes with `fit`. Before, they grew to 12px
+    at 600% and thinned below 2px when zoomed out. Under a hand that zooms, they reach their width a moment after the
+    zoom.
+- **Third hunt: motion.**
+  - With `prefers-reduced-motion`, an `isoRover` or a roaming `isoAgent` that runs, spread along its route by `delay`
+    and given no `progress`, now stands where its `delay` puts it. Before, every such mover stood at the start of its
+    route, one on top of the other: two carts half a circuit apart were drawn as one. Movers held by an object
+    (`isoRover(props, { held })`, a convoy) stay there as they stop and set off. A mover with a `progress` still stands
+    there.
+  - A scene shown from a hidden box (a closed Collapsible opening, a pane shown) now paints its first frame with every
+    loop on the page's clock. Before, that one frame showed each loop at the start of its cycle (a FactoryFloor's cart
+    100–200 px from where it then stood). In all three engines.
+  - In Chromium, a FactoryFloor cart, a crane's trolley or a belt set going again right after a long task (around 80 ms
+    of script) no longer steps back 12–15 px for one frame before it moves on.
+  - A cart stopped again by the very next change after it was set off, before a frame had shown it moving, now stays
+    where it stood. Before, in Chromium, it stopped up to 20 px back.
+- **Third hunt: labels and scene inputs.**
+  - `isoScene` / `IsoScene` with a missing, empty, blank or non-string `label` used to draw an image with no usable
+    accessible name. It now throws an error naming `isoScene` and `label`.
+  - `isoLabel` with `select` and no words in its `title`, `status` or `detail` used to draw a button with no name. It
+    now throws an error naming `isoLabel` and `title`.
+  - `factoryFloor` / `FactoryFloor` with a non-string `label` (including `null`) throws an error naming
+    `factoryFloor`. A `label` of only whitespace gets the floor's default name, as `""` already did.
+  - Docs (I-25, "Pan and zoom a hall"): the workers in the back row are no longer covered by the front row's labels.
 
 ## 1.0.0 (2026-12-23)
 
