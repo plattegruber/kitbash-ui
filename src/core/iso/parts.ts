@@ -1029,7 +1029,10 @@ export interface IsoLabelProps {
   step?: number;
   /** Id this label selects: it becomes the button for it, named with its title, status and detail (see `attachSelect`). */
   select?: string;
-  /** Raised on a hard shadow, with a heavier border: the chosen one. */
+  /**
+   * Raised on a hard shadow, with a heavier border, and drawn over every other label: the chosen one. On a part's
+   * `label`, the part is outlined in ink as well.
+   */
   selected?: boolean;
   key?: string;
 }
@@ -1159,6 +1162,9 @@ export function isoLabel({
     },
     {
       layer: 1,
+      // the chosen one is drawn over every other label, so a label beside it never covers it or takes its clicks
+      // (labels you place yourself are not kept apart; FactoryFloor's, which are, give their own depth)
+      depth: selected ? Infinity : undefined,
       key,
       screen: (ctx) => {
         const { ax, ay, bx, by } = place(ctx, room, roomHgt);
