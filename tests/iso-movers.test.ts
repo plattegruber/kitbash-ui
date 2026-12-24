@@ -1414,6 +1414,71 @@ describe("movers in a group", () => {
         }
   });
 
+  it("a cart followed over several laps keeps time with a group's member whose cycle fits them", () => {
+    // The cart (8 s) crosses the road of a drone on 12 s outside the group, so the scene follows it over 24 s. A member
+    // of the group on 12 s then keeps time with it too: it votes where it is at each moment of the 24 s, by the
+    // member's clock, not by everywhere it goes.
+    const shed = isoShed({ at: [0.8, 0.9, 0], size: [2, 1.8, 1], status: "running" });
+    const tower = isoTower({ at: [4.5, 0.6, 0], size: [1.2, 1.2, 2.6], load: 0.5, status: "running" });
+    const cart = isoRover({
+      route: [
+        [0.2, 3.1, 0],
+        [9.4, 3.1, 0],
+      ],
+      loop: "shuttle",
+      period: 4,
+      delay: 1.3,
+      key: "c",
+      status: "running",
+    });
+    const crossing = isoRover({
+      variant: "drone",
+      route: [
+        [8.6, 0.2, 0.3],
+        [8.6, 9.4, 0.3],
+      ],
+      loop: "shuttle",
+      period: 6,
+      delay: 0.7,
+      key: "x",
+      status: "running",
+    });
+    const at = (p: IsoPart, t: number) => {
+      const c = p.travel!.clock!;
+      return boxAt(p, ((((t + c.delay) / c.seconds) % 1) + 1) % 1);
+    };
+    for (const [x, z, delay] of [
+      [3.6, 0, 1.7],
+      [1.8, 1.1, 4.1],
+    ]) {
+      const member = isoRover({
+        variant: z ? "drone" : "cart",
+        route: [
+          [x, 0.2, z],
+          [x, 9, z],
+        ],
+        loop: "shuttle",
+        period: 6,
+        delay,
+        key: "m",
+        status: "running",
+      });
+      const parts = [isoFloor({ size: [10, 10] }), isoGroup({ key: "g" }, [shed, tower, member]), cart, crossing];
+      const order = drawOrder(parts);
+      const g = order.findIndex((p) => p.key === "g");
+      const wrong: number[] = [];
+      for (let t = 0; t < 48; t += 0.05) {
+        const box = at(cart, t);
+        const votes = [relate(box, boxOf(shed)), relate(box, boxOf(tower)), relate(box, at(member, t))];
+        if (votes.includes(null)) continue;
+        const said = votes.filter((v) => v);
+        if (!said.length || said.some((v) => v !== said[0])) continue;
+        if ((said[0] === 1) !== shownAt(order, "c", t) > g) wrong.push(Math.round(t * 100) / 100);
+      }
+      expect(wrong, `member at x ${x}, z ${z}`).toEqual([]);
+    }
+  });
+
   it("a drone in front of one member of a group and behind another is drawn on the side it covers more of", () => {
     // The drone is in front of the box and behind the tower's cab, in one group: drawn as one, the group cannot be on
     // both sides of it. It is drawn in front, over the box it covers much of, and so over a corner of the cab. By the
