@@ -48,8 +48,9 @@ function chosenOutline(ctx: IsoCtx, at: Vec3, [w, d, hgt]: Vec3): VNode {
 
 /**
  * `part` with its label at `point`, the point of the part the label refers to, and with `select`, its body (and what
- * stands apart from it, but for what travels) a target that selects the same id. With `selected`, its body is outlined. `status` is the part's own (its
- * default where none was given), shown unless the label gives one; leave it out for a part that shows no state.
+ * stands apart from it, but for what travels) a target that selects the same id; with `selected`, its body outlined.
+ * `status` is the part's own (its default where none was given), shown unless the label gives one; leave it out for a
+ * part that shows no state.
  */
 function withLabel(part: IsoPart, label: IsoPartLabel | undefined, point: LabelPoint, status?: Status): IsoPart {
   if (!label) return part;
