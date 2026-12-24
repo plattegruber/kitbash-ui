@@ -10,8 +10,8 @@ an app that already uses Kitbash; read them before you pull.
 A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, labels at every unit, motion across updates,
 every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
 review), and a third round cleared what the reviewers left. A third hunt found 14 more, mostly in `PanZoom`, and four
-more turned up in review. A fourth hunt found 14 more, mostly edge cases, and three more turned up in review. These
-are the fixes.
+more turned up in review. A fourth hunt found 14 more, mostly edge cases, and three more turned up in review. A fifth
+hunt found 5, and review turned up 4 more. These are the fixes.
 
 ### Upgrade notes
 
@@ -170,6 +170,15 @@ are the fixes.
   `--iso-stack-dy` and `--iso-stack-lift`, with an inline `transform` and `transition`. The carriage runs the
   `iso-stack` loop, and the `iso-lift` keyframes are gone. kitbash.css registers `--iso-stack-at`, `--iso-stack-dx`,
   `--iso-stack-dy` and `--iso-stack-lift` with `@property`. Restyles or tests that read the old names need updating.
+- **Movers passing a group with moving parts or nested groups.** A mover passing an `isoGroup` that holds a moving
+  part (a drone, a cart, a belt's crates), or a nested `isoGroup` with a label, a zone or a roaming mover, may now be
+  drawn at a different place in the order. It may also get a different number of copies: where it had `c-0` and `c-1`,
+  it may now have one, keyed `c`. Markup snapshots of such scenes need updating. Props and defaults are unchanged.
+- **Stacker place.** A running `isoRack` stacker's group now has a `data-place` attribute naming the slot it stores
+  into. Nothing changes on screen; update markup snapshots that include it.
+- **Chosen outlines.** The ink outline (the `polygon` keyed `selected`) of a selected hand-placed `isoStation`,
+  `isoTower` or `isoRack`, and of a chosen `FactoryFloor` press, is a different polygon. Update markup or screenshot
+  snapshots that show one.
 
 ### Added
 
@@ -446,6 +455,39 @@ are the fixes.
   - A running `isoMast`'s rings stay apart when the scene is drawn small (`fit` in a narrow box, a small `unit`).
   - `isoGroup` given a single part, or nothing, where its list of parts goes throws an error that names `isoGroup` and
     `parts`, instead of a bare TypeError.
+- **Fifth hunt: depth order.**
+  - A mover passing an `isoGroup` that holds a moving part is no longer drawn under the group's buildings at moments
+    the moving part is elsewhere (a cart under a shed while a drone in the group flies far off). A moving part whose
+    cycle fits a whole number of times into the mover's counts where it is at each moment; one on another clock counts
+    only where nothing else in the group says which side the mover is on.
+  - An `isoGroup` nested in another keeps track of its parts when it has a label, a zone or a roaming mover, and so
+    does a copy of a group (`{ ...group, render }`, the docs' way to make a machine you built selectable). Movers
+    passing in front of those parts are no longer drawn under them (a cart under a labelled shed).
+  - When a mover passes in front of one part of an `isoGroup` and behind another, the group, drawn as one, goes on the
+    side where the mover overlaps the group's parts more on screen, not the side the group's centre would give. No
+    order is right for such a mover; one beside a part whose box is much larger than what it draws (a press's frame)
+    can still land on the wrong side.
+- **Fifth hunt: PanZoom.**
+  - Two fingers that rest on the content and jitter by less than `PAN_ZOOM_DRAG` (4 px), as a real touch screen's
+    fingers do, are a tap again, not a pinch: a glide to the fit or the `spotlight` they held goes on when they lift,
+    and Fit stays disabled. A pinch starts once the fingers spread, close or carry their midpoint by `PAN_ZOOM_DRAG`.
+  - After a pinch, the finger left on the content carries the view at once, with no 4 px hitch.
+  - What the wheel, the arrow keys, the zoom buttons or Fit do while a pointer holds the content is kept; before, the
+    next move of that pointer undid it. A glide they set off stops where it is drawn when the hand moves, and the hand
+    carries the content on from there.
+  - Fit, + and − answer while a finger or the mouse drags the content (pressed with another pointer, or with Enter).
+    Before, the click was taken for the drag's own and swallowed.
+- **Fifth hunt: parts.**
+  - A hand-placed `isoStation` whose `label` is `selected` is framed round its whole machine, as a chosen
+    `FactoryFloor` station of the same `variant` is; a `scanner`, `gate` or `arm` used to get only a ring round its pad.
+    An `arm` is framed to the height its arm stands, whatever the station's `size`. A chosen `press`, in `FactoryFloor`
+    too, is framed up to the top of its crossbar.
+  - A selected `isoTower` is framed round its cab as well as its shaft, and the cab no longer hides the outline. A
+    selected `isoRack` is framed round its shelves rather than up to its beacon.
+  - A running `isoRack` with `stacker` no longer slides off its slot for 600 ms when the scene's `unit` changes (a
+    layout that switches `unit` as its column narrows). It glides only when `count` moves it to a new slot.
+  - docs/components.md says how to make a machine you built selectable (`selectTarget` on its body and a label with
+    `select`), and the `code` example on `isoStation` fits on every variant at the default unit.
 
 ## 1.0.0 (2026-12-23)
 
