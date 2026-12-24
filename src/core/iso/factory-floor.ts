@@ -1136,7 +1136,11 @@ export function factoryFloor({
   const stock = (p: Vec3, tone: Tone, key: string) => isoCrate({ at: [p[0] - C / 2, p[1] - C / 2, p[2]], tone, key });
   /** The top of a station, whatever its parts. */
   const top = (p: IsoPart): number => Math.max(...[p, ...(p.apart ?? [])].map((q) => q.at[2] + (q.height ?? 0)));
-  /** Where each member of a crew stands (its far bottom corner), at every station: the labels keep them in sight. */
+  /**
+   * Where each member of a crew stands (its far bottom corner), at every station: the labels keep them in sight. With
+   * `items`, all three places of every crew, staffed or not, as every place work rests: the labels stand still as a
+   * crew comes and goes.
+   */
   const crews: Vec3[] = [];
 
   stations.forEach((s, i) => {
@@ -1322,9 +1326,10 @@ export function factoryFloor({
         isoStack({ key: `${s.id}-queue`, at: [x - 0.3, y + D + (codeRight ? 0.42 : 0.12), 0], count: s.queue }),
       );
     const cy = y + D + (codeRight ? 0.8 : 0.3);
-    for (let a = 0; a < crew; a++) {
+    for (let a = 0; a < (items ? 3 : crew); a++) {
       const cx = x + (turns || codeRight ? 1.55 : 1.4) + a * 0.6;
       crews.push([cx - AGENT_HALF, cy - AGENT_HALF, 0]);
+      if (a >= crew) continue;
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,
@@ -1351,7 +1356,7 @@ export function factoryFloor({
   // station, and the pennant it would fly if followed, whether or not one rests there now, so the labels stand still
   // as work moves: a front-row label never hangs over the queue at the station behind it, nor a dock's over the work
   // on it. The crews, all the way along their walk whether they work or wait (a U's front-row labels hung over the
-  // crews of the back row). And the stations' codes.
+  // crews of the back row), and with items all three places of each, staffed or not. And the stations' codes.
   const keptAt = (unit: number, codes: ScreenBox[]): ScreenBox[] => {
     const kept: ScreenBox[] = [...codes, ...crews.map((at) => crewBox(at, unit))];
     stations.forEach((s, i) => {
