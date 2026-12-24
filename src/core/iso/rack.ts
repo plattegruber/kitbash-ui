@@ -253,8 +253,8 @@ export function isoRack({
               ? {
                   period,
                   slot: target,
-                  shift: project(S(slotMid - home, 0, 0), ctx.unit),
-                  rise: level * SHELF * ctx.unit,
+                  shift: project(S(slotMid - home, 0, 0), 1),
+                  rise: level * SHELF,
                 }
               : undefined,
         }),
@@ -319,7 +319,7 @@ function drawStacker(
     lift: number;
     top: number;
     carrying: Tone | undefined;
-    /** `slot`: the slot it stores into, which it names (`data-place`); its run and lift to there, in px. */
+    /** `slot`: the slot it stores into, which it names (`data-place`); its run (on screen) and lift to there, in units. */
     motion?: { period: number; slot: number; shift: [number, number]; rise: number };
   },
 ): VNode {
@@ -356,15 +356,18 @@ function drawStacker(
     {
       key: "stacker",
       // its loop moves --iso-stack-at, 0 at the in-feed to 1 at the slot, and never reads the slot: a new one (the
-      // count changed) is glided to, whatever the moment of its cycle, rather than the path rescaled under it. It names
-      // the slot, as a lane's crate names its place, so a run and a lift that change with it alone (another unit) are
-      // not glided (attachMotion): it stands at its slot at once, as the rack is drawn anew under it
+      // count changed) is glided to, whatever the moment of its cycle, rather than the path rescaled under it. Its run
+      // and lift are in units, times --iso-stack-u (the scene's unit, never glided): another unit draws it at once where
+      // it is, and a new slot glides from the old one as it is drawn now. It names the slot, as a lane's crate names its
+      // place, so a run and a lift that change with it alone (the rack drawn anew under it) are not glided
+      // (attachMotion): it stands at its slot at once
       "data-place": motion && String(motion.slot),
       style: motion && {
-        "--iso-stack-dx": `${motion.shift[0].toFixed(1)}px`,
-        "--iso-stack-dy": `${motion.shift[1].toFixed(1)}px`,
+        "--iso-stack-dx": motion.shift[0].toFixed(3),
+        "--iso-stack-dy": motion.shift[1].toFixed(3),
+        "--iso-stack-u": `${unit}px`,
         transform:
-          "translate(calc(var(--iso-stack-at) * var(--iso-stack-dx)), calc(var(--iso-stack-at) * var(--iso-stack-dy)))",
+          "translate(calc(var(--iso-stack-at) * var(--iso-stack-dx) * var(--iso-stack-u)), calc(var(--iso-stack-at) * var(--iso-stack-dy) * var(--iso-stack-u)))",
         animation: `iso-stack ${motion.period}s infinite`,
         transition: `--iso-stack-dx ${GLIDE}, --iso-stack-dy ${GLIDE}`,
       },
@@ -383,8 +386,9 @@ function drawStacker(
       {
         key: "carriage",
         style: motion && {
-          "--iso-stack-lift": `${(-motion.rise).toFixed(1)}px`,
-          transform: "translateY(calc(var(--iso-stack-at) * var(--iso-stack-lift)))",
+          "--iso-stack-lift": (-motion.rise).toFixed(3),
+          "--iso-stack-u": `${unit}px`,
+          transform: "translateY(calc(var(--iso-stack-at) * var(--iso-stack-lift) * var(--iso-stack-u)))",
           animation: `iso-stack ${motion.period}s infinite`,
           transition: `--iso-stack-lift ${GLIDE}`,
         },

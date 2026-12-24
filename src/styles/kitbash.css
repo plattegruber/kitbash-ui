@@ -744,28 +744,30 @@
 /* A rack's stacker crane: rest at the in-feed, run out to the slot, wait there, run back. The loop moves
    --iso-stack-at, how far out it is (0 at the in-feed, 1 at the slot); the crane's own style turns that into where it
    stands (--iso-stack-dx / -dy, the run on screen) and how high its carriage is (--iso-stack-lift, up), on the same
-   beat, and its crate is held from the in-feed to the rack's face on the iso-grip beat. The loop never reads the slot:
-   a new one (the rack's count changed) is glided to by a transition on the run and the lift, wherever the crane is in
-   its cycle, instead of rescaling the path under it at once. Registered, so that they animate. */
+   beat, and its crate is held from the in-feed to the rack's face on the iso-grip beat. The run and the lift are
+   numbers in grid units, times --iso-stack-u (the scene's unit, in px, never glided: another unit applies at once).
+   The loop never reads the slot: a new one (the rack's count changed) is glided to by a transition on the run and the
+   lift, wherever the crane is in its cycle, instead of rescaling the path under it at once. Registered, so that they
+   animate. */
 @property --iso-stack-at {
   syntax: "<number>";
   inherits: false;
   initial-value: 0;
 }
 @property --iso-stack-dx {
-  syntax: "<length>";
+  syntax: "<number>";
   inherits: false;
-  initial-value: 0px;
+  initial-value: 0;
 }
 @property --iso-stack-dy {
-  syntax: "<length>";
+  syntax: "<number>";
   inherits: false;
-  initial-value: 0px;
+  initial-value: 0;
 }
 @property --iso-stack-lift {
-  syntax: "<length>";
+  syntax: "<number>";
   inherits: false;
-  initial-value: 0px;
+  initial-value: 0;
 }
 @keyframes iso-stack {
   0%,

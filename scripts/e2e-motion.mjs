@@ -158,6 +158,8 @@ const PROBES = () => {
     const { duration } = a.effect.getTiming();
     return (((Number(a.currentTime) / duration) % 1) + 1) % 1;
   };
+  /** The slot the stacker stores into, as it names it (`data-place`), or null while it does not store. */
+  window.stackPlace = () => stackerOf()?.getAttribute("data-place") ?? null;
   /**
    * Once the page's clock is `from` to `to` through a stacker's cycle of `period` ms (its loops are on that clock), watch
    * `what` as `then` is shown: for a stacker that is stopped, whose own cycle cannot be read.
@@ -168,6 +170,19 @@ const PROBES = () => {
       const frame = () => {
         const f = (((Number(document.timeline.currentTime) / period) % 1) + 1) % 1;
         if (f >= from && f < to) resolve(window.watch(what, ms, then, 50));
+        else if (performance.now() - t0 > 20000) resolve(null);
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  /** `what`, read once the stacker is `from` to `to` through its cycle. */
+  window.readAtPhase = (from, to, what) =>
+    new Promise((resolve) => {
+      const read = new Function(`return ${what}`);
+      const t0 = performance.now();
+      const frame = () => {
+        const f = window.stackPhase();
+        if (f !== null && f >= from && f < to) resolve(read());
         else if (performance.now() - t0 > 20000) resolve(null);
         else requestAnimationFrame(frame);
       };
@@ -690,6 +705,43 @@ for (const shell of SHELLS) {
     if (!after.length || worst > 0.5)
       return `it stood up to ${worst.toFixed(1)} px off its slot after the change (${after.length} frames)`;
   });
+
+  // The count and the unit changed in one update: it glides from the slot it stood at as that slot is drawn now, at the
+  // new unit, to the next, never from where the old unit put it (past the rack's end, off its rail).
+  await check(
+    `${shell}: a running stacker glides from its slot as drawn now when the count and unit change`,
+    async () => {
+      const page = await open(shell);
+      const rack = (count, unit) => ({ kind: "rack", status: "running", count, unit });
+      // where its head stands at slot 10 and at slot 11, at unit 28, waiting there
+      const at = [];
+      for (const count of [10, 11]) {
+        await show(page, null);
+        await show(page, rack(count, 28));
+        await wait(page, 300);
+        at.push(await page.evaluate(() => window.readAtPhase(0.45, 0.5, "window.stacker()")));
+      }
+      await show(page, null);
+      await show(page, rack(10, 40));
+      await wait(page, 300);
+      const seen = await page.evaluate(
+        ([what, then]) => window.watchAtPhase(0.45, 0.48, what, 700, then),
+        ["[window.stacker(), window.stackPlace()]", rack(11, 28)],
+      );
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (!seen || at.some((v) => !v)) return "it never came to the slot";
+      const [ten, eleven] = at.map((v) => v.slice(0, 2));
+      const step = dist(ten, eleven);
+      // the frames that show the new drawing, while it waits at the slot (to 62% of its 4 s cycle)
+      const after = seen.filter((s) => !s.pre && s.t < 600 && s.v[1] === "11" && s.v[0]).map((s) => s.v[0].slice(0, 2));
+      if (!after.length) return "the change never showed";
+      const off = Math.max(...after.map((v) => Math.max(dist(v, ten), dist(v, eleven))));
+      if (off > step + 2)
+        return `its head stood ${off.toFixed(0)} px from slot 10 or 11 (${step.toFixed(0)} px apart) as now drawn`;
+      if (dist(after.at(-1), eleven) > 2) return `it ended ${dist(after.at(-1), eleven).toFixed(0)} px from slot 11`;
+    },
+  );
 
   // A stacker whose count changed while it was stopped (idle, or the rack full) sets off from the in-feed where it was
   // parked, gliding out to its new slot as one that never ran does: not shown at once at the slot it stored into before
