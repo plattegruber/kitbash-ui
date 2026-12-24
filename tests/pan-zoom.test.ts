@@ -920,6 +920,11 @@ describe("attachPanZoom", () => {
       await nextFrame();
       expect(under(s.view(), [200, 150])[0]).toBeCloseTo(120, 1);
       expect(under(s.view(), [200, 150])[1]).toBeCloseTo(220, 1);
+      // a little (its label's text grew): the view stays still
+      const still = s.content.style.transform;
+      moveTo([108, 204]);
+      await nextFrame();
+      expect(s.content.style.transform).toBe(still);
       // something else changing does not move the view, nor start its glide again
       const before = s.content.style.transform;
       s.content.appendChild(document.createElement("span")).setAttribute("data-select", "other");

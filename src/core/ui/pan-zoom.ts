@@ -66,6 +66,11 @@ export const PAN_ZOOM_STEP = 1.3;
 export const PAN_ZOOM_NUDGE = 64;
 /** How much of the content stays in the frame however far it is dragged, in pixels. */
 const KEEP = 32;
+/**
+ * How far, in pixels of the frame, the spotlit thing may drift before the view follows it: a label whose text grows
+ * does not stir the view, a crate sent on does.
+ */
+const DRIFT = 16;
 
 const IDENTITY: PanZoomView = { x: 0, y: 0, scale: 1 };
 const finite = (...values: number[]) => values.every(Number.isFinite);
@@ -313,8 +318,8 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   // layout sizes: the transform does not change them
   const contentSize = (): PanZoomSize => [content.offsetWidth, content.offsetHeight];
   const range = () => zoomRange(fit, on.maxZoom);
-  const near = (a: PanZoomView, b: PanZoomView) =>
-    Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.scale / b.scale - 1) < 1e-3;
+  const near = (a: PanZoomView, b: PanZoomView, px = 0.5) =>
+    Math.abs(a.x - b.x) < px && Math.abs(a.y - b.y) < px && Math.abs(a.scale / b.scale - 1) < 1e-3;
 
   /** Draw the view as it now is; `glide`: the frame moved it, so it travels there. */
   const draw = (glide?: "step" | "view") => {
@@ -414,8 +419,8 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     return spotlightView(centre, frameSize(), fit);
   };
 
-  /** Fit again, and find the spotlight again; draw only what has moved. */
-  const measure = () => {
+  /** Fit again, and find the spotlight again; draw only what has moved (`drift`: the spotlit thing, by more than a little). */
+  const measure = (drift = false) => {
     const [frameAt, contentAt] = [frameSize(), contentSize()];
     // hidden (a closed Collapsible), or not laid out yet: nothing to fit to, and the view is kept as it is
     if (!(frameAt[0] > 0 && frameAt[1] > 0 && contentAt[0] > 0 && contentAt[1] > 0)) {
@@ -427,7 +432,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     unseen = false;
     fit = fitView(frameAt, contentAt);
     lit = spotlight();
-    if (!snap && !halted && near(own ?? lit ?? fit, shown)) return;
+    if (!snap && !halted && near(own ?? lit ?? fit, shown, drift && !own && lit ? DRIFT : 0.5)) return;
     draw(own || snap ? undefined : "view");
   };
   /** Measure again in the next frame, once: what the spotlit thing does there (a glide, a move) is known by then. */
@@ -436,7 +441,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     if (soon || !alive || !win) return;
     soon = win.requestAnimationFrame(() => {
       soon = 0;
-      if (alive && !own && frame.hasAttribute("data-spotlight")) measure();
+      if (alive && !own && frame.hasAttribute("data-spotlight")) measure(true);
     });
   };
 
