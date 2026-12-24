@@ -1316,6 +1316,104 @@ describe("movers in a group", () => {
         /^<g[^>]*visibility: ?visible/.test(toHtml(p.render(CTX))),
     );
 
+  it("a drone in a group does not put a cart passing in front of another member behind the group", () => {
+    // The drone flies over the cart's road, so its whole route said the cart was behind the group while the shed said
+    // in front: the order fell back to centres, and the cart was drawn under the shed at each turn of its road, at
+    // moments the drone was far off. A member that moves votes where it is, not by everywhere it goes.
+    const shed = isoShed({ at: [0.3, 0.3, 0], size: [2, 1.8, 1], status: "running" });
+    const tower = isoTower({ at: [4.3, 0.3, 0], size: [1.2, 1.2, 2.6], load: 0.5, status: "running" });
+    const drone = isoRover({
+      variant: "drone",
+      route: [
+        [2.45, 0.2, 1.4],
+        [2.45, 9.4, 1.4],
+      ],
+      loop: "shuttle",
+      period: 6,
+      delay: 3,
+      key: "d",
+      status: "running",
+    });
+    const cart = (progress?: number) =>
+      isoRover({
+        route: [
+          [0.2, 2.45, 0],
+          [9.4, 2.45, 0],
+        ],
+        loop: "shuttle",
+        period: 4,
+        key: "c",
+        status: "running",
+        progress,
+      });
+    for (const inside of [true, false]) {
+      const parts = (c: IsoPart) =>
+        inside
+          ? [isoFloor({ size: [10, 10] }), isoGroup({ key: "g" }, [shed, tower, drone]), c]
+          : [isoFloor({ size: [10, 10] }), isoGroup({ key: "g" }, [shed, tower]), drone, c];
+      const order = drawOrder(parts(cart()));
+      const g = order.findIndex((p) => p.key === "g");
+      for (const t of [0.05, 0.3, 0.4, 0.5, 7.5, 7.6, 8.1, 15.9])
+        expect(shownAt(order, "c", t), `inside ${inside}, t ${t}`).toBeGreaterThan(g);
+      for (const progress of [0.02, 0.04, 0.05]) {
+        const still = drawOrder(parts(cart(progress)));
+        expect(stillShown(still, "c"), `inside ${inside}, progress ${progress}`).toBeGreaterThan(
+          still.findIndex((p) => p.key === "g"),
+        );
+      }
+    }
+  });
+
+  it("a cart passing a group with a member that moves is drawn as what it overlaps says, at every moment", () => {
+    // The member flies over the cart's road, or drives across it, on the cart's clock (8 s) or on its own (12 s):
+    // wherever the cart overlaps on screen only parts that agree on its side of them, it is drawn on that side of the
+    // group. On its own clock the member votes by where it is; on another, by its route, where nothing else does.
+    const shed = isoShed({ at: [0.3, 0.3, 0], size: [2, 1.8, 1], status: "running" });
+    const tower = isoTower({ at: [4.3, 0.3, 0], size: [1.2, 1.2, 2.6], load: 0.5, status: "running" });
+    const cart = isoRover({
+      route: [
+        [0.2, 2.45, 0],
+        [9.4, 2.45, 0],
+      ],
+      loop: "shuttle",
+      period: 4,
+      key: "c",
+      status: "running",
+    });
+    const at = (p: IsoPart, t: number) => {
+      const c = p.travel!.clock!;
+      return boxAt(p, ((((t + c.delay) / c.seconds) % 1) + 1) % 1);
+    };
+    for (const z of [1.4, 0])
+      for (const period of [4, 6])
+        for (const delay of [0, 1]) {
+          const member = isoRover({
+            variant: z ? "drone" : "cart",
+            route: [
+              [2.45, 0.2, z],
+              [2.45, 9.4, z],
+            ],
+            loop: "shuttle",
+            period,
+            delay,
+            key: "m",
+            status: "running",
+          });
+          const order = drawOrder([isoFloor({ size: [10, 10] }), isoGroup({ key: "g" }, [shed, tower, member]), cart]);
+          const g = order.findIndex((p) => p.key === "g");
+          const wrong: number[] = [];
+          for (let t = 0; t < 24; t += 0.05) {
+            const box = at(cart, t);
+            const votes = [relate(box, boxOf(shed)), relate(box, boxOf(tower)), relate(box, at(member, t))];
+            if (votes.includes(null)) continue;
+            const said = votes.filter((v) => v);
+            if (!said.length || said.some((v) => v !== said[0])) continue;
+            if ((said[0] === 1) !== shownAt(order, "c", t) > g) wrong.push(Math.round(t * 100) / 100);
+          }
+          expect(wrong, `z ${z}, period ${period}, delay ${delay}`).toEqual([]);
+        }
+  });
+
   it("a nested group with a label or a zone is ordered by what it draws, as one without", () => {
     // An inner group with something drawn apart (a label, a zone) was copied without it into the outer group, and the
     // copy lost the boxes of what it draws: the outer group fell back to the inner one's whole box, and a cart passing

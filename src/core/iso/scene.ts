@@ -227,7 +227,7 @@ interface Node {
   fixed: boolean;
   box: IsoBox;
   /** For a group: the boxes of what it draws (see `groupBoxes`). */
-  inner?: IsoBox[];
+  inner?: Inner[];
   /** Identity for an unkeyed part: its slot in the list, and for a copy of a travelling part, which copy. */
   name: string;
   /** For a copy: the objects (by node index) it must be drawn after, and before. */
@@ -256,11 +256,23 @@ interface Node {
 const STRANGER = 2;
 
 /**
- * What a group draws, by the part `isoGroup` returns: the box of each of its parts and the space each of its movers
- * passes through, in the scene. A mover that is not one of its parts, in the box the group is sorted by, is ordered by
- * these rather than by the group's centre.
+ * A member of a group that travels, for ordering a mover that is not one of its parts: its travel (in its group's
+ * space), moved by `shift` into the scene's, and the space it passes through there.
  */
-const groupBoxes = new WeakMap<IsoPart, IsoBox[]>();
+interface InnerMover {
+  travel: IsoTravel;
+  shift: Vec3;
+  sweep: IsoBox;
+}
+type Inner = IsoBox | InnerMover;
+const isMover = (b: Inner): b is InnerMover => "travel" in b;
+
+/**
+ * What a group draws, by the part `isoGroup` returns: the box of each of its parts and each of its movers, in the
+ * scene. A mover that is not one of its parts, in the box the group is sorted by, is ordered by these rather than by
+ * the group's centre.
+ */
+const groupBoxes = new WeakMap<IsoPart, Inner[]>();
 
 /** A part without what it draws apart, still known by what it draws if it is a group. */
 function bare(p: IsoPart): IsoPart {
@@ -602,7 +614,35 @@ function followTravel(
     const r = relate(box, them);
     return r === null ? (centreDepth(them) <= depth ? 1 : -1) : r;
   };
-  const relOf = (box: IsoBox, depth: number, n: number): Beside => {
+  // A group's member that travels on a clock this part keeps time with (its cycle a whole number of the member's,
+  // neither held, each standing with motion reduced where its clock has it at the page's time 0): where it is at
+  // moment f of this part's cycle. Null for one that keeps other time.
+  const mine = travel.clock;
+  const standsByClock = (t: IsoTravel) => {
+    const c = t.clock!;
+    const d = c.delay / c.seconds - Math.floor(c.delay / c.seconds);
+    return t.still === undefined || Math.min(Math.abs(t.still - d), 1 - Math.abs(t.still - d)) < 1e-9;
+  };
+  const timed = !!mine && mine.seconds > 0 && mine.held === undefined && own.pin === undefined && standsByClock(travel);
+  const phases = new Map<IsoTravel, ((f: number) => number) | null>();
+  const phaseOf = (t: IsoTravel) => {
+    let known = phases.get(t);
+    if (known === undefined) {
+      const c = t.clock;
+      const k = timed && c && c.seconds > 0 && c.held === undefined ? mine!.seconds / c.seconds : NaN;
+      known =
+        Math.abs(k - Math.round(k)) < 1e-6 && standsByClock(t)
+          ? (f) => {
+              const g = (f * mine!.seconds - mine!.delay + c!.delay) / c!.seconds;
+              return g - Math.floor(g);
+            }
+          : null;
+      phases.set(t, known);
+    }
+    return known;
+  };
+  const memberBox = scratch();
+  const relOf = (box: IsoBox, depth: number, n: number, f: number): Beside => {
     const o = objects[near[n]];
     if (o.fixed) return o.depth <= depth ? 1 : -1;
     const r = relate(box, o.box);
@@ -610,16 +650,36 @@ function followTravel(
     const centres = centreDepth(o.box) <= depth ? 1 : -1;
     if (!o.inner) return centres;
     // In a group's box, by what the group draws there: in front of (or behind) each of its parts it can cover or be
-    // covered by, when all agree. What its movers sweep through says nothing of where they are at that moment.
+    // covered by, when all agree. A member that travels on its clock is where it is at that moment; one that keeps
+    // other time could be anywhere on its route, so its route has a say only where no other part has one.
     let side: Beside = 0,
-      unsure = false;
+      unsure = false,
+      loose: Beside = 0,
+      doubt = false;
     for (const b of o.inner) {
-      const q = relate(box, b);
+      let q: Beside | null;
+      if (isMover(b)) {
+        const phase = phaseOf(b.travel);
+        if (!phase) {
+          q = relate(box, b.sweep);
+          if (q === null || (q && loose && q !== loose)) doubt = true;
+          else if (q) loose = q;
+          continue;
+        }
+        const pose = b.travel.pose(phase(f));
+        if (pose.hidden) continue;
+        const at = poseInto(pose, memberBox);
+        for (let k = 0; k < 3; k++) {
+          at.min[k] += b.shift[k];
+          at.max[k] += b.shift[k];
+        }
+        q = relate(box, at);
+      } else q = relate(box, b);
       if (q === null) unsure = true;
       else if (q && side && q !== side) return centres;
       else if (q) side = q;
     }
-    return side || (unsure ? centres : 0);
+    return side || (unsure || doubt ? centres : loose);
   };
   // a partner that jumps back to its start comes in behind the rest: each stretch lies between two such jumps
   // (a partner followed over several laps of its own jumps back once per lap)
@@ -707,7 +767,7 @@ function followTravel(
       rel = near.map((): Beside => 0),
       sides = others.map(() => 0);
     for (const j of a.partners) beside[j] = besideOf(box, depth, f, j);
-    for (const n of a.near) rel[n] = relOf(box, depth, n);
+    for (const n of a.near) rel[n] = relOf(box, depth, n, f);
     for (const n of a.others) sides[n] = sideCode(box, others[n]!);
     const laps = jumpers.map((_, n) => lapOf(f, n));
     return { look: pose.look, hidden: false, pin, depth, box, beside, rel, sides, laps, lap: ownLap(f) };
@@ -779,7 +839,7 @@ function followTravel(
     for (const n of a.farNear) if (s.rel![n] !== 0) return false;
     for (const n of a.farOthers) if (s.sides![n] !== 0) return false;
     if (exact) for (const j of a.farPartners) if (cur.beside[j] !== 0) return false;
-    for (const n of a.near) if (relOf(box, depth, n) !== s.rel![n]) return false;
+    for (const n of a.near) if (relOf(box, depth, n, f) !== s.rel![n]) return false;
     for (const n of a.others) if (sideCode(box, others[n]!) !== s.sides![n]) return false;
     for (const j of a.partners) {
       met[j] = besideOf(box, depth, f, j);
@@ -1878,9 +1938,15 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
   ];
   const top = height ?? (round && Number.isFinite(round.max[2]) ? round.max[2] : undefined);
   const corner: Vec3 = size || !round ? at : add(at, round.min);
-  const inner = objects.flatMap((p) => {
-    const own = p.travel ? [travelBox(p.travel)] : (groupBoxes.get(p) ?? [boxOf(p.at, p.footprint, p.height)]);
-    return own.flatMap((b) => (b ? [{ min: add(b.min, at), max: add(b.max, at) }] : []));
+  const moveBox = (b: IsoBox): IsoBox => ({ min: add(b.min, at), max: add(b.max, at) });
+  const inner = objects.flatMap((p): Inner[] => {
+    if (p.travel) {
+      const sweep = travelBox(p.travel);
+      return sweep ? [{ travel: p.travel, shift: at, sweep: moveBox(sweep) }] : [];
+    }
+    return (groupBoxes.get(p) ?? [boxOf(p.at, p.footprint, p.height)]).map((b) =>
+      isMover(b) ? { ...b, shift: add(b.shift, at), sweep: moveBox(b.sweep) } : moveBox(b),
+    );
   });
   const group: IsoPart = {
     at: corner,
