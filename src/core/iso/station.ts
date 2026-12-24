@@ -49,9 +49,9 @@ export interface IsoStationProps {
   /** 0–1 utilisation, drawn as a gauge on the right face (machine only). */
   load?: number;
   /**
-   * Short reference stencilled on the station, e.g. "B-02": on the base's left face (machine, press), on the pad's
+   * Short reference stencilled on the station, e.g. "B2": on the base's left face (machine, press), on the pad's
    * top beside the machine (scanner, arm, dock, gate). Left out where it does not fit at the scene's unit, so keep it
-   * short.
+   * short: at the default size and unit, two characters fit on every variant, four ("B-02") not on a scanner or a gate.
    */
   code?: string;
   /** Work flows toward −x (a line that runs right to left): the arm picks on the right, the dock's arrows point left. */
