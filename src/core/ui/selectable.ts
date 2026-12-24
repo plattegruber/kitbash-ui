@@ -23,9 +23,22 @@ export interface SelectHandlers {
 export const SELECTABLE_CLASS = "group/select cursor-pointer outline-none";
 /**
  * Classes for the focus ring drawn inside a selectable element: shown while it has keyboard focus. Draw it in
- * `var(--color-info)`, 2px, just outside the shape, as `focus-ring` does for HTML.
+ * `var(--color-info)`, 2px on screen (`screenStroke(2)`), just outside the shape, as `focus-ring` does for HTML.
  */
 export const SELECTABLE_RING_CLASS = "pointer-events-none opacity-0 group-focus-visible/select:opacity-100";
+
+/**
+ * Attributes for a line `px` pixels wide on screen however large the drawing is shown: a scene fitted to its box
+ * (`vector-effect`) or enlarged in a `PanZoom` (which gives its content `--pan-zoom-scale`). For a focus ring or a
+ * selection mark, which must read the same at every zoom; what is drawn grows and shrinks as it should.
+ */
+export function screenStroke(px: number) {
+  return {
+    "stroke-width": px,
+    "vector-effect": "non-scaling-stroke",
+    style: { "stroke-width": `calc(${px}px / var(--pan-zoom-scale, 1))` },
+  };
+}
 
 /**
  * Attributes for the one element a reader focuses and activates to select `id`: a button named `label`, marked
@@ -61,7 +74,7 @@ export function selectArea(x: number, y: number, width: number, height: number):
       rx: 3,
       fill: "none",
       stroke: "var(--color-info)",
-      "stroke-width": 2,
+      ...screenStroke(2),
       class: SELECTABLE_RING_CLASS,
     }),
   ];

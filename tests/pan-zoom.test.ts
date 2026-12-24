@@ -226,6 +226,21 @@ describe("the arithmetic of a view", () => {
     expect(revealView(view, [100, 20, 700, 40], [400, 300])).toEqual({ x: -92, y: 0, scale: 1 });
     expect(revealView(view, [NaN, 20, 60, 40], [400, 300])).toBe(view);
   });
+  it("revealView brings a box out from under what the frame draws over its content, the least way that keeps it in", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    const plate: [number, number, number, number] = [450, 310, 592, 342];
+    // in the frame, but under the plate in its bottom right corner: up, to the margin above it
+    const up = revealView(view, [500, 300, 590, 340], [600, 350], 8, [plate]);
+    expect(up).toEqual({ x: 0, y: -38, scale: 1 });
+    // off the bottom right first: brought in, then up from under the plate
+    expect(revealView(view, [560, 330, 640, 380], [600, 350], 8, [plate])).toEqual({ x: -48, y: -78, scale: 1 });
+    // too tall to go above it in the frame: left of it instead
+    expect(revealView(view, [480, 20, 560, 330], [600, 350], 8, [plate])).toEqual({ x: -118, y: 0, scale: 1 });
+    // clear of it already, or nothing to keep clear of: as before
+    expect(revealView(view, [20, 300, 60, 340], [600, 350], 8, [plate])).toBe(view);
+    expect(revealView(view, [500, 300, 590, 340], [600, 350], 8, [])).toBe(view);
+    expect(revealView(view, [500, 300, 590, 340], [600, 350], 8, [[NaN, 0, 0, 0]])).toBe(view);
+  });
 
   it("keepInFrame leaves a strip of the content in the frame however far it is dragged", () => {
     const view = { x: 0, y: 0, scale: 1 };
@@ -411,6 +426,12 @@ function stage(handlers: PanZoomHandlers = {}, { content: size = [800, 600] as [
 }
 /** Mutation observers report in a microtask; a timer turn is safely after it. */
 const settle = () => new Promise((r) => setTimeout(r));
+/** A mutation's microtask, then an animation frame, then what that frame set going. */
+const nextFrame = async () => {
+  await settle();
+  await new Promise((r) => requestAnimationFrame(r));
+  await settle();
+};
 const FIT = { x: 0, y: 0, scale: 0.5 };
 
 describe("attachPanZoom", () => {
@@ -756,6 +777,222 @@ describe("attachPanZoom", () => {
     expect(under(s.view(), [100, 150])[0]).toBeCloseTo(620, 1);
   });
 
+  it("a hidden frame keeps its view, and is drawn fitted from the first frame it shows, without a glide", () => {
+    const s = stage();
+    // in a closed Collapsible: nothing has a size
+    s.sizes.frame = [0, 0];
+    s.sizes.content = [0, 0];
+    s.attach();
+    expect(s.content.style.transform).toBe("");
+    const open = (frame: [number, number] = [400, 300]) => {
+      s.sizes.frame = frame;
+      s.sizes.content = [800, 600];
+      s.resize();
+    };
+    const close = () => {
+      s.sizes.frame = [0, 0];
+      s.sizes.content = [0, 0];
+      s.resize();
+    };
+    open();
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBeUndefined();
+    // the reader's view, through a close and an open
+    s.button("in").click();
+    const theirs = s.view();
+    close();
+    expect(s.view()).toEqual(theirs);
+    open();
+    expect(s.view()).toEqual(theirs);
+    expect(s.glide()).toBeUndefined();
+    // given back, closed, and opened at another size: fitted to that at once
+    s.button("fit").click();
+    close();
+    expect(s.view()).toEqual(FIT);
+    open([200, 300]);
+    expect(s.view()).toEqual({ x: 0, y: 75, scale: 0.25 });
+    expect(s.glide()).toBeUndefined();
+    // never told it was drawn at its own size
+    expect(s.states.some((state) => state.scale === 1)).toBe(false);
+  });
+
+  describe("a hand that takes the content while it glides takes it where it is drawn", () => {
+    /** Zoomed in twice, then Fit pressed: gliding back to the fit, drawn at `drawn` this moment. */
+    const gliding = (drawn = "matrix(0.669, 0, 0, 0.669, -115, -57)") => {
+      const s = stage();
+      s.attach();
+      s.button("in").click();
+      s.button("in").click();
+      s.button("fit").click();
+      expect(s.glide()).toBe("view");
+      const real = window.getComputedStyle.bind(window);
+      vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
+        el === s.content ? ({ transform: drawn } as CSSStyleDeclaration) : real(el, pseudo),
+      );
+      return s;
+    };
+    afterEach(() => vi.restoreAllMocks());
+    it("a drag", () => {
+      const s = gliding();
+      s.pointer("pointerdown", 1, [50, 50]);
+      s.pointer("pointermove", 1, [56, 50]);
+      expect(s.view()).toEqual({ x: -109, y: -57, scale: 0.669 });
+      expect(s.glide()).toBeUndefined();
+      s.pointer("pointerup", 1, [56, 50]);
+      expect(s.view()).toEqual({ x: -109, y: -57, scale: 0.669 });
+    });
+    it("the wheel, and the wheel that zooms", () => {
+      const s = gliding();
+      s.wheel([200, 150], { deltaY: 2 });
+      expect(s.view()).toEqual({ x: -115, y: -59, scale: 0.669 });
+      const t = gliding();
+      t.wheel([0, 0], { deltaY: -10, ctrlKey: true });
+      expect(t.view().scale).toBeCloseTo(0.669 * Math.exp(0.1), 3);
+      expect(under(t.view(), [0, 0])[0]).toBeCloseTo(115 / 0.669, 0);
+    });
+    it("a press that is only a click lets the glide go on", () => {
+      const s = gliding();
+      s.pointer("pointerdown", 1, [50, 50]);
+      // held where it is drawn meanwhile
+      expect(s.view()).toEqual({ x: -115, y: -57, scale: 0.669 });
+      s.pointer("pointerup", 1, [50, 50]);
+      expect(s.view()).toEqual(FIT);
+      expect(s.glide()).toBe("view");
+      expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: true });
+    });
+    it("but once the glide is over, the view is where it went", () => {
+      const s = gliding("matrix(0.5, 0, 0, 0.5, 0, 0)");
+      s.pointer("pointerdown", 1, [50, 50]);
+      s.pointer("pointermove", 1, [56, 50]);
+      expect(s.view()).toEqual({ x: 6, y: 0, scale: 0.5 });
+    });
+  });
+
+  it("brings what a key moved focus to out from under the controls", () => {
+    const s = stage();
+    s.attach();
+    // the plate in the frame's bottom right corner, 8 px in: 142 × 38
+    const controls = s.frame.querySelector<HTMLElement>("[data-part=controls]")!;
+    controls.getBoundingClientRect = () => box(100 + 400 - 8 - 142, 50 + 300 - 8 - 38, 142, 38);
+    for (let i = 0; i < 4; i++) s.button("in").click();
+    const far = s.thing("ship", [700, 500]);
+    s.keydown(far, "Tab");
+    far.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    const r = far.getBoundingClientRect();
+    const c = controls.getBoundingClientRect();
+    const overlap =
+      Math.max(0, Math.min(r.right, c.right) - Math.max(r.left, c.left)) > 0 &&
+      Math.max(0, Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top)) > 0;
+    expect(overlap).toBe(false);
+    expect(r.bottom).toBeLessThanOrEqual(c.top - 8 + 0.01);
+    expect(r.top).toBeGreaterThanOrEqual(50 + 8 - 0.01);
+    expect(r.right).toBeLessThanOrEqual(100 + 400 - 8 + 0.01);
+  });
+
+  describe("stays with the spotlit thing", () => {
+    it("finds it when it comes into the content", async () => {
+      const s = stage();
+      s.attach();
+      s.frame.setAttribute("data-spotlight", "late");
+      await settle();
+      expect(s.view()).toEqual(FIT);
+      s.thing("late", [600, 400]);
+      await nextFrame();
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+      expect(under(s.view(), [200, 150])[1]).toBeCloseTo(420, 1);
+      expect(s.glide()).toBe("view");
+    });
+    it("follows it when it moves, while the view is not the reader's", async () => {
+      const s = stage();
+      const ship = s.thing("ship", [600, 400]);
+      s.frame.setAttribute("data-spotlight", "ship");
+      s.attach();
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+      const moveTo = ([x, y]: PanZoomPoint) => {
+        ship.getBoundingClientRect = () => {
+          const v = s.view();
+          return box(100 + v.x + x * v.scale, 50 + v.y + y * v.scale, 40 * v.scale, 40 * v.scale);
+        };
+        // as a renderer moves it: an attribute changes
+        ship.setAttribute("transform", `translate(${x} ${y})`);
+      };
+      moveTo([100, 200]);
+      await nextFrame();
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(120, 1);
+      expect(under(s.view(), [200, 150])[1]).toBeCloseTo(220, 1);
+      // something else changing does not move the view, nor start its glide again
+      const before = s.content.style.transform;
+      s.content.appendChild(document.createElement("span")).setAttribute("data-select", "other");
+      await nextFrame();
+      expect(s.content.style.transform).toBe(before);
+      // the reader's view is theirs
+      s.wheel([0, 0], { deltaX: 25, deltaY: 0 });
+      const theirs = s.view();
+      moveTo([300, 300]);
+      await nextFrame();
+      expect(s.view()).toEqual(theirs);
+    });
+
+    /** A glide under way on the spotlit thing, from `from` to `to` (content pixels), as `attachMotion` makes one. */
+    const gliding = (s: ReturnType<typeof stage>, from: PanZoomPoint, to: PanZoomPoint, aside = true) => {
+      class Effect {
+        target: Element | null = null;
+        getComputedTiming() {
+          return { endTime: 700 };
+        }
+      }
+      vi.stubGlobal("KeyframeEffect", Effect);
+      const el = s.thing("crate", from);
+      const effect = new Effect();
+      effect.target = el;
+      let end!: () => void;
+      const glide = { effect, playState: "running", finished: new Promise<void>((r) => (end = r)) };
+      let done = false;
+      el.getAnimations = () => (done ? [] : [glide as unknown as Animation]);
+      el.getBoundingClientRect = () => {
+        const v = s.view();
+        // set aside, it stands where it is going (if the effect can be set aside at all)
+        const [x, y] = done || (aside && effect.target === null) ? to : from;
+        return box(100 + v.x + x * v.scale, 50 + v.y + y * v.scale, 40 * v.scale, 40 * v.scale);
+      };
+      return () => {
+        done = true;
+        glide.playState = "finished";
+        end();
+      };
+    };
+    it("aims at where a gliding thing is going", async () => {
+      const s = stage();
+      s.attach();
+      gliding(s, [100, 100], [600, 400]);
+      s.frame.setAttribute("data-spotlight", "crate");
+      await settle();
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+      expect(under(s.view(), [200, 150])[1]).toBeCloseTo(420, 1);
+    });
+    it("finds it again when its glide ends", async () => {
+      const s = stage();
+      s.attach();
+      const end = gliding(s, [100, 100], [600, 400], false);
+      s.frame.setAttribute("data-spotlight", "crate");
+      await settle();
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(120, 1);
+      end();
+      await nextFrame();
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+      expect(under(s.view(), [200, 150])[1]).toBeCloseTo(420, 1);
+      expect(s.glide()).toBe("view");
+    });
+  });
+
+  it("gives the content the scale it is drawn at, for lines that keep their width on screen", () => {
+    const s = stage();
+    s.attach();
+    expect(s.content.style.getPropertyValue("--pan-zoom-scale")).toBe("0.5");
+    s.button("in").click();
+    expect(s.content.style.getPropertyValue("--pan-zoom-scale")).toBe(String(+(0.5 * PAN_ZOOM_STEP).toFixed(4)));
+  });
+
   it("after cleanup nothing answers, and the content lies as it did", async () => {
     const s = stage();
     s.thing("ship", [600, 400]);
@@ -764,6 +1001,7 @@ describe("attachPanZoom", () => {
     s.pointer("pointermove", 1, [90, 90]);
     off();
     expect(s.content.style.transform).toBe("");
+    expect(s.content.style.getPropertyValue("--pan-zoom-scale")).toBe("");
     expect(s.frame.hasAttribute("data-dragging")).toBe(false);
     expect(s.glide()).toBeUndefined();
     const told = s.states.length;

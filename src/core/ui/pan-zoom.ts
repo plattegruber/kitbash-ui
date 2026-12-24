@@ -19,6 +19,8 @@ export interface PanZoomView {
 export type PanZoomSize = [width: number, height: number];
 /** A point in the frame, in pixels from its top left corner. */
 export type PanZoomPoint = [x: number, y: number];
+/** A box in the frame, in pixels from its top left corner. */
+export type PanZoomBox = [left: number, top: number, right: number, bottom: number];
 /** The least and the most a view may be enlarged. */
 export type PanZoomRange = [min: number, max: number];
 
@@ -168,14 +170,16 @@ export function spotlightView([cx, cy]: PanZoomPoint, [fw, fh]: PanZoomSize, fit
 }
 
 /**
- * `view` moved the least that brings `box` (`[left, top, right, bottom]` in the frame's pixels: what the keyboard
- * moved focus to) inside the frame, `margin` pixels from its edges. Something larger than the frame shows its start.
+ * `view` moved the least that brings `box` (what the keyboard moved focus to) inside the frame, `margin` pixels from
+ * its edges, and clear of each of `avoid` (what the frame draws over its content: its controls), by as much again.
+ * Something larger than the frame shows its start.
  */
 export function revealView(
   view: PanZoomView,
-  [left, top, right, bottom]: [number, number, number, number],
+  [left, top, right, bottom]: PanZoomBox,
   [fw, fh]: PanZoomSize,
   margin = 8,
+  avoid: PanZoomBox[] = [],
 ): PanZoomView {
   if (!finite(left, top, right, bottom, fw, fh)) return view;
   // half a pixel short of the margin is in: a view is drawn to a hundredth of a pixel, and measured back from that
@@ -183,7 +187,25 @@ export function revealView(
     if (lo < margin - 0.5 || hi - lo > size - 2 * margin) return margin - lo;
     return hi > size - margin + 0.5 ? size - margin - hi : 0;
   };
-  const [dx, dy] = [shift(left, right, fw), shift(top, bottom, fh)];
+  let [dx, dy] = [shift(left, right, fw), shift(top, bottom, fh)];
+  const inFrame = (l: number, t: number, r: number, b: number) =>
+    l >= margin - 0.5 && t >= margin - 0.5 && r <= fw - margin + 0.5 && b <= fh - margin + 0.5;
+  for (const [al, at, ar, ab] of avoid) {
+    if (!finite(al, at, ar, ab)) continue;
+    const [l, t, r, b] = [left + dx, top + dy, right + dx, bottom + dy];
+    if (!(l < ar + margin - 0.5 && r > al - margin + 0.5 && t < ab + margin - 0.5 && b > at - margin + 0.5)) continue;
+    // the least further move that clears it and stays in the frame: up first, then left, down, right
+    const ways: PanZoomPoint[] = [
+      [0, at - margin - b],
+      [al - margin - r, 0],
+      [0, ab + margin - t],
+      [ar + margin - l, 0],
+    ];
+    let best: PanZoomPoint | undefined;
+    for (const [x, y] of ways)
+      if (inFrame(l + x, t + y, r + x, b + y) && (!best || Math.hypot(x, y) < Math.hypot(...best))) best = [x, y];
+    if (best) [dx, dy] = [dx + best[0], dy + best[1]];
+  }
   return dx === 0 && dy === 0 ? view : panBy(view, dx, dy);
 }
 
@@ -251,42 +273,59 @@ export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
  * something happens, so a shell can attach once and keep the handlers current. Returns a cleanup function.
  *
  * - The content is fitted to the frame, whole and centred, and fitted again when either changes size, until the reader
- *   moves it. Then the view is theirs until they press Fit.
+ *   moves it. Then the view is theirs until they press Fit. A frame that is hidden (a closed `Collapsible`) keeps its
+ *   view, and shows it, fitted to its new size, from the first frame it is drawn again.
  * - A drag pans. So does the wheel, both ways. Two fingers on a touch screen pinch and carry. A pinch on a trackpad,
- *   or the wheel with Ctrl or ⌘ held, zooms about the pointer. The page behind does not scroll or zoom meanwhile.
+ *   or the wheel with Ctrl or ⌘ held, zooms about the pointer. The page behind does not scroll or zoom meanwhile. A
+ *   hand that takes the content while it glides takes it where it is drawn.
  * - The click that ends a drag of `PAN_ZOOM_DRAG` pixels or more never reaches the content: panning selects nothing.
  * - With the keyboard on the controls, the arrow keys pan, + and − zoom and 0 fits. What a key moves focus to inside
- *   the content is brought into the frame.
+ *   the content is brought into the frame, clear of the controls.
  * - While the frame carries `data-spotlight` and the view is not the reader's, it moves in on what carries that id as
- *   `data-select`; it is found again when the frame or the content changes size.
+ *   `data-select`, and stays with it: to where it is going while it glides, after it when it moves, and to it when it
+ *   comes into the content.
  *
  * The view glides (a CSS transition, which reduced motion turns off) only when the frame moves it; under the
- * reader's hand it follows at once. Do not give a scene inside it `fit`: the frame does the fitting.
+ * reader's hand it follows at once. The content carries the scale it is drawn at as `--pan-zoom-scale`, so a line
+ * can keep its width on screen (`screenStroke`). Do not give a scene inside it `fit`: the frame does the fitting.
  */
 export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () => void {
   const found = [...frame.children].find((el) => el.getAttribute("data-part") === "content");
   if (!(found instanceof HTMLElement))
     throw new Error('attachPanZoom: the frame has no child marked data-part="content"');
   const content = found;
+  const win = frame.ownerDocument.defaultView;
 
   let fit = IDENTITY;
   /** The reader's own view; none, and the frame fits the content or shows the spotlight. */
   let own: PanZoomView | undefined;
   let lit: PanZoomView | undefined;
+  /** The view the content is drawn at, or gliding to. */
   let shown = IDENTITY;
   let told = PAN_ZOOM_START;
+  /** Nothing measured since the frame was last drawn at a size: hidden, or not laid out yet. */
+  let unseen = true;
+  /** The glide a press stopped where the content was drawn: it goes on if the press is only a click. */
+  let halted: "step" | "view" | undefined;
+  let alive = true;
 
   const frameSize = (): PanZoomSize => [frame.clientWidth, frame.clientHeight];
   // layout sizes: the transform does not change them
   const contentSize = (): PanZoomSize => [content.offsetWidth, content.offsetHeight];
   const range = () => zoomRange(fit, on.maxZoom);
+  const near = (a: PanZoomView, b: PanZoomView) =>
+    Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.scale / b.scale - 1) < 1e-3;
 
   /** Draw the view as it now is; `glide`: the frame moved it, so it travels there. */
   const draw = (glide?: "step" | "view") => {
+    const scale = shown.scale;
     shown = own ?? lit ?? fit;
+    halted = undefined;
     if (glide) content.dataset.glide = glide;
     else delete content.dataset.glide;
     content.style.transform = viewTransform(shown);
+    if (shown.scale !== scale || !content.style.getPropertyValue("--pan-zoom-scale"))
+      content.style.setProperty("--pan-zoom-scale", String(+shown.scale.toFixed(4)));
     const state: PanZoomState = { scale: shown.scale, fitted: !own };
     if (state.scale === told.scale && state.fitted === told.fitted) return;
     told = state;
@@ -298,23 +337,75 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     draw(glide);
   };
 
+  /** Where the content is drawn this moment: on its way, while it glides, from the view it left to `shown`. */
+  const drawnView = (): PanZoomView => {
+    if (!content.dataset.glide || !win) return shown;
+    const m = /^matrix(3d)?\(([^)]*)\)$/.exec(win.getComputedStyle(content).transform);
+    if (!m) return shown;
+    const n = m[2].split(",").map(Number);
+    const [scale, x, y] = m[1] ? [n[0], n[12], n[13]] : [n[0], n[4], n[5]];
+    if (!finite(scale, x, y) || !(scale > 0)) return shown;
+    const at = { x, y, scale };
+    return near(at, shown) ? shown : at;
+  };
+  /** Stop a glide under way where the content is drawn, so a hand that takes the content takes it there. */
+  const halt = () => {
+    const at = drawnView();
+    if (at === shown) return;
+    halted = content.dataset.glide === "step" ? "step" : "view";
+    shown = at;
+    delete content.dataset.glide;
+    content.style.transform = viewTransform(at);
+  };
+
+  /** The glides under way that move `els`: on them, inside them or on what holds them in the content. */
+  const glidesOf = (els: Element[]) => {
+    const out = new Set<Animation>();
+    const add = (list: Animation[]) => {
+      for (const a of list)
+        if (a.effect instanceof KeyframeEffect && Number.isFinite(Number(a.effect.getComputedTiming().endTime)))
+          if (a.playState === "running" || a.playState === "paused") out.add(a);
+    };
+    for (const el of els) {
+      if (typeof el.getAnimations !== "function") continue;
+      add(el.getAnimations({ subtree: true }));
+      for (let up = el.parentElement; up && up !== content; up = up.parentElement) add(up.getAnimations());
+    }
+    return [...out];
+  };
+  /** Each spotlight measured gives its glides' end a turn of its own: the one before it is forgotten. */
+  let aimed = 0;
   /** Where the spotlit thing is, as a view; none when nothing is spotlit or it is not in the content. */
   const spotlight = (): PanZoomView | undefined => {
     const id = frame.getAttribute("data-spotlight");
     if (id === null) return undefined;
-    const origin = content.getBoundingClientRect();
+    const els = [...content.querySelectorAll("[data-select]")].filter((el) => el.getAttribute("data-select") === id);
+    // where it is going: measured with its glides set aside for the moment (nothing is drawn in between), and found
+    // again once they have ended
+    const glides = typeof KeyframeEffect === "undefined" ? [] : glidesOf(els);
+    const aside = glides.map((a) => [a.effect as KeyframeEffect, (a.effect as KeyframeEffect).target] as const);
+    let box: PanZoomBox | undefined;
+    let origin: DOMRect;
+    try {
+      for (const [effect] of aside) effect.target = null;
+      origin = content.getBoundingClientRect();
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        // not drawn (hidden, or a group with nothing in it): it is nowhere
+        if (r.width === 0 && r.height === 0) continue;
+        box = box
+          ? [Math.min(box[0], r.left), Math.min(box[1], r.top), Math.max(box[2], r.right), Math.max(box[3], r.bottom)]
+          : [r.left, r.top, r.right, r.bottom];
+      }
+    } finally {
+      for (const [effect, target] of aside) effect.target = target;
+    }
+    if (glides.length > 0) {
+      const turn = ++aimed;
+      void Promise.allSettled(glides.map((a) => a.finished)).then(() => turn === aimed && follow());
+    }
     // measured through the transform as it is this moment (mid-glide too), then taken back out of it
     const live = content.offsetWidth > 0 && origin.width > 0 ? origin.width / content.offsetWidth : shown.scale;
-    let box: [number, number, number, number] | undefined;
-    for (const el of content.querySelectorAll("[data-select]")) {
-      if (el.getAttribute("data-select") !== id) continue;
-      const r = el.getBoundingClientRect();
-      // not drawn (hidden, or a group with nothing in it): it is nowhere
-      if (r.width === 0 && r.height === 0) continue;
-      box = box
-        ? [Math.min(box[0], r.left), Math.min(box[1], r.top), Math.max(box[2], r.right), Math.max(box[3], r.bottom)]
-        : [r.left, r.top, r.right, r.bottom];
-    }
     if (!box || !(live > 0)) return undefined;
     const centre: PanZoomPoint = [
       ((box[0] + box[2]) / 2 - origin.left) / live,
@@ -323,11 +414,30 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     return spotlightView(centre, frameSize(), fit);
   };
 
-  /** Fit again, and find the spotlight again. `first`: there is no view yet to glide from. */
-  const measure = (first = false) => {
-    fit = fitView(frameSize(), contentSize());
+  /** Fit again, and find the spotlight again; draw only what has moved. */
+  const measure = () => {
+    const [frameAt, contentAt] = [frameSize(), contentSize()];
+    // hidden (a closed Collapsible), or not laid out yet: nothing to fit to, and the view is kept as it is
+    if (!(frameAt[0] > 0 && frameAt[1] > 0 && contentAt[0] > 0 && contentAt[1] > 0)) {
+      unseen = true;
+      return;
+    }
+    // drawn for the first time, or again: no glide into it, from a view nobody saw
+    const snap = unseen;
+    unseen = false;
+    fit = fitView(frameAt, contentAt);
     lit = spotlight();
-    draw(own || first ? undefined : "view");
+    if (!snap && !halted && near(own ?? lit ?? fit, shown)) return;
+    draw(own || snap ? undefined : "view");
+  };
+  /** Measure again in the next frame, once: what the spotlit thing does there (a glide, a move) is known by then. */
+  let soon = 0;
+  const follow = () => {
+    if (soon || !alive || !win) return;
+    soon = win.requestAnimationFrame(() => {
+      soon = 0;
+      if (alive && !own && frame.hasAttribute("data-spotlight")) measure();
+    });
   };
 
   const zoomBy = (factor: number, glide?: "step") => {
@@ -352,6 +462,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   // not passive: the page must not scroll or zoom under the frame
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
+    halt();
     // a wheel that counts lines or pages, as a mouse's may
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? frame.clientHeight : 1;
     if (event.ctrlKey || event.metaKey) take(zoomAbout(shown, inFrame(event), wheelZoom(event.deltaY * unit), range()));
@@ -383,6 +494,8 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     if ((event.pointerType === "mouse" && event.button !== 0) || onControls(event.target)) return;
     clearTimeout(forget);
     if (pointers.size === 0) dragged = false;
+    // a press on content that glides holds it where it is
+    halt();
     pointers.set(event.pointerId, inFrame(event));
     hold();
     if (grip?.moving) for (const id of grip.ids) capture(id);
@@ -407,6 +520,8 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     hold();
     if (pointers.size > 0) return;
     delete frame.dataset.dragging;
+    // only a click: the glide it held goes on
+    if (halted && !dragged) draw(halted);
     // the click of this press comes before any timer: a drag that ends in none (the pointer was cancelled) is forgotten
     forget = setTimeout(() => (dragged = false));
   };
@@ -459,16 +574,36 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     unscroll();
     if (!keyed || !(event.target instanceof Element) || !content.contains(event.target)) return;
     const box = frame.getBoundingClientRect();
-    const r = event.target.getBoundingClientRect();
     const [left, top] = [box.left + frame.clientLeft, box.top + frame.clientTop];
-    const next = revealView(shown, [r.left - left, r.top - top, r.right - left, r.bottom - top], frameSize());
-    if (next !== shown) take(next, "step");
+    const inside = (r: DOMRect): PanZoomBox => [r.left - left, r.top - top, r.right - left, r.bottom - top];
+    // the frame's own plate stands over the content: what is revealed comes out from under it too
+    const plate = [...frame.children].find((el) => el.getAttribute("data-part") === "controls");
+    const over = plate?.getBoundingClientRect();
+    const avoid = over && (over.width > 0 || over.height > 0) ? [inside(over)] : [];
+    // measured as it is drawn this moment, and moved from there
+    const at = drawnView();
+    const next = revealView(at, inside(event.target.getBoundingClientRect()), frameSize(), 8, avoid);
+    if (next !== at) take(next, "step");
   };
 
   const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure());
   sizes?.observe(frame);
   sizes?.observe(content);
-  const marks = new MutationObserver(() => measure());
+  // What happens in the content while something is spotlit: the thing comes into it, moves or sets off.
+  const moves = new MutationObserver((records) => {
+    if (records.some((r) => r.target !== content)) follow();
+  });
+  const watch = () => {
+    if (frame.hasAttribute("data-spotlight"))
+      moves.observe(content, { subtree: true, childList: true, attributes: true });
+    else moves.disconnect();
+  };
+  const marks = new MutationObserver(() => {
+    watch();
+    measure();
+    // and again once the update that spotlit it has set it going (a crate sent on in the same render)
+    follow();
+  });
   marks.observe(frame, { attributes: true, attributeFilter: ["data-spotlight"] });
 
   const doc = frame.ownerDocument;
@@ -482,8 +617,11 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   frame.addEventListener("focusin", reveal);
   frame.addEventListener("scroll", unscroll);
   doc.addEventListener("keydown", key, true);
-  measure(true);
+  watch();
+  measure();
+  if (frame.hasAttribute("data-spotlight")) follow();
   return () => {
+    alive = false;
     frame.removeEventListener("wheel", wheel);
     frame.removeEventListener("pointerdown", down);
     frame.removeEventListener("pointermove", move);
@@ -496,10 +634,13 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     doc.removeEventListener("keydown", key, true);
     clearTimeout(forget);
     clearTimeout(unkey);
+    if (soon) win?.cancelAnimationFrame(soon);
     sizes?.disconnect();
     marks.disconnect();
+    moves.disconnect();
     delete frame.dataset.dragging;
     delete content.dataset.glide;
     content.style.transform = "";
+    content.style.removeProperty("--pan-zoom-scale");
   };
 }

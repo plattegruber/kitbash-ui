@@ -229,23 +229,31 @@ give the frame a height:
 
 - The frame fits its content, whole and centred, and fits it again when either changes size, until the reader moves
   it. From then on the view is theirs; Fit hands it back. Leave `fit` off the scene inside: the frame does the fitting.
+  In a box that is hidden and shown (a `Collapsible`), it keeps its view and shows it from the first frame, fitted to
+  the size it is shown at.
 - A drag pans, and so does the wheel, both ways. A pinch, or the wheel with Ctrl or ⌘ held, zooms about the pointer;
   two fingers on a touch screen pinch and carry. The page behind does not scroll or zoom while the pointer is in the
-  frame, so do not make one as tall as the window on a page that has to scroll past it.
+  frame, so do not make one as tall as the window on a page that has to scroll past it. A hand that takes the content
+  while it glides takes it where it is drawn; a press that is only a click lets the glide go on.
 - The click that ends a drag of more than a few pixels never reaches the content, so panning selects nothing.
 - −, + and Fit are buttons in the frame's corner. With the keyboard on them the arrow keys pan, `+` and `-` zoom and
-  `0` fits; what a key moves focus to inside the content (a station's label) is brought into the frame.
+  `0` fits; what a key moves focus to inside the content (a station's label) is brought into the frame, clear of
+  those buttons.
 - `spotlight` is the id of something in the content, as it carries it in `data-select` (a station, an item, an
   `isoCritter` with `select`). While it is given and the view is not the reader's, the view moves in on that thing: a
-  display nobody is touching shows where something just happened. Take it away and the view goes back to the fit.
+  display nobody is touching shows where something just happened. It stays with the thing: to where a crate is going
+  as it glides there, after it when it is sent on later, and to it when it comes onto the floor after the spotlight
+  named it. Take it away and the view goes back to the fit.
 - The view glides only when the frame moves it (to a spotlight, to the fit, for a button), never under the reader's
   hand, and not at all with `prefers-reduced-motion`. `onViewChange` reports `{ scale, fitted }`, and `maxZoom`
   (default 6) is how far the reader can zoom in.
+- Focus rings and selection marks stay as wide on screen at every zoom (`screenStroke`, which reads the content's
+  `--pan-zoom-scale`); everything else is drawn larger as the reader zooms in.
 
 It moves any content, not only a scene (a `TaskGraph`, a diagram of your own). Without a framework, it is
 `attachPanZoom(frame, handlers)` on an element with `PAN_ZOOM.root()`, a child marked `data-part="content"`
 (`PAN_ZOOM.content`) and `panZoomControls(state)` after it; the arithmetic (`fitView`, `zoomAbout`, `pinchView`,
-`spotlightView`, `revealView`) is exported for a frame of your own.
+`spotlightView`, `revealView`, which takes the boxes to keep clear of) is exported for a frame of your own.
 
 ## Tracked work items
 

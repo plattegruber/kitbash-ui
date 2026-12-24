@@ -7,7 +7,9 @@
 // there before it goes into it (one on its way there too, as another is sent after it), carts on one circuit (held by
 // one object or each by its own) are drawn in order with each other before they have run, wherever they stop at once
 // (and stay there through an update) and while they come onto the clock the first time they set off, and a stopped
-// drone whose every copy an update makes anew stays where it stopped.
+// drone whose every copy an update makes anew stays where it stopped; and round a floor, a PanZoom's spotlight stays
+// with its crate, it is fitted from the first frame it is shown from a hidden box, and a drag or the wheel begun while
+// it glides takes the content where it is drawn.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
@@ -727,6 +729,140 @@ for (const shell of SHELLS) {
       await page.close();
       if (page.errors.length) return page.errors[0];
       if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;
+    },
+  );
+
+  // A PanZoom round a floor: its spotlight stays with a crate, it is fitted from the first frame it is shown, and a
+  // hand that takes it while it glides takes it where it is drawn.
+  const YARD = ["intake", "build", "test", "review", "ship", "park", "done"];
+  const yard = (at, spotlight, { hidden, extra = [] } = {}) => ({
+    kind: "floor",
+    hidden,
+    pan: { height: 360, spotlight },
+    floor: {
+      stations: YARD.map((id, k) => station(id, k === 1 ? "running" : "idle", k === 0 || k === 6 ? "dock" : "press")),
+      items: [{ id: "WO-1", at, status: "running" }, { id: "WO-2", at: "intake", status: "queued" }, ...extra],
+      unit: 40,
+    },
+  });
+  /** How far the crate `id` shows from the middle of the frame, in px. */
+  const offCentre = (page, id) =>
+    page.evaluate((id) => {
+      const r = document.querySelector('[role="group"][aria-label="The yard"]').getBoundingClientRect();
+      const at = window.crate(id);
+      return Array.isArray(at) ? Math.round(Math.hypot(at[0] - (r.x + r.width / 2), at[1] - (r.y + r.height / 2))) : at;
+    }, id);
+
+  await check(
+    `${shell}: a spotlight stays with its crate: sent on as it is spotlit, sent on later, arriving later`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      const far = (what, off) => (typeof off !== "number" || off > 24) && problems.push(`${what}: ${off} px off`);
+      await show(page, yard("intake"));
+      await wait(page, 800);
+      // in one update, sent from one end of the line to the other and spotlit
+      await show(page, yard("done", "WO-1"));
+      await wait(page, 3500);
+      far("sent on as it was spotlit", await offCentre(page, "WO-1"));
+      // spotlit where it rests, then sent on
+      await show(page, yard("done"));
+      await wait(page, 1200);
+      await show(page, yard("done", "WO-1"));
+      await wait(page, 1200);
+      far("spotlit at rest", await offCentre(page, "WO-1"));
+      await show(page, yard("test", "WO-1"));
+      await wait(page, 3500);
+      far("sent on after it was spotlit", await offCentre(page, "WO-1"));
+      // spotlit before it is on the floor
+      await show(page, yard("test", "WO-9"));
+      await wait(page, 1200);
+      await show(page, yard("test", "WO-9", { extra: [{ id: "WO-9", at: "ship", status: "running" }] }));
+      await wait(page, 2500);
+      far("arrived after it was spotlit", await offCentre(page, "WO-9"));
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a PanZoom shown from a hidden box is fitted from the first frame, without a glide`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      const READ = `(() => { const c = document.querySelector("[data-part=content]"); return c ? [+c.getBoundingClientRect().width.toFixed(1), c.dataset.glide ?? ""] : null; })()`;
+      await show(page, yard("intake", undefined, { hidden: true }));
+      await wait(page, 500);
+      for (const round of ["mounted hidden", "closed and opened again"]) {
+        const seen = await page.evaluate(([what, s]) => window.watch(what, 1000, s), [READ, yard("intake")]);
+        // from the second frame after the change: what the first painted
+        const after = seen.filter((s) => !s.pre).slice(1);
+        const end = after.at(-1)?.v;
+        if (!end || !(end[0] > 0)) problems.push(`${round}: nothing drawn`);
+        else {
+          const off = after.find((s) => !s.v || Math.abs(s.v[0] - end[0]) > 0.5 || s.v[1] === "view");
+          if (off)
+            problems.push(
+              `${round}: ${off.v?.[0]} px wide (${end[0]} at the end), glide "${off.v?.[1]}", at ${Math.round(off.t)} ms`,
+            );
+        }
+        await show(page, yard("intake", undefined, { hidden: true }));
+        await wait(page, 300);
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a drag or the wheel begun while a PanZoom glides takes the content where it is drawn`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await show(page, yard("intake"));
+      await page.evaluate(() => {
+        const rect = () => {
+          const r = document.querySelector("[data-part=content]").getBoundingClientRect();
+          return [r.x, r.y, r.width];
+        };
+        window.drawn = rect;
+        // before the frame hears the press
+        window.addEventListener("pointerdown", () => (window.atDown = rect()), true);
+        window.addEventListener("wheel", () => (window.atDown = rect()), true);
+      });
+      for (const how of ["drag", "wheel"]) {
+        await wait(page, 800);
+        for (let i = 0; i < 2; i++) await page.click("[data-zoom=in]");
+        await wait(page, 500);
+        await page.click("[data-zoom=fit]");
+        await wait(page, 150);
+        const fr = await page.locator('[role="group"][aria-label="The yard"]').boundingBox();
+        const [x, y] = [fr.x + 60, fr.y + 60];
+        await page.mouse.move(x, y);
+        if (how === "drag") {
+          await page.mouse.down();
+          await page.mouse.move(x + 6, y);
+        } else await page.mouse.wheel(0, 2);
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+        const [before, after] = await page.evaluate(() => [window.atDown, window.drawn()]);
+        if (how === "drag") await page.mouse.up();
+        const want = how === "drag" ? [6, 0] : [0, -2];
+        const moved = [after[0] - before[0], after[1] - before[1]];
+        if (
+          Math.abs(moved[0] - want[0]) > 1.5 ||
+          Math.abs(moved[1] - want[1]) > 1.5 ||
+          Math.abs(after[2] / before[2] - 1) > 0.01
+        )
+          problems.push(
+            `${how}: moved ${moved.map((v) => v.toFixed(1)).join(", ")} px and ×${(after[2] / before[2]).toFixed(3)}, not ${want.join(", ")}`,
+          );
+        await page.click("[data-zoom=fit]");
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
     },
   );
 

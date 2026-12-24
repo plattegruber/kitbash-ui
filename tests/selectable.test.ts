@@ -546,3 +546,24 @@ describe("taskGraph hovered while selected", () => {
     expect(hover("docs", "api").nodes).toBeGreaterThan(0);
   });
 });
+
+describe("focus rings and selection marks keep their width on screen", () => {
+  /** A line as wide on screen at every zoom: past a scene's `fit` (vector-effect) and a PanZoom's scale (its var). */
+  const steady = (el: Element | null, px: number) => {
+    expect(el).not.toBeNull();
+    expect(el!.getAttribute("vector-effect")).toBe("non-scaling-stroke");
+    expect(el!.getAttribute("stroke-width")).toBe(String(px));
+    expect(el!.getAttribute("style")?.replace(/\s/g, "")).toContain(
+      `stroke-width:calc(${px}px/var(--pan-zoom-scale,1))`,
+    );
+  };
+  it("a node's ring, a station's and a crate's, and what is selected on a floor", () => {
+    steady(graph({ selectable: true }).querySelector('[data-select="api"] rect.pointer-events-none'), 2);
+    const root = floor({ selectable: true, selected: "build" });
+    steady(root.querySelector('[data-select="build"][role="button"] rect.pointer-events-none'), 2);
+    steady(root.querySelector('[data-select="WO-1"][role="button"] polygon.pointer-events-none'), 2);
+    steady(root.querySelector('polygon[stroke="var(--color-ink)"][fill="none"][vector-effect]'), 2);
+    const crate = floor({ selectable: true, selected: "WO-1" });
+    steady(crate.querySelector('[data-select="WO-1"] polygon[stroke="var(--color-ink)"]'), 1.5);
+  });
+});

@@ -1,6 +1,6 @@
 // What the page `npm run e2e` drives to watch motion over time (scripts/e2e-motion.mjs): one drawing at a time, a
-// FactoryFloor, a crane, a belt or a convoy, in a box the script can hide and show, given its props by
-// `window.motion.show(spec)`.
+// FactoryFloor, a crane, a belt or a convoy, in a box the script can hide and show (and in a PanZoom, if asked), given its
+// props by `window.motion.show(spec)`.
 import {
   isoBox,
   isoConveyor,
@@ -65,6 +65,8 @@ export interface MotionSpec {
   status?: Status;
   /** The box holding the drawing is hidden (as a closed Collapsible's body is). */
   hidden?: boolean;
+  /** The drawing is in a PanZoom this tall (px), with this spotlight. */
+  pan?: { height: number; spotlight?: string };
 }
 
 export const parts = (

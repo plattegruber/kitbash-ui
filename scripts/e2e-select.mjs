@@ -1,6 +1,7 @@
 // End-to-end check of selection in drawings (TaskGraph, FactoryFloor), on both docs pages, in a real browser: each
 // drawing is one stop for the keyboard, the arrow keys move inside it and Enter selects, focus stays in the drawing
-// while the simulation moves its crates, and a small crate takes the pointer over a box larger than it draws.
+// while the simulation moves its crates, a small crate takes the pointer over a box larger than it draws, and in a
+// PanZoom what a key brings into view is clear of the frame's controls, its focus ring 2px wide at any zoom.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
@@ -225,6 +226,54 @@ async function run({ shell, path }) {
       if (widths.length === 0) return "no crate";
       const scale = await floor.evaluate((el) => el.getBoundingClientRect().width / el.viewBox.baseVal.width);
       if (Math.max(...widths) < 24 * Math.min(1, scale) - 0.5) return `widths ${widths.map((w) => w.toFixed(1))}`;
+    },
+  );
+
+  await check(
+    `${shell}: in a PanZoom, what a key brings into view is clear of the controls, its ring 2px wide`,
+    async () => {
+      const hall = page.locator('[role=group][aria-label^="The hall"]');
+      await hall.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      // zoomed in, the view at the content's top left: the stop the keyboard comes back to lies in the bottom right
+      await hall.locator("[data-zoom=in]").focus();
+      for (let i = 0; i < 4; i++) await page.keyboard.press("+");
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.press("ArrowLeft");
+        await page.keyboard.press("ArrowUp");
+      }
+      for (let i = 0; i < 4; i++) {
+        await page.keyboard.press("Shift+Tab");
+        if (await page.evaluate(() => !!document.activeElement?.closest("[data-part=content]"))) break;
+      }
+      await page.waitForTimeout(300);
+      const seen = await hall.evaluate((frame) => {
+        const a = document.activeElement;
+        if (!frame.querySelector("[data-part=content]").contains(a)) return { problem: "focus is not in the content" };
+        const [e, c, f] = [a, frame.querySelector("[data-part=controls]"), frame].map((el) =>
+          el.getBoundingClientRect(),
+        );
+        const overlap =
+          Math.max(0, Math.min(c.right, e.right) - Math.max(c.left, e.left)) *
+          Math.max(0, Math.min(c.bottom, e.bottom) - Math.max(c.top, e.top));
+        const inside = e.left >= f.left && e.top >= f.top && e.right <= f.right && e.bottom <= f.bottom;
+        // the ring: drawn without scaling by the scene's fit, and as wide as the zoom takes back
+        const ring = a.querySelector('[stroke="var(--color-info)"]');
+        const style = ring && getComputedStyle(ring);
+        const zoom = Number(getComputedStyle(ring).getPropertyValue("--pan-zoom-scale")) || 1;
+        return {
+          overlap: Math.round(overlap),
+          inside,
+          zoom,
+          effect: style?.vectorEffect,
+          width: style && parseFloat(style.strokeWidth) * zoom,
+        };
+      });
+      if (seen.problem) return seen.problem;
+      if (seen.overlap > 0) return `${seen.overlap} px² of it under the controls`;
+      if (!seen.inside) return "not inside the frame";
+      if (!(seen.zoom > 2)) return `zoomed only to ${seen.zoom}`;
+      if (seen.effect !== "non-scaling-stroke" || Math.abs(seen.width - 2) > 0.05)
+        return `its ring ${seen.width?.toFixed(2)} px on screen (${seen.effect})`;
     },
   );
   await page.close();

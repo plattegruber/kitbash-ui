@@ -1,6 +1,6 @@
 import { formatPercent } from "../format";
 import { STATUS_META, type Status, type Tone } from "../status";
-import { selectTarget } from "../ui/selectable";
+import { screenStroke, selectTarget } from "../ui/selectable";
 import { h, type VChild, type VNode } from "../vnode";
 import {
   COUNT_LAYER,
@@ -1214,7 +1214,7 @@ export function factoryFloor({
                     ),
                     fill: "none",
                     stroke: "var(--color-ink)",
-                    "stroke-width": 2,
+                    ...screenStroke(2),
                   }),
               ),
           }

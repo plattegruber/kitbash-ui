@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FactoryFloor, IsoScene } from "@/svelte";
+  import { FactoryFloor, IsoScene, PanZoom } from "@/svelte";
   import { flushSync } from "svelte";
   import { parts, type MotionSpec } from "./scene";
 
@@ -12,17 +12,27 @@
   };
 </script>
 
+{#snippet drawing(spec: MotionSpec)}
+  {#if spec.kind === "floor"}
+    <FactoryFloor {...spec.floor!} onSelect={() => {}} />
+  {:else}
+    <IsoScene
+      label={spec.kind}
+      extent={[8, 4, 3]}
+      unit={40}
+      parts={parts(spec.kind, spec.status, spec.convoy, spec.inner, spec)}
+    />
+  {/if}
+{/snippet}
+
 {#if spec}
   <div id="box" hidden={spec.hidden} style="width: 1000px">
-    {#if spec.kind === "floor"}
-      <FactoryFloor {...spec.floor!} onSelect={() => {}} />
+    {#if spec.pan}
+      <PanZoom label="The yard" spotlight={spec.pan.spotlight} style="height: {spec.pan.height}px">
+        {@render drawing(spec)}
+      </PanZoom>
     {:else}
-      <IsoScene
-        label={spec.kind}
-        extent={[8, 4, 3]}
-        unit={40}
-        parts={parts(spec.kind, spec.status, spec.convoy, spec.inner, spec)}
-      />
+      {@render drawing(spec)}
     {/if}
   </div>
 {/if}
