@@ -742,6 +742,36 @@ describe("attachMotion", () => {
     root.remove();
   });
 
+  it("forgets an element that stops gliding: given a glide again, it is new (a stacker stopped, then set off)", async () => {
+    // a stopped stacker draws no run and names no slot: set off again at another, it was played a glide from the slot
+    // it stored into before it stopped, shown there at once a bay and a shelf away from where it was parked
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const { el, played } = glider();
+    el.setAttribute("data-place", "3");
+    root.append(el);
+    const off = attachMotion(root);
+    el.removeAttribute("style");
+    el.removeAttribute("data-place");
+    await settle();
+    // set off for another slot: the browser's own transition takes it out from where it stands
+    el.setAttribute("data-place", "25");
+    el.style.transform = "translate(50px, 25px)";
+    el.style.transition = "transform 460ms cubic-bezier(0.45, 0, 0.55, 1) 230ms";
+    await settle();
+    expect(played).toEqual([]);
+    // and on to the next slot from there, in a glide
+    el.setAttribute("data-place", "26");
+    el.style.transform = "translate(60px, 30px)";
+    await settle();
+    expect(played.map(({ frames }) => frames)).toEqual([
+      [{ transform: "translate(50px, 25px)" }, { transform: "translate(60px, 30px)" }],
+    ]);
+    off();
+    root.remove();
+  });
+
   it("a running stacker stands at its slot at once when the unit changes, and glides only to a new slot", async () => {
     // its run and lift are px at the scene's unit: another unit made it glide off its slot for 600 ms
     const draw = (unit: number, count: number) => {

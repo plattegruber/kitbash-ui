@@ -158,6 +158,21 @@ const PROBES = () => {
     const { duration } = a.effect.getTiming();
     return (((Number(a.currentTime) / duration) % 1) + 1) % 1;
   };
+  /**
+   * Once the page's clock is `from` to `to` through a stacker's cycle of `period` ms (its loops are on that clock), watch
+   * `what` as `then` is shown: for a stacker that is stopped, whose own cycle cannot be read.
+   */
+  window.watchAtClock = (period, from, to, what, ms, then) =>
+    new Promise((resolve) => {
+      const t0 = performance.now();
+      const frame = () => {
+        const f = (((Number(document.timeline.currentTime) / period) % 1) + 1) % 1;
+        if (f >= from && f < to) resolve(window.watch(what, ms, then, 50));
+        else if (performance.now() - t0 > 20000) resolve(null);
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
   /** Once the stacker is `from` to `to` through its cycle, watch `what` as `then` is shown (see watch). */
   window.watchAtPhase = (from, to, what, ms, then) =>
     new Promise((resolve) => {
@@ -285,6 +300,18 @@ async function open(shell, options = {}) {
 const show = (page, spec) => page.evaluate((s) => window.motion.show(s), spec);
 const wait = (page, ms) => page.waitForTimeout(ms);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** A CSS cubic-bezier easing's progress at `p` (0–1) of its time. */
+function bezier(x1, y1, x2, y2, p) {
+  const at = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  let [lo, hi] = [0, 1];
+  for (let k = 0; k < 40; k++) {
+    const s = (lo + hi) / 2;
+    if (at(x1, x2, s) < p) lo = s;
+    else hi = s;
+  }
+  return at(y1, y2, (lo + hi) / 2);
+}
 
 /** The biggest step between frames, as px per ms over steps at least `min` px; and where. */
 function jumps(samples, min = 6) {
@@ -662,6 +689,60 @@ for (const shell of SHELLS) {
     const worst = Math.max(...after.map((s) => s.v ?? Infinity));
     if (!after.length || worst > 0.5)
       return `it stood up to ${worst.toFixed(1)} px off its slot after the change (${after.length} frames)`;
+  });
+
+  // A stacker whose count changed while it was stopped (idle, or the rack full) sets off from the in-feed where it was
+  // parked, gliding out to its new slot as one that never ran does: not shown at once at the slot it stored into before
+  // it stopped, then sliding from there.
+  await check(`${shell}: a stacker whose count changed while stopped sets off from the in-feed`, async () => {
+    const page = await open(shell);
+    const problems = [];
+    const rack = (count, status = "running") => ({ kind: "rack", status, count });
+    for (const [name, steps] of [
+      ["idle", [rack(3), rack(3, "idle"), rack(25, "idle")]],
+      ["full", [rack(3), rack(32)]],
+      ["never ran", [rack(25, "idle")]],
+    ]) {
+      await show(page, null);
+      for (const s of steps) {
+        await show(page, s);
+        await wait(page, 700);
+      }
+      // waiting at the slot (42% to 62% of its 4 s cycle), so that all it does is the glide
+      const seen = await page.evaluate(
+        ([what, then]) => window.watchAtClock(4000, 0.44, 0.46, what, 850, then),
+        ["window.stackerShift()", rack(25)],
+      );
+      if (!seen) {
+        problems.push(`${name}: the clock never came round`);
+        continue;
+      }
+      const after = seen.filter((s) => !s.pre && s.v);
+      const last = after.at(-1)?.v;
+      if (!last || Math.hypot(last[0], last[1]) < 50) {
+        problems.push(`${name}: it never went out to slot 25`);
+        continue;
+      }
+      // the first frame that shows it storing: no farther out than a glide from the in-feed has taken it by then
+      const first = after[0];
+      const out = Math.hypot(first.v[0], first.v[1]) / Math.hypot(last[0], last[1]);
+      const due = bezier(0.6, 0, 0.35, 1, Math.min(1, Math.max(0, first.t) / 600));
+      if (first.t < 400 && out > due + 0.15)
+        problems.push(
+          `${name}: ${Math.round(first.t)} ms after it set off it stood ${Math.round(out * 100)}% of the way out ` +
+            `(a glide from the in-feed: ${Math.round(due * 100)}%)`,
+        );
+      // from where it was parked (where it stands off no place, as it has no run while stopped) on: a glide's pace,
+      // never a step in one frame
+      const fast = jumps(
+        seen.map((s) => ({ ...s, v: s.v ?? [0, 0, 0] })),
+        4,
+      );
+      if (fast.speed > 1) problems.push(`${name}: it jumped (${fast.at})`);
+    }
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (problems.length) return problems.join("; ");
   });
 
   // With motion reduced, a running stacker stands parked at the in-feed, its carriage down, as its resting pose is, and

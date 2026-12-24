@@ -255,9 +255,20 @@ export function attachMotion(root: Element): () => void {
       mine.set(prop, anim);
     }
   };
+  // the gliders of the last pass: one that is no longer among them (a stacker that stopped, which draws no run) is
+  // forgotten, its glide too, so that given a glide again it is new and the browser's own transition takes it from
+  // where it stands, rather than one played here from a value it had before it stopped
+  let last = new Set<Glider>();
   const glide = () => {
     const movers = new Map<Element, Glider[]>();
-    gliders().forEach((el) => {
+    const current = new Set(gliders());
+    for (const el of last)
+      if (!current.has(el)) {
+        playing.get(el)?.forEach((a) => a.cancel());
+        for (const map of [seen, playing, places, began]) map.delete(el);
+      }
+    last = current;
+    current.forEach((el) => {
       const mover = moverOf(el);
       movers.set(mover, [...(movers.get(mover) ?? []), el]);
     });
