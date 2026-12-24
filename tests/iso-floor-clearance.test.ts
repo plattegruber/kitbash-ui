@@ -747,6 +747,25 @@ describe("FactoryFloor's crews coming and going", () => {
         }
     }
   });
+  it("a crew count that is not a number puts nobody at the station, with items as without", () => {
+    // with items the places of all three are kept clear, and a NaN count drew all three workers there
+    const drawn = (agents: number, items?: FloorItem[]) => {
+      const props: FactoryFloorProps = {
+        stations: [
+          { id: "a", label: "A", status: "running" },
+          { id: "b", label: "B", status: "running", agents },
+        ],
+        items,
+      };
+      return toHtml(isoScene(factoryFloor(props), "f")).match(/b-agent\d/g)?.length ?? 0;
+    };
+    for (const items of [undefined, [{ id: "w", at: "b" }]]) {
+      expect(drawn(NaN, items)).toBe(0);
+      expect(drawn(-1, items)).toBe(0);
+      expect(drawn(2, items)).toBe(2);
+      expect(drawn(7, items)).toBe(3);
+    }
+  });
   it("with items, the labels and the frame stand still as crews come and go: random floors", () => {
     // a small fixed-seed walk over floors an app draws
     let seed = 7;

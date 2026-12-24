@@ -1329,7 +1329,8 @@ export function factoryFloor({
     for (let a = 0; a < (items ? 3 : crew); a++) {
       const cx = x + (turns || codeRight ? 1.55 : 1.4) + a * 0.6;
       crews.push([cx - AGENT_HALF, cy - AGENT_HALF, 0]);
-      if (a >= crew) continue;
+      // a place kept clear but nobody in it (and none for a count that is not a number)
+      if (!(a < crew)) continue;
       parts.push(
         isoAgent({
           key: `${s.id}-agent${a}`,
