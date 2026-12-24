@@ -1,14 +1,14 @@
-// End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on
-// the page's clock however a scene comes to run (shown from a hidden box, reduced motion turned off), a FactoryFloor's
-// cart, a crane's trolley and a belt's crates stop where they are and set off again without a jump (a belt too, and a
-// crate's glide, where nothing else on the page moves, which stops Firefox's clock), resting crates stay in place (no
-// hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns into a U),
-// with motion reduced a crate sent on lands where it goes in one change and carts spread along one circuit by their
-// `delay` alone stand apart, a crate sent to a full station's pile travels there before it goes into it (one on its
-// way there too, as another is sent after it), carts on one circuit (held by
-// one object or each by its own) are drawn in order with each other before they have run, wherever they stop at once
-// (and stay there through an update) and while they come onto the clock the first time they set off, and a stopped
-// drone whose every copy an update makes anew stays where it stopped.
+// End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on the
+// page's clock however a scene comes to run (shown from a hidden box, from the first frame it paints; reduced motion
+// turned off), a FactoryFloor's cart, a crane's trolley and a belt's crates stop where they are and set off again
+// without a jump (a belt too, and a crate's glide, where nothing else on the page moves, which stops Firefox's clock),
+// resting crates stay in place (no hiding, no glide) when the layout changes under them (another `unit`, a station
+// added, a line that turns into a U), with motion reduced a crate sent on lands where it goes in one change and carts
+// spread along one circuit by their `delay` alone stand apart, a crate sent to a full station's pile travels there
+// before it goes into it (one on its way there too, as another is sent after it), carts on one circuit (held by one
+// object or each by its own) are drawn in order with each other before they have run, wherever they stop at once (and
+// stay there through an update) and while they come onto the clock the first time they set off, and a stopped drone
+// whose every copy an update makes anew stays where it stopped.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
@@ -240,6 +240,63 @@ for (const shell of SHELLS) {
     const off = await page.evaluate(() => window.offClock());
     await page.close();
     if (off.length) return `${off.length} loops off the clock: ${off.slice(0, 3).join(", ")}`;
+  });
+
+  // in the first frame it paints: the browser starts the loops of a box shown from hidden after it has run the frame's
+  // callbacks, and tells of them (animationstart) only once that frame is on screen
+  await check(`${shell}: a floor shown from a hidden box paints its first frame on the page's clock`, async () => {
+    const page = await open(shell);
+    const floor = { ...line(), stations: line().stations.map((s, k) => (k === 2 ? { ...s, status: "running" } : s)) };
+    await show(page, { kind: "floor", floor: { ...floor, rovers: 2 }, hidden: true });
+    await wait(page, 1300);
+    const seen = await page.evaluate(
+      (spec) =>
+        new Promise((resolve) => {
+          const box = document.getElementById("box");
+          const out = {};
+          // after layout, before the frame is painted: what that frame shows
+          const ro = new ResizeObserver(() => {
+            if (out.first || !box.getBoundingClientRect().width) return;
+            const loops = box
+              .getAnimations({ subtree: true })
+              .filter((a) => a.effect.getTiming().iterations === Infinity);
+            out.first = {
+              off: window.offClock(),
+              loops: loops.length,
+              cart: window.cart(),
+              t: document.timeline.currentTime,
+            };
+          });
+          ro.observe(box);
+          requestAnimationFrame(() => {
+            window.motion.show(spec);
+            requestAnimationFrame(() => {
+              out.next = window.cart();
+              out.t = document.timeline.currentTime;
+              requestAnimationFrame(() => {
+                out.after = window.cart();
+                out.t2 = document.timeline.currentTime;
+                ro.disconnect();
+                resolve(out);
+              });
+            });
+          });
+        }),
+      { kind: "floor", floor: { ...floor, rovers: 2 }, hidden: false },
+    );
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (!seen.first) return "the box was not seen shown";
+    if (!seen.first.loops) return "no loops ran";
+    if (seen.first.off.length)
+      return `${seen.first.off.length} of ${seen.first.loops} loops off the clock: ${seen.first.off.slice(0, 3).join(", ")}`;
+    if (!seen.first.cart || !seen.next || !seen.after) return "no cart on show";
+    // from the first frame to the next, as far as its pace takes it (a frame that takes long to draw, a long way)
+    const pace = dist(seen.next, seen.after) / Math.max(1, seen.t2 - seen.t);
+    const far = dist(seen.first.cart, seen.next),
+      due = pace * (seen.t - seen.first.t);
+    if (far > due + 3)
+      return `the cart moved ${far.toFixed(0)} px from the first frame to the next, ${Math.round(seen.t - seen.first.t)} ms later (${due.toFixed(0)} px at its pace)`;
   });
 
   await check(`${shell}: turning reduced motion off puts the loops on the page's clock`, async () => {

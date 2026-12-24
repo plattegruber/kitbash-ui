@@ -599,9 +599,46 @@ export function attachMotion(root: Element): () => void {
       else going.delete(el);
     }
   };
+  // Loops the browser starts with nothing changed under root: a scene shown from a hidden box (a closed Collapsible, a
+  // pane), or reduced motion turned off. Those of one frame start together: the first to start syncs them all.
+  let synced = NaN;
+  const started = () => {
+    const t = clock();
+    if (t !== synced) ((synced = t), sync());
+  };
+  // animationstart is told once the frame they start in is on screen, a frame late: shown from a hidden box, the loops
+  // would paint that frame each at the start of its cycle. The scene's box comes to have a size in the same frame, after
+  // layout and before it is painted, which is when a ResizeObserver is told: they are put on the clock then. Root's box,
+  // or its children's where it draws none of its own (a shell's `display: contents` wrapper). (A browser may tell of a
+  // hidden box's size as it is first observed, or not: it starts as hidden.)
+  let shown = false;
+  const boxes = new Map<Element, boolean>();
+  const sized =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver((seen) => {
+          for (const { target, contentRect: r } of seen) boxes.set(target, r.width > 0 || r.height > 0);
+          const now = [...boxes.values()].some(Boolean);
+          if (now && !shown) ((synced = clock()), sync());
+          shown = now;
+        })
+      : null;
+  const measure = () => {
+    if (!sized) return;
+    for (const el of boxes.keys()) {
+      if (el === root || el.parentElement === root) continue;
+      sized.unobserve(el);
+      boxes.delete(el);
+    }
+    for (const el of [root, ...root.children]) {
+      if (boxes.has(el)) continue;
+      boxes.set(el, false);
+      sized.observe(el);
+    }
+  };
   const update = () => {
     glide();
     sync();
+    measure();
   };
   update();
   const watch = new MutationObserver(update);
@@ -612,18 +649,12 @@ export function attachMotion(root: Element): () => void {
     attributes: true,
     attributeFilter: ["style", "class"],
   });
-  // Loops the browser starts with nothing changed under root: a scene shown from a hidden box (a closed Collapsible, a
-  // pane), or reduced motion turned off. Those of one frame start together: the first to start syncs them all.
-  let synced = NaN;
-  const started = () => {
-    const t = clock();
-    if (t !== synced) ((synced = t), sync());
-  };
   root.addEventListener("animationstart", started);
   const reduced = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   reduced?.addEventListener?.("change", sync);
   return () => {
     watch.disconnect();
+    sized?.disconnect();
     root.removeEventListener("animationstart", started);
     reduced?.removeEventListener?.("change", sync);
     timers.forEach(clearTimeout);

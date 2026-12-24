@@ -774,6 +774,54 @@ describe("attachMotion over time", () => {
     root.remove();
   });
 
+  it("puts loops on the page's clock before the first frame a box shown from hidden paints (its size is told)", async () => {
+    // a ResizeObserver as a browser's: told of a box's size after layout, before the frame is painted
+    const observers: { fn: ResizeObserverCallback; on: Set<Element> }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        o: (typeof observers)[number];
+        constructor(fn: ResizeObserverCallback) {
+          observers.push((this.o = { fn, on: new Set() }));
+        }
+        observe(el: Element) {
+          this.o.on.add(el);
+        }
+        unobserve(el: Element) {
+          this.o.on.delete(el);
+        }
+        disconnect() {
+          this.o.on.clear();
+        }
+      },
+    );
+    const tell = (el: Element, width: number) =>
+      observers
+        .filter((o) => o.on.has(el))
+        .forEach((o) => o.fn([{ target: el, contentRect: { width, height: width / 2 } } as never], {} as never));
+    const list: ReturnType<typeof clockLoop>[] = [];
+    // a shell's wrapper draws no box of its own (`display: contents`): the scene's does
+    const root = scene(list);
+    const svg = root.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+    const off = attachMotion(root);
+    tell(svg, 0);
+    // a closed Collapsible opens: the browser starts the scene's loops as it lays the box out, and tells of them
+    // (animationstart) only once that frame is on screen
+    list.push(clockLoop(svg, { startTime: 3000 }), clockLoop(svg, { name: "iso-press", startTime: 3000 }));
+    tell(root, 0);
+    tell(svg, 800);
+    expect(list.map((a) => a.startTime)).toEqual([0, 0]);
+    // a box that only changes size is left alone, as is one hidden again
+    list.push(clockLoop(svg, { name: "iso-ring", startTime: 120 }));
+    tell(svg, 600);
+    tell(svg, 0);
+    expect(list[2].startTime).toBe(120);
+    off();
+    expect(observers.every((o) => !o.on.size)).toBe(true);
+    vi.unstubAllGlobals();
+    root.remove();
+  });
+
   it("puts loops on the page's clock when reduced motion is turned off", async () => {
     const listeners: (() => void)[] = [];
     vi.stubGlobal("matchMedia", (q: string) => ({
