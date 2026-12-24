@@ -55,14 +55,22 @@ function offset(v: string): [number, number] | null {
   return t ? [+t[1], +(t[2] ?? 0)] : null;
 }
 
+/** A plain number (a registered `<number>`, such as a stacker's run in grid units), as a place along one axis. */
+function scalar(v: string): [number, number] | null {
+  return /^\s*-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?\s*$/i.test(v) ? [Number(v), 0] : null;
+}
+
 /**
  * The easing for a glide that takes over from one still moving, so the element goes on at the speed it has rather
  * than stopping and setting off again: it starts at that speed and comes to rest the way `g` does. One that has to
- * turn back, or that is not a translation, starts from rest with `g`'s own easing.
+ * turn back, or that is neither a translation nor a number, starts from rest with `g`'s own easing.
  */
 function carry(el: Element, prop: string, running: Animation, from: string, to: string, g: Glide): string {
-  const a = offset(from),
-    b = offset(to),
+  // a number has no px: any way still to go is a way to carry on along
+  const plain = !offset(to) && !!scalar(to);
+  const read = (v: string) => offset(v) ?? scalar(v);
+  const a = read(from),
+    b = read(to),
     at = running.currentTime;
   if (!a || !b || typeof at !== "number") return g.easing;
   // where the glide playing now was a moment ago, back no further than where it set off: never past its end, where
@@ -70,11 +78,11 @@ function carry(el: Element, prop: string, running: Animation, from: string, to: 
   const STEP = Math.min(16, at - Number(running.effect?.getTiming().delay ?? 0));
   if (!(STEP >= 1)) return g.easing;
   running.currentTime = at - STEP;
-  const prev = offset(getComputedStyle(el).getPropertyValue(prop));
+  const prev = read(getComputedStyle(el).getPropertyValue(prop));
   running.currentTime = at;
   const d = [b[0] - a[0], b[1] - a[1]],
     far = d[0] * d[0] + d[1] * d[1];
-  if (!prev || far < 0.25) return g.easing;
+  if (!prev || !(far >= (plain ? 1e-9 : 0.25))) return g.easing;
   // its speed toward the new place, as a slope of the new glide's progress over its time
   const slope = (((a[0] - prev[0]) * d[0] + (a[1] - prev[1]) * d[1]) / far / STEP) * g.duration;
   if (!(slope > 0.05)) return g.easing;

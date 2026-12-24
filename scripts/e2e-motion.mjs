@@ -684,9 +684,61 @@ for (const shell of SHELLS) {
     if (problems.length) return problems.join("; ");
   });
 
-  // Its run and lift are px at the scene's unit: another unit, while it is out at the slot, draws the rack anew under it,
-  // and it stands at the same slot at once (it names the slot, `data-place`), not gliding there from where the old
-  // unit put it.
+  // Sent on while it glides to its new slot (the count changed again soon after), it carries on at the speed it has,
+  // as a crate does: its run is a number (grid units), not a translation, and was once glided again from rest.
+  await check(`${shell}: a running stacker sent on while it glides carries on at its speed, never stalls`, async () => {
+    const page = await open(shell);
+    const rack = (count) => ({ kind: "rack", status: "running", count });
+    await show(page, rack(10));
+    await wait(page, 300);
+    // at the slot (42% to 62% of its 4 s cycle), to 11; 250 ms on, while it glides there, to 12
+    const seen = await page.evaluate(
+      ([one, two]) =>
+        new Promise((resolve) => {
+          const t0 = performance.now();
+          const frame = () => {
+            const f = window.stackPhase();
+            if (f !== null && f >= 0.43 && f < 0.45) {
+              let first = 0;
+              let second = null;
+              const watched = window.watch("window.stacker()", 800, one, 60);
+              // after watch's own timer, which shows `one`: its time is the time of the change, near enough
+              setTimeout(() => {
+                first = performance.now();
+                setTimeout(() => {
+                  window.motion.show(two);
+                  second = performance.now() - first;
+                }, 250);
+              }, 60);
+              watched.then((out) => resolve({ out, second }));
+            } else if (performance.now() - t0 > 20000) resolve(null);
+            else requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
+        }),
+      [rack(11), rack(12)],
+    );
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (!seen || seen.second === null) return "it never came to the slot";
+    const { second } = seen;
+    const head = seen.out.filter((s) => s.v).map((s) => ({ t: s.t, v: s.v.slice(0, 2) }));
+    // its speed over about 60 ms: from the first frame at or after `from` to the first at or after `to` (a frame's time
+    // can be earlier than the change it already shows, so the one before the change ends well before it)
+    const speed = (from, to) => {
+      const [a, b] = [head.find((s) => s.t >= from), head.find((s) => s.t >= to)];
+      return a && b && b.t > a.t ? dist(a.v, b.v) / (b.t - a.t) : null;
+    };
+    const before = speed(second - 80, second - 20),
+      after = speed(second + 10, second + 70);
+    if (before === null || after === null) return "too few frames around the second change";
+    if (before < 0.02) return `it was not gliding when sent on (${before.toFixed(3)} px/ms)`;
+    if (after < before * 0.5)
+      return `sent on, it slowed from ${before.toFixed(3)} to ${after.toFixed(3)} px/ms (set off again from rest)`;
+  });
+
+  // Another unit, while it is out at the slot, draws the rack anew under it, and it stands at the same slot at once (it
+  // names the slot, `data-place`, and its run and lift are in units), not gliding there from where the old unit put it.
   await check(`${shell}: a running stacker stays at its slot when the unit changes, never glides`, async () => {
     const page = await open(shell);
     const rack = (unit) => ({ kind: "rack", status: "running", count: 27, unit });
