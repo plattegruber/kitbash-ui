@@ -1333,7 +1333,9 @@ function sortParts(parts: IsoChild[]): Node[] {
       name: slot,
       box,
       fixed: p.depth !== undefined,
-      depth: p.depth ?? centreDepth(shared ?? box),
+      // one ordered as its body is comes just after it where nothing else decides: its box, worked out again from its
+      // own place, puts its centre a rounding error to either side of its body's
+      depth: p.depth ?? (shared ? centreDepth(shared) + 1e-9 : centreDepth(box)),
       ...(inner && { inner }),
       ...(shared && { shared }),
     };

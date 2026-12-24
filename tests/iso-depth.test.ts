@@ -253,7 +253,10 @@ describe("the built-in movers", () => {
     ]);
     expect(order.indexOf("stack")).toBeLessThan(order.indexOf("crane-trolley"));
     expect(order.indexOf("stack")).toBeLessThan(order.indexOf("crane"));
-    expect(order.indexOf("crane-far")).toBeLessThan(order.indexOf("crane"));
+    for (const piece of ["crane-far-a", "crane-far-b", "crane-far-bar"]) {
+      expect(order).toContain(piece);
+      expect(order.indexOf(piece)).toBeLessThan(order.indexOf("crane"));
+    }
   });
 
   it("a cart going round a rectangle faces the way it drives: one look per axis", () => {

@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 import { isoShed, isoTower } from "../src/core/iso/buildings";
 import { factoryFloor } from "../src/core/iso/factory-floor";
 import { isoBox, isoFloor } from "../src/core/iso/parts";
+import type { VNode } from "../src/core/vnode";
 import type { Vec3 } from "../src/core/iso/projection";
 import { isoRack } from "../src/core/iso/rack";
-import { drawOrder, relate, type IsoBox, type IsoPart } from "../src/core/iso/scene";
+import { drawOrder, isoGroup, relate, type IsoBox, type IsoPart } from "../src/core/iso/scene";
 import { isoStation } from "../src/core/iso/station";
 
 const boxOf = (p: IsoPart): IsoBox => ({
@@ -20,6 +21,7 @@ const grown = ([x, y, z]: Vec3, [w, d, hgt]: Vec3): IsoBox => ({
   max: [x + w + 0.12, y + d + 0.12, z + hgt + 0.12],
 });
 const keys = (parts: IsoPart[]) => drawOrder(parts).map((p) => p.key);
+const ctx = { unit: 32, pid: "t", offset: [0, 0, 0] as Vec3 };
 
 describe("a chosen part's outline in the draw order", () => {
   for (const variant of ["arm", "scanner", "gate"] as const)
@@ -56,6 +58,7 @@ describe("a chosen part's outline in the draw order", () => {
     const sh = isoShed({ at: [2, 5.5, 0], size: [2, 1.8, 1], status: "running", key: "sh" });
     expect(relate(grown([3.88, 3.88, 0], [1.44, 1.44, 2.6]), boxOf(sh))).toBe(-1);
     const order = keys([isoFloor({ size: [8, 8] }), tw, sh]);
+    expect(order).toContain("tw-selected");
     for (const piece of ["sh", "sh-chimney", "sh-lamp"])
       expect(order.indexOf(piece), order.join(" ")).toBeGreaterThan(order.indexOf("tw-selected"));
   });
@@ -74,6 +77,23 @@ describe("a chosen part's outline in the draw order", () => {
     for (const part of chosen) {
       const order = keys([isoFloor({ size: [6, 6] }), part]);
       expect(order.indexOf("p-selected"), order.join(" ")).toBe(order.indexOf("p") + 1);
+    }
+  });
+
+  it("comes just after its body wherever the part stands, and in a group", () => {
+    // its box is worked out again from its own place, which put its centre a rounding error before its body's at some
+    // places (a station at x 0, or at 0, 0 in a group): it was drawn first, under the pad
+    const label = { title: "It", select: "it", selected: true };
+    for (const variant of ["machine", "press", "scanner", "arm", "dock", "gate"] as const) {
+      for (let x = 0; x <= 3; x += 0.25)
+        for (let y = 0; y <= 3; y += 0.25) {
+          const order = keys([isoStation({ at: [x, y, 0], variant, status: "running", label, key: "p" })]);
+          expect(order.indexOf("p-selected"), `${variant} at ${x}, ${y}: ${order}`).toBe(order.indexOf("p") + 1);
+        }
+      const station = isoStation({ variant, size: [1.8, 1.6, 1.2], status: "running", label, key: "p" });
+      const drawn = (isoGroup({ at: [4, 4, 0], key: "g" }, [station]).render(ctx) as VNode).children as VNode[];
+      const inGroup = drawn.map((n) => n.key);
+      expect(inGroup.indexOf("k:p-selected"), `${variant} in a group: ${inGroup}`).toBe(inGroup.indexOf("k:p") + 1);
     }
   });
 
