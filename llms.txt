@@ -2767,7 +2767,10 @@ export interface IsoLabelProps {
   step?: number;
   /** Id this label selects: it becomes the button for it, named with its title, status and detail (see `attachSelect`). */
   select?: string;
-  /** Raised on a hard shadow, with a heavier border: the chosen one. */
+  /**
+   * Raised on a hard shadow, with a heavier border, and drawn over every other label: the chosen one. On a part's
+   * `label`, the part is outlined in ink as well.
+   */
   selected?: boolean;
   key?: string;
 }
@@ -2845,7 +2848,8 @@ export interface IsoRackProps {
   /**
    * Adds a stacker crane in an aisle along the near face that stores work while status is running; keep the aisle
    * clear. The aisle is 0.45 deep and runs 0.5 past the rack's near end, where an in-feed pad takes work in (end a
-   * belt there).
+   * belt there). It stores into the slot after the last full one: as `count` changes, it glides on to the new slot,
+   * wherever it is in its cycle.
    */
   stacker?: boolean;
   /** Seconds per store cycle with stacker. Default 4. */
@@ -3042,7 +3046,7 @@ export interface IsoTravel {
    * The copy to draw for one stretch: visible only during `show` (null: always, the one copy), looking like `look`.
    * `key` is the copy's key when the part has one; the scene names unkeyed copies itself. `laps` (only for a travel
    * that is `lapped`; default 1): `show` spans that many of its cycles, so a copy can be shown in one lap and not the
-   * next.
+   * next. Standing still, a copy stands at its `still` in the lap its clock is in at the page's time 0.
    */
   copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined, laps?: number) => IsoPart;
   /**
@@ -4783,10 +4787,10 @@ export interface SegmentedOptions {
 ## src/core/ui/selectable.ts
 
 - `SELECTABLE_CLASS` — Classes for the element a reader focuses to select something. Its focus ring is drawn by `SELECTABLE_RING_CLASS`.
-- `SELECTABLE_RING_CLASS` — Classes for the focus ring drawn inside a selectable element: shown while it has keyboard focus. Draw it in `var(--color-info)`, 2px on screen (`screenStroke(2)`), just outside the shape, as `focus-ring` does for HTML.
+- `SELECTABLE_RING_CLASS` — Classes for the focus ring drawn inside a selectable element: shown while it has keyboard focus. Draw it in `var(--color-info)`, 2px on screen (`screenStroke(2)`), just outside the shape, as `focus-ring` does for HTML. In a `PanZoom`, keep the gap on screen too (divide it by `var(--pan-zoom-scale, 1)` in CSS, as `selectArea` does).
 - `screenStroke` — Attributes for a line `px` pixels wide on screen however large the drawing is shown: a scene fitted to its box (`vector-effect`) or enlarged in a `PanZoom` (which gives its content `--pan-zoom-scale`). For a focus ring or a selection mark, which must read the same at every zoom; what is drawn grows and shrinks as it should.
 - `selectButton` — Attributes for the one element a reader focuses and activates to select `id`: a button named `label`, marked `aria-current` while it is the selected one. Give each selectable thing exactly one. It is drawn a stop for the keyboard (tabindex 0); `attachSelect` leaves only one stop per drawing.
-- `selectArea` — What a reader presses in a drawing: an invisible rectangle over the thing (`x`, `y`, `width`, `height` in the drawing's pixels) that takes the pointer, and the focus ring 3px outside it. Make these the only children of the element made with `selectButton` (or of a link), drawn over the thing, and mark the thing's own text `aria-hidden`: a button that holds no text is named by its label alone, which the visible words are part of.
+- `selectArea` — What a reader presses in a drawing: an invisible rectangle over the thing (`x`, `y`, `width`, `height` in the drawing's pixels) that takes the pointer, and the focus ring 3px outside it. In a `PanZoom` the ring stays as close on screen at any zoom: one of the drawing's pixels out (for the shape's own outline, enlarged with it) and two of the screen's (a scene fitted to its box keeps it 3 of the drawing's pixels out). Make these the only children of the element made with `selectButton` (or of a link), drawn over the thing, and mark the thing's own text `aria-hidden`: a button that holds no text is named by its label alone, which the visible words are part of.
 - `HIT_MIN` — The least a pointer target measures each way, in CSS pixels at a drawing's natural size (WCAG 2.5.8).
 - `hitBox` — Where a small thing in a drawing takes the pointer: its own box grown to `min` each way about its middle, but never over `under` (the boxes of things drawn before it, which it would cover: a crate further back in a queue) past where its own box reaches, so each keeps the clicks on what is seen of it. Draw it with `selectHit` as the thing's first child, under its drawing, so that what is drawn after it keeps its own clicks too.
 - `selectHit` — The invisible rectangle that takes the pointer over `box` (see `hitBox`): give it to the element that selects. It takes none while the thing is hidden (`visibility`), as its drawing does.

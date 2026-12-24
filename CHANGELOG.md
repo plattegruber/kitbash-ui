@@ -10,7 +10,8 @@ an app that already uses Kitbash; read them before you pull.
 A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, labels at every unit, motion across updates,
 every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
 review), and a third round cleared what the reviewers left. A third hunt found 14 more, mostly in `PanZoom`, and four
-more turned up in review. These are the fixes.
+more turned up in review. A fourth hunt found 14 more, mostly edge cases, and three more turned up in review. These
+are the fixes.
 
 ### Upgrade notes
 
@@ -143,6 +144,32 @@ more turned up in review. These are the fixes.
   with `label={null}` or another non-string throws: leave it out for the default name.
 - **Iso label markup.** The title and detail `<text>` elements gained `data-part` attributes. Anything that compares
   the markup exactly, such as a snapshot or a hash, needs updating.
+- **Movers in a group's box.** A mover passing through an `isoGroup`'s box, but not through any of its parts, may now
+  be drawn at a different place in the order: in front of or behind the whole group, as the parts it can overlap say.
+  Markup, keys (`group/key` for a grouped mover) and the group's `footprint` and `height` are unchanged.
+- **Lapped travels you wrote.** With motion reduced, a `lapped` travel's still copy is now expected in the lap its
+  clock is in at the page's time 0, not always the first, as `IsoTravel.copy` now says. Movers whose `delay` lies
+  within one cycle are unaffected.
+- **PanZoom and CSS motion.** Something that moves by your app's own CSS transition or `@keyframes` animation is no
+  longer set aside while a `spotlight` measures it. The view stays where it is and follows it once its transition or
+  animation ends; in Chrome and Firefox it used to go straight to where it would stop.
+- **Focus ring geometry.** A `FactoryFloor` or `isoLane` crate's focus ring and selection mark are now evenly spaced
+  hexagons, drawn round the crate's middle by a CSS `transform: scale(...)` on the `polygon` instead of their own
+  `points`. At 100% the ring is 6 px out all round (it was 8.3 px at the top and sides and 4.2 px at the bottom, at unit
+  32), the mark 2.5 px. If you restyled these polygons, do not set a `transform` on them. The ring `rect` that
+  `selectArea` draws now carries `x`, `y`, `width`, `height` and `rx` in its `style`, as CSS `calc()` with
+  `var(--pan-zoom-scale, 1)`, which override its attributes: restyle its geometry in CSS.
+- **Selected labelled parts.** A part whose `label` is `selected` now draws an extra `<polygon>` (key `selected`) after
+  its body, inside the body's press target (`data-select`). With no `select` on the label, its body is wrapped in a
+  `<g>` while it is selected. Pinned snapshots of selected labelled parts need re-pinning.
+- **Label order.** Among labels you place yourself, the selected one now comes last in the markup. Its button moves to
+  the end for Home/End and for screen-reader order; focus stays on it. FactoryFloor's labels keep line order.
+- **Mast rings.** A running `isoMast`'s rings no longer carry `vector-effect="non-scaling-stroke"`. Their group sets
+  `--iso-ring-w` and their line follows the drawing's scale, so in a `PanZoom` zoomed in they are drawn thicker.
+- **Stacker styles.** A running stacker's `--iso-dx`, `--iso-dy` and `--iso-lift` became `--iso-stack-dx`,
+  `--iso-stack-dy` and `--iso-stack-lift`, with an inline `transform` and `transition`. The carriage runs the
+  `iso-stack` loop, and the `iso-lift` keyframes are gone. kitbash.css registers `--iso-stack-at`, `--iso-stack-dx`,
+  `--iso-stack-dy` and `--iso-stack-lift` with `@property`. Restyles or tests that read the old names need updating.
 
 ### Added
 
@@ -385,6 +412,40 @@ more turned up in review. These are the fixes.
   - `factoryFloor` / `FactoryFloor` with a non-string `label` (including `null`) throws an error naming
     `factoryFloor`. A `label` of only whitespace gets the floor's default name, as `""` already did.
   - Docs (I-25, "Pan and zoom a hall"): the workers in the back row are no longer covered by the front row's labels.
+- **Fourth hunt: depth order.**
+  - A mover that comes into an `isoGroup`'s box without entering any of its parts is now ordered by the parts it
+    passes, not by the group's centre. The box can reach it because a member's route grew it (a worker walking an
+    aisle) or because the group was given a `size` and `height`. A cart beside a dock, in a worker's aisle, is no longer
+    drawn under the dock's pad, and a shed beside its road stays behind it.
+  - With `prefers-reduced-motion`, a mover whose cycle is shared with movers on other clocks, and whose `delay` is a
+    whole cycle or more, or below 0, now shows the copy for the lap its clock is in when the page starts, as the others
+    do. A worker on a 2 s route with `delay: 2.39` is drawn as it is with `delay: 0.39`, no longer over the one in front.
+  - With `prefers-reduced-motion`, two movers on one route, one standing where its `progress` puts it, stay in the order
+    they stand in when a mover on another clock crosses their route. Before, with a cart on a 6 s shuttle beside
+    workers on 8 s, the one behind was drawn over the edge of the one in front.
+- **Fourth hunt: PanZoom.**
+  - A click on the content while a zoom button, `+`/`−` or an arrow key glides the view lets the glide carry on from
+    where the click held it. Before, the view jumped to the end of the glide in one frame.
+  - Two fingers that rest on the content and lift without moving no longer count as a drag: the glide or spotlight
+    they held goes on. Before, the view stayed where it was held, and Fit showed disabled.
+  - When the content shrinks under a view the reader moved (a `FactoryFloor` that loses stations), a strip of it stays
+    in the frame, even mid-drag. Before, the frame could be left showing nothing.
+  - A thing moved by your app's own CSS transition or animation keeps moving while it is spotlit in Safari. Before, a
+    transition jumped to its end and an animation snapped back to its start.
+  - Focus rings stay close to what they frame at every zoom (`selectArea` labels, `TaskGraph` nodes, a crate's ring and
+    selection mark). They stood 17 px off at 600% and sat on the outline when zoomed far out.
+- **Fourth hunt: parts.**
+  - A running `isoRack` with `stacker` no longer jumps a slot (or a shelf) when `count` changes while it is out at the
+    rack. It glides on to the new slot in 600 ms, wherever it is in its cycle, in every browser.
+  - A selected label (`selected`, on `isoLabel` or on a part's `label`) is drawn over every other label. A label beside
+    it no longer covers it or takes its clicks. docs/components.md now says that labels you place yourself are not kept
+    apart, and how to separate them: `rise`, `side: "left"`, `step`, or more room between the parts.
+  - A part whose `label` is `selected` (a tower, tank, shed, rack, mast or station) is outlined in ink round its body,
+    as a selected FactoryFloor station is. Choosing it redraws nothing else of the part: its loops and any glide under
+    way carry on.
+  - A running `isoMast`'s rings stay apart when the scene is drawn small (`fit` in a narrow box, a small `unit`).
+  - `isoGroup` given a single part, or nothing, where its list of parts goes throws an error that names `isoGroup` and
+    `parts`, instead of a bare TypeError.
 
 ## 1.0.0 (2026-12-23)
 

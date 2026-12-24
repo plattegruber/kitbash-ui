@@ -1621,6 +1621,7 @@
         "@kitbash/core",
         "@kitbash/core-iso",
         "@kitbash/core-iso-internal",
+        "@kitbash/core-iso-math",
         "@kitbash/core-selectable"
       ],
       "files": [
