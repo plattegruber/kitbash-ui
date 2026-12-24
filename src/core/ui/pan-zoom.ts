@@ -579,7 +579,14 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
       capture(event.pointerId);
       frame.dataset.dragging = "";
     }
-    steer(two ? pinchView(view, [at[0], at[1]], [now[0], now[1]], range()) : panBy(view, dx, dy));
+    // a glide that a key or a button set off under the hand (Fit, a zoom step) stops where it is drawn, and the hand
+    // carries the content on from there rather than from where the glide was going
+    let from = view;
+    if (content.dataset.glide) {
+      halt();
+      from = grip.view = shown;
+    }
+    steer(two ? pinchView(from, [at[0], at[1]], [now[0], now[1]], range()) : panBy(from, dx, dy));
   };
   const up = (event: PointerEvent) => {
     if (!pointers.delete(event.pointerId)) return;
@@ -593,9 +600,10 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     // the click of this press comes before any timer: a drag that ends in none (the pointer was cancelled) is forgotten
     forget = setTimeout(() => (dragged = false));
   };
-  // the click that ends a drag is not a choice of what lies under it
+  // the click that ends a drag is not a choice of what lies under it. One on the controls is not that click (a press
+  // there is no part of a drag): another pointer, or a key, pressing Fit or a zoom button while a hand drags
   const swallow = (event: MouseEvent) => {
-    if (!dragged) return;
+    if (!dragged || onControls(event.target)) return;
     dragged = false;
     event.stopPropagation();
     event.preventDefault();

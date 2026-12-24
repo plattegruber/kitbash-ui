@@ -544,6 +544,26 @@ describe("attachPanZoom", () => {
     expect(clicks).toHaveBeenCalledTimes(1);
     expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: false });
   });
+  it("a click on the controls while a hand drags is not the drag's click: it zooms, and the drag's is still swallowed", () => {
+    const s = stage();
+    s.attach();
+    const station = s.thing("build", [100, 100]);
+    const clicks = vi.fn();
+    station.addEventListener("click", clicks);
+    s.pointer("pointerdown", 1, [50, 50], station);
+    s.pointer("pointermove", 1, [80, 40], station);
+    const held = s.view();
+    // another pointer (a mouse beside the finger), or Enter on the focused button
+    const zoom = new MouseEvent("click", { bubbles: true, cancelable: true });
+    s.button("in").dispatchEvent(zoom);
+    expect(zoom.defaultPrevented).toBe(false);
+    expect(s.view().scale).toBeCloseTo(held.scale * PAN_ZOOM_STEP, 6);
+    s.pointer("pointerup", 1, [80, 40], station);
+    const swallowed = new MouseEvent("click", { bubbles: true, cancelable: true });
+    station.dispatchEvent(swallowed);
+    expect(clicks).not.toHaveBeenCalled();
+    expect(swallowed.defaultPrevented).toBe(true);
+  });
   it("a press that stays put is a click: nothing moves and the content hears it", () => {
     const s = stage();
     s.attach();
@@ -1043,6 +1063,53 @@ describe("attachPanZoom", () => {
         station.click();
         expect(clicks).not.toHaveBeenCalled();
         vi.restoreAllMocks();
+      }
+    });
+    it("a glide that Fit, a button or a key sets off under a hand that holds it stops where it is drawn as the hand moves", () => {
+      // Fit and + pressed by another pointer (a mouse beside a finger), or by a key: none of them is the drag's click
+      for (const how of ["fit", "in", "0", "ArrowLeft"] as const) {
+        for (const fingers of [1, 2]) {
+          const s = stage();
+          s.attach();
+          if (how === "fit" || how === "0") s.button("in").click();
+          s.pointer("pointerdown", 1, [100, 150]);
+          if (fingers === 2) s.pointer("pointerdown", 2, [300, 150]);
+          // a drag of 10 px to the right: the hand holds the content
+          s.pointer("pointermove", 1, [110, 150]);
+          if (fingers === 2) s.pointer("pointermove", 2, [310, 150]);
+          const held = s.view();
+          if (how === "fit" || how === "in") s.button(how).click();
+          else s.keydown(s.button("in"), how);
+          expect([how, fingers, s.glide()]).toEqual([how, fingers, how === "fit" || how === "0" ? "view" : "step"]);
+          const going = s.view();
+          // a third of the way there this moment
+          const k = 1 / 3;
+          const at = {
+            x: held.x + (going.x - held.x) * k,
+            y: held.y + (going.y - held.y) * k,
+            scale: held.scale + (going.scale - held.scale) * k,
+          };
+          const real = window.getComputedStyle.bind(window);
+          vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
+            el === s.content
+              ? ({ transform: `matrix(${at.scale}, 0, 0, ${at.scale}, ${at.x}, ${at.y})` } as CSSStyleDeclaration)
+              : real(el, pseudo),
+          );
+          // carried 2 px more: from where it is drawn, not from where the glide was going
+          s.pointer("pointermove", 1, [112, 150]);
+          if (fingers === 2) s.pointer("pointermove", 2, [312, 150]);
+          const v = s.view();
+          expect([how, fingers, v.x]).toEqual([how, fingers, expect.closeTo(at.x + 2, 1)]);
+          expect([how, fingers, v.y]).toEqual([how, fingers, expect.closeTo(at.y, 1)]);
+          expect([how, fingers, v.scale]).toEqual([how, fingers, expect.closeTo(at.scale, 3)]);
+          expect(s.glide()).toBeUndefined();
+          s.pointer("pointerup", 1, [112, 150]);
+          if (fingers === 2) s.pointer("pointerup", 2, [312, 150]);
+          expect(s.view()).toEqual(v);
+          vi.restoreAllMocks();
+          disposers.splice(0).forEach((off) => off());
+          document.body.innerHTML = "";
+        }
       }
     });
     it("but once the glide is over, the view is where it went", () => {
