@@ -213,6 +213,34 @@ describe("the arithmetic of a view", () => {
     expect(spotlightView([NaN, 10], [400, 300], fit)).toBe(fit);
   });
 
+  it("spotlightView, given the thing's size, frames all of it: as much nearer as fits, a small thing still 2.5 times", () => {
+    // the case reported: a 700×400 frame round a scene fitted at 0.8, a belt group 640 px long in the content's own
+    // pixels: at 2.5 times the fit (2) its middle filled the frame and its label's button stood above it
+    const fit = { x: 0, y: 40, scale: 0.8 };
+    const lit = spotlightView([500, 200], [700, 400], fit, [640, 120]);
+    expect(lit.scale).toBeCloseTo((700 - 16) / 640, 10);
+    const [l, t] = [500 - 320, 200 - 60].map((v, k) => v * lit.scale + [lit.x, lit.y][k]);
+    const [r, b] = [500 + 320, 200 + 60].map((v, k) => v * lit.scale + [lit.x, lit.y][k]);
+    expect(l).toBeCloseTo(8, 8);
+    expect(r).toBeCloseTo(692, 8);
+    expect(t).toBeGreaterThan(8);
+    expect(b).toBeLessThan(392);
+    // tall rather than wide: the height decides
+    expect(spotlightView([500, 200], [700, 400], fit, [100, 300]).scale).toBeCloseTo((400 - 16) / 300, 10);
+    // a small thing: 2.5 times the fit, as without a size
+    expect(spotlightView([500, 200], [700, 400], fit, [40, 30])).toEqual(spotlightView([500, 200], [700, 400], fit));
+    expect(spotlightView([500, 200], [700, 400], fit, [40, 30]).scale).toBeCloseTo(2, 10);
+    // larger than the frame even at the fit: never smaller than the fit
+    expect(spotlightView([500, 200], [700, 400], fit, [2000, 900]).scale).toBe(0.8);
+    // a size that says nothing (none, zero, not a number) is a point
+    for (const size of [
+      [0, 0],
+      [NaN, 10],
+      [-5, 10],
+    ] as [number, number][])
+      expect(spotlightView([500, 200], [700, 400], fit, size).scale).toBeCloseTo(2, 10);
+  });
+
   it("revealView moves the least that brings a box into the frame, and nothing when it is in it", () => {
     const view = { x: 0, y: 0, scale: 1 };
     expect(revealView(view, [20, 20, 60, 40], [400, 300])).toBe(view);
@@ -838,6 +866,102 @@ describe("attachPanZoom", () => {
     // the box round both, (600, 300) to (680, 440)
     expect(under(s.view(), [200, 150])[0]).toBeCloseTo(640, 1);
     expect(under(s.view(), [200, 150])[1]).toBeCloseTo(370, 1);
+  });
+  it("frames all of a large spotlit thing, less near than 2.5 times the fit; one too large keeps its button in sight", async () => {
+    const s = stage();
+    // a group round a long belt: its body 400 × 100 at (200, 250) and its label's button over its left end
+    s.thing("line", [200, 250], [400, 100], "div");
+    s.thing("line", [210, 200], [80, 30], "span").setAttribute("role", "button");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "line");
+    await settle();
+    // the box round both, (200, 200) to (600, 350): 400 wide, at most (400 - 16) / 400 on screen, not 1.25
+    expect(s.view().scale).toBeCloseTo(0.96, 10);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(400, 1);
+    expect(under(s.view(), [200, 150])[1]).toBeCloseTo(275, 1);
+    expect(under(s.view(), [8, 0])[0]).toBeCloseTo(200, 1);
+    // it grows a little (6px to the right): it is drawn no more than a few pixels from where it was, and the view stays
+    const still = s.content.style.transform;
+    const grown = s.thing("line", [560, 200], [46, 30], "span");
+    await nextFrame();
+    expect(s.content.style.transform).toBe(still);
+    // by more (100px), and the view frames it again
+    grown.remove();
+    s.thing("line", [560, 200], [140, 30], "span");
+    await nextFrame();
+    expect(s.view().scale).toBeCloseTo(384 / 500, 10);
+
+    // reaching out of the content (1600 wide, at the fit 800 on screen): centred at the fit, its button would stand
+    // left of the frame, at -190; it is brought in, 8px from the edge
+    const t = stage();
+    t.thing("wide", [-400, 250], [1600, 100], "div");
+    const press = t.thing("wide", [-380, 200], [80, 30], "span");
+    press.setAttribute("role", "button");
+    t.attach();
+    t.frame.setAttribute("data-spotlight", "wide");
+    await settle();
+    expect(t.view().scale).toBe(0.5);
+    const r = press.getBoundingClientRect();
+    expect(r.left - 100).toBeCloseTo(8, 1);
+    expect(r.top - 50).toBeGreaterThanOrEqual(8);
+    expect(r.bottom - 50).toBeLessThanOrEqual(292);
+  });
+  it("measures a spotlit SVG group by the shapes it holds, not by the box the browser gives the group", async () => {
+    // Firefox gives a group that holds a looping transform (an arm's swing, a critter at work) a box far larger than
+    // what it draws, and larger or smaller as the loop turns: the view moved and zoomed each time the content changed
+    const s = stage();
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = s.content.appendChild(document.createElementNS(NS, "svg"));
+    const place = (el: Element, at: () => PanZoomPoint, size: () => PanZoomPoint) => {
+      el.getBoundingClientRect = () => {
+        const v = s.view();
+        const [[x, y], [w, h]] = [at(), size()];
+        return box(100 + v.x + x * v.scale, 50 + v.y + y * v.scale, w * v.scale, h * v.scale);
+      };
+    };
+    const arm = svg.appendChild(document.createElementNS(NS, "g"));
+    arm.setAttribute("data-select", "arm");
+    let swing = 300;
+    place(
+      arm,
+      () => [100, 100],
+      () => [swing, swing],
+    );
+    const link = arm.appendChild(document.createElementNS(NS, "g"));
+    place(
+      link,
+      () => [100, 100],
+      () => [swing, swing],
+    );
+    place(
+      link.appendChild(document.createElementNS(NS, "rect")),
+      () => [200, 200],
+      () => [40, 30],
+    );
+    place(
+      link.appendChild(document.createElementNS(NS, "line")),
+      () => [210, 230],
+      () => [20, 0],
+    );
+    // a shape not drawn (hidden) is nowhere
+    place(
+      arm.appendChild(document.createElementNS(NS, "circle")),
+      () => [0, 0],
+      () => [0, 0],
+    );
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "arm");
+    await settle();
+    // what it draws, (200, 200) to (240, 230): small, so 2.5 times the fit, about its middle
+    expect(s.view().scale).toBeCloseTo(1.25, 10);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(220, 1);
+    expect(under(s.view(), [200, 150])[1]).toBeCloseTo(215, 1);
+    // the group's own box swings as the loop turns: the view stands still
+    const still = s.content.style.transform;
+    swing = 120;
+    s.content.appendChild(document.createElement("i"));
+    await nextFrame();
+    expect(s.content.style.transform).toBe(still);
   });
   it("a spotlight never takes the reader's view; Fit goes to it, and something not there is no spotlight", async () => {
     const s = stage();

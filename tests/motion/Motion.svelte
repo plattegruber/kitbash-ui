@@ -1,7 +1,7 @@
 <script lang="ts">
   import { FactoryFloor, IsoScene, PanZoom } from "@/svelte";
   import { flushSync } from "svelte";
-  import { parts, type MotionSpec } from "./scene";
+  import { extentOf, sceneParts, type MotionSpec } from "./scene";
 
   let spec = $state<MotionSpec | null>(null);
   window.motion = {
@@ -18,9 +18,10 @@
   {:else}
     <IsoScene
       label={spec.kind}
-      extent={[8, 4, 3]}
+      extent={extentOf(spec)}
       unit={spec.unit ?? 40}
-      parts={parts(spec.kind, spec.status, spec.convoy, spec.inner, spec)}
+      parts={sceneParts(spec)}
+      onSelect={spec.kind === "group" ? () => {} : undefined}
     />
   {/if}
 {/snippet}

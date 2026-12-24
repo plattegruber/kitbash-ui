@@ -1,14 +1,19 @@
 // What the page `npm run e2e` drives to watch motion over time (scripts/e2e-motion.mjs): one drawing at a time, a
-// FactoryFloor, a crane, a belt or a convoy, in a box the script can hide and show (and in a PanZoom, if asked), given its
-// props by `window.motion.show(spec)`.
+// FactoryFloor, a crane, a belt, a convoy or a selectable group, in a box the script can hide and show (and in a
+// PanZoom, if asked), given its props by `window.motion.show(spec)`.
 import {
+  h,
   isoBox,
   isoConveyor,
   isoCrane,
   isoFloor,
+  isoGroup,
+  isoLabel,
   isoRack,
   isoRover,
+  isoShed,
   relate,
+  selectTarget,
   type FactoryFloorProps,
   type IsoChild,
   type IsoPart,
@@ -52,9 +57,12 @@ const carts = (convoy: Convoy, status: Status, { own, drone }: ConvoyStyle = {})
 export interface MotionSpec {
   /**
    * floor: a FactoryFloor with `floor` as its props; crane, belt: one over a floor, `status` its status; convoy: carts
-   * on one circuit, held by one object, `status` their status; rack: a rack with a stacker, `count` crates in it.
+   * on one circuit, held by one object, `status` their status; rack: a rack with a stacker, `count` crates in it;
+   * group: the docs' selectable group round a belt `length` long ("line"), beside a hall ("hall").
    */
-  kind: "floor" | "crane" | "belt" | "convoy" | "rack";
+  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group";
+  /** group: the belt's length. */
+  length?: number;
   floor?: FactoryFloorProps;
   convoy?: Convoy;
   /** convoy: a box stands inside the circuit (added while they stand, it cuts their copies otherwise). */
@@ -73,6 +81,29 @@ export interface MotionSpec {
   /** The drawing is in a PanZoom this tall (px), with this spotlight. */
   pan?: { height: number; spotlight?: string };
 }
+
+/** The scene's extent: a group's floor is as long as its belt. */
+export const extentOf = (spec: MotionSpec): Vec3 =>
+  spec.kind === "group" ? [(spec.length ?? 16) + 2, 6, 2] : [8, 4, 3];
+
+/** What a scene of `spec` holds, for any kind but floor. */
+export const sceneParts = (spec: MotionSpec): IsoChild[] =>
+  spec.kind === "group"
+    ? group(spec.length ?? 16)
+    : parts(spec.kind as "crane" | "belt" | "convoy" | "rack", spec.status, spec.convoy, spec.inner, spec);
+
+/** A machine you built, made selectable as components.md says: its label's button and its body, one id. */
+const group = (length: number): IsoChild[] => {
+  const line = isoGroup({ at: [1, 1, 0], key: "line" }, [
+    isoConveyor({ at: [0, 0, 0], length, status: "idle", items: 0, key: "belt" }),
+    isoLabel({ at: [0.3, 0.35, 0.4], title: "Line A", select: "line", key: "label" }),
+  ]);
+  return [
+    isoFloor({ size: [length + 2, 6] }),
+    { ...line, render: (ctx) => h("g", selectTarget("line"), line.render(ctx)) },
+    isoShed({ at: [2, 3.5, 0], label: { title: "Hall", select: "hall" }, key: "hall" }),
+  ];
+};
 
 export const parts = (
   kind: "crane" | "belt" | "convoy" | "rack",

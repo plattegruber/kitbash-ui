@@ -706,6 +706,92 @@ describe("FactoryFloor's crews", () => {
   }, 120_000);
 });
 
+describe("FactoryFloor's crews coming and going", () => {
+  // where each label stands (its box, its pole) and the frame round the drawing
+  const layoutOf = (props: FactoryFloorProps) => {
+    const unit = props.unit ?? 32;
+    const svg = isoScene(factoryFloor(props), "f");
+    const placed = labels(allParts(factoryFloor(props)), unit).map(({ key, box, rise }) => ({ key, box, rise }));
+    return { frame: `${svg.attrs.viewBox} ${svg.attrs.width}`, placed };
+  };
+  it("with items, the labels and the frame stand still as a station's crew goes between none and three", () => {
+    // the case reported: in a U at 20, Ack's crew of two going to none moved four labels 40–94px and shrank the
+    // frame by 40px; at 24 Route's label dropped 124px
+    const row = [
+      ["page", "dock", "queued", 1, 3, 0.44],
+      ["ack", "gate", "queued", 2, 1, 0.27],
+      ["dedupe", "scanner", "failed", 1, 1, 0.93],
+      ["route", "arm", "failed", 1, 0, 0.03],
+      ["sev", "press", "failed", 0, 1, 0.01],
+      ["handoff", "dock", "running", 2, 2, 0.69],
+    ] as const;
+    const stations: FloorStation[] = row.map(([id, variant, status, agents, queue, load]) => ({
+      id,
+      label: id[0].toUpperCase() + id.slice(1),
+      variant,
+      status,
+      agents,
+      queue,
+      load,
+    }));
+    const items: FloorItem[] = [
+      { id: "INC-1", at: "ack", status: "queued" },
+      { id: "INC-2", at: "route", status: "running" },
+    ];
+    for (const unit of [16, 20, 24, 32]) {
+      const base = layoutOf({ stations, items, layout: "u", unit });
+      for (const [i, s] of stations.entries())
+        for (const agents of [0, 1, 2, 3]) {
+          const changed = stations.map((t, j) => (j === i ? { ...t, agents } : t));
+          expect(layoutOf({ stations: changed, items, layout: "u", unit }), `at ${unit}, ${s.id} with ${agents}`).toEqual(base); // prettier-ignore
+        }
+    }
+  });
+  it("a crew count that is not a number puts nobody at the station, with items as without", () => {
+    // with items the places of all three are kept clear, and a NaN count drew all three workers there
+    const drawn = (agents: number, items?: FloorItem[]) => {
+      const props: FactoryFloorProps = {
+        stations: [
+          { id: "a", label: "A", status: "running" },
+          { id: "b", label: "B", status: "running", agents },
+        ],
+        items,
+      };
+      return toHtml(isoScene(factoryFloor(props), "f")).match(/b-agent\d/g)?.length ?? 0;
+    };
+    for (const items of [undefined, [{ id: "w", at: "b" }]]) {
+      expect(drawn(NaN, items)).toBe(0);
+      expect(drawn(-1, items)).toBe(0);
+      expect(drawn(2, items)).toBe(2);
+      expect(drawn(7, items)).toBe(3);
+    }
+  });
+  it("with items, the labels and the frame stand still as crews come and go: random floors", () => {
+    // a small fixed-seed walk over floors an app draws
+    let seed = 7;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    const pick = <T>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
+    const STATUSES = ["idle", "queued", "running", "blocked", "failed", "done"] as const;
+    for (let trial = 0; trial < 40; trial++) {
+      const n = 1 + Math.floor(rand() * 10);
+      const unit = pick([16, 20, 24, 32, 48]);
+      const layout = pick(["u", "line"] as const);
+      const stations = lineOf(n, MIXED).map((s) => ({
+        ...s,
+        variant: pick(MIXED),
+        status: pick(STATUSES),
+        queue: Math.floor(rand() * 3),
+      }));
+      const items = stations.flatMap((s, i) => (rand() < 0.4 ? [{ id: `w${i}`, at: s.id }] : []));
+      const crews = (k: number) => stations.map((s, i) => ({ ...s, agents: (i * 7 + k * 3 + trial) % 4 }));
+      const name = `${n} in a ${layout} at ${unit}, trial ${trial}`;
+      const base = layoutOf({ stations: stations.map((s) => ({ ...s, agents: 0 })), items, layout, unit });
+      for (const k of [0, 1, 2])
+        expect(layoutOf({ stations: crews(k), items, layout, unit }), `${name}, crews ${k}`).toEqual(base);
+    }
+  }, 120_000);
+});
+
 describe("factoryFloor's parts in a scene at another unit", () => {
   it("draw as factoryFloor does at that unit: codes on every station or none, labels and counts laid out for it", () => {
     // the guide's yard: factoryFloor at its default unit (32) in an IsoScene at 22 painted 01, 03, 04 and 05 but no 02,

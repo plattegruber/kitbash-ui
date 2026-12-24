@@ -2,7 +2,7 @@ import { FactoryFloor, IsoScene, PanZoom } from "@/react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { parts, type MotionSpec } from "./scene";
+import { extentOf, sceneParts, type MotionSpec } from "./scene";
 
 function Motion() {
   const [spec, setSpec] = useState<MotionSpec | null>(null);
@@ -14,9 +14,10 @@ function Motion() {
     ) : (
       <IsoScene
         label={spec.kind}
-        extent={[8, 4, 3]}
+        extent={extentOf(spec)}
         unit={spec.unit ?? 40}
-        parts={parts(spec.kind, spec.status, spec.convoy, spec.inner, spec)}
+        parts={sceneParts(spec)}
+        onSelect={spec.kind === "group" ? () => {} : undefined}
       />
     );
   return (
