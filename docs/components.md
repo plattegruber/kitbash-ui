@@ -222,6 +222,12 @@ drawing. Give it `details`, the other words that line may show (the widest is en
 keeps room for the widest of them, as FactoryFloor's labels do: the frame stands still. The plate is still drawn for
 `detail`. Its two lines carry `data-part="title"` and `data-part="detail"`, to restyle them by.
 
+Labels you place yourself are not kept apart from each other, as FactoryFloor's are: two labelled parts a few units
+apart (a tower and a mast 4 units apart along x, at a `unit` of 32) can put their labels over each other. Separate them
+yourself: a taller pole on one (`rise: 60`), one flag hanging the other way (`side: "left"`), a leader that steps across
+before it rises (`step`), or more room between the parts. The selected one (`selected`) is always drawn over the other
+labels, so it is never covered and a click on it is its own; the rest are drawn back to front.
+
 ### A scene larger than its panel
 
 A hall of thirty stations does not fit a panel at a size its labels can be read at. Put the scene in a `PanZoom`, and

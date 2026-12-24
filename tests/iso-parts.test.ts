@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { toHtml, type VNode } from "../src/core/vnode";
 import { STATUS_META, STATUSES, type Status } from "../src/core/status";
 import { isoArm } from "../src/core/iso/arm";
-import { isoShed, isoTower } from "../src/core/iso/buildings";
+import { isoShed, isoTank, isoTower } from "../src/core/iso/buildings";
 import { mastRings } from "../src/core/iso/iso-internal";
 import { isoMast } from "../src/core/iso/mast";
 import { factoryFloor } from "../src/core/iso/factory-floor";
@@ -23,7 +24,7 @@ import { routeMotion } from "../src/core/iso/route";
 import { isoRover } from "../src/core/iso/rover";
 import { drawOrder, isoGroup, isoScene, type IsoChild, type IsoPart } from "../src/core/iso/scene";
 import { isoStation } from "../src/core/iso/station";
-import type { Vec3 } from "../src/core/iso/projection";
+import { silhouette, type Vec3 } from "../src/core/iso/projection";
 
 const html = (parts: IsoChild[]) => toHtml(isoScene({ extent: [8, 8, 3], label: "x", parts }, "s"));
 const walk = (node: VNode, visit: (n: VNode) => void) => {
@@ -463,18 +464,38 @@ describe("isoRack with a stacker", () => {
   it("stores into the next free slot: out to its bay and up to its shelf, one cycle per period", () => {
     // 4 stored in 3 bays: the next slot is bay 1 on shelf 1, 1.0 back from the in-feed and one shelf (0.5) up
     const { find, animations, keys } = look({ count: 4, status: "running", stacker: true, period: 5 });
-    expect(find("--iso-dx")).toBe(`${(-1 * C * 40).toFixed(1)}px`);
-    expect(find("--iso-dy")).toBe("-20.0px");
-    expect(find("--iso-lift")).toBe("-20.0px");
-    expect(animations).toEqual(["iso-stack 5s infinite", "iso-lift 5s infinite", "iso-grip 5s step-end infinite"]);
+    expect(find("--iso-stack-dx")).toBe(`${(-1 * C * 40).toFixed(1)}px`);
+    expect(find("--iso-stack-dy")).toBe("-20.0px");
+    expect(find("--iso-stack-lift")).toBe("-20.0px");
+    expect(animations).toEqual(["iso-stack 5s infinite", "iso-stack 5s infinite", "iso-grip 5s step-end infinite"]);
     expect(keys.has("storing")).toBe(true);
     expect(keys.has("load")).toBe(true);
   });
 
+  it("glides to a new slot as the count changes: its loop moves how far out it is, never where the slot is", () => {
+    // its loop rescaled at once under a crane out at the rack (inline lengths read by the keyframes) made it jump a slot
+    const styles: Record<string, string>[] = [];
+    const [aisle] = isoRack({ count: 4, status: "running", stacker: true }).apart!;
+    walk(aisle.render(ctx), (n) => {
+      if (n.style && String((n.style as Record<string, string>).animation).startsWith("iso-stack"))
+        styles.push(n.style as Record<string, string>);
+    });
+    const [crane, carriage] = styles;
+    expect(crane.transform).toMatch(/var\(--iso-stack-at\) \* var\(--iso-stack-dx\)/);
+    expect(crane.transition).toMatch(/^--iso-stack-dx \d+ms .+, --iso-stack-dy \d+ms /);
+    expect(carriage.transform).toMatch(/var\(--iso-stack-at\) \* var\(--iso-stack-lift\)/);
+    expect(carriage.transition).toMatch(/^--iso-stack-lift \d+ms /);
+    const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
+    const loop = /@keyframes iso-stack \{([\s\S]*?)\n\}/.exec(css)![1];
+    expect(loop).not.toMatch(/var\(/);
+    // registered, so that they animate, and glide
+    for (const name of ["at", "dx", "dy", "lift"]) expect(css).toMatch(new RegExp(`@property --iso-stack-${name} \\{`));
+  });
+
   it("treats a count that is not a number as empty: the first slot", () => {
     const { find } = look({ count: Number.NaN, status: "running", stacker: true });
-    expect(find("--iso-dx")).toBe(`${(-1.5 * C * 40).toFixed(1)}px`);
-    expect(find("--iso-lift")).toBe("0.0px");
+    expect(find("--iso-stack-dx")).toBe(`${(-1.5 * C * 40).toFixed(1)}px`);
+    expect(find("--iso-stack-lift")).toBe("0.0px");
     expect(html([isoRack({ count: Number.NaN, stacker: true, status: "running" })])).not.toMatch(/NaN/);
   });
 
@@ -918,15 +939,46 @@ describe("isoMast", () => {
     }
   });
 
-  it("draws its rings as strokes that stay 2px on screen however far they swell, linear so none rushes out", () => {
-    const out = html([isoMast({ status: "running", traffic: 1 })]);
+  it("draws its rings with a line that scales with the scene, as wide at every point of the swell, linear", () => {
+    // not a fixed 2px on screen (non-scaling-stroke): drawn small, three rings 2px wide ran into one band
+    const at = (unit: number) =>
+      toHtml(
+        isoScene({ extent: [8, 8, 3], unit, label: "x", parts: [isoMast({ status: "running", traffic: 1 })] }, "s"),
+      );
+    const out = at(32);
     const circles = out.match(/<circle[^>]*animation:iso-wave[^>]*>/g) ?? [];
     expect(circles).toHaveLength(3);
     for (const c of circles) {
-      expect(c).toContain('vector-effect="non-scaling-stroke"');
+      expect(c).not.toContain("vector-effect");
       expect(c).toMatch(/iso-wave 1\.8s linear/);
+      // at rest, its line divided by its own scale: as wide in the drawing as every other ring's
+      const scale = Number(/transform:scale\(([\d.]+)\)/.exec(c)![1]);
+      const line = Number(/stroke-width:([\d.]+)px/.exec(c)![1]);
+      expect(line * scale).toBeCloseTo(2, 2);
     }
-    expect(out).toMatch(/stroke-width="2"[^>]*>\s*<circle[^>]*iso-wave/);
+    expect(out).toMatch(/stroke-width="2"[^>]*--iso-ring-w:2px[^>]*>\s*<circle[^>]*iso-wave/);
+    // while it swells: the keyframe's stroke-width divided by its scale, close at every moment
+    const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
+    const body = /@keyframes iso-wave \{([\s\S]*?)\n\}/.exec(css)![1];
+    const stops = [...body.matchAll(/(\d+)% \{[^}]*?stroke-width: calc\(var\(--iso-ring-w\) \/ ([\d.]+)\)/g)].map(
+      (m) => [Number(m[1]) / 100, 1 / Number(m[2])] as const,
+    );
+    expect(stops[0][0]).toBe(0);
+    expect(stops.at(-1)![0]).toBe(1);
+    for (let t = 0; t <= 1; t += 0.01) {
+      const k = stops.findIndex(([o]) => o >= t - 1e-9);
+      const [o1, w1] = stops[Math.max(0, k - 1)];
+      const [o2, w2] = stops[k];
+      const w = o2 === o1 ? w2 : w1 + ((w2 - w1) * (t - o1)) / (o2 - o1);
+      expect(w * (0.6 + 1.8 * t), `at ${t.toFixed(2)}`).toBeGreaterThan(0.97);
+      expect(w * (0.6 + 1.8 * t), `at ${t.toFixed(2)}`).toBeLessThan(1.03);
+    }
+    // at a small unit the line is thinner, never more than half the room between two rings (0.18 of a unit)
+    for (const unit of [8, 12, 16, 22]) {
+      const line = Number(/--iso-ring-w:([\d.]+)px/.exec(at(unit))![1]);
+      expect(line, `unit ${unit}`).toBeLessThanOrEqual((0.18 * unit) / 2 + 0.01);
+      expect(line, `unit ${unit}`).toBeGreaterThan(0.5);
+    }
   });
 
   it("swells every ring from one size, a third of a swell apart, so no two coincide; at rest their sizes differ", () => {
@@ -1053,5 +1105,66 @@ describe("isoLabel", () => {
     // what it takes on screen reaches the point as well as the flag
     expect(drawn(12, "left").screen[2]).toBe(12);
     expect(drawn(-80, "right").screen[2]).toBe(2);
+  });
+});
+
+describe("a part whose label is selected", () => {
+  // the reader's choice is framed in ink on the part itself, as FactoryFloor frames its chosen station: the silhouette
+  // of the part's box grown by 0.12 round it and over it, 2px on screen
+  const label = (selected?: boolean) => ({ title: "It", select: "it", selected });
+  const makers: [string, (selected?: boolean) => IsoPart][] = [
+    ["tower", (s) => isoTower({ at: [1, 1, 0], status: "running", label: label(s) })],
+    ["tank", (s) => isoTank({ at: [1, 1, 0], level: 0.5, label: label(s) })],
+    ["shed", (s) => isoShed({ at: [1, 1, 0], status: "running", label: label(s) })],
+    ["rack", (s) => isoRack({ at: [1, 1, 0], count: 2, status: "running", stacker: true, label: label(s) })],
+    ["mast", (s) => isoMast({ at: [1, 1, 0], status: "running", label: label(s) })],
+    ["station", (s) => isoStation({ at: [1, 1, 0], status: "running", label: label(s) })],
+  ];
+  const outlines = (p: IsoPart) => {
+    const found: VNode[] = [];
+    walk(p.render(ctx) as VNode, (n) => {
+      if (n.tag === "polygon" && n.key === "selected") found.push(n);
+    });
+    return found;
+  };
+
+  it("outlines the part's body in ink, the way FactoryFloor outlines a station", () => {
+    for (const [name, make] of makers) {
+      const body = make(true);
+      const [outline, ...more] = outlines(body);
+      expect(outline, name).toBeDefined();
+      expect(more, name).toEqual([]);
+      const [x, y, z] = body.at;
+      expect(outline.attrs, name).toMatchObject({
+        points: silhouette(
+          [x - 0.12, y - 0.12, z],
+          [body.footprint[0] + 0.24, body.footprint[1] + 0.24, body.height! + 0.12],
+          ctx.unit,
+        ),
+        fill: "none",
+        stroke: "var(--color-ink)",
+        "stroke-width": 2,
+        "vector-effect": "non-scaling-stroke",
+      });
+      // not selected, or with no label: none
+      expect(outlines(make(false)), name).toEqual([]);
+      expect(outlines(make()), name).toEqual([]);
+    }
+  });
+
+  it("adds only the outline as it is chosen: the body keeps every node it had, so a renderer redraws none of it", () => {
+    // a group put round the body as it was chosen made the shells draw the whole body again: its loops started over
+    // and a glide under way (a tank's level) was lost
+    for (const [name, make] of makers) {
+      const [was, now] = [make(false).render(ctx) as VNode, make(true).render(ctx) as VNode];
+      expect(now.attrs, name).toEqual(was.attrs);
+      expect(now.children.slice(0, -1), name).toEqual(was.children);
+      expect((now.children.at(-1) as VNode).key, name).toBe("selected");
+    }
+    // with no `select` (nothing to press), a group round it while it is chosen
+    const plain = (selected?: boolean) =>
+      isoTower({ at: [1, 1, 0], status: "running", label: { title: "It", selected } });
+    const [was, now] = [plain(false).render(ctx) as VNode, plain(true).render(ctx) as VNode];
+    expect(now.children).toEqual([was, expect.objectContaining({ key: "selected" })]);
   });
 });

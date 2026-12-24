@@ -36,7 +36,9 @@
   {#each shots as shot (shot.name)}
     <section data-shot={shot.name} data-once={shot.once || undefined} class={SHOT_CLASS} style={SHOT_STYLE}>
       {#each shot.items as item, i (i)}
-        {#if item.kind === "scene"}
+        {#if item.kind === "scene" && item.width}
+          <div style="width: {item.width}px"><IsoScene {...item.scene} /></div>
+        {:else if item.kind === "scene"}
           <IsoScene {...item.scene} />
         {:else if item.kind === "floor"}
           <FactoryFloor {...item.floor} />

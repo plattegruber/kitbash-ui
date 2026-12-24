@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
 import { isoLabel } from "../src/core/iso/parts";
-import { isoGroup, isoScene, type IsoPart } from "../src/core/iso/scene";
+import { isoTower } from "../src/core/iso/buildings";
+import { isoMast } from "../src/core/iso/mast";
+import { drawOrder, isoGroup, isoScene, type IsoPart } from "../src/core/iso/scene";
 import { isoStation, type IsoStationProps } from "../src/core/iso/station";
 import { ISO_COS, ISO_SIN } from "../src/core/iso/iso-math";
 import { project } from "../src/core/iso/projection";
@@ -226,6 +228,47 @@ describe("isoLabel", () => {
     );
     expect(html).toMatch(/<text data-part="title"[^>]*>Cache<\/text>/);
     expect(html).toMatch(/<text data-part="detail"[^>]*>40%<\/text>/);
+  });
+});
+
+describe("labels you place yourself", () => {
+  // two parts close enough that their labels overlap on screen (they are not kept apart, as FactoryFloor's are): the
+  // chosen one is drawn over the other, so it is never covered, and the other's press area does not take its clicks
+  const parts = (chosen?: "tower" | "mast") => [
+    isoTower({
+      at: [0, 0, 0],
+      status: "running",
+      key: "tower",
+      label: { title: "Dispatch", detail: "60%", select: "tower", selected: chosen === "tower" || undefined },
+    }),
+    isoMast({
+      at: [2.5, 0, 0],
+      status: "running",
+      key: "mast",
+      label: { title: "Mast A", detail: "1,320 req/s", select: "mast", selected: chosen === "mast" || undefined },
+    }),
+  ];
+  const labels = (list: IsoPart[]) => drawOrder(list).flatMap((p) => (p.layer === 1 ? [p.key] : []));
+
+  it("draws the selected one over the others, whatever the order they are given in", () => {
+    for (const chosen of ["tower", "mast"] as const) {
+      expect(labels(parts(chosen)), chosen).toEqual([
+        chosen === "tower" ? "mast-label" : "tower-label",
+        `${chosen}-label`,
+      ]);
+      expect(labels(parts(chosen).reverse()), `${chosen}, reversed`).toEqual(labels(parts(chosen)));
+    }
+    // none selected: by depth, as before
+    expect(labels(parts())).toEqual(["tower-label", "mast-label"]);
+    // and in a group, too
+    const grouped = drawOrder([isoGroup({ at: [1, 1, 0], key: "g" }, parts("tower"))]).filter((p) => p.layer === 1);
+    expect(grouped.map((p) => p.key)).toEqual(["g/mast-label", "g/tower-label"]);
+  });
+
+  it("puts the selected one's button last among the labels in the markup", () => {
+    const html = toHtml(isoScene({ extent: [5, 3, 3], unit: 32, label: "t", parts: parts("tower") }, "s"));
+    const presses = [...html.matchAll(/data-select="(\w+)"[^>]*role="button"|role="button"[^>]*data-select="(\w+)"/g)];
+    expect(presses.map((m) => m[1] ?? m[2])).toEqual(["mast", "tower"]);
   });
 });
 

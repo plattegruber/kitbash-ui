@@ -535,6 +535,9 @@ ok("isoGroup", "nested, sized", () =>
 badPoint("isoGroup", (at) => isoGroup({ at }, [isoBox({ size: [1, 1, 1] })]));
 no("isoGroup", "size", "size NaN", () => isoGroup({ size: [N, 1] }, [isoBox({ size: [1, 1, 1] })]));
 no("isoGroup", "height", "height Infinity", () => isoGroup({ height: I }, [isoBox({ size: [1, 1, 1] })]));
+// one part given where a list goes, or none: `parts` is a list (a bare TypeError, once)
+no("isoGroup", "parts", "parts one part", () => isoGroup({}, any(isoBox({ size: [1, 1, 1] }))));
+no("isoGroup", "parts", "parts missing", () => isoGroup({}, any(undefined)));
 
 const box = () => [isoBox({ size: [1, 1, 1] })];
 ok("isoScene", "extent 0, no parts", () => ({ scene: { extent: [0, 0, 0], label: "t", parts: [] } }));

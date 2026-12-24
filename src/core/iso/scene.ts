@@ -1797,6 +1797,13 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
   checkPoint("isoGroup", "at", at);
   if (size !== undefined) checkNumbers("isoGroup", "size", size, 2, { min: 0, names: "[w, d]" });
   if (height !== undefined) checkNumber("isoGroup", "height", height);
+  // one part given where the list goes: it would otherwise fail inside, with a TypeError that names neither
+  if (!Array.isArray(parts))
+    throw new Error(
+      `isoGroup: \`parts\` must be a list of parts, after the props: isoGroup({ … }, [part, …]) (got ${
+        parts === undefined ? "none" : parts && typeof parts === "object" ? "one part" : String(parts)
+      })`,
+    );
   const all = flatten(parts).filter((p): p is IsoPart => !!p);
   const shift = (ctx: IsoCtx): IsoCtx => ({ ...ctx, offset: add(ctx.offset, at) });
   // a part drawn beside the group's siblings, moved with it (flatten has already brought each child's own `apart`

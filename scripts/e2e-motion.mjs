@@ -16,6 +16,7 @@
 // key focuses stays in sight of a glide under way.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
+// `node scripts/e2e-motion.mjs --only=stacker` runs only the checks whose names contain that text.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import * as playwright from "playwright";
@@ -50,7 +51,9 @@ const browser = await playwright[ENGINE].launch({
 
 let failed = 0;
 let passed = 0;
+const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice("--only=".length);
 async function check(name, run) {
+  if (ONLY && !name.includes(ONLY)) return;
   try {
     const detail = await run();
     if (detail) throw new Error(detail);
@@ -106,6 +109,47 @@ const PROBES = () => {
     );
     return rope ? middle(rope) : null;
   };
+  /** A rack's stacker crane: the group that runs out along the aisle, and its carriage in it (both on iso-stack). */
+  const stackerOf = () =>
+    [...box().querySelectorAll("g[style]")].find((g) => /[\s:]iso-stack([\s;]|$)/.test(g.getAttribute("style")));
+  /** Where the stacker's head (the line across its masts' tops) and its carriage's deck are: [x, y, x, y]. */
+  window.stacker = () => {
+    const g = stackerOf();
+    const carriage =
+      g && [...g.querySelectorAll("g[style]")].find((c) => /[\s:]iso-stack([\s;]|$)/.test(c.getAttribute("style")));
+    if (!g || !carriage) return null;
+    return [...middle(g.lastElementChild), ...middle(carriage.firstElementChild)];
+  };
+  /** How far the stacker stands from its resting place, and its carriage over its own: [x, y, up], in px. */
+  window.stackerShift = () => {
+    const g = stackerOf();
+    const carriage =
+      g && [...g.querySelectorAll("g[style]")].find((c) => /[\s:]iso-stack([\s;]|$)/.test(c.getAttribute("style")));
+    if (!g || !carriage) return null;
+    const [a, b] = [g, carriage].map((el) => new DOMMatrix(getComputedStyle(el).transform));
+    return [a.e, a.f, b.f];
+  };
+  /** How far through its store cycle the stacker is, 0–1. */
+  window.stackPhase = () => {
+    const a = stackerOf()
+      ?.getAnimations()
+      .find((x) => x.animationName === "iso-stack");
+    if (!a) return null;
+    const { duration } = a.effect.getTiming();
+    return (((Number(a.currentTime) / duration) % 1) + 1) % 1;
+  };
+  /** Once the stacker is `from` to `to` through its cycle, watch `what` as `then` is shown (see watch). */
+  window.watchAtPhase = (from, to, what, ms, then) =>
+    new Promise((resolve) => {
+      const t0 = performance.now();
+      const frame = () => {
+        const f = window.stackPhase();
+        if (f !== null && f >= from && f < to) resolve(window.watch(what, ms, then, 60));
+        else if (performance.now() - t0 > 20000) resolve(null);
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
   /** Where each crate on a belt is (null while not on show), in the order of the page. */
   window.belt = () =>
     [...box().querySelectorAll('[style*="offset-path"]')].map((el) => (shown(el) ? middle(el) : null));
@@ -520,6 +564,82 @@ for (const shell of SHELLS) {
     if (fast.speed > 0.35) return `setting off, it jumped (${fast.at})`;
     if (dist(go.at(-1).v, go[0].v) < 2) return "it did not set off";
   });
+
+  // A running stacker stores into the slot `count` names: a count that changes while it is out at the rack moves it to
+  // the new slot in a glide, never in one frame (the run and the lift its loops read were once rescaled at once). It
+  // waits at the slot from 42% to 62% of its cycle: changed there, it stands still but for the glide.
+  await check(`${shell}: a running stacker glides to its new slot when the count changes, never jumps`, async () => {
+    const page = await open(shell);
+    const problems = [];
+    const rack = (count) => ({ kind: "rack", status: "running", count });
+    const C = Math.cos(Math.PI / 6);
+    // [from, to, how far its head moves (along the aisle), how far its carriage moves up (on to the next shelf)]
+    for (const [from, to, along, up] of [
+      [10, 11, 0.5, 0],
+      [10, 16, -1, 0.5],
+    ]) {
+      await show(page, null);
+      await show(page, rack(from));
+      await wait(page, 300);
+      const seen = await page.evaluate(
+        ([what, then]) => window.watchAtPhase(0.45, 0.48, what, 4400, then),
+        ["window.stacker()", rack(to)],
+      );
+      if (!seen) {
+        problems.push(`${from} to ${to}: it never came to the slot`);
+        continue;
+      }
+      const head = seen.map((s) => ({ ...s, v: s.v && s.v.slice(0, 2) }));
+      const deck = seen.map((s) => ({ ...s, v: s.v && s.v.slice(2) }));
+      for (const [name, samples] of [
+        ["its head", head],
+        ["its carriage", deck],
+      ]) {
+        const fast = jumps(
+          samples.filter((s) => s.t < 600),
+          4,
+        );
+        if (fast.speed > 0.5) problems.push(`${from} to ${to}: ${name} jumped (${fast.at})`);
+      }
+      // a cycle (4 s) on, at the slot again, it stands at the new one, still: where the old one was, moved by a slot or a shelf
+      const before = head.filter((s) => s.pre).at(-1)?.v,
+        lift = deck.filter((s) => s.pre).at(-1)?.v;
+      const later = seen.filter((s) => s.t > 4150 && s.t < 4300);
+      const [hx, hy, dx, dy] = later.at(-1)?.v ?? [];
+      const want = [before[0] + along * C * 40, before[1] + along * 0.5 * 40];
+      if (
+        !later.length ||
+        dist([hx, hy], want) > 2 ||
+        dist([dx, dy], [lift[0] + hx - before[0], lift[1] + hy - before[1] - up * 40]) > 2
+      )
+        problems.push(
+          `${from} to ${to}: a cycle later it stood at ${[hx, hy, dx, dy].map((n) => n?.toFixed(0))}, not by a slot from ` +
+            `${before.map((n) => n.toFixed(0))} and ${lift.map((n) => n.toFixed(0))}`,
+        );
+    }
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (problems.length) return problems.join("; ");
+  });
+
+  // With motion reduced, a running stacker stands parked at the in-feed, its carriage down, as its resting pose is, and
+  // stays there as the count changes: a loop that has no time, and a glide that is a change at once.
+  await check(
+    `${shell}: with motion reduced, a running stacker rests at the in-feed as the count changes`,
+    async () => {
+      const page = await open(shell, { reducedMotion: "reduce" });
+      const out = [];
+      for (const count of [10, 11, 16]) {
+        await show(page, { kind: "rack", status: "running", count });
+        await wait(page, 300);
+        out.push(await page.evaluate(() => window.stackerShift()));
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (out.some((v) => !v || v.some((n) => Math.abs(n) > 0.5)))
+        return `it stood off its resting place: ${out.map((v) => v?.map((n) => n.toFixed(1)).join(" ")).join("; ")}`;
+    },
+  );
 
   await check(`${shell}: a belt's crates stop where they are and set off again without a hop`, async () => {
     const page = await open(shell);

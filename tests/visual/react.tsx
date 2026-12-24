@@ -39,7 +39,14 @@ const css = (style: string) =>
   );
 
 function ItemView({ item }: { item: Item }) {
-  if (item.kind === "scene") return <IsoScene {...item.scene} />;
+  if (item.kind === "scene")
+    return item.width ? (
+      <div style={{ width: item.width }}>
+        <IsoScene {...item.scene} />
+      </div>
+    ) : (
+      <IsoScene {...item.scene} />
+    );
   if (item.kind === "floor") return <FactoryFloor {...item.floor} />;
   if (item.kind === "critter") return <Critter {...item.critter} />;
   const Chart = CHARTS[item.chart] as ComponentType<typeof item.props>;

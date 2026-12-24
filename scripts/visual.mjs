@@ -205,6 +205,19 @@ function check(file, actual, shell) {
 // once, before the first freeze; for the next moment the same animations are set again, then taken away again.
 const FREEZE = (t) => {
   const w = window;
+  const keyframeCustom = (name) => {
+    const found = new Set();
+    const walk = (rules) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSKeyframesRule) {
+          if (rule.name !== name) continue;
+          for (const frame of rule.cssRules) for (const p of frame.style) if (p.startsWith("--")) found.add(p);
+        } else if (rule.cssRules) walk(rule.cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) walk(sheet.cssRules);
+    return found;
+  };
   if (!w.__frozen) {
     const all = document.getAnimations();
     const sheet = document.head.appendChild(document.createElement("style"));
@@ -245,6 +258,9 @@ const FREEZE = (t) => {
     const selector = `[data-frozen="${ids.get(effect.target)}"]${effect.pseudoElement ?? ""}`;
     const style = getComputedStyle(effect.target, effect.pseudoElement);
     const props = new Set(effect.getKeyframes().flatMap((k) => Object.keys(k)));
+    // the custom properties a CSS animation moves (a rack's stacker, --iso-stack-at), which Chromium leaves out of
+    // getKeyframes: read from its @keyframes rule
+    if (a.animationName) for (const p of keyframeCustom(a.animationName)) props.add(p);
     for (const p of ["offset", "computedOffset", "easing", "composite"]) props.delete(p);
     for (const p of props) {
       const value = style.getPropertyValue(css(p));
