@@ -544,6 +544,26 @@ describe("attachPanZoom", () => {
     expect(clicks).toHaveBeenCalledTimes(1);
     expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: false });
   });
+  it("a click on the controls while a hand drags is not the drag's click: it zooms, and the drag's is still swallowed", () => {
+    const s = stage();
+    s.attach();
+    const station = s.thing("build", [100, 100]);
+    const clicks = vi.fn();
+    station.addEventListener("click", clicks);
+    s.pointer("pointerdown", 1, [50, 50], station);
+    s.pointer("pointermove", 1, [80, 40], station);
+    const held = s.view();
+    // another pointer (a mouse beside the finger), or Enter on the focused button
+    const zoom = new MouseEvent("click", { bubbles: true, cancelable: true });
+    s.button("in").dispatchEvent(zoom);
+    expect(zoom.defaultPrevented).toBe(false);
+    expect(s.view().scale).toBeCloseTo(held.scale * PAN_ZOOM_STEP, 6);
+    s.pointer("pointerup", 1, [80, 40], station);
+    const swallowed = new MouseEvent("click", { bubbles: true, cancelable: true });
+    station.dispatchEvent(swallowed);
+    expect(clicks).not.toHaveBeenCalled();
+    expect(swallowed.defaultPrevented).toBe(true);
+  });
   it("a press that stays put is a click: nothing moves and the content hears it", () => {
     const s = stage();
     s.attach();
@@ -636,6 +656,63 @@ describe("attachPanZoom", () => {
     // a pinch is not a press of what a finger started on
     station.click();
     expect(clicks).not.toHaveBeenCalled();
+  });
+
+  it("a finger left from a pinch carries the view at once, without a fresh PAN_ZOOM_DRAG to cross", () => {
+    const s = stage();
+    s.attach();
+    s.pointer("pointerdown", 1, [100, 150]);
+    s.pointer("pointerdown", 2, [300, 150]);
+    s.pointer("pointermove", 2, [340, 150]);
+    s.pointer("pointerup", 2, [340, 150]);
+    const pinched = s.view();
+    s.pointer("pointermove", 1, [102, 151]);
+    expect(s.view()).toEqual({ ...pinched, x: pinched.x + 2, y: pinched.y + 1 });
+    s.pointer("pointerup", 1, [102, 151]);
+  });
+  it("a third finger neither pinches nor makes a resting pair a pinch; the two that stay go on from where they are", () => {
+    const s = stage();
+    s.attach();
+    const station = s.thing("build", [100, 100]);
+    const clicks = vi.fn();
+    station.addEventListener("click", clicks);
+    s.pointer("pointerdown", 1, [100, 150], station);
+    s.pointer("pointerdown", 2, [300, 150]);
+    s.pointer("pointerdown", 3, [200, 250]);
+    s.pointer("pointermove", 3, [260, 290]);
+    s.pointer("pointermove", 2, [301, 150]);
+    expect(s.view()).toEqual(FIT);
+    // the first lifts: the second and third grip from where they are, and jitter is still not a pinch
+    s.pointer("pointerup", 1, [100, 150], station);
+    s.pointer("pointermove", 3, [261, 291]);
+    expect(s.view()).toEqual(FIT);
+    s.pointer("pointerup", 2, [301, 150]);
+    s.pointer("pointerup", 3, [261, 291]);
+    station.click();
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(s.states.at(-1)?.fitted ?? true).toBe(true);
+  });
+  it("what the wheel or a key does while a hand holds the content is kept when the hand moves it", () => {
+    for (const how of ["wheel", "zoom", "key", "fit"] as const) {
+      for (const fingers of [1, 2]) {
+        const s = stage();
+        s.attach();
+        if (how === "fit") s.button("in").click();
+        s.pointer("pointerdown", 1, [100, 150]);
+        if (fingers === 2) s.pointer("pointerdown", 2, [300, 150]);
+        if (how === "wheel") s.wheel([200, 150], { deltaX: 0, deltaY: -40 });
+        else if (how === "zoom") s.wheel([200, 150], { deltaY: -20, ctrlKey: true });
+        else if (how === "key") s.keydown(s.button("in"), "ArrowLeft");
+        else s.button("fit").click();
+        const between = s.view();
+        // carried 10 px right
+        s.pointer("pointermove", 1, [110, 150]);
+        if (fingers === 2) s.pointer("pointermove", 2, [310, 150]);
+        expect([how, fingers, s.view()]).toEqual([how, fingers, { ...between, x: between.x + 10 }]);
+        disposers.splice(0).forEach((off) => off());
+        document.body.innerHTML = "";
+      }
+    }
   });
 
   it("the buttons zoom about the middle of the frame, with a short glide, and Fit hands the view back", () => {
@@ -917,6 +994,124 @@ describe("attachPanZoom", () => {
       expect(s.glide()).toBe("view");
       expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: true });
     });
+    it("two fingers that rest and jitter by less than PAN_ZOOM_DRAG, as a real screen's do, are a click too", () => {
+      const jitters: [PanZoomPoint, PanZoomPoint][] = [
+        [
+          [51, 50],
+          [150, 50],
+        ],
+        [
+          [50.3, 50],
+          [150, 50],
+        ],
+        // 3 px on the diagonal: about 2.1 each way
+        [
+          [50 + 3 / Math.SQRT2, 50 + 3 / Math.SQRT2],
+          [150, 50],
+        ],
+        // both move a little the same way, and the spread too
+        [
+          [52, 51],
+          [151.5, 52],
+        ],
+      ];
+      for (const [a, b] of jitters) {
+        const s = gliding();
+        s.pointer("pointerdown", 1, [50, 50]);
+        s.pointer("pointerdown", 2, [150, 50]);
+        s.pointer("pointermove", 1, a);
+        s.pointer("pointermove", 2, b);
+        expect(s.view()).toEqual({ x: -115, y: -57, scale: 0.669 });
+        s.pointer("pointerup", 1, a);
+        s.pointer("pointerup", 2, b);
+        expect(s.view()).toEqual(FIT);
+        expect(s.glide()).toBe("view");
+        expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: true });
+        expect(s.button("fit").getAttribute("aria-disabled")).toBe("true");
+        vi.restoreAllMocks();
+      }
+    });
+    it("two fingers that spread, or carry their midpoint, by PAN_ZOOM_DRAG pinch from where they pressed", () => {
+      const pinches: { a: PanZoomPoint; b: PanZoomPoint; scale: number; x: number; y: number }[] = [
+        // spread by 4: from 100 apart to 104, about the point between them
+        { a: [48, 50], b: [152, 50], scale: 0.669 * 1.04, x: -115 - (100 + 115) * 0.04, y: -57 - (50 + 57) * 0.04 },
+        // both carried 4 px right, the spread unchanged
+        { a: [54, 50], b: [154, 50], scale: 0.669, x: -111, y: -57 },
+      ];
+      for (const { a, b, scale, x, y } of pinches) {
+        const s = gliding();
+        const station = s.thing("build", [100, 100]);
+        const clicks = vi.fn();
+        station.addEventListener("click", clicks);
+        s.pointer("pointerdown", 1, [50, 50], station);
+        s.pointer("pointerdown", 2, [150, 50]);
+        s.pointer("pointermove", 1, a, station);
+        s.pointer("pointermove", 2, b);
+        // measured from where they pressed: not 4 px late
+        expect(s.view().scale).toBeCloseTo(scale, 4);
+        expect(s.view().x).toBeCloseTo(x, 3);
+        expect(s.view().y).toBeCloseTo(y, 3);
+        expect(s.glide()).toBeUndefined();
+        // once a pinch, it follows every move after, however small
+        const pinched = s.view();
+        s.pointer("pointermove", 2, [b[0] + 0.5, b[1]]);
+        expect(s.view()).not.toEqual(pinched);
+        s.pointer("pointerup", 1, a, station);
+        s.pointer("pointerup", 2, b);
+        expect(s.states.at(-1)!.fitted).toBe(false);
+        expect(s.button("fit").getAttribute("aria-disabled")).toBeNull();
+        station.click();
+        expect(clicks).not.toHaveBeenCalled();
+        vi.restoreAllMocks();
+      }
+    });
+    it("a glide that Fit, a button or a key sets off under a hand that holds it stops where it is drawn as the hand moves", () => {
+      // Fit and + pressed by another pointer (a mouse beside a finger), or by a key: none of them is the drag's click
+      for (const how of ["fit", "in", "0", "ArrowLeft"] as const) {
+        for (const fingers of [1, 2]) {
+          const s = stage();
+          s.attach();
+          if (how === "fit" || how === "0") s.button("in").click();
+          s.pointer("pointerdown", 1, [100, 150]);
+          if (fingers === 2) s.pointer("pointerdown", 2, [300, 150]);
+          // a drag of 10 px to the right: the hand holds the content
+          s.pointer("pointermove", 1, [110, 150]);
+          if (fingers === 2) s.pointer("pointermove", 2, [310, 150]);
+          const held = s.view();
+          if (how === "fit" || how === "in") s.button(how).click();
+          else s.keydown(s.button("in"), how);
+          expect([how, fingers, s.glide()]).toEqual([how, fingers, how === "fit" || how === "0" ? "view" : "step"]);
+          const going = s.view();
+          // a third of the way there this moment
+          const k = 1 / 3;
+          const at = {
+            x: held.x + (going.x - held.x) * k,
+            y: held.y + (going.y - held.y) * k,
+            scale: held.scale + (going.scale - held.scale) * k,
+          };
+          const real = window.getComputedStyle.bind(window);
+          vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
+            el === s.content
+              ? ({ transform: `matrix(${at.scale}, 0, 0, ${at.scale}, ${at.x}, ${at.y})` } as CSSStyleDeclaration)
+              : real(el, pseudo),
+          );
+          // carried 2 px more: from where it is drawn, not from where the glide was going
+          s.pointer("pointermove", 1, [112, 150]);
+          if (fingers === 2) s.pointer("pointermove", 2, [312, 150]);
+          const v = s.view();
+          expect([how, fingers, v.x]).toEqual([how, fingers, expect.closeTo(at.x + 2, 1)]);
+          expect([how, fingers, v.y]).toEqual([how, fingers, expect.closeTo(at.y, 1)]);
+          expect([how, fingers, v.scale]).toEqual([how, fingers, expect.closeTo(at.scale, 3)]);
+          expect(s.glide()).toBeUndefined();
+          s.pointer("pointerup", 1, [112, 150]);
+          if (fingers === 2) s.pointer("pointerup", 2, [312, 150]);
+          expect(s.view()).toEqual(v);
+          vi.restoreAllMocks();
+          disposers.splice(0).forEach((off) => off());
+          document.body.innerHTML = "";
+        }
+      }
+    });
     it("but once the glide is over, the view is where it went", () => {
       const s = gliding("matrix(0.5, 0, 0, 0.5, 0, 0)");
       s.pointer("pointerdown", 1, [50, 50]);
@@ -1177,6 +1372,28 @@ describe("attachPanZoom", () => {
     expect(under(s.view(), [200, 150])[1]).toBeCloseTo(420, 1);
     expect(s.glide()).toBe("view");
     expect(s.states.at(-1)!.fitted).toBe(true);
+  });
+  it("and so do two that jitter by less than PAN_ZOOM_DRAG", async () => {
+    for (const jitter of [1, 0.3]) {
+      const s = stage();
+      s.thing("ship", [600, 400]);
+      s.attach();
+      s.pointer("pointerdown", 1, [50, 50]);
+      s.pointer("pointerdown", 2, [150, 50]);
+      s.frame.setAttribute("data-spotlight", "ship");
+      await nextFrame();
+      s.pointer("pointermove", 2, [150 + jitter, 50]);
+      s.pointer("pointermove", 1, [50, 50 - jitter]);
+      expect(s.view()).toEqual(FIT);
+      s.pointer("pointerup", 2, [150 + jitter, 50]);
+      s.pointer("pointerup", 1, [50, 50 - jitter]);
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+      expect(under(s.view(), [200, 150])[1]).toBeCloseTo(420, 1);
+      expect(s.glide()).toBe("view");
+      expect(s.states.at(-1)!.fitted).toBe(true);
+      disposers.splice(0).forEach((off) => off());
+      document.body.innerHTML = "";
+    }
   });
 
   it("keeps the reader's view in the frame when the content shrinks under it", () => {

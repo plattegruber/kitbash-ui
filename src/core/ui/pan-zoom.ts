@@ -54,7 +54,10 @@ export interface PanZoomOptions extends PanZoomHandlers {
 
 /** What a `PanZoom` shows before it has measured anything. */
 export const PAN_ZOOM_START: PanZoomState = { scale: 1, fitted: true };
-/** How far a press may wander, in pixels, and still be a click. Past it, it is a drag, and its click is swallowed. */
+/**
+ * How far a press may wander, in pixels, and still be a click: one finger, the point between two, or how far apart two
+ * are. Past it, it is a drag or a pinch, and its click is swallowed.
+ */
 export const PAN_ZOOM_DRAG = 4;
 /** The most a view is enlarged, unless `maxZoom` says otherwise. */
 export const PAN_ZOOM_MAX = 6;
@@ -289,8 +292,9 @@ export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
  * - A drag pans. So does the wheel, both ways. Two fingers on a touch screen pinch and carry. A pinch on a trackpad,
  *   or the wheel with Ctrl or ⌘ held, zooms about the pointer. The page behind does not scroll or zoom meanwhile. A
  *   hand that takes the content while it glides takes it where it is drawn, and the frame does not move it from under
- *   a hand that holds it.
- * - The click that ends a drag of `PAN_ZOOM_DRAG` pixels or more never reaches the content: panning selects nothing.
+ *   a hand that holds it. What the wheel or a key does meanwhile, the hand goes on from.
+ * - The click that ends a drag or a pinch of `PAN_ZOOM_DRAG` pixels or more never reaches the content: panning selects
+ *   nothing. Fingers that rest and jitter by less are a click, and leave a glide or a spotlight to go on.
  * - With the keyboard on the controls, the arrow keys pan, + and − zoom and 0 fits. What a key moves focus to inside
  *   the content is brought into the frame, clear of the controls, there where a glide under way is going.
  * - While the frame carries `data-spotlight` and the view is not the reader's, it moves in on what carries that id as
@@ -358,10 +362,15 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     told = state;
     on.onViewChange?.(state);
   };
-  /** The reader's view becomes `next`. */
-  const take = (next: PanZoomView, glide?: "step" | "view") => {
+  /** The reader's view becomes `next`, under the hand that holds the content. */
+  const steer = (next: PanZoomView, glide?: "step" | "view") => {
     own = keepInFrame(next, frameSize(), contentSize());
     draw(glide);
+  };
+  /** The reader's view becomes `next` by the wheel, a key or a button: a hand that holds the content goes on from it. */
+  const take = (next: PanZoomView, glide?: "step" | "view") => {
+    steer(next, glide);
+    regrip();
   };
 
   /** Where the content is drawn this moment: on its way, while it glides, from the view it left to `shown`. */
@@ -491,6 +500,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     // the spotlight may have moved while the view was the reader's
     lit = spotlight();
     draw("view");
+    regrip();
   };
 
   const inFrame = (event: { clientX: number; clientY: number }): PanZoomPoint => {
@@ -512,17 +522,26 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
 
   /** The pointers that are down in the frame, where each is now. */
   const pointers = new Map<number, PanZoomPoint>();
-  /** What the pointers that are down started from: one drags, two pinch. */
+  /**
+   * What the pointers that are down started from: one drags, two pinch (a third only rests). `moving`: the press
+   * has become a drag, and the grip follows every move.
+   */
   let grip: { ids: number[]; at: PanZoomPoint[]; view: PanZoomView; moving: boolean } | undefined;
   let dragged = false;
   let forget: ReturnType<typeof setTimeout> | undefined;
   const hold = () => {
     const ids = [...pointers.keys()].slice(0, 2);
-    // a second finger, or one lifted from a pinch, carries on from the view as it is: nothing jumps
-    grip = ids.length
-      ? { ids, at: ids.map((id) => pointers.get(id)!), view: shown, moving: ids.length > 1 }
-      : undefined;
+    // a second finger, or one lifted from a pinch, carries on from the view as it is: nothing jumps. A press that has
+    // been a drag goes on as one, at once
+    grip = ids.length ? { ids, at: ids.map((id) => pointers.get(id)!), view: shown, moving: dragged } : undefined;
   };
+  /** The view moved by something else (the wheel, a key): the hand goes on from it, from where it is now. */
+  const regrip = () => {
+    if (!grip) return;
+    grip.at = grip.ids.map((id) => pointers.get(id)!);
+    grip.view = shown;
+  };
+  const spread = ([a, b]: PanZoomPoint[]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   const capture = (id: number) => {
     try {
       frame.setPointerCapture(id);
@@ -538,26 +557,36 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     halt();
     pointers.set(event.pointerId, inFrame(event));
     hold();
-    if (grip?.moving) for (const id of grip.ids) capture(id);
+    if (grip && (grip.moving || grip.ids.length > 1)) for (const id of grip.ids) capture(id);
   };
   const move = (event: PointerEvent) => {
     if (!pointers.has(event.pointerId)) return;
     pointers.set(event.pointerId, inFrame(event));
     if (!grip?.ids.includes(event.pointerId)) return;
+    const { at, view } = grip;
     const now = grip.ids.map((id) => pointers.get(id)!);
-    // two fingers that move pinch (and their click is swallowed); two that only rest and lift are a click
-    if (now.length === 2) {
-      dragged = true;
-      return take(pinchView(grip.view, [grip.at[0], grip.at[1]], [now[0], now[1]], range()));
-    }
-    const [dx, dy] = [now[0][0] - grip.at[0][0], now[0][1] - grip.at[0][1]];
+    const two = now.length === 2;
+    // where the hand is: one finger, or the point between two
+    const [dx, dy] = two
+      ? [(now[0][0] + now[1][0] - at[0][0] - at[1][0]) / 2, (now[0][1] + now[1][1] - at[0][1] - at[1][1]) / 2]
+      : [now[0][0] - at[0][0], now[0][1] - at[0][1]];
+    // a press is a drag (and its click is swallowed) once the hand has moved PAN_ZOOM_DRAG, or two fingers have
+    // spread or closed by that: less is the jitter of fingers at rest, and the press is still a click. Measured from
+    // where they pressed, so a drag or a pinch starts no later than that
     if (!grip.moving) {
-      if (!isDrag(dx, dy)) return;
+      if (!isDrag(dx, dy) && !(two && isDrag(spread(now) - spread(at), 0))) return;
       grip.moving = dragged = true;
       capture(event.pointerId);
       frame.dataset.dragging = "";
     }
-    take(panBy(grip.view, dx, dy));
+    // a glide that a key or a button set off under the hand (Fit, a zoom step) stops where it is drawn, and the hand
+    // carries the content on from there rather than from where the glide was going
+    let from = view;
+    if (content.dataset.glide) {
+      halt();
+      from = grip.view = shown;
+    }
+    steer(two ? pinchView(from, [at[0], at[1]], [now[0], now[1]], range()) : panBy(from, dx, dy));
   };
   const up = (event: PointerEvent) => {
     if (!pointers.delete(event.pointerId)) return;
@@ -571,9 +600,10 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     // the click of this press comes before any timer: a drag that ends in none (the pointer was cancelled) is forgotten
     forget = setTimeout(() => (dragged = false));
   };
-  // the click that ends a drag is not a choice of what lies under it
+  // the click that ends a drag is not a choice of what lies under it. One on the controls is not that click (a press
+  // there is no part of a drag): another pointer, or a key, pressing Fit or a zoom button while a hand drags
   const swallow = (event: MouseEvent) => {
-    if (!dragged) return;
+    if (!dragged || onControls(event.target)) return;
     dragged = false;
     event.stopPropagation();
     event.preventDefault();
