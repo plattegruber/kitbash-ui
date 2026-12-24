@@ -74,7 +74,8 @@ describe("without the new props, the drawings are exactly as before", () => {
       // when every copy of it is made anew (the drawing is otherwise the same to the byte); and when a running mover
       // without a `progress` began to stand, with motion reduced, where its `delay` puts it (Build's second walker
       // here, 1.3 s into its walk: its still style's offset-distance)
-      "a3edc2721eac50f260d7c6dbabd3f349c5f363cb261149403b4109e8aedfd9da",
+      // and when a label's title and detail began to carry `data-part` (title, detail), the styling hook (else the same)
+      "6c64b9eee6ea97bb221070a68942824beb0ca4d755c6c6bc4158f0c99fcd7cba",
       // re-pinned when rovers began to face the way they drive and to sort in three dimensions, and again when crews
       // began to walk, front-row stations to face the reader, the aisle to keep its parts apart, and the floor to
       // make room for the work waiting at its first station; and when tracked crates began to show their status by
@@ -118,7 +119,8 @@ describe("without the new props, the drawings are exactly as before", () => {
       // to keep its delay and where it parks whatever the count (here the first of two parks half way along, as it does
       // alone, and the second a sixth of the way, its delay a third of its trip); and when a running mover without a
       // `progress` began to stand, with motion reduced, where its `delay` puts it (Build's second walker here)
-      "237ab86e43fba527073c165a105c818bc3d2ccd247ac12a636cb994fcf6edc54",
+      // and when a label's title and detail began to carry `data-part` (title, detail), the styling hook (else the same)
+      "e3366ec22656b560bc047ffffb812ba7822fb8cf2e34c5b8ad9d69927242bc69",
     ];
     PIN_FLOORS.forEach((props, i) => {
       for (const extra of [{}, { fit: false, selectable: false }])

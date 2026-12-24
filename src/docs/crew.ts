@@ -14,8 +14,11 @@ const POSE: Record<string, string> = {
   review: "review",
   ship: "ship",
 };
-/** Stations stand this far apart along x, and the two rows this far apart along y. */
-const PITCH: [number, number] = [4, 4.4];
+/**
+ * Stations stand this far apart along x, and the two rows this far apart along y: far enough that the back row's
+ * workers stand clear of the front row's labels, which rise over the stations into the row behind.
+ */
+const PITCH: [number, number] = [4, 5.2];
 const PER_ROW = 3;
 
 /** The option for no spotlight, and one per station: for the `Segmented` under the frame. */
@@ -46,8 +49,8 @@ export function crewScene({ stations, selected }: { stations: FloorStation[]; se
             label: { title: s.label, detail: s.detail, select: s.id, selected: selected === s.id },
           }),
           isoCritter({
-            // beside its station, clear of the labels of the row in front
-            at: [x + 2.6, y + 1.4, 0],
+            // beside its station, towards its back corner: clear of the labels of the row in front
+            at: [x + 2.6, y + 0.6, 0],
             name: `${s.id}-01`,
             status: working(s.status),
             pose: POSE[s.id],

@@ -1011,6 +1011,11 @@ export interface IsoLabelProps {
   title: string;
   /** Second line in mono: a count, a rate, a duration. */
   detail?: string;
+  /**
+   * Other words the second line may show (`["100%"]`, the longest a ticking count reaches): the label keeps room for
+   * the widest on screen, so the scene's frame stands still as `detail` changes. The plate is drawn for `detail`.
+   */
+  details?: string[];
   /** Adds the status glyph and colour. */
   status?: Status;
   /** Leader line length in px. */
@@ -1034,6 +1039,7 @@ export function isoLabel({
   at,
   title,
   detail,
+  details,
   status,
   rise = 26,
   side = "right",
@@ -1042,22 +1048,32 @@ export function isoLabel({
   selected,
   key,
 }: IsoLabelProps): IsoPart {
-  checkLabel("isoLabel", { title, detail, status, rise, side, step });
+  checkLabel("isoLabel", { title, detail, details, status, rise, side, step });
   checkPoint("isoLabel", "at", at);
   const glyph = status ? 14 : 0;
   // the plate grows for a title's wide letters (MW…) and signs from another font, as floor and zone titles are
   // measured, and for a detail's signs that run wider than the mono type's own (CJK, Hangul, full-width, emoji)
-  const w = Math.max(title.length * 6.9, labelWidth(title, 11), detail ? detailWidth(detail, 10) : 0) + 14 + glyph;
+  const widthFor = (line?: string) =>
+    Math.max(title.length * 6.9, labelWidth(title, 11), line ? detailWidth(line, 10) : 0) + 14 + glyph;
+  const w = widthFor(detail);
   const hgt = detail ? 31 : 19;
+  // the room it keeps on screen: the plate for the widest (and, with a second line, the tallest) of its words
+  const room = Math.max(w, ...(details ?? []).map(widthFor));
+  const roomHgt = detail || details?.some(Boolean) ? 31 : 19;
   const said = status && STATUS_META[status].label.toLowerCase();
   const name = [title, said, detail && detail.toLowerCase() !== said ? detail : undefined].filter(Boolean).join(", ");
+  // a label to press is a button, and its words are its name: with none, it would be a button no one can name
+  if (select !== undefined && ![title, said, detail].some((words) => words?.trim()))
+    throw new Error(
+      `isoLabel: \`title\` must have words in it on a label to press (\`select\`), unless a \`status\` or a \`detail\` names it (got ${JSON.stringify(title)})`,
+    );
   // the focus ring and the shadow reach this far past the box
   const reach = select !== undefined || selected ? 3 : 0;
   /** Where the label's point, its pole (stepped across or not) and its box are on screen: px, whatever the unit. */
-  const place = (ctx: IsoCtx) => {
+  const place = (ctx: IsoCtx, width = w, height = hgt) => {
     const [ax, ay] = project(add(ctx.offset, at), ctx.unit);
     const px = ax + step;
-    return { ax, ay, px, bx: side === "right" ? px : px - w, by: ay - rise - hgt };
+    return { ax, ay, px, bx: side === "right" ? px : px - width, by: ay - rise - height };
   };
   // where a stepped leader steps across: 6 px over the point, or at the box on a shorter pole
   const up = step ? Math.min(LABEL_STEP_UP, rise) : 0;
@@ -1114,13 +1130,27 @@ export function isoLabel({
           ),
         h(
           "text",
-          { key: "title", x: bx + 9 + glyph, y: by + 13, "aria-hidden": shown, class: "label fill-ink text-[11px]" },
+          {
+            key: "title",
+            "data-part": "title",
+            x: bx + 9 + glyph,
+            y: by + 13,
+            "aria-hidden": shown,
+            class: "label fill-ink text-[11px]",
+          },
           title,
         ),
         detail &&
           h(
             "text",
-            { key: "detail", x: bx + 9 + glyph, y: by + 25, "aria-hidden": shown, class: "num fill-ink-2 text-[10px]" },
+            {
+              key: "detail",
+              "data-part": "detail",
+              x: bx + 9 + glyph,
+              y: by + 25,
+              "aria-hidden": shown,
+              class: "num fill-ink-2 text-[10px]",
+            },
             detail,
           ),
         select !== undefined &&
@@ -1131,8 +1161,8 @@ export function isoLabel({
       layer: 1,
       key,
       screen: (ctx) => {
-        const { ax, ay, bx, by } = place(ctx);
-        return [Math.min(bx - reach, ax - 2), by - reach, Math.max(bx + w + reach, ax + 2), ay + 2];
+        const { ax, ay, bx, by } = place(ctx, room, roomHgt);
+        return [Math.min(bx - reach, ax - 2), by - reach, Math.max(bx + room + reach, ax + 2), ay + 2];
       },
     },
   );

@@ -216,6 +216,12 @@ and with `fit` the drawing keeps its scale. With `fit` in a narrow container, a 
 readable against the machines. The labels, the codes and the piles' counts are laid out for the `unit` of the scene that
 draws them: `factoryFloor()`'s parts in a scene of your own at another `unit` look as they would at that one.
 
+A label you place yourself (`isoLabel`, or a part's `label`) takes the room its words take now. Where it reaches past
+the scene's `extent`, it grows the frame, so a second line that ticks ("40%", then "1,204 hits/s") would move the whole
+drawing. Give it `details`, the other words that line may show (the widest is enough: `details: ["100%"]`), and it
+keeps room for the widest of them, as FactoryFloor's labels do: the frame stands still. The plate is still drawn for
+`detail`. Its two lines carry `data-part="title"` and `data-part="detail"`, to restyle them by.
+
 ### A scene larger than its panel
 
 A hall of thirty stations does not fit a panel at a size its labels can be read at. Put the scene in a `PanZoom`, and

@@ -1,12 +1,13 @@
 // The frame of a scene: `extent` is what it frames at least, and it grows to hold every part, so nothing is cut off.
 import { describe, expect, it } from "vitest";
 import { isoMast } from "../src/core/iso/mast";
-import { isoShed, isoTower } from "../src/core/iso/buildings";
+import { isoShed, isoTank, isoTower } from "../src/core/iso/buildings";
 import { factoryFloor } from "../src/core/iso/factory-floor";
-import { isoBox, isoFloor, isoPipe } from "../src/core/iso/parts";
+import { isoBox, isoFloor, isoLabel, isoPipe } from "../src/core/iso/parts";
 import { project, type Vec3 } from "../src/core/iso/projection";
 import { isoRover } from "../src/core/iso/rover";
 import { isoGroup, isoScene, type IsoChild, type IsoPart, type IsoSceneProps } from "../src/core/iso/scene";
+import { toHtml } from "../src/core/vnode";
 import { yardScene as exampleYard } from "../src/example/yard";
 import { liftedBeltScene } from "../src/docs/lifted";
 import { worksScene } from "../src/docs/works";
@@ -153,6 +154,58 @@ describe("a scene's frame", () => {
       expect(viewBox({ extent: [4, 3, 1], label: "t", parts: [isoPipe({ points })] })).toBe(
         viewBox({ extent: [4, 3, 1], label: "t", parts: [] }),
       );
+  });
+
+  it("stands still as a label's second line changes, when the label keeps room for its widest (`details`)", () => {
+    // a label that reaches past the extent grows the frame: one whose detail ticks would move the whole drawing
+    // (in PanZoom, rescale it with `fit`) each time its words changed width
+    const scenes = [
+      (detail: string, details?: string[]) =>
+        isoScene(
+          {
+            extent: [6, 4, 2],
+            label: "Cache",
+            parts: [
+              isoFloor({ size: [6, 4] }),
+              isoTank({ at: [4, 0.5, 0], level: 0.4, label: { title: "Cache", detail, details } }),
+            ],
+          },
+          "f",
+        ),
+      (detail: string, details?: string[]) =>
+        isoScene(
+          {
+            extent: [6, 4, 2],
+            label: "Hall",
+            parts: [isoFloor({ size: [6, 4] }), isoShed({ at: [4, 2, 0], label: { title: "Hall", detail, details } })],
+          },
+          "f",
+        ),
+      // a hand-placed one, hanging to the left past the extent's edge, with a second line only some of the time
+      (detail: string, details?: string[]) =>
+        isoScene(
+          {
+            extent: [3, 3, 1],
+            label: "Gate",
+            parts: [isoLabel({ at: [0, 3, 0], title: "Gate", side: "left", detail: detail || undefined, details })],
+          },
+          "f",
+        ),
+    ];
+    const words = ["40%", "1,204 hits/s", "1,248 cores busy", ""];
+    for (const scene of scenes) {
+      const frames = words.map((detail) => scene(detail, ["40%", "1,204 hits/s", "1,248 cores busy"]).attrs);
+      for (const f of frames) {
+        expect(f.viewBox).toBe(frames[0].viewBox);
+        expect(f.width).toBe(frames[0].width);
+      }
+      // without it, the label takes the room its words take now, as before
+      expect(scene("40%").attrs.viewBox).not.toBe(scene("1,248 cores busy").attrs.viewBox);
+      // and the plate itself is drawn for the words it shows
+      const plate = (detail: string, details?: string[]) =>
+        toHtml(scene(detail, details)).match(/<rect[^>]*fill="var\(--color-surface\)"[^>]*>/g);
+      expect(plate("40%", ["1,248 cores busy"])).toEqual(plate("40%"));
+    }
   });
 
   it("leaves the extent as it is for parts inside it, and frames a part without a height by its footprint", () => {

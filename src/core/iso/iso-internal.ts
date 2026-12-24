@@ -146,6 +146,17 @@ function checkText(part: string, prop: string, value: unknown): void {
 }
 
 /**
+ * An accessible name: a string with something in it to read. A scene's `label` names the drawing to assistive
+ * technology (AGENTS.md rule 10), so an empty one, or none, leaves it a nameless image.
+ */
+function checkName(part: string, prop: string, value: unknown): void {
+  if (typeof value !== "string" || !value.trim())
+    throw new Error(
+      `${part}: \`${prop}\` must be a non-empty string, what the drawing shows (got ${value === undefined ? "none" : given(value)})`,
+    );
+}
+
+/**
  * Throw unless a label can be drawn: `isoLabel`'s, or a part's `label` (its props then named `label.status` and so on,
  * after the part, with `prefix` "label.").
  */
@@ -154,15 +165,30 @@ function checkLabel(
   {
     title,
     detail,
+    details,
     status,
     rise,
     side,
     step,
-  }: { title?: unknown; detail?: unknown; status?: unknown; rise?: unknown; side?: unknown; step?: unknown },
+  }: {
+    title?: unknown;
+    detail?: unknown;
+    details?: unknown;
+    status?: unknown;
+    rise?: unknown;
+    side?: unknown;
+    step?: unknown;
+  },
   prefix = "",
 ): void {
   checkText(part, `${prefix}title`, title);
   if (detail !== undefined) checkText(part, `${prefix}detail`, detail);
+  if (details !== undefined) {
+    if (!Array.isArray(details))
+      throw new Error(`${part}: \`${prefix}details\` must be a list of strings (got ${given(details)})`);
+    // by index: a hole in the list is a word missing
+    for (let i = 0; i < details.length; i++) checkText(part, `${prefix}details[${i}]`, details[i]);
+  }
   if (status !== undefined) checkStatus(part, `${prefix}status`, status);
   if (rise !== undefined) checkNumber(part, `${prefix}rise`, rise);
   if (side !== undefined) checkWord(part, `${prefix}side`, side, ["left", "right"]);
@@ -415,6 +441,7 @@ export {
   checkFill,
   checkHeld,
   checkLabel,
+  checkName,
   checkNumber,
   checkNumbers,
   checkPoint,
