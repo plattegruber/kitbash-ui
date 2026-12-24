@@ -427,36 +427,25 @@ const SWEEP = [0, ...STEPS, ...[36, 42, 48, 60, 72, 84, 96, 120].flatMap((d) => 
  * taller to the right hangs to the left instead where that takes a shorter pole, over no point of a label still to
  * place (whose pole would cross it). A pole that cannot rise straight past what is over its point (in a U, the point
  * of the back-row label straight above a front-row one, and its pole) steps across, as little as it can, before it
- * rises. Each is sized for the widest of the words `details` gives it (by default its own), so a label whose second
- * line changes with its status stands still. Where no order of hanging leaves every label a place (at a small unit),
- * the poles are swept from right to left instead (see `sweep`). Returns the rise, the side and the step of each label,
- * in order, and the box each then takes (its focus ring included).
+ * rises. Each is sized for the widest of its words (its `details`), so a label whose second line changes with its
+ * status stands still. Where no order of hanging leaves every label a place (at a small unit), the poles are swept
+ * from right to left instead (see `sweep`). Returns the rise, the side and the step of each label, in order, and the
+ * box each then takes (its focus ring included).
  */
 function raiseLabels(
   labels: IsoLabelProps[],
   unit: number,
   keep: ScreenBox[] = [],
-  details: (string | undefined)[][] = [],
 ): { rise: number[]; side: ("left" | "right")[]; step: number[]; boxes: ScreenBox[] } {
   const ctx = { unit, pid: "", offset: [0, 0, 0] as Vec3 };
   type Box = [x0: number, y0: number, x1: number, y1: number];
   // each label's box as drawn on its point (rise 0) on either side, with the 3px its focus ring and shadow take as a
   // button: isoLabel gives its sides and top as its box on screen
-  const flags = labels.map((props, i) => {
-    const sized = (side: "left" | "right") =>
-      (details[i] ?? [props.detail]).map((detail) =>
-        isoLabel({ ...props, detail, side, rise: 0, select: "" }).screen!(ctx),
-      );
+  const flags = labels.map((props) => {
+    const sized = (side: "left" | "right") => isoLabel({ ...props, side, rise: 0, select: "" }).screen!(ctx);
     const [right, left] = [sized("right"), sized("left")];
     const [ax, ay] = project(props.at, unit);
-    return {
-      ax,
-      ay,
-      right: [Math.min(...right.map((b) => b[0])), Math.max(...right.map((b) => b[2]))],
-      left: [Math.min(...left.map((b) => b[0])), Math.max(...left.map((b) => b[2]))],
-      top: Math.min(...right.map((b) => b[1])),
-      bottom: ay + 3,
-    };
+    return { ax, ay, right: [right[0], right[2]], left: [left[0], left[2]], top: right[1], bottom: ay + 3 };
   });
   const base = labels.map((p) => p.rise ?? 26);
   const points = flags.map(({ ax, ay }): Box => [ax - 2, ay - 2, ax + 2, ay + 2]);
@@ -720,6 +709,7 @@ export function factoryFloor({
   class: className,
 }: FactoryFloorProps): IsoSceneProps {
   checkFloor({ stations, layout, items, unit, title: named, selected, selectable });
+  if (label !== undefined) checkText("factoryFloor", "label", label);
   // without its floor, no title is painted, and the carts need not start past one
   const title = floor ? named : undefined;
   const n = stations.length;
@@ -1038,14 +1028,13 @@ export function factoryFloor({
   let labelDepth = -Infinity;
   /**
    * Each station's label: its words, and where it stands at a unit (on a lamp, whose ball is sized in px, its point
-   * depends on it), with the details it is sized for (see `raiseLabels`).
+   * depends on it).
    */
   const labels: {
     slot: number;
     depth: number;
     props: IsoLabelProps;
     at: (unit: number) => Pick<IsoLabelProps, "at" | "rise">;
-    details: (string | undefined)[];
   }[] = [];
   /** Where each station's label stands when it is on the station's lamp or crossbar (isoStation's). */
   const points: (LabelPoint | undefined)[] = [];
@@ -1238,12 +1227,12 @@ export function factoryFloor({
         title: s.label,
         status: s.status,
         detail,
+        // its second line, by default, changes with the station's status, or its load: its place is kept for the widest
+        details: s.detail !== undefined ? undefined : defaultDetails(s),
         select: selectable ? s.id : undefined,
         selected: chosen || undefined,
       },
       at: placeAt,
-      // its second line, by default, changes with the station's status, or its load: its place is kept for the widest
-      details: s.detail !== undefined ? [detail] : [detail, ...defaultDetails(s)],
     });
     if (next) {
       // its rollers turn as fast as the crates of the run it belongs to ride (see `runs`), and it carries them
@@ -1516,7 +1505,7 @@ export function factoryFloor({
    * at a unit of its own): whether the stations are numbered, where each label stands, the space each takes on screen,
    * and where each pile's count does. Worked out once a unit.
    */
-  const layouts = new Map<number, { codes: boolean; labels: IsoPart[]; sized: IsoPart[][]; crates: IsoLaneCrate[] }>();
+  const layouts = new Map<number, { codes: boolean; labels: IsoPart[]; sized: IsoPart[]; crates: IsoLaneCrate[] }>();
   const layoutAt = (unit: number) => {
     let layout = layouts.get(unit);
     if (layout) return layout;
@@ -1524,23 +1513,16 @@ export function factoryFloor({
     const codes = painted.every(Boolean) ? (painted as ScreenBox[]) : [];
     // The labels stand as they would with any tracked work at all: a count never moves or raises one.
     const props = labels.map((l) => ({ ...l.props, ...l.at(unit) }));
-    const hung = raiseLabels(
-      props,
-      unit,
-      keptAt(unit, codes),
-      labels.map((l) => l.details),
-    );
+    const hung = raiseLabels(props, unit, keptAt(unit, codes));
     const placed = props.map((p, k) => ({ ...p, rise: hung.rise[k], side: hung.side[k], step: hung.step[k] }));
     layout = {
       codes: codes.length > 0,
       labels: placed.map((p) => isoLabel(p)),
-      // each label as it stands with each of the words it is sized for: its space on screen is the widest of them, so
-      // the scene's frame (and with `fit`, the drawing's scale) stands still as its second line changes. With the 3px
-      // its focus ring and its shadow take as a button or when chosen, whether it is either now (as where it is placed,
-      // see `raiseLabels`): the frame stands still as `selected` changes, on a floor the reader cannot select from too
-      sized: placed.map((p, k) =>
-        labels[k].details.map((detail) => isoLabel({ ...p, detail, select: p.select ?? "" })),
-      ),
+      // each label as it stands, its space on screen kept for the widest of its words (`details`), so the scene's
+      // frame (and with `fit`, the drawing's scale) stands still as its second line changes. With the 3px its focus
+      // ring and its shadow take as a button or when chosen, whether it is either now (as where it is placed, see
+      // `raiseLabels`): the frame stands still as `selected` changes, on a floor the reader cannot select from too
+      sized: placed.map((p) => isoLabel({ ...p, select: p.select ?? "" })),
       crates: crates(countsAt(unit, [...hung.boxes, ...codes])),
     };
     layouts.set(unit, layout);
@@ -1553,15 +1535,7 @@ export function factoryFloor({
       ...isoLabel(props),
       depth,
       render: (ctx) => layoutAt(ctx.unit).labels[k].render(ctx),
-      screen: (ctx) => {
-        const boxes = layoutAt(ctx.unit).sized[k].map((l) => l.screen!(ctx));
-        return [
-          Math.min(...boxes.map((b) => b[0])),
-          Math.min(...boxes.map((b) => b[1])),
-          Math.max(...boxes.map((b) => b[2])),
-          Math.max(...boxes.map((b) => b[3])),
-        ];
-      },
+      screen: (ctx) => layoutAt(ctx.unit).sized[k].screen!(ctx),
     };
     if (!items) return (parts[slot] = label);
     const pole = (c: VChild) =>
@@ -1656,7 +1630,8 @@ export function factoryFloor({
   return {
     extent: [floorW, floorD, 2.7],
     unit,
-    label: label || (n ? `Factory floor. ${summary}.` : "Factory floor, no stations."),
+    // a blank name is as none: the floor names itself, rather than leave the drawing nameless
+    label: label?.trim() ? label : n ? `Factory floor. ${summary}.` : "Factory floor, no stations.",
     parts,
     fit,
     selectable,

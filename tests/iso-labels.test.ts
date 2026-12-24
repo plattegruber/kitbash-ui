@@ -1,6 +1,7 @@
 // FactoryFloor lays out its stations' labels: they never overlap each other, whatever the unit, the layout or the words.
 import { describe, expect, it } from "vitest";
 import { factoryFloor, type FloorStation } from "../src/core/iso/factory-floor";
+import { isoLabel } from "../src/core/iso/parts";
 import { isoGroup, isoScene, type IsoPart } from "../src/core/iso/scene";
 import { isoStation, type IsoStationProps } from "../src/core/iso/station";
 import { ISO_COS, ISO_SIN } from "../src/core/iso/iso-math";
@@ -214,6 +215,19 @@ function lampsOf(parts: IsoPart[], unit: number): [cx: number, cy: number, r: nu
   for (const p of parts) if (p.layer === 0) walk(p.render({ unit, pid: "f", offset: [0, 0, 0] }) as VNode);
   return lamps.map((l) => ["cx", "cy", "r"].map((k) => Number(l.attrs[k])) as [number, number, number]);
 }
+
+describe("isoLabel", () => {
+  it("marks its title and its detail with `data-part`, the hook to restyle them by", () => {
+    const html = toHtml(
+      isoScene(
+        { extent: [2, 2, 1], label: "t", parts: [isoLabel({ at: [1, 1, 0], title: "Cache", detail: "40%" })] },
+        "s",
+      ),
+    );
+    expect(html).toMatch(/<text data-part="title"[^>]*>Cache<\/text>/);
+    expect(html).toMatch(/<text data-part="detail"[^>]*>40%<\/text>/);
+  });
+});
 
 describe("isoStation's own label", () => {
   const VARIANTS = ["machine", "press", "arm", "scanner", "gate", "dock"] as const;

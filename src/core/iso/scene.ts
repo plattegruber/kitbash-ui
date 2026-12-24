@@ -1,6 +1,6 @@
 import { TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { checkNumber, checkNumbers, checkPoint, depthUnder, groundAreas } from "./iso-internal";
+import { checkName, checkNumber, checkNumbers, checkPoint, depthUnder, groundAreas } from "./iso-internal";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { type Vec3 } from "./projection";
 
@@ -1918,7 +1918,10 @@ export interface IsoSceneProps {
   unit?: number;
   /** Extra screen-space margin in px. */
   padding?: number;
-  /** Accessible description of what the scene shows. Required: the drawing itself is not readable by assistive tech. */
+  /**
+   * Accessible description of what the scene shows. Required, and not blank (isoScene throws): the drawing itself is
+   * not readable by assistive tech.
+   */
   label: string;
   /** Fill the container's width at any size, growing as well as shrinking; labels scale with the drawing. */
   fit?: boolean;
@@ -1948,6 +1951,7 @@ export function isoScene(
   checkNumbers("isoScene", "extent", extent, 3, { min: 0, names: "[w, d, h]" });
   checkNumber("isoScene", "unit", unit, 0, true);
   checkNumber("isoScene", "padding", padding);
+  checkName("isoScene", "label", label);
   const [w, d, hgt] = extent;
   const pid = id.replace(/[^a-zA-Z0-9_-]/g, "");
   const ctx: IsoCtx = { unit, pid, offset: [0, 0, 0] };

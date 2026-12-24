@@ -228,6 +228,20 @@ ok("isoLabel", "stepped either way, on a pole shorter than the step", () => [
 badNumber("isoLabel", "step", (step) => isoLabel({ at: [0, 0, 0], title: "x", step }));
 no("isoLabel", "status", "status ok (a tone)", () => isoLabel({ at: [1, 1, 0], title: "x", status: any("ok") }));
 no("isoLabel", "side", "side up", () => isoLabel({ at: [1, 1, 0], title: "x", side: any("up") }));
+ok("isoLabel", "details: room kept for words it does not show, none of them", () => [
+  isoLabel({ at: [0, 0, 0], title: "x", detail: "4%", details: ["100%", "", "全角の詳細"] }),
+  isoLabel({ at: [2, 0, 0], title: "x", details: [] }),
+]);
+no("isoLabel", "details", "details a string", () => isoLabel({ at: [0, 0, 0], title: "x", details: any("100%") }));
+no("isoLabel", "details[1]", "details with a number", () =>
+  isoLabel({ at: [0, 0, 0], title: "x", details: any(["4%", 100]) }),
+);
+no("isoLabel", "details[0]", "details with a hole", () =>
+  isoLabel({ at: [0, 0, 0], title: "x", details: any([, "4%"]) }),
+);
+no("isoTank", "label.details[0]", "label.details with null", () =>
+  isoTank({ label: { title: "x", details: any([null]) } }),
+);
 no("isoLabel", "detail", "detail a number", () => isoLabel({ at: [1, 1, 0], title: "x", detail: any(3) }));
 
 ok("isoPipe", "two points, and overhead", () => [
@@ -522,6 +536,14 @@ for (const v of [N, I, -1])
 no("isoScene", "extent", "extent missing", () => ({ scene: any({ label: "t", parts: box() }) }));
 badNumber("isoScene", "unit", (unit) => ({ scene: { extent: [2, 2, 1], unit, label: "t", parts: box() } }), [0, -24]);
 badNumber("isoScene", "padding", (padding) => ({ scene: { extent: [2, 2, 1], padding, label: "t", parts: box() } }));
+// the scene's accessible name: an empty one, or none, would leave the drawing a nameless image
+for (const [name, label] of [
+  ["label empty", ""],
+  ["label blank", "  "],
+  ["label missing", undefined],
+  ["label a number", 5],
+] as const)
+  no("isoScene", "label", name, () => ({ scene: { extent: [2, 2, 1], label: any(label), parts: box() } }));
 
 /* ── factoryFloor ──────────────────────────────────────────────────────────── */
 
@@ -579,6 +601,8 @@ no("factoryFloor", "stations[0].detail", "a station detail a number", () =>
   floor({ stations: [{ ...STAGES[0], detail: any(3) }] }),
 );
 no("factoryFloor", "title", "title a number", () => floor({ title: any(3) }));
+no("factoryFloor", "label", "label a number", () => floor({ label: any(5) }));
+ok("factoryFloor", "label blank: the floor names itself", () => floor({ label: "  " }));
 no("factoryFloor", "stations[2].id", "two stations with one id", () =>
   floor({ stations: [STAGES[0], STAGES[1], { ...STAGES[2], id: "build" }] }),
 );
