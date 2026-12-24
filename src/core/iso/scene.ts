@@ -288,19 +288,21 @@ type Inner = IsoBox | InnerMover;
 const isMover = (b: Inner): b is InnerMover => "travel" in b;
 
 /**
- * What a group draws, by the part `isoGroup` returns: the box of each of its parts and each of its movers, in the
+ * What a group draws, on the part `isoGroup` returns: the box of each of its parts and each of its movers, in the
  * scene. A mover that is not one of its parts, in the box the group is sorted by, is ordered by these rather than by
- * the group's centre.
+ * the group's centre. Kept on the part under a symbol, so a copy of it (`{ ...group, render }`, which makes a machine
+ * you built selectable) still carries them.
  */
-const groupBoxes = new WeakMap<IsoPart, Inner[]>();
+const GROUP_BOXES = Symbol("isoGroup boxes");
+type Boxed = { [GROUP_BOXES]?: Inner[] };
+const groupBoxes = {
+  get: (p: IsoPart): Inner[] | undefined => (p as Boxed)[GROUP_BOXES],
+  set: (p: IsoPart, inner: Inner[]) => void ((p as Boxed)[GROUP_BOXES] = inner),
+};
 
 /** A part without what it draws apart, still known by what it draws if it is a group. */
 function bare(p: IsoPart): IsoPart {
-  if (!p.apart) return p;
-  const out = { ...p, apart: undefined };
-  const inner = groupBoxes.get(p);
-  if (inner) groupBoxes.set(out, inner);
-  return out;
+  return p.apart ? { ...p, apart: undefined } : p;
 }
 
 const byDepth = (a: Node, b: Node) => a.depth - b.depth || a.i - b.i;

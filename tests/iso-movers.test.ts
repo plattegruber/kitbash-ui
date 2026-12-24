@@ -19,6 +19,8 @@ import {
   isoRover,
   isoScene,
   drawOrder,
+  h,
+  selectTarget,
   relate,
   toHtml,
   type IsoBox,
@@ -1544,6 +1546,29 @@ describe("movers in a group", () => {
           still.findIndex((p) => p.key === (nested ? "G" : "I")),
         );
       }
+    }
+  });
+
+  it("a group made selectable as the docs say ({ ...group, render }) is still ordered by what it draws", () => {
+    // The boxes of what a group draws lived beside the part it returned, so the copy the docs' recipe makes lost them:
+    // the group fell back to its whole box, and a cart passing in front of the shed was drawn under it.
+    const cart = isoRover({
+      route: [
+        [3.3, 0.3, 0],
+        [3.3, 8, 0],
+      ],
+      loop: "shuttle",
+      period: 6,
+      key: "c",
+      status: "running",
+    });
+    const shed = isoShed({ at: [0, 0, 0], size: [2, 2, 1.5], status: "running" });
+    const group = isoGroup({ at: [1, 1, 0], size: [6, 6], height: 2, key: "I" }, [shed]);
+    const chosen: IsoPart = { ...group, render: (ctx) => h("g", selectTarget("cell"), group.render(ctx)) };
+    for (const nested of [false, true]) {
+      const order = drawOrder([isoFloor({ size: [9, 9] }), nested ? isoGroup({ key: "G" }, [chosen]) : chosen, cart]);
+      const g = order.findIndex((p) => p.key === (nested ? "G" : "I"));
+      for (const t of [0.9, 1.2]) expect(shownAt(order, "c", t), `nested ${nested}, t ${t}`).toBeGreaterThan(g);
     }
   });
 });
