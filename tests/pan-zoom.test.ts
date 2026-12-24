@@ -1203,6 +1203,26 @@ describe("attachPanZoom", () => {
     expect(s.states.at(-1)!.fitted).toBe(false);
   });
 
+  it("and when it shrinks under a drag after its last move, draws the view held in the frame once the drag ends", () => {
+    const s = stage();
+    s.attach();
+    for (let i = 0; i < 3; i++) s.button("in").click();
+    s.pointer("pointerdown", 1, [10, 10]);
+    s.pointer("pointermove", 1, [-5000, -5000]);
+    const theirs = s.view();
+    s.sizes.content = [240, 180];
+    s.resize();
+    // not moved from under the hand
+    expect(s.view()).toEqual(theirs);
+    s.pointer("pointerup", 1, [-5000, -5000]);
+    const kept = keepInFrame(theirs, [400, 300], [240, 180]);
+    expect(s.view().x).toBeCloseTo(kept.x, 1);
+    expect(s.view().y).toBeCloseTo(kept.y, 1);
+    expect(s.view().scale).toBe(theirs.scale);
+    expect(s.glide()).toBeUndefined();
+    expect(s.states.at(-1)!.fitted).toBe(false);
+  });
+
   it("forgets a press let go outside the frame", async () => {
     const s = stage();
     const ship = s.thing("ship", [600, 400]);

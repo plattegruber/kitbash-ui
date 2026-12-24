@@ -566,6 +566,8 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     delete frame.dataset.dragging;
     // only a click: the glide it held goes on
     if ((halted || due) && !dragged) draw(halted ?? (own ? undefined : "view"));
+    // a drag the content shrank under after its last move: the view held in the frame for it is drawn now
+    else if (due) draw();
     // the click of this press comes before any timer: a drag that ends in none (the pointer was cancelled) is forgotten
     forget = setTimeout(() => (dragged = false));
   };
