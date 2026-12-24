@@ -250,7 +250,12 @@ export function isoRack({
           carrying: carrying ? tone : undefined,
           motion:
             mode === "store"
-              ? { period, shift: project(S(slotMid - home, 0, 0), ctx.unit), rise: level * SHELF * ctx.unit }
+              ? {
+                  period,
+                  slot: target,
+                  shift: project(S(slotMid - home, 0, 0), ctx.unit),
+                  rise: level * SHELF * ctx.unit,
+                }
               : undefined,
         }),
         // work waiting its turn on the pad
@@ -314,7 +319,8 @@ function drawStacker(
     lift: number;
     top: number;
     carrying: Tone | undefined;
-    motion?: { period: number; shift: [number, number]; rise: number };
+    /** `slot`: the slot it stores into, which it names (`data-place`); its run and lift to there, in px. */
+    motion?: { period: number; slot: number; shift: [number, number]; rise: number };
   },
 ): VNode {
   const mid = DEPTH + AISLE / 2;
@@ -350,7 +356,10 @@ function drawStacker(
     {
       key: "stacker",
       // its loop moves --iso-stack-at, 0 at the in-feed to 1 at the slot, and never reads the slot: a new one (the
-      // count changed) is glided to, whatever the moment of its cycle, rather than the path rescaled under it
+      // count changed) is glided to, whatever the moment of its cycle, rather than the path rescaled under it. It names
+      // the slot, as a lane's crate names its place, so a run and a lift that change with it alone (another unit) are
+      // not glided (attachMotion): it stands at its slot at once, as the rack is drawn anew under it
+      "data-place": motion && String(motion.slot),
       style: motion && {
         "--iso-stack-dx": `${motion.shift[0].toFixed(1)}px`,
         "--iso-stack-dy": `${motion.shift[1].toFixed(1)}px`,

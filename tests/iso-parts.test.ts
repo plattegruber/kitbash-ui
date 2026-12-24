@@ -538,6 +538,25 @@ describe("isoRack with a stacker", () => {
     expect(isoRack({ count: 3 }).apart).toBeUndefined();
   });
 
+  it("names the slot it stores into (`data-place`), so a new unit moves it at once and only a new slot glides", () => {
+    // its run and lift are px at the scene's unit, with a transition: another unit made it glide off its slot
+    const place = (props: Parameters<typeof isoRack>[0], unit = 40) => {
+      const found: unknown[] = [];
+      walk(isoRack(props).apart![0].render({ ...ctx, unit }), (n) => {
+        if (n.key === "stacker") found.push(n.attrs["data-place"]);
+      });
+      return found;
+    };
+    const running = { bays: 8, levels: 4, count: 27, status: "running" as const, stacker: true };
+    expect(place(running)).toEqual(["27"]);
+    expect(place(running, 28)).toEqual(["27"]);
+    expect(place({ ...running, count: 31 }, 28)).toEqual(["31"]);
+    // standing still, it names none
+    for (const status of ["idle", "queued", "blocked", "failed", "done"] as const)
+      expect(place({ ...running, status }), status).toEqual([undefined]);
+    expect(place({ ...running, count: 32 })).toEqual([undefined]);
+  });
+
   it("needs a finite period of more than 0 seconds", () => {
     expect(() => isoRack({ count: 1, stacker: true, period: 0 })).toThrow(/isoRack: `period`/);
     expect(() => isoRack({ count: 1, stacker: true, period: Infinity })).toThrow(/isoRack: `period`/);

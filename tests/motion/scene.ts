@@ -66,6 +66,8 @@ export interface MotionSpec {
   status?: Status;
   /** rack: how many crates it holds (8 bays, 4 levels). */
   count?: number;
+  /** All but floor: the scene's unit. Default 40. */
+  unit?: number;
   /** The box holding the drawing is hidden (as a closed Collapsible's body is). */
   hidden?: boolean;
   /** The drawing is in a PanZoom this tall (px), with this spotlight. */

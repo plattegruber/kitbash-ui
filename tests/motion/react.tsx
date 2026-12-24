@@ -15,7 +15,7 @@ function Motion() {
       <IsoScene
         label={spec.kind}
         extent={[8, 4, 3]}
-        unit={40}
+        unit={spec.unit ?? 40}
         parts={parts(spec.kind, spec.status, spec.convoy, spec.inner, spec)}
       />
     );
