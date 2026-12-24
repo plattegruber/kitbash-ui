@@ -5,6 +5,7 @@ import { isoRover } from "../src/core/iso/rover";
 import { isoScene, type IsoChild } from "../src/core/iso/scene";
 import { toHtml } from "../src/core/vnode";
 import { routeMotion, setRouteStatus, type IsoRouteProps } from "../src/core/iso/route";
+import type { Status } from "../src/core/status";
 
 const lane: IsoRouteProps["route"] = [
   [0, 0, 0],
@@ -170,9 +171,14 @@ describe("with motion reduced, movers spread with `delay`", () => {
     // a `progress` given still places it, as it places a stopped mover; null is as not given
     expect(still({ route: loop4, period: 12, delay: 6, progress: 0.25 })).toBe(0.25);
     expect(still({ route: loop4, period: 12, delay: 6, progress: null as unknown as number })).toBeCloseTo(0.5);
-    // a stopped one, and a held one before it has run, stand where `progress` puts them (its start without one)
+    // a stopped one stands where `progress` puts it (its start without one)
     expect(still({ route: loop4, period: 12, delay: 6, status: "idle" })).toBe(0);
-    expect(routeMotion({ route: loop4, period: 12, delay: 6 }, "t", { held: loop4 }).still).toBe(0);
+    // a held one, before it has run, where it would stand running: where its `delay` puts it without a `progress`,
+    // on its paused clock too, so that with motion reduced it does not move as it stops
+    const held = routeMotion({ route: loop4, period: 12, delay: 6 }, "t", { held: loop4 });
+    expect(held.still).toBeCloseTo(0.5);
+    expect(held.clock!.delay).toBeCloseTo(6);
+    expect(routeMotion({ route: loop4, period: 12, delay: 6, progress: 0.25 }, "t", { held: loop4 }).still).toBe(0.25);
   });
 
   it("are drawn apart, each copy on show where its own `delay` puts it", () => {
@@ -195,6 +201,31 @@ describe("with motion reduced, movers spread with `delay`", () => {
       .filter((s) => /visibility:\s*visible/.test(s) && /iso-route 12s/.test(s))
       .map((s) => /offset-distance:\s*([\d.]+)%/.exec(s)![1]);
     expect(shown.map(Number).sort((a, b) => a - b)).toEqual([0, 50]);
+  });
+
+  it("stand where they stood running as they stop, held (a convoy)", () => {
+    const LINE = {};
+    const copies = (status: Status) =>
+      [
+        ...toHtml(
+          isoScene(
+            {
+              extent: [8, 6, 2],
+              label: "Yard",
+              parts: [0, 6].map((delay, k) =>
+                isoRover({ route: loop4, period: 12, delay, status, key: `c${k}` }, { held: LINE }),
+              ),
+            },
+            "t",
+          ),
+        ).matchAll(/<g[^>]*style="([^"]*offset-path[^"]*)"/g),
+      ]
+        .map((m) => m[1])
+        .filter((s) => /visibility:\s*visible/.test(s) && /iso-route 12s/.test(s))
+        .map((s) => Number(/offset-distance:\s*([\d.]+)%/.exec(s)![1]))
+        .sort((a, b) => a - b);
+    expect(copies("running")).toEqual([0, 50]);
+    expect(copies("idle")).toEqual([0, 50]);
   });
 
   it("are stopped and set off again under reduced motion where they stand", () => {

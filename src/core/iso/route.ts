@@ -30,13 +30,14 @@ export interface IsoRouteProps {
    */
   period?: number;
   /**
-   * Seconds into the trip to start at, so several movers on one route are spread out. With motion reduced, a running
-   * mover without a `progress` stands where its `delay` puts it, so they stay spread out then too.
+   * Seconds into the trip to start at, so several movers on one route are spread out. Without a `progress`, a mover
+   * that runs stands where its `delay` puts it whenever it stands still (motion reduced; held, before it has run), so
+   * they stay spread out then too.
    */
   delay?: number;
   /**
    * 0–1: the fraction of the route at which a stopped mover stands (any status but running), and a running one with
-   * motion reduced. Not a share of work done.
+   * motion reduced (without one, where its `delay` puts it). Not a share of work done.
    */
   progress?: number;
   /** Paint the route on the floor as a dashed lane, under everything but the floor and its zones (a drone's: under its path). */
@@ -78,7 +79,8 @@ export function routeMotion(
    * Hold it where it is in its cycle (a stopped belt's crates): its animations pause, and its clock says it is held by
    * this object, so the scene keeps time between it and the movers held by the same one (they paused together), and
    * takes those held by others to have stopped at the same moment, wherever neither stays on one side of the other's
-   * route. Until `attachMotion` has seen it run, it stands where `progress` puts it; one that stops stays where it stood.
+   * route. Until `attachMotion` has seen it run, it stands where `progress` puts it (without one, where its `delay`
+   * does); one that stops stays where it stood.
    */
   { held }: { held?: object } = {},
 ): IsoRouteMotion {
@@ -105,10 +107,10 @@ export function routeMotion(
           ? route
           : [...route, ...route.slice(0, -1).reverse()];
   const total = (loop === "shuttle" ? 2 : 1) * period;
-  // Where it stands still: where `progress` puts it; running without one (motion reduced), where its clock has it at
-  // the page's time 0, so movers spread along one route by `delay` stand spread out. Held, before it has run, it
-  // stands where a stopped mover does.
-  const still = stance({ loop, period, delay, progress }, active && !paused);
+  // Where it stands still: where `progress` puts it; running without one (motion reduced, or held before it has run),
+  // where its clock has it at the page's time 0, so movers spread along one route by `delay` stand spread out, and one
+  // held stands, with motion reduced, where it stood while it ran.
+  const still = stance({ loop, period, delay, progress }, active);
   // held, its paused cycle starts where `progress` puts it; one that ran is held where it stood (see attachMotion)
   const lagBy = paused ? still * total : Number.isFinite(delay) ? delay : 0;
   // Distance along the path is measured on screen (that is what offset-distance uses).

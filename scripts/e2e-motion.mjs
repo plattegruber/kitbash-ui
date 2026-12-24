@@ -1,15 +1,15 @@
 // End-to-end check of motion over time in a real browser, in both shells, on tests/motion/index.html: loops land on the
 // page's clock however a scene comes to run (shown from a hidden box, from the first frame it paints; reduced motion
 // turned off), a FactoryFloor's cart, a crane's trolley and a belt's crates stop where they are and set off again
-// without a jump (a cart too just after a long task, and one stopped again before a frame shows it set off; a belt
-// too, and a crate's glide, where nothing else on the page moves, which stops Firefox's clock),
-// resting crates stay in place (no hiding, no glide) when the layout changes under them (another `unit`, a station
-// added, a line that turns into a U), with motion reduced a crate sent on lands where it goes in one change and carts
-// spread along one circuit by their `delay` alone stand apart, a crate sent to a full station's pile travels there
-// before it goes into it (one on its way there too, as another is sent after it), carts on one circuit (held by one
-// object or each by its own) are drawn in order with each other before they have run, wherever they stop at once (and
-// stay there through an update) and while they come onto the clock the first time they set off, and a stopped drone
-// whose every copy an update makes anew stays where it stopped.
+// without a jump (a cart too just after a long task, and one stopped again before a frame shows it set off; a belt too,
+// and a crate's glide, where nothing else on the page moves, which stops Firefox's clock), resting crates stay in place
+// (no hiding, no glide) when the layout changes under them (another `unit`, a station added, a line that turns into a
+// U), with motion reduced a crate sent on lands where it goes in one change and carts spread along one circuit by their
+// `delay` alone stand apart (held, also as they stop), a crate sent to a full station's pile travels there before it
+// goes into it (one on its way there too, as another is sent after it), carts on one circuit (held by one object or
+// each by its own) are drawn in order with each other before they have run, wherever they stop at once (and stay there
+// through an update) and while they come onto the clock the first time they set off, and a stopped drone whose every
+// copy an update makes anew stays where it stopped.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
@@ -633,31 +633,51 @@ for (const shell of SHELLS) {
     if (late) return `it was not at its end ${Math.round(late.t)} ms after it was sent`;
   });
 
-  await check(`${shell}: with motion reduced, carts spread along one circuit by their delay stand apart`, async () => {
-    const page = await open(shell, { reducedMotion: "reduce" });
-    // half of its 8 s circuit apart by `delay` alone, no `progress` (null in the page's props, as not given)
-    await show(page, {
-      kind: "convoy",
-      status: "running",
-      convoy: [
-        [0, null],
-        [4, null],
-      ],
-    });
-    await wait(page, 400);
-    const carts = await page.evaluate(() =>
-      [...document.querySelectorAll('#box [style*="offset-path"]')]
-        .filter((el) => getComputedStyle(el).visibility !== "hidden")
-        .map((el) => {
-          const r = el.getBoundingClientRect();
-          return [r.x + r.width / 2, r.y + r.height / 2];
-        }),
-    );
-    await page.close();
-    if (page.errors.length) return page.errors[0];
-    if (carts.length !== 2) return `${carts.length} carts on show`;
-    if (dist(carts[0], carts[1]) < 40) return `they stand ${dist(carts[0], carts[1]).toFixed(0)} px apart`;
-  });
+  await check(
+    `${shell}: with motion reduced, carts spread along one circuit by their delay stand apart, and stay as they stop`,
+    async () => {
+      const page = await open(shell, { reducedMotion: "reduce" });
+      // half of its 8 s circuit apart by `delay` alone, no `progress` (null in the page's props, as not given); held by
+      // one object, as a convoy that stops together is, and each by its own
+      const carts = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('#box [style*="offset-path"]')]
+            .filter((el) => getComputedStyle(el).visibility !== "hidden")
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return [r.x + r.width / 2, r.y + r.height / 2];
+            })
+            .sort((a, b) => a[0] - b[0]),
+        );
+      const problems = [];
+      for (const own of [false, true]) {
+        const spec = (status) => ({
+          kind: "convoy",
+          status,
+          own,
+          convoy: [
+            [0, null],
+            [4, null],
+          ],
+        });
+        await show(page, spec("running"));
+        await wait(page, 400);
+        const going = await carts();
+        await show(page, spec("idle"));
+        await wait(page, 400);
+        const stopped = await carts();
+        const name = own ? "each held by its own" : "held by one";
+        if (going.length !== 2) problems.push(`${name}: ${going.length} carts on show`);
+        else if (dist(going[0], going[1]) < 40)
+          problems.push(`${name}: they stand ${dist(going[0], going[1]).toFixed(0)} px apart`);
+        else if (stopped.length !== 2 || going.some((c, k) => dist(c, stopped[k]) > 1))
+          problems.push(`${name}: stopped, they stand at ${JSON.stringify(stopped)}, not ${JSON.stringify(going)}`);
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
 
   await check(`${shell}: a crate sent to a full station's pile travels there, then goes into it`, async () => {
     const page = await open(shell);
