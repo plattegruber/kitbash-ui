@@ -234,11 +234,13 @@ give the frame a height:
 - A drag pans, and so does the wheel, both ways. A pinch, or the wheel with Ctrl or ⌘ held, zooms about the pointer;
   two fingers on a touch screen pinch and carry. The page behind does not scroll or zoom while the pointer is in the
   frame, so do not make one as tall as the window on a page that has to scroll past it. A hand that takes the content
-  while it glides takes it where it is drawn; a press that is only a click lets the glide go on.
+  while it glides takes it where it is drawn; a press that is only a click lets the glide go on. Nor does the frame
+  move the content from under a hand that holds it: what it would have done (follow the spotlight, fit) waits until the
+  hand lets go.
 - The click that ends a drag of more than a few pixels never reaches the content, so panning selects nothing.
 - −, + and Fit are buttons in the frame's corner. With the keyboard on them the arrow keys pan, `+` and `-` zoom and
   `0` fits; what a key moves focus to inside the content (a station's label) is brought into the frame, clear of
-  those buttons.
+  those buttons, and kept there if the view is gliding somewhere else.
 - `spotlight` is the id of something in the content, as it carries it in `data-select` (a station, an item, an
   `isoCritter` with `select`). While it is given and the view is not the reader's, the view moves in on that thing: a
   display nobody is touching shows where something just happened. It stays with the thing: to where a crate is going
@@ -248,7 +250,8 @@ give the frame a height:
   hand, and not at all with `prefers-reduced-motion`. `onViewChange` reports `{ scale, fitted }`, and `maxZoom`
   (default 6) is how far the reader can zoom in.
 - Focus rings and selection marks stay as wide on screen at every zoom (`screenStroke`, which reads the content's
-  `--pan-zoom-scale`); everything else is drawn larger as the reader zooms in.
+  `--pan-zoom-scale`); everything else is drawn larger as the reader zooms in. Under a hand that zooms, the variable
+  is written at most every 120 ms (each write restyles the whole content), so a ring catches up a moment after.
 
 It moves any content, not only a scene (a `TaskGraph`, a diagram of your own). Without a framework, it is
 `attachPanZoom(frame, handlers)` on an element with `PAN_ZOOM.root()`, a child marked `data-part="content"`

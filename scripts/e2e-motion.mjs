@@ -8,8 +8,9 @@
 // one object or each by its own) are drawn in order with each other before they have run, wherever they stop at once
 // (and stay there through an update) and while they come onto the clock the first time they set off, and a stopped
 // drone whose every copy an update makes anew stays where it stopped; and round a floor, a PanZoom's spotlight stays
-// with its crate, it is fitted from the first frame it is shown from a hidden box, and a drag or the wheel begun while
-// it glides takes the content where it is drawn.
+// with its crate, it is fitted from the first frame it is shown from a hidden box, a drag or the wheel begun while it
+// glides takes the content where it is drawn, the frame does not move it from under a press, and what a key focuses
+// stays in sight of a glide under way.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 import { existsSync } from "node:fs";
@@ -860,6 +861,63 @@ for (const shell of SHELLS) {
           );
         await page.click("[data-zoom=fit]");
       }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a PanZoom does not move the content from under a press, and a key's focus stays in sight of a glide`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      const drawn = () =>
+        page.evaluate(() => {
+          const r = document.querySelector("[data-part=content]").getBoundingClientRect();
+          return [r.x, r.y];
+        });
+      // held while the spotlit crate is sent on, then dragged 6 px: it moves 6 px from where it was held
+      await show(page, yard("intake", "WO-1"));
+      await wait(page, 1500);
+      const fr = await page.locator('[role="group"][aria-label="The yard"]').boundingBox();
+      await page.mouse.move(fr.x + 40, fr.y + 40);
+      await page.mouse.down();
+      const held = await drawn();
+      await show(page, yard("done", "WO-1"));
+      await wait(page, 1200);
+      const still = await drawn();
+      await page.mouse.move(fr.x + 46, fr.y + 40);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const dragged = await drawn();
+      await page.mouse.up();
+      if (Math.hypot(still[0] - held[0], still[1] - held[1]) > 1)
+        problems.push(`held, it moved ${(still[0] - held[0]).toFixed(1)}, ${(still[1] - held[1]).toFixed(1)} px`);
+      if (Math.hypot(dragged[0] - held[0] - 6, dragged[1] - held[1]) > 1.5)
+        problems.push(
+          `dragged 6 px, it moved ${(dragged[0] - held[0]).toFixed(1)}, ${(dragged[1] - held[1]).toFixed(1)} px`,
+        );
+      // a key brings focus in just as a spotlight glide sets off for the other end: it is in sight when that is over
+      await show(page, yard("done"));
+      await page.click("[data-zoom=fit]");
+      await wait(page, 1200);
+      await page.focus("[data-zoom=in]");
+      await show(page, yard("done", "WO-1"));
+      await wait(page, 60);
+      for (let i = 0; i < 4; i++) {
+        await page.keyboard.press("Shift+Tab");
+        if (await page.evaluate(() => !!document.activeElement?.closest("[data-part=content]"))) break;
+      }
+      await wait(page, 1500);
+      const seen = await page.evaluate(() => {
+        const [e, f] = [document.activeElement, document.querySelector('[role="group"][aria-label="The yard"]')].map(
+          (el) => el.getBoundingClientRect(),
+        );
+        const w = Math.max(0, Math.min(f.right, e.right) - Math.max(f.left, e.left));
+        const h = Math.max(0, Math.min(f.bottom, e.bottom) - Math.max(f.top, e.top));
+        return { name: document.activeElement.getAttribute("aria-label"), share: (w * h) / (e.width * e.height) };
+      });
+      if (!(seen.share > 0.99)) problems.push(`focus (${seen.name}) ${Math.round(seen.share * 100)}% in sight`);
       await page.close();
       if (page.errors.length) return page.errors[0];
       if (problems.length) return problems.join("; ");

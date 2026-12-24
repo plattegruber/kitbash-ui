@@ -990,12 +990,130 @@ describe("attachPanZoom", () => {
     });
   });
 
-  it("gives the content the scale it is drawn at, for lines that keep their width on screen", () => {
+  it("gives the content the scale it is drawn at, for lines that keep their width on screen", async () => {
     const s = stage();
     s.attach();
     expect(s.content.style.getPropertyValue("--pan-zoom-scale")).toBe("0.5");
+    await new Promise((r) => setTimeout(r, 150));
     s.button("in").click();
     expect(s.content.style.getPropertyValue("--pan-zoom-scale")).toBe(String(+(0.5 * PAN_ZOOM_STEP).toFixed(4)));
+  });
+
+  it("writes the scale a step behind a hand that zooms, and lands on the one it leaves", async () => {
+    // each write restyles all of the content: a wheel that zooms every frame does not write every frame
+    const s = stage();
+    s.attach();
+    await new Promise((r) => setTimeout(r, 150));
+    const writes: string[] = [];
+    const set = s.content.style.setProperty.bind(s.content.style);
+    s.content.style.setProperty = (name: string, value: string | null, priority?: string) => {
+      if (name === "--pan-zoom-scale") writes.push(String(value));
+      set(name, value, priority);
+    };
+    for (let i = 0; i < 20; i++) s.wheel([200, 150], { deltaY: -4, ctrlKey: true });
+    expect(writes.length).toBe(1);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(writes.length).toBe(2);
+    expect(s.content.style.getPropertyValue("--pan-zoom-scale")).toBe(String(+s.view().scale.toFixed(4)));
+    // and nothing more once it is there
+    await new Promise((r) => setTimeout(r, 150));
+    expect(writes.length).toBe(2);
+  });
+
+  it("does not move the content from under a hand that holds it; a click lets it go on", async () => {
+    const s = stage();
+    const ship = s.thing("ship", [600, 400]);
+    s.frame.setAttribute("data-spotlight", "ship");
+    s.attach();
+    const lit = s.view();
+    const moveTo = ([x, y]: PanZoomPoint) => {
+      ship.getBoundingClientRect = () => {
+        const v = s.view();
+        return box(100 + v.x + x * v.scale, 50 + v.y + y * v.scale, 40 * v.scale, 40 * v.scale);
+      };
+      ship.setAttribute("transform", `translate(${x} ${y})`);
+    };
+    // held, and the spotlit thing moves: the content stays under the hand
+    s.pointer("pointerdown", 1, [50, 50]);
+    moveTo([100, 200]);
+    await nextFrame();
+    expect(s.view()).toEqual(lit);
+    // the hand lets go without dragging: now the view goes after it
+    s.pointer("pointerup", 1, [50, 50]);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(120, 1);
+    expect(s.glide()).toBe("view");
+    const after = s.view();
+    // held again while it moves, then dragged: the drag starts from where it was held
+    s.pointer("pointerdown", 1, [50, 50]);
+    moveTo([600, 400]);
+    await nextFrame();
+    s.pointer("pointermove", 1, [56, 50]);
+    expect(s.view()).toEqual({ ...after, x: after.x + 6 });
+    s.pointer("pointerup", 1, [56, 50]);
+    expect(s.view()).toEqual({ ...after, x: after.x + 6 });
+  });
+
+  it("forgets a press let go outside the frame", async () => {
+    const s = stage();
+    const ship = s.thing("ship", [600, 400]);
+    s.frame.setAttribute("data-spotlight", "ship");
+    s.attach();
+    s.pointer("pointerdown", 1, [2, 2]);
+    // the pointer left the frame by a pixel or two, and was let go there
+    s.pointer("pointerup", 1, [-3, -3], document.body);
+    ship.getBoundingClientRect = () => {
+      const v = s.view();
+      return box(100 + v.x + 100 * v.scale, 50 + v.y + 200 * v.scale, 40 * v.scale, 40 * v.scale);
+    };
+    ship.setAttribute("transform", "translate(100 200)");
+    await nextFrame();
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(120, 1);
+  });
+
+  it("brings what a key moved focus to into the frame where a glide under way is going", async () => {
+    const s = stage();
+    const left = s.thing("intake", [20, 280]);
+    s.thing("ship", [700, 280]);
+    s.attach();
+    // a spotlight sets off for the far end: drawn at the fit still, where `intake` is in the frame
+    s.frame.setAttribute("data-spotlight", "ship");
+    await settle();
+    expect(s.glide()).toBe("view");
+    const lit = s.view();
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
+      el === s.content ? ({ transform: "matrix(0.5, 0, 0, 0.5, 0, 0)" } as CSSStyleDeclaration) : real(el, pseudo),
+    );
+    // where it is drawn this moment, not where its box says the view will put it
+    left.getBoundingClientRect = () => box(100 + 20 * 0.5, 50 + 280 * 0.5, 20, 20);
+    s.keydown(left, "Tab");
+    left.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    // the view goes where `intake` stays in sight, not on to the spotlight, which would leave it out
+    expect(s.view()).not.toEqual(lit);
+    const v = s.view();
+    const [x, y] = [20 * v.scale + v.x, 280 * v.scale + v.y];
+    expect(x).toBeGreaterThanOrEqual(8 - 0.01);
+    expect(y).toBeGreaterThanOrEqual(8 - 0.01);
+    expect(x + 40 * v.scale).toBeLessThanOrEqual(400 - 8 + 0.01);
+    expect(y + 40 * v.scale).toBeLessThanOrEqual(300 - 8 + 0.01);
+    vi.restoreAllMocks();
+    // a glide that keeps it in sight goes on
+    const t = stage();
+    const near = t.thing("near", [620, 380]);
+    t.thing("ship", [600, 400]);
+    t.attach();
+    t.frame.setAttribute("data-spotlight", "ship");
+    await settle();
+    const going = t.view();
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
+      el === t.content ? ({ transform: "matrix(0.5, 0, 0, 0.5, 0, 0)" } as CSSStyleDeclaration) : real(el, pseudo),
+    );
+    near.getBoundingClientRect = () => box(100 + 620 * 0.5, 50 + 380 * 0.5, 20, 20);
+    t.keydown(near, "Tab");
+    near.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(t.view()).toEqual(going);
+    expect(t.glide()).toBe("view");
+    vi.restoreAllMocks();
   });
 
   it("after cleanup nothing answers, and the content lies as it did", async () => {
