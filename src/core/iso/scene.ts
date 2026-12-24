@@ -1,6 +1,6 @@
 import { TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
-import { checkName, checkNumber, checkNumbers, checkPoint, depthUnder, groundAreas } from "./iso-internal";
+import { checkName, checkNumber, checkNumbers, checkPoint, depthUnder, groundAreas, lapStill } from "./iso-internal";
 import { ISO_COS, ISO_SIN, add } from "./iso-math";
 import { type Vec3 } from "./projection";
 
@@ -89,7 +89,7 @@ export interface IsoTravel {
    * The copy to draw for one stretch: visible only during `show` (null: always, the one copy), looking like `look`.
    * `key` is the copy's key when the part has one; the scene names unkeyed copies itself. `laps` (only for a travel
    * that is `lapped`; default 1): `show` spans that many of its cycles, so a copy can be shown in one lap and not the
-   * next.
+   * next. Standing still, a copy stands at its `still` in the lap its clock is in at the page's time 0.
    */
   copy: (show: IsoSpan[] | null, look: string | undefined, key: string | undefined, laps?: number) => IsoPart;
   /**
@@ -309,8 +309,8 @@ function lapsOf(t: IsoTravel, k: number): IsoTravel {
     pose: (f) => t.pose(inner(f)),
     copy: (show, look, key) => t.copy(show, look, key, k),
     clock: { ...t.clock!, seconds: t.clock!.seconds * k },
-    // standing still, it is in its first lap
-    ...(t.still !== undefined && { still: t.still / k }),
+    // standing still, it is in the lap its clock is in at the page's time 0 (as its copies' still styles say)
+    ...(t.still !== undefined && { still: lapStill(t.still, t.clock!.delay, t.clock!.seconds, k) }),
   };
 }
 /** The moments whose poses are kept: every sample, and every sweep sample. */

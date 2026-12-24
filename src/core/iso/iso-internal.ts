@@ -212,6 +212,20 @@ function hash(text: string) {
 }
 
 /**
+ * Where a mover that stands at `still` of its own cycle stands in a cycle of `laps` of them, as a fraction of that: in
+ * the lap its clock is in at the page's time 0 (`delay` seconds into a cycle of `seconds`), so that its copy on show is
+ * the one for that moment, as the other movers' are. One that stands where its clock has it then (its `delay`, a
+ * `delay` past one cycle or below 0 too) stands there; one that stands elsewhere (its `progress`), in that lap.
+ */
+function lapStill(still: number, delay: number, seconds: number, laps: number): number {
+  if (!(laps > 1) || !Number.isFinite(delay) || !(seconds > 0)) return still / laps;
+  const at = ((((delay / (seconds * laps)) % 1) + 1) % 1) * laps;
+  const near = Math.round(at - still);
+  const n = Math.abs(at - still - near) < 1e-6 ? near : Math.floor(at);
+  return ((((n % laps) + laps) % laps) + still) / laps;
+}
+
+/**
  * How a copy of a moving part is shown only during `show` (fractions of a cycle of `seconds`; null: always): its
  * visibility while still (at fraction `still`), the animation to add to its shorthand while moving, and the rule
  * that animation needs, to draw inside the copy.
@@ -454,6 +468,7 @@ export {
   groundRound,
   hash,
   lagTogether,
+  lapStill,
   mastRings,
   moreBox,
   morePlace,

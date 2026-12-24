@@ -7,7 +7,7 @@ import { STATUS_META, type Status } from "../status";
 import { h, type VNode, type StyleMap } from "../vnode";
 import { add, ratio } from "./iso-math";
 import { project, type Vec3 } from "./projection";
-import { checkHeld, checkStatus, checkWord, hash, pct, shownDuring } from "./iso-internal";
+import { checkHeld, checkStatus, checkWord, hash, lapStill, pct, shownDuring } from "./iso-internal";
 import type { IsoCtx, IsoSpan } from "./scene";
 
 export interface IsoRouteProps {
@@ -151,8 +151,8 @@ export function routeMotion(
     const path = `path("M${pts.join("L")}")`;
     const lag = `${(-lagBy).toFixed(3)}s`;
     // `show` is in fractions of `laps` cycles: standing still (motion reduced, or stopped) it is at `still` of its own
-    // cycle, which is `still / laps` of the first lap
-    const vis = shownDuring(show, still / laps, active, total * laps, lag, paused);
+    // cycle, in the lap its clock is in at the page's time 0
+    const vis = shownDuring(show, lapStill(still, lagBy, total, laps), active, total * laps, lag, paused);
     const style: StyleMap = {
       "offset-path": path,
       "offset-rotate": "0deg",
