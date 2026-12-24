@@ -1,6 +1,6 @@
 import { formatPercent } from "../format";
 import { STATUS_META, type Status, type Tone } from "../status";
-import { screenStroke, selectTarget } from "../ui/selectable";
+import { selectTarget } from "../ui/selectable";
 import { h, type VChild, type VNode } from "../vnode";
 import {
   COUNT_LAYER,
@@ -26,10 +26,10 @@ import {
   labelWidth,
   type IsoLabelProps,
 } from "./parts";
-import { ISO_COS, add } from "./iso-math";
+import { ISO_COS } from "./iso-math";
 import { project, silhouette, type Vec3 } from "./projection";
 import { isoRover } from "./rover";
-import { labelPointAt, type LabelPoint } from "./part-label";
+import { chosenOutline, labelPointAt, type LabelPoint } from "./part-label";
 import { isoStation, type IsoStationProps } from "./station";
 import type { IsoChild, IsoCtx, IsoPart, IsoSceneProps, ScreenBox } from "./scene";
 
@@ -1193,18 +1193,7 @@ export function factoryFloor({
                 "g",
                 selectable ? selectTarget(s.id) : null,
                 station.render(ctx),
-                chosen &&
-                  h("polygon", {
-                    key: "selected",
-                    points: silhouette(
-                      add(ctx.offset, [x - 0.12, y - 0.12, 0]),
-                      [W + 0.24, D + 0.24, hgt + 0.12],
-                      ctx.unit,
-                    ),
-                    fill: "none",
-                    stroke: "var(--color-ink)",
-                    ...screenStroke(2),
-                  }),
+                chosen && chosenOutline(ctx, [x, y, 0], [W, D, hgt]),
               ),
           }
         : station,

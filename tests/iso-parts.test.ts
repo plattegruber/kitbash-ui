@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toHtml, type VNode } from "../src/core/vnode";
 import { STATUS_META, STATUSES, type Status } from "../src/core/status";
 import { isoArm } from "../src/core/iso/arm";
-import { isoShed, isoTower } from "../src/core/iso/buildings";
+import { isoShed, isoTank, isoTower } from "../src/core/iso/buildings";
 import { mastRings } from "../src/core/iso/iso-internal";
 import { isoMast } from "../src/core/iso/mast";
 import { factoryFloor } from "../src/core/iso/factory-floor";
@@ -23,7 +23,7 @@ import { routeMotion } from "../src/core/iso/route";
 import { isoRover } from "../src/core/iso/rover";
 import { drawOrder, isoGroup, isoScene, type IsoChild, type IsoPart } from "../src/core/iso/scene";
 import { isoStation } from "../src/core/iso/station";
-import type { Vec3 } from "../src/core/iso/projection";
+import { silhouette, type Vec3 } from "../src/core/iso/projection";
 
 const html = (parts: IsoChild[]) => toHtml(isoScene({ extent: [8, 8, 3], label: "x", parts }, "s"));
 const walk = (node: VNode, visit: (n: VNode) => void) => {
@@ -1053,5 +1053,50 @@ describe("isoLabel", () => {
     // what it takes on screen reaches the point as well as the flag
     expect(drawn(12, "left").screen[2]).toBe(12);
     expect(drawn(-80, "right").screen[2]).toBe(2);
+  });
+});
+
+describe("a part whose label is selected", () => {
+  // the reader's choice is framed in ink on the part itself, as FactoryFloor frames its chosen station: the silhouette
+  // of the part's box grown by 0.12 round it and over it, 2px on screen
+  const label = (selected?: boolean) => ({ title: "It", select: "it", selected });
+  const makers: [string, (selected?: boolean) => IsoPart][] = [
+    ["tower", (s) => isoTower({ at: [1, 1, 0], status: "running", label: label(s) })],
+    ["tank", (s) => isoTank({ at: [1, 1, 0], level: 0.5, label: label(s) })],
+    ["shed", (s) => isoShed({ at: [1, 1, 0], status: "running", label: label(s) })],
+    ["rack", (s) => isoRack({ at: [1, 1, 0], count: 2, status: "running", stacker: true, label: label(s) })],
+    ["mast", (s) => isoMast({ at: [1, 1, 0], status: "running", label: label(s) })],
+    ["station", (s) => isoStation({ at: [1, 1, 0], status: "running", label: label(s) })],
+  ];
+  const outlines = (p: IsoPart) => {
+    const found: VNode[] = [];
+    walk(p.render(ctx) as VNode, (n) => {
+      if (n.tag === "polygon" && n.key === "selected") found.push(n);
+    });
+    return found;
+  };
+
+  it("outlines the part's body in ink, the way FactoryFloor outlines a station", () => {
+    for (const [name, make] of makers) {
+      const body = make(true);
+      const [outline, ...more] = outlines(body);
+      expect(outline, name).toBeDefined();
+      expect(more, name).toEqual([]);
+      const [x, y, z] = body.at;
+      expect(outline.attrs, name).toMatchObject({
+        points: silhouette(
+          [x - 0.12, y - 0.12, z],
+          [body.footprint[0] + 0.24, body.footprint[1] + 0.24, body.height! + 0.12],
+          ctx.unit,
+        ),
+        fill: "none",
+        stroke: "var(--color-ink)",
+        "stroke-width": 2,
+        "vector-effect": "non-scaling-stroke",
+      });
+      // not selected, or with no label: none
+      expect(outlines(make(false)), name).toEqual([]);
+      expect(outlines(make()), name).toEqual([]);
+    }
   });
 });
