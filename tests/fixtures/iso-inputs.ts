@@ -217,6 +217,16 @@ ok("isoLabel", "no pole, every status, left", () =>
 ok("isoLabel", "empty title, long detail, selected", () =>
   isoLabel({ at: [1, 1, 0], title: "", detail: "a long detail line, on and on", select: "a", selected: true }),
 );
+ok("isoLabel", "empty title, not to press, or named by its status", () => [
+  isoLabel({ at: [1, 1, 0], title: "" }),
+  isoLabel({ at: [3, 1, 0], title: "", status: "running", select: "b" }),
+]);
+// a label to press is a button: with no words at all, it would have no name
+for (const [name, title, detail] of [
+  ["title empty, to press", "", undefined],
+  ["title blank, detail blank, to press", "  ", " "],
+] as const)
+  no("isoLabel", "title", name, () => isoLabel({ at: [1, 1, 0], title, detail, select: "a" }));
 badPoint("isoLabel", (at) => isoLabel({ at, title: "x" }));
 no("isoLabel", "at", "at missing", () => isoLabel(any({ title: "x" })));
 no("isoLabel", "title", "title missing", () => isoLabel(any({ at: [0, 0, 0] })));

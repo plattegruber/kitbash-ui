@@ -1062,6 +1062,11 @@ export function isoLabel({
   const roomHgt = detail || details?.some(Boolean) ? 31 : 19;
   const said = status && STATUS_META[status].label.toLowerCase();
   const name = [title, said, detail && detail.toLowerCase() !== said ? detail : undefined].filter(Boolean).join(", ");
+  // a label to press is a button, and its words are its name: with none, it would be a button no one can name
+  if (select !== undefined && ![title, said, detail].some((words) => words?.trim()))
+    throw new Error(
+      `isoLabel: \`title\` must have words in it on a label to press (\`select\`), unless a \`status\` or a \`detail\` names it (got ${JSON.stringify(title)})`,
+    );
   // the focus ring and the shadow reach this far past the box
   const reach = select !== undefined || selected ? 3 : 0;
   /** Where the label's point, its pole (stepped across or not) and its box are on screen: px, whatever the unit. */
