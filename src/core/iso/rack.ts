@@ -197,9 +197,11 @@ export function isoRack({
       return h("g", null, out);
     },
   };
-  // its label stands on its top shelf at the far end, away from its beacon
+  // its label stands on its top shelf at the far end, away from its beacon; chosen, its shelves are framed, not the
+  // beacon over them (as a tower's mast is not)
   const top = P(Math.min(0.3, length / 2), DEPTH / 2, height);
-  if (!mode) return withLabel(rack, label, top, status);
+  const frame: [Vec3, Vec3] = [at, [...rack.footprint, height]];
+  if (!mode) return withLabel(rack, label, top, status, frame);
   const home = length + FEED / 2;
   // The aisle sorts on its own, wholly in front of the rack's near face, so the two order cleanly. Its box is still:
   // the stacker moves inside it with CSS and never leaves it, and lets its crate go at the rack's face.
@@ -268,7 +270,7 @@ export function isoRack({
       );
     },
   };
-  return withLabel({ ...rack, apart: [aisle] }, label, top, status);
+  return withLabel({ ...rack, apart: [aisle] }, label, top, status, frame);
 }
 
 /** How a running stacker goes on to a new slot when the count changes: as it runs between the in-feed and a slot. */

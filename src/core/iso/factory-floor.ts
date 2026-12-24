@@ -13,6 +13,7 @@ import {
   checkWord,
   moreBox,
   pennantBox,
+  stationFrame,
 } from "./iso-internal";
 import { isoLane, type IsoLaneCrate } from "./lane";
 import {
@@ -1193,7 +1194,7 @@ export function factoryFloor({
                 "g",
                 selectable ? selectTarget(s.id) : null,
                 station.render(ctx),
-                chosen && chosenOutline(ctx, [x, y, 0], [W, D, hgt]),
+                chosen && chosenOutline(ctx, ...stationFrame(s.variant, [x, y, 0], [W, D, 1.3])),
               ),
           }
         : station,

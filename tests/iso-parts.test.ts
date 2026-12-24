@@ -1128,19 +1128,37 @@ describe("a part whose label is selected", () => {
     return found;
   };
 
+  /**
+   * The box each part is framed by, [at, size]: its body's, but for a tower (its cab too), a rack (its shelves) and a
+   * station (its `size`, as FactoryFloor's).
+   */
+  const frames: Record<string, [Vec3, Vec3]> = {
+    station: [
+      [1, 1, 0],
+      [2, 2, 1.3],
+    ],
+    tower: [
+      [0.88, 0.88, 0],
+      [1.34, 1.34, 2.6],
+    ],
+    rack: [
+      [1, 1, 0],
+      [1.58, 0.62, 1.55],
+    ],
+  };
+  /** The outline FactoryFloor draws round a chosen station whose box is `at` of `size`: chosenOutline's. */
+  const ring = ([x, y, z]: Vec3, [w, d, hgt]: Vec3) =>
+    silhouette([x - 0.12, y - 0.12, z], [w + 0.24, d + 0.24, hgt + 0.12], ctx.unit);
+
   it("outlines the part's body in ink, the way FactoryFloor outlines a station", () => {
     for (const [name, make] of makers) {
       const body = make(true);
       const [outline, ...more] = outlines(body);
       expect(outline, name).toBeDefined();
       expect(more, name).toEqual([]);
-      const [x, y, z] = body.at;
+      const [at, size] = frames[name] ?? [body.at, [...body.footprint, body.height!]];
       expect(outline.attrs, name).toMatchObject({
-        points: silhouette(
-          [x - 0.12, y - 0.12, z],
-          [body.footprint[0] + 0.24, body.footprint[1] + 0.24, body.height! + 0.12],
-          ctx.unit,
-        ),
+        points: ring(at, size),
         fill: "none",
         stroke: "var(--color-ink)",
         "stroke-width": 2,
@@ -1149,6 +1167,58 @@ describe("a part whose label is selected", () => {
       // not selected, or with no label: none
       expect(outlines(make(false)), name).toEqual([]);
       expect(outlines(make()), name).toEqual([]);
+    }
+  });
+
+  it("frames a hand-placed station's whole machine, as FactoryFloor frames a chosen station of its variant", () => {
+    // its body's box is its pad (0.22 high) where the machine stands apart from it (scanner, gate, arm): a flat ring
+    // round the pad, hard to tell from its edge, where FactoryFloor framed the same station to its full height
+    const variants = ["machine", "press", "scanner", "arm", "dock", "gate"] as const;
+    for (const variant of variants) {
+      const size: Vec3 = [1.8, 1.6, 1.3];
+      const part = isoStation({ at: [1, 1, 0], size, variant, status: "running", label: label(true) });
+      // a dock is its pad, a press up to the top of its crossbar
+      const hgt = variant === "dock" ? 0.22 : variant === "press" ? 1.46 : 1.3;
+      expect(outlines(part)[0].attrs.points, variant).toBe(ring([1, 1, 0], [1.8, 1.6, hgt]));
+    }
+    // FactoryFloor's own, for the same box (an arm's pad stands inside its cell there, so not the arm)
+    for (const variant of variants.filter((v) => v !== "arm")) {
+      const { parts: floor } = factoryFloor({
+        stations: [{ id: "a", label: "A", status: "running", variant }],
+        selected: "a",
+      });
+      const station = floor.find((p): p is IsoPart => !!p && !Array.isArray(p) && p.key === "a")!;
+      const size: Vec3 = [...station.footprint, 1.3];
+      const hand = isoStation({ at: station.at, size, variant, status: "running", label: label(true) });
+      expect(outlines(hand)[0].attrs.points, variant).toBe(outlines(station)[0].attrs.points);
+    }
+  });
+
+  it("frames a tower round its cab, where the cab drawn after it covers none of the outline", () => {
+    const tower = isoTower({ at: [1, 1, 0], status: "running", label: label(true) });
+    const outline = (outlines(tower)[0].attrs.points as string).split(" ").map((p) => p.split(",").map(Number));
+    const cab = tower.apart!.find((p) => p.footprint[0] > tower.footprint[0])!;
+    const corners = silhouette(cab.at, [...cab.footprint, 0.42], ctx.unit)
+      .split(" ")
+      .map((p) => p.split(",").map(Number));
+    // inside a convex outline: on the inner side of each of its edges, clear of the 2px stroke
+    for (const [px, py] of corners)
+      for (let i = 0; i < outline.length; i++) {
+        const [ax, ay] = outline[i],
+          [bx, by] = outline[(i + 1) % outline.length];
+        const side = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / Math.hypot(bx - ax, by - ay);
+        const inner =
+          (bx - ax) * (outline[(i + 2) % outline.length][1] - ay) -
+            (by - ay) * (outline[(i + 2) % outline.length][0] - ax) >
+          0;
+        expect(inner ? side : -side).toBeGreaterThan(1);
+      }
+  });
+
+  it("frames a rack's shelves, not the beacon over them", () => {
+    for (const status of [undefined, "running"] as const) {
+      const rack = isoRack({ at: [1, 1, 0], count: 2, status, label: label(true) });
+      expect(outlines(rack)[0].attrs.points, status).toBe(ring([1, 1, 0], [1.58, 0.62, 1.55]));
     }
   });
 

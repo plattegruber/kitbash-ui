@@ -5,7 +5,16 @@
 import { STATUS_META, TONE_VAR, type Status, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { isoArm } from "./arm";
-import { BEACON_POLE, checkLabel, checkPoint, checkStatus, checkWord } from "./iso-internal";
+import {
+  BEACON_POLE,
+  PRESS_BAR,
+  STATION_PAD,
+  checkLabel,
+  checkPoint,
+  checkStatus,
+  checkWord,
+  stationFrame,
+} from "./iso-internal";
 import { withLabel, type LabelPoint } from "./part-label";
 import { drawBeacon, drawBox, isoCrate, type IsoPartLabel } from "./parts";
 import { add, ratio } from "./iso-math";
@@ -204,9 +213,10 @@ export function isoStation(props: IsoStationProps = {}, hand: StationHand = {}):
   const { body, point } = station(props, hand);
   hand.point?.(point);
   // its label stands where FactoryFloor's do: on its lamp or its crossbar, or at its far corner, on the machine or on a
-  // dock's pad
+  // dock's pad; chosen, it is framed as FactoryFloor frames its station, round the whole machine (which stands apart
+  // from a scanner's, a gate's or an arm's pad) or a dock's pad
   const top = at[2] + (variant === "dock" ? PAD : size[2]);
-  return withLabel(body, label, point ?? [at[0] + 0.2, at[1] + 0.2, top], status);
+  return withLabel(body, label, point ?? [at[0] + 0.2, at[1] + 0.2, top], status, stationFrame(variant, at, size));
 }
 
 function station(
@@ -247,7 +257,7 @@ function station(
   let codeFar = true,
     codeRoom = w - 0.2;
   // on the top of the left end of a press's crossbar
-  let point: LabelPoint | undefined = variant === "press" ? [x + 0.2, y + d / 2, z + size[2] + 0.16] : undefined;
+  let point: LabelPoint | undefined = variant === "press" ? [x + 0.2, y + d / 2, z + size[2] + PRESS_BAR] : undefined;
   if (variant === "arm") {
     const pick = hand.pick ?? [reverse ? x + w - 0.26 : x + 0.26, y + d / 2, z + PAD];
     const place = hand.place ?? [reverse ? x + 0.26 : x + w - 0.26, y + d / 2, z + PAD];
@@ -355,8 +365,8 @@ function station(
             }),
           ),
           post(x + w - 0.3),
-          drawBox(ctx, { at: [x, y + d / 2 - 0.18, z + hgt], size: [w, 0.36, 0.16], right: "solid" }),
-          drawBeacon(ctx, { at: [x + w - 0.2, y + d / 2, z + hgt + 0.16], status }),
+          drawBox(ctx, { at: [x, y + d / 2 - 0.18, z + hgt], size: [w, 0.36, PRESS_BAR], right: "solid" }),
+          drawBeacon(ctx, { at: [x + w - 0.2, y + d / 2, z + hgt + PRESS_BAR], status }),
         );
       }
 
@@ -433,7 +443,11 @@ function station(
     {
       // with the beacon on top; an arm station's pad is what work stands on, and its arm sorts apart
       height:
-        variant === "arm" ? PAD : variant === "press" ? size[2] + 0.16 + 0.6 : Math.max(size[2], size[2] * 0.62 + 0.6),
+        variant === "arm"
+          ? PAD
+          : variant === "press"
+            ? size[2] + PRESS_BAR + 0.6
+            : Math.max(size[2], size[2] * 0.62 + 0.6),
       depth,
       key,
       apart: arm.length ? arm : undefined,
@@ -447,7 +461,7 @@ function station(
  * dock's bed) and its thickness: its top is level with a belt's (isoConveyor's default height), so crates ride on
  * from one to the other.
  */
-const PAD = 0.22,
+const PAD = STATION_PAD,
   BELT = 0.7,
   STRIP = 0.18;
 /** A crate's side (isoCrate's). */

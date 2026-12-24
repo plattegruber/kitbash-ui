@@ -15,6 +15,22 @@ const EPS = 1e-6;
 /** A beacon's pole, from its foot to the middle of its lamp, in world units (drawBeacon's default). */
 const BEACON_POLE = 0.45;
 
+/** A station's pad: how high it is (every variant's, isoStation's). */
+const STATION_PAD = 0.22;
+
+/** How thick a press's crossbar is, on top of its posts (isoStation's). */
+const PRESS_BAR = 0.16;
+
+/**
+ * The box a chosen station is framed by, [at, size], for one of `variant` standing at `at` of `size` [w, d, h]: the
+ * whole machine over its pad (a press's crossbar on top of it), or a dock's pad; what stands over it (a beacon, a
+ * gate's boom raised) is not framed. FactoryFloor's chosen station and a hand-placed one whose label is `selected` have
+ * the same.
+ */
+function stationFrame(variant: string | undefined, at: Vec3, [w, d, hgt]: Vec3): [Vec3, Vec3] {
+  return [at, [w, d, variant === "dock" ? STATION_PAD : variant === "press" ? hgt + PRESS_BAR : hgt]];
+}
+
 /**
  * The radius of a beacon's lamp in px (drawBeacon's): it follows the scale of the scene down to 2.5 px, so a compact
  * one is not a field of balls bigger than its crates; from a unit of 32 up it is 4.5.
@@ -450,6 +466,8 @@ export {
   LANE_CRATE,
   MORE_LIFT,
   PENNANT,
+  PRESS_BAR,
+  STATION_PAD,
   beaconRadius,
   checkAxis,
   checkFill,
@@ -477,6 +495,7 @@ export {
   routeTrack,
   shareLegs,
   shownDuring,
+  stationFrame,
   visibilityFrames,
   type MotionLeg,
 };

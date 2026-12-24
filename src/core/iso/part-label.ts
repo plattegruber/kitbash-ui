@@ -50,17 +50,25 @@ function chosenOutline(ctx: IsoCtx, at: Vec3, [w, d, hgt]: Vec3): VNode {
  * `part` with its label at `point`, the point of the part the label refers to, and with `select`, its body (and what
  * stands apart from it, but for what travels) a target that selects the same id; with `selected`, its body outlined.
  * `status` is the part's own (its default where none was given), shown unless the label gives one; leave it out for a
- * part that shows no state.
+ * part that shows no state. `frame`, [at, size]: the box the outline frames, where the body's own box is not what the
+ * reader sees as the part (a station's pad under its machine, a tower's shaft under its cab, a rack with its beacon).
  */
-function withLabel(part: IsoPart, label: IsoPartLabel | undefined, point: LabelPoint, status?: Status): IsoPart {
+function withLabel(
+  part: IsoPart,
+  label: IsoPartLabel | undefined,
+  point: LabelPoint,
+  status?: Status,
+  frame: [Vec3, Vec3] = [part.at, [...part.footprint, part.height ?? 0]],
+): IsoPart {
   if (!label) return part;
   const id = label.select;
   const target = (p: IsoPart): IsoPart =>
     id === undefined || p.travel ? p : { ...p, render: (ctx) => h("g", selectTarget(id), p.render(ctx)) };
-  // the chosen part is outlined round its own box, its body's (what stands apart is not framed), after the body in its
-  // target, as FactoryFloor outlines a station: choosing it adds that one child, and a renderer keeps all the body had
-  // (its loops, a glide under way). With no `select` there is no target, and a group is put round it only while chosen
-  const outline = (ctx: IsoCtx) => label.selected && chosenOutline(ctx, part.at, [...part.footprint, part.height ?? 0]);
+  // the chosen part is outlined round its frame, its body's box unless it says otherwise (what stands apart from it is
+  // not framed: a chimney, a mast's rings), after the body in its target, as FactoryFloor outlines a station: choosing
+  // it adds that one child, and a renderer keeps all the body had (its loops, a glide under way). With no `select`
+  // there is no target, and a group is put round it only while chosen
+  const outline = (ctx: IsoCtx) => label.selected && chosenOutline(ctx, ...frame);
   const body: IsoPart =
     id !== undefined && !part.travel
       ? { ...part, render: (ctx) => h("g", selectTarget(id), part.render(ctx), outline(ctx)) }
