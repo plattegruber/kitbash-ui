@@ -57,14 +57,16 @@ function withLabel(part: IsoPart, label: IsoPartLabel | undefined, point: LabelP
   const id = label.select;
   const target = (p: IsoPart): IsoPart =>
     id === undefined || p.travel ? p : { ...p, render: (ctx) => h("g", selectTarget(id), p.render(ctx)) };
-  // the chosen part is outlined round its own box, its body's (what stands apart is not framed)
-  const body: IsoPart = label.selected
-    ? {
-        ...part,
-        render: (ctx) =>
-          h("g", null, part.render(ctx), chosenOutline(ctx, part.at, [...part.footprint, part.height ?? 0])),
-      }
-    : part;
+  // the chosen part is outlined round its own box, its body's (what stands apart is not framed), after the body in its
+  // target, as FactoryFloor outlines a station: choosing it adds that one child, and a renderer keeps all the body had
+  // (its loops, a glide under way). With no `select` there is no target, and a group is put round it only while chosen
+  const outline = (ctx: IsoCtx) => label.selected && chosenOutline(ctx, part.at, [...part.footprint, part.height ?? 0]);
+  const body: IsoPart =
+    id !== undefined && !part.travel
+      ? { ...part, render: (ctx) => h("g", selectTarget(id), part.render(ctx), outline(ctx)) }
+      : label.selected
+        ? { ...part, render: (ctx) => h("g", null, part.render(ctx), outline(ctx)) }
+        : part;
   const flag = (at: Vec3, rise = label.rise) =>
     isoLabel({ ...label, status: label.status ?? status, at, rise, key: part.key && `${part.key}-label` });
   // on a lamp, the label is placed again at the unit it is drawn at, its box 4 px over what reaches past the lamp (on
@@ -81,7 +83,7 @@ function withLabel(part: IsoPart, label: IsoPartLabel | undefined, point: LabelP
         render: (ctx) => atUnit(point, ctx.unit).render(ctx),
         screen: (ctx) => atUnit(point, ctx.unit).screen!(ctx),
       };
-  return { ...target(body), apart: [...(part.apart ?? []).map(target), placed] };
+  return { ...body, apart: [...(part.apart ?? []).map(target), placed] };
 }
 
 export { chosenOutline, labelPointAt, withLabel, type LabelPoint };

@@ -1151,4 +1151,20 @@ describe("a part whose label is selected", () => {
       expect(outlines(make()), name).toEqual([]);
     }
   });
+
+  it("adds only the outline as it is chosen: the body keeps every node it had, so a renderer redraws none of it", () => {
+    // a group put round the body as it was chosen made the shells draw the whole body again: its loops started over
+    // and a glide under way (a tank's level) was lost
+    for (const [name, make] of makers) {
+      const [was, now] = [make(false).render(ctx) as VNode, make(true).render(ctx) as VNode];
+      expect(now.attrs, name).toEqual(was.attrs);
+      expect(now.children.slice(0, -1), name).toEqual(was.children);
+      expect((now.children.at(-1) as VNode).key, name).toBe("selected");
+    }
+    // with no `select` (nothing to press), a group round it while it is chosen
+    const plain = (selected?: boolean) =>
+      isoTower({ at: [1, 1, 0], status: "running", label: { title: "It", selected } });
+    const [was, now] = [plain(false).render(ctx) as VNode, plain(true).render(ctx) as VNode];
+    expect(now.children).toEqual([was, expect.objectContaining({ key: "selected" })]);
+  });
 });
