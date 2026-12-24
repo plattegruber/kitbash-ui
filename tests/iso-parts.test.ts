@@ -446,12 +446,12 @@ describe("isoRack", () => {
 
 describe("isoRack with a stacker", () => {
   /** The inline style values the stacker carries, and the keys drawn, of a rack and its aisle. */
-  const look = (props: Parameters<typeof isoRack>[0]) => {
+  const look = (props: Parameters<typeof isoRack>[0], unit = ctx.unit) => {
     const rack = isoRack(props);
     const styles: Record<string, string>[] = [];
     const keys = new Set<string>();
     for (const p of [rack, ...(rack.apart ?? [])])
-      walk(p.render(ctx), (n) => {
+      walk(p.render({ ...ctx, unit }), (n) => {
         if (n.style) styles.push(n.style as Record<string, string>);
         if (n.key) keys.add(String(n.key));
       });
@@ -462,11 +462,13 @@ describe("isoRack with a stacker", () => {
   const C = Math.cos(Math.PI / 6);
 
   it("stores into the next free slot: out to its bay and up to its shelf, one cycle per period", () => {
-    // 4 stored in 3 bays: the next slot is bay 1 on shelf 1, 1.0 back from the in-feed and one shelf (0.5) up
+    // 4 stored in 3 bays: the next slot is bay 1 on shelf 1, 1.0 back from the in-feed and one shelf (0.5) up, in units
+    // of the scene's unit
     const { find, animations, keys } = look({ count: 4, status: "running", stacker: true, period: 5 });
-    expect(find("--iso-stack-dx")).toBe(`${(-1 * C * 40).toFixed(1)}px`);
-    expect(find("--iso-stack-dy")).toBe("-20.0px");
-    expect(find("--iso-stack-lift")).toBe("-20.0px");
+    expect(find("--iso-stack-dx")).toBe((-1 * C).toFixed(3));
+    expect(find("--iso-stack-dy")).toBe("-0.500");
+    expect(find("--iso-stack-lift")).toBe("-0.500");
+    expect(find("--iso-stack-u")).toBe("40px");
     expect(animations).toEqual(["iso-stack 5s infinite", "iso-stack 5s infinite", "iso-grip 5s step-end infinite"]);
     expect(keys.has("storing")).toBe(true);
     expect(keys.has("load")).toBe(true);
@@ -481,9 +483,9 @@ describe("isoRack with a stacker", () => {
         styles.push(n.style as Record<string, string>);
     });
     const [crane, carriage] = styles;
-    expect(crane.transform).toMatch(/var\(--iso-stack-at\) \* var\(--iso-stack-dx\)/);
+    expect(crane.transform).toMatch(/var\(--iso-stack-at\) \* var\(--iso-stack-dx\) \* var\(--iso-stack-u\)/);
     expect(crane.transition).toMatch(/^--iso-stack-dx \d+ms .+, --iso-stack-dy \d+ms /);
-    expect(carriage.transform).toMatch(/var\(--iso-stack-at\) \* var\(--iso-stack-lift\)/);
+    expect(carriage.transform).toMatch(/var\(--iso-stack-at\) \* var\(--iso-stack-lift\) \* var\(--iso-stack-u\)/);
     expect(carriage.transition).toMatch(/^--iso-stack-lift \d+ms /);
     const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
     const loop = /@keyframes iso-stack \{([\s\S]*?)\n\}/.exec(css)![1];
@@ -492,10 +494,33 @@ describe("isoRack with a stacker", () => {
     for (const name of ["at", "dx", "dy", "lift"]) expect(css).toMatch(new RegExp(`@property --iso-stack-${name} \\{`));
   });
 
+  it("runs and lifts in units, the same at any unit: only --iso-stack-u, which is not glided, changes with it", () => {
+    // in px at the scene's unit, a count and a unit changed in one update glided from the old slot at the old unit, past
+    // the rack's end
+    const at = (unit: number) => look({ count: 4, status: "running", stacker: true }, unit);
+    for (const name of ["--iso-stack-dx", "--iso-stack-dy", "--iso-stack-lift"]) {
+      expect(at(40).find(name), name).toMatch(/^-?\d+\.\d+$/);
+      expect(at(28).find(name), name).toBe(at(40).find(name));
+    }
+    expect(at(28).find("--iso-stack-u")).toBe("28px");
+    // the scene's unit is no glide, and the run and the lift are registered as numbers, so that they glide
+    const glides: string[] = [];
+    const [aisle] = isoRack({ count: 4, status: "running", stacker: true }).apart!;
+    walk(aisle.render(ctx), (n) => {
+      const st = n.style as Record<string, string> | undefined;
+      if (st?.transition) glides.push(st.transition);
+    });
+    expect(glides).toHaveLength(2);
+    for (const g of glides) expect(g).not.toMatch(/--iso-stack-u/);
+    const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
+    for (const name of ["dx", "dy", "lift"])
+      expect(css).toMatch(new RegExp(`@property --iso-stack-${name} \\{\\s*syntax: "<number>";`));
+  });
+
   it("treats a count that is not a number as empty: the first slot", () => {
     const { find } = look({ count: Number.NaN, status: "running", stacker: true });
-    expect(find("--iso-stack-dx")).toBe(`${(-1.5 * C * 40).toFixed(1)}px`);
-    expect(find("--iso-stack-lift")).toBe("0.0px");
+    expect(find("--iso-stack-dx")).toBe((-1.5 * C).toFixed(3));
+    expect(find("--iso-stack-lift")).toBe("0.000");
     expect(html([isoRack({ count: Number.NaN, stacker: true, status: "running" })])).not.toMatch(/NaN/);
   });
 

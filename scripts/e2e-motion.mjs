@@ -158,6 +158,36 @@ const PROBES = () => {
     const { duration } = a.effect.getTiming();
     return (((Number(a.currentTime) / duration) % 1) + 1) % 1;
   };
+  /** The slot the stacker stores into, as it names it (`data-place`), or null while it does not store. */
+  window.stackPlace = () => stackerOf()?.getAttribute("data-place") ?? null;
+  /**
+   * Once the page's clock is `from` to `to` through a stacker's cycle of `period` ms (its loops are on that clock), watch
+   * `what` as `then` is shown: for a stacker that is stopped, whose own cycle cannot be read.
+   */
+  window.watchAtClock = (period, from, to, what, ms, then) =>
+    new Promise((resolve) => {
+      const t0 = performance.now();
+      const frame = () => {
+        const f = (((Number(document.timeline.currentTime) / period) % 1) + 1) % 1;
+        if (f >= from && f < to) resolve(window.watch(what, ms, then, 50));
+        else if (performance.now() - t0 > 20000) resolve(null);
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  /** `what`, read once the stacker is `from` to `to` through its cycle. */
+  window.readAtPhase = (from, to, what) =>
+    new Promise((resolve) => {
+      const read = new Function(`return ${what}`);
+      const t0 = performance.now();
+      const frame = () => {
+        const f = window.stackPhase();
+        if (f !== null && f >= from && f < to) resolve(read());
+        else if (performance.now() - t0 > 20000) resolve(null);
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
   /** Once the stacker is `from` to `to` through its cycle, watch `what` as `then` is shown (see watch). */
   window.watchAtPhase = (from, to, what, ms, then) =>
     new Promise((resolve) => {
@@ -285,6 +315,18 @@ async function open(shell, options = {}) {
 const show = (page, spec) => page.evaluate((s) => window.motion.show(s), spec);
 const wait = (page, ms) => page.waitForTimeout(ms);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** A CSS cubic-bezier easing's progress at `p` (0–1) of its time. */
+function bezier(x1, y1, x2, y2, p) {
+  const at = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  let [lo, hi] = [0, 1];
+  for (let k = 0; k < 40; k++) {
+    const s = (lo + hi) / 2;
+    if (at(x1, x2, s) < p) lo = s;
+    else hi = s;
+  }
+  return at(y1, y2, (lo + hi) / 2);
+}
 
 /** The biggest step between frames, as px per ms over steps at least `min` px; and where. */
 function jumps(samples, min = 6) {
@@ -642,9 +684,61 @@ for (const shell of SHELLS) {
     if (problems.length) return problems.join("; ");
   });
 
-  // Its run and lift are px at the scene's unit: another unit, while it is out at the slot, draws the rack anew under it,
-  // and it stands at the same slot at once (it names the slot, `data-place`), not gliding there from where the old
-  // unit put it.
+  // Sent on while it glides to its new slot (the count changed again soon after), it carries on at the speed it has,
+  // as a crate does: its run is a number (grid units), not a translation, and was once glided again from rest.
+  await check(`${shell}: a running stacker sent on while it glides carries on at its speed, never stalls`, async () => {
+    const page = await open(shell);
+    const rack = (count) => ({ kind: "rack", status: "running", count });
+    await show(page, rack(10));
+    await wait(page, 300);
+    // at the slot (42% to 62% of its 4 s cycle), to 11; 250 ms on, while it glides there, to 12
+    const seen = await page.evaluate(
+      ([one, two]) =>
+        new Promise((resolve) => {
+          const t0 = performance.now();
+          const frame = () => {
+            const f = window.stackPhase();
+            if (f !== null && f >= 0.43 && f < 0.45) {
+              let first = 0;
+              let second = null;
+              const watched = window.watch("window.stacker()", 800, one, 60);
+              // after watch's own timer, which shows `one`: its time is the time of the change, near enough
+              setTimeout(() => {
+                first = performance.now();
+                setTimeout(() => {
+                  window.motion.show(two);
+                  second = performance.now() - first;
+                }, 250);
+              }, 60);
+              watched.then((out) => resolve({ out, second }));
+            } else if (performance.now() - t0 > 20000) resolve(null);
+            else requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
+        }),
+      [rack(11), rack(12)],
+    );
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (!seen || seen.second === null) return "it never came to the slot";
+    const { second } = seen;
+    const head = seen.out.filter((s) => s.v).map((s) => ({ t: s.t, v: s.v.slice(0, 2) }));
+    // its speed over about 60 ms: from the first frame at or after `from` to the first at or after `to` (a frame's time
+    // can be earlier than the change it already shows, so the one before the change ends well before it)
+    const speed = (from, to) => {
+      const [a, b] = [head.find((s) => s.t >= from), head.find((s) => s.t >= to)];
+      return a && b && b.t > a.t ? dist(a.v, b.v) / (b.t - a.t) : null;
+    };
+    const before = speed(second - 80, second - 20),
+      after = speed(second + 10, second + 70);
+    if (before === null || after === null) return "too few frames around the second change";
+    if (before < 0.02) return `it was not gliding when sent on (${before.toFixed(3)} px/ms)`;
+    if (after < before * 0.5)
+      return `sent on, it slowed from ${before.toFixed(3)} to ${after.toFixed(3)} px/ms (set off again from rest)`;
+  });
+
+  // Another unit, while it is out at the slot, draws the rack anew under it, and it stands at the same slot at once (it
+  // names the slot, `data-place`, and its run and lift are in units), not gliding there from where the old unit put it.
   await check(`${shell}: a running stacker stays at its slot when the unit changes, never glides`, async () => {
     const page = await open(shell);
     const rack = (unit) => ({ kind: "rack", status: "running", count: 27, unit });
@@ -662,6 +756,97 @@ for (const shell of SHELLS) {
     const worst = Math.max(...after.map((s) => s.v ?? Infinity));
     if (!after.length || worst > 0.5)
       return `it stood up to ${worst.toFixed(1)} px off its slot after the change (${after.length} frames)`;
+  });
+
+  // The count and the unit changed in one update: it glides from the slot it stood at as that slot is drawn now, at the
+  // new unit, to the next, never from where the old unit put it (past the rack's end, off its rail).
+  await check(
+    `${shell}: a running stacker glides from its slot as drawn now when the count and unit change`,
+    async () => {
+      const page = await open(shell);
+      const rack = (count, unit) => ({ kind: "rack", status: "running", count, unit });
+      // where its head stands at slot 10 and at slot 11, at unit 28, waiting there
+      const at = [];
+      for (const count of [10, 11]) {
+        await show(page, null);
+        await show(page, rack(count, 28));
+        await wait(page, 300);
+        at.push(await page.evaluate(() => window.readAtPhase(0.45, 0.5, "window.stacker()")));
+      }
+      await show(page, null);
+      await show(page, rack(10, 40));
+      await wait(page, 300);
+      const seen = await page.evaluate(
+        ([what, then]) => window.watchAtPhase(0.45, 0.48, what, 700, then),
+        ["[window.stacker(), window.stackPlace()]", rack(11, 28)],
+      );
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (!seen || at.some((v) => !v)) return "it never came to the slot";
+      const [ten, eleven] = at.map((v) => v.slice(0, 2));
+      const step = dist(ten, eleven);
+      // the frames that show the new drawing, while it waits at the slot (to 62% of its 4 s cycle)
+      const after = seen.filter((s) => !s.pre && s.t < 600 && s.v[1] === "11" && s.v[0]).map((s) => s.v[0].slice(0, 2));
+      if (!after.length) return "the change never showed";
+      const off = Math.max(...after.map((v) => Math.max(dist(v, ten), dist(v, eleven))));
+      if (off > step + 2)
+        return `its head stood ${off.toFixed(0)} px from slot 10 or 11 (${step.toFixed(0)} px apart) as now drawn`;
+      if (dist(after.at(-1), eleven) > 2) return `it ended ${dist(after.at(-1), eleven).toFixed(0)} px from slot 11`;
+    },
+  );
+
+  // A stacker whose count changed while it was stopped (idle, or the rack full) sets off from the in-feed where it was
+  // parked, gliding out to its new slot as one that never ran does: not shown at once at the slot it stored into before
+  // it stopped, then sliding from there.
+  await check(`${shell}: a stacker whose count changed while stopped sets off from the in-feed`, async () => {
+    const page = await open(shell);
+    const problems = [];
+    const rack = (count, status = "running") => ({ kind: "rack", status, count });
+    for (const [name, steps] of [
+      ["idle", [rack(3), rack(3, "idle"), rack(25, "idle")]],
+      ["full", [rack(3), rack(32)]],
+      ["never ran", [rack(25, "idle")]],
+    ]) {
+      await show(page, null);
+      for (const s of steps) {
+        await show(page, s);
+        await wait(page, 700);
+      }
+      // waiting at the slot (42% to 62% of its 4 s cycle), so that all it does is the glide
+      const seen = await page.evaluate(
+        ([what, then]) => window.watchAtClock(4000, 0.44, 0.46, what, 850, then),
+        ["window.stackerShift()", rack(25)],
+      );
+      if (!seen) {
+        problems.push(`${name}: the clock never came round`);
+        continue;
+      }
+      const after = seen.filter((s) => !s.pre && s.v);
+      const last = after.at(-1)?.v;
+      if (!last || Math.hypot(last[0], last[1]) < 50) {
+        problems.push(`${name}: it never went out to slot 25`);
+        continue;
+      }
+      // the first frame that shows it storing: no farther out than a glide from the in-feed has taken it by then
+      const first = after[0];
+      const out = Math.hypot(first.v[0], first.v[1]) / Math.hypot(last[0], last[1]);
+      const due = bezier(0.6, 0, 0.35, 1, Math.min(1, Math.max(0, first.t) / 600));
+      if (first.t < 400 && out > due + 0.15)
+        problems.push(
+          `${name}: ${Math.round(first.t)} ms after it set off it stood ${Math.round(out * 100)}% of the way out ` +
+            `(a glide from the in-feed: ${Math.round(due * 100)}%)`,
+        );
+      // from where it was parked (where it stands off no place, as it has no run while stopped) on: a glide's pace,
+      // never a step in one frame
+      const fast = jumps(
+        seen.map((s) => ({ ...s, v: s.v ?? [0, 0, 0] })),
+        4,
+      );
+      if (fast.speed > 1) problems.push(`${name}: it jumped (${fast.at})`);
+    }
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (problems.length) return problems.join("; ");
   });
 
   // With motion reduced, a running stacker stands parked at the in-feed, its carriage down, as its resting pose is, and

@@ -340,6 +340,50 @@ describe("attachMotion", () => {
     Reflect.deleteProperty(document, "timeline");
   });
 
+  it("a number sent on while it glides carries on at its speed too (a stacker's run, in units)", async () => {
+    // the stacker's run and lift are registered numbers in grid units: read as no translation, a count that changed
+    // again while it glided to its slot stopped it dead and set it off again from rest
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const el = document.createElement("span");
+    el.style.setProperty("--iso-stack-dx", "0.000");
+    el.style.transition = "--iso-stack-dx 600ms cubic-bezier(0.6, 0, 0.35, 1)";
+    type Played = { frames: unknown; timing: { easing: string; delay: number }; anim: Record<string, unknown> };
+    const played: Played[] = [];
+    Object.assign(el, {
+      getAnimations: () => [],
+      animate: (frames: unknown, timing: Played["timing"]) => {
+        const anim = { playState: "running", currentTime: 0, cancel: () => (anim.playState = "idle") };
+        played.push({ frames, timing, anim });
+        return anim;
+      },
+    });
+    root.append(el);
+    clock(1000);
+    const off = attachMotion(root);
+    el.style.setProperty("--iso-stack-dx", "1.000");
+    await settle();
+    expect(played[0].timing.easing).toBe("cubic-bezier(0.6, 0, 0.35, 1)");
+    // 300 ms on it is half way, at an even 1/600 a ms (the browser serialises a number as it likes)
+    const real = window.getComputedStyle;
+    window.getComputedStyle = ((target: Element) =>
+      target === el
+        ? { getPropertyValue: () => String(Number(played[0].anim.currentTime) / 600) }
+        : real(target)) as typeof real;
+    clock(1300);
+    played[0].anim.currentTime = 300;
+    el.style.setProperty("--iso-stack-dx", "2.000");
+    await settle();
+    window.getComputedStyle = real;
+    expect(played[1].frames).toEqual([{ "--iso-stack-dx": "0.5" }, { "--iso-stack-dx": "2.000" }]);
+    // 1/600 a ms over the 1.5 left in 600 ms: a slope of 2/3 at its start, not from rest
+    expect(played[1].timing).toMatchObject({ delay: 0, easing: "cubic-bezier(0.333, 0.222, 0.35, 1)" });
+    off();
+    root.remove();
+    Reflect.deleteProperty(document, "timeline");
+  });
+
   // Firefox stops the page's clock while nothing on the page animates, and it jumps to the time once something does: a
   // glide timed from where the clock stood would be over before it shows, and the crate would land at once.
   it("starts a glide at the time when the page's clock stood while nothing animated", async () => {
@@ -742,8 +786,38 @@ describe("attachMotion", () => {
     root.remove();
   });
 
+  it("forgets an element that stops gliding: given a glide again, it is new (a stacker stopped, then set off)", async () => {
+    // a stopped stacker draws no run and names no slot: set off again at another, it was played a glide from the slot
+    // it stored into before it stopped, shown there at once a bay and a shelf away from where it was parked
+    const root = document.createElement("div");
+    document.body.append(root);
+    Object.assign(root, { getAnimations: () => [] });
+    const { el, played } = glider();
+    el.setAttribute("data-place", "3");
+    root.append(el);
+    const off = attachMotion(root);
+    el.removeAttribute("style");
+    el.removeAttribute("data-place");
+    await settle();
+    // set off for another slot: the browser's own transition takes it out from where it stands
+    el.setAttribute("data-place", "25");
+    el.style.transform = "translate(50px, 25px)";
+    el.style.transition = "transform 460ms cubic-bezier(0.45, 0, 0.55, 1) 230ms";
+    await settle();
+    expect(played).toEqual([]);
+    // and on to the next slot from there, in a glide
+    el.setAttribute("data-place", "26");
+    el.style.transform = "translate(60px, 30px)";
+    await settle();
+    expect(played.map(({ frames }) => frames)).toEqual([
+      [{ transform: "translate(50px, 25px)" }, { transform: "translate(60px, 30px)" }],
+    ]);
+    off();
+    root.remove();
+  });
+
   it("a running stacker stands at its slot at once when the unit changes, and glides only to a new slot", async () => {
-    // its run and lift are px at the scene's unit: another unit made it glide off its slot for 600 ms
+    // its run and lift were px at the scene's unit: another unit made it glide off its slot for 600 ms
     const draw = (unit: number, count: number) => {
       const box = document.createElement("div");
       box.innerHTML = toHtml(
