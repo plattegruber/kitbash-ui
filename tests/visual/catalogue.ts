@@ -60,7 +60,8 @@ export interface ChartProps {
 export type ChartName = keyof ChartProps;
 
 export type Item =
-  | { kind: "scene"; scene: IsoSceneProps }
+  /** `width`: drawn in a box this many px wide, with `fit`, as a scene shown small in an app's panel. */
+  | { kind: "scene"; scene: IsoSceneProps; width?: number }
   | { kind: "floor"; floor: Omit<FactoryFloorProps, "selectable"> }
   | { [K in ChartName]: { kind: "chart"; chart: K; props: ChartProps[K]; width: number } }[ChartName]
   | { kind: "critter"; critter: CritterProps };
@@ -480,6 +481,33 @@ const yard = (unit: number): Shot => ({
   ],
 });
 
+/**
+ * A running mast drawn small: fitted into a box at about 0.36, 0.5 and 1 of its size, and at a unit of 12. Its rings
+ * swell from one size, a third of a swell apart, and must still read as rings, not one band.
+ */
+const mastSmall: Shot = {
+  name: "mast-small",
+  items: [
+    ...[0.36, 0.5, 1].map((scale): Item => ({
+      kind: "scene",
+      width: Math.round(scale * 110),
+      scene: {
+        extent: [1.4, 1.4, 2.4],
+        unit: 32,
+        fit: true,
+        label: `A mast at ${scale} of its size`,
+        parts: [isoMast({ at: [0.3, 0.3, 0], height: 2.2, status: "running", traffic: 1, facing: "y" })],
+      },
+    })),
+    scene({
+      extent: [1.4, 1.4, 2.4],
+      unit: 12,
+      label: "A mast at a unit of 12",
+      parts: [isoMast({ at: [0.3, 0.3, 0], height: 2.2, status: "running", traffic: 1, facing: "y" })],
+    }),
+  ],
+};
+
 /** Deterministic numbers: a wave, so the charts have shape without a random source. */
 const wave = (n: number, base: number, amp: number, k = 0) =>
   Array.from({ length: n }, (_, i) =>
@@ -752,6 +780,7 @@ const critters: Shot[] = [
 export const SHOTS: Shot[] = [
   ...UNITS.flatMap((unit) => isoShots(unit).map((shot) => (unit === 32 ? shot : { ...shot, once: true }))),
   yard(32),
+  mastSmall,
   ...floors,
   ...charts,
   ...critters,

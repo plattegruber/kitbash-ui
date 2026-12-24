@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { toHtml, type VNode } from "../src/core/vnode";
 import { STATUS_META, STATUSES, type Status } from "../src/core/status";
@@ -918,15 +919,46 @@ describe("isoMast", () => {
     }
   });
 
-  it("draws its rings as strokes that stay 2px on screen however far they swell, linear so none rushes out", () => {
-    const out = html([isoMast({ status: "running", traffic: 1 })]);
+  it("draws its rings with a line that scales with the scene, as wide at every point of the swell, linear", () => {
+    // not a fixed 2px on screen (non-scaling-stroke): drawn small, three rings 2px wide ran into one band
+    const at = (unit: number) =>
+      toHtml(
+        isoScene({ extent: [8, 8, 3], unit, label: "x", parts: [isoMast({ status: "running", traffic: 1 })] }, "s"),
+      );
+    const out = at(32);
     const circles = out.match(/<circle[^>]*animation:iso-wave[^>]*>/g) ?? [];
     expect(circles).toHaveLength(3);
     for (const c of circles) {
-      expect(c).toContain('vector-effect="non-scaling-stroke"');
+      expect(c).not.toContain("vector-effect");
       expect(c).toMatch(/iso-wave 1\.8s linear/);
+      // at rest, its line divided by its own scale: as wide in the drawing as every other ring's
+      const scale = Number(/transform:scale\(([\d.]+)\)/.exec(c)![1]);
+      const line = Number(/stroke-width:([\d.]+)px/.exec(c)![1]);
+      expect(line * scale).toBeCloseTo(2, 2);
     }
-    expect(out).toMatch(/stroke-width="2"[^>]*>\s*<circle[^>]*iso-wave/);
+    expect(out).toMatch(/stroke-width="2"[^>]*--iso-ring-w:2px[^>]*>\s*<circle[^>]*iso-wave/);
+    // while it swells: the keyframe's stroke-width divided by its scale, close at every moment
+    const css = readFileSync(new URL("../src/styles/kitbash.css", import.meta.url), "utf8");
+    const body = /@keyframes iso-wave \{([\s\S]*?)\n\}/.exec(css)![1];
+    const stops = [...body.matchAll(/(\d+)% \{[^}]*?stroke-width: calc\(var\(--iso-ring-w\) \/ ([\d.]+)\)/g)].map(
+      (m) => [Number(m[1]) / 100, 1 / Number(m[2])] as const,
+    );
+    expect(stops[0][0]).toBe(0);
+    expect(stops.at(-1)![0]).toBe(1);
+    for (let t = 0; t <= 1; t += 0.01) {
+      const k = stops.findIndex(([o]) => o >= t - 1e-9);
+      const [o1, w1] = stops[Math.max(0, k - 1)];
+      const [o2, w2] = stops[k];
+      const w = o2 === o1 ? w2 : w1 + ((w2 - w1) * (t - o1)) / (o2 - o1);
+      expect(w * (0.6 + 1.8 * t), `at ${t.toFixed(2)}`).toBeGreaterThan(0.97);
+      expect(w * (0.6 + 1.8 * t), `at ${t.toFixed(2)}`).toBeLessThan(1.03);
+    }
+    // at a small unit the line is thinner, never more than half the room between two rings (0.18 of a unit)
+    for (const unit of [8, 12, 16, 22]) {
+      const line = Number(/--iso-ring-w:([\d.]+)px/.exec(at(unit))![1]);
+      expect(line, `unit ${unit}`).toBeLessThanOrEqual((0.18 * unit) / 2 + 0.01);
+      expect(line, `unit ${unit}`).toBeGreaterThan(0.5);
+    }
   });
 
   it("swells every ring from one size, a third of a swell apart, so no two coincide; at rest their sizes differ", () => {

@@ -611,21 +611,53 @@
     opacity: 0;
   }
 }
-/* A mast's rings: each goes out from the dish and stays clear for most of the way, fading only at the end. */
+/* A mast's rings: each goes out from the dish and stays clear for most of the way, fading only at the end. Its line is
+   --iso-ring-w wide in the drawing whatever its swell (its stroke-width divided by the scale, every tenth of the
+   way): it thins and thickens with the scene as the rings and the gaps between them do, so the rings stay apart when
+   the scene is drawn small. */
 @keyframes iso-wave {
   0% {
     transform: scale(0.6);
     opacity: 0;
+    stroke-width: calc(var(--iso-ring-w) / 0.6);
+  }
+  10% {
+    stroke-width: calc(var(--iso-ring-w) / 0.78);
   }
   12% {
     opacity: 1;
   }
+  20% {
+    stroke-width: calc(var(--iso-ring-w) / 0.96);
+  }
+  30% {
+    stroke-width: calc(var(--iso-ring-w) / 1.14);
+  }
+  40% {
+    stroke-width: calc(var(--iso-ring-w) / 1.32);
+  }
+  50% {
+    stroke-width: calc(var(--iso-ring-w) / 1.5);
+  }
+  60% {
+    stroke-width: calc(var(--iso-ring-w) / 1.68);
+  }
   65% {
     opacity: 0.85;
+  }
+  70% {
+    stroke-width: calc(var(--iso-ring-w) / 1.86);
+  }
+  80% {
+    stroke-width: calc(var(--iso-ring-w) / 2.04);
+  }
+  90% {
+    stroke-width: calc(var(--iso-ring-w) / 2.22);
   }
   100% {
     transform: scale(2.4);
     opacity: 0;
+    stroke-width: calc(var(--iso-ring-w) / 2.4);
   }
 }
 @keyframes iso-shake {

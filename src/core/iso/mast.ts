@@ -53,6 +53,12 @@ const DISH = 0.35,
 const RINGS = [0.3, 0.24, 0.18],
   REACH = 2.4 * 0.3,
   SLAB = 0.1;
+/**
+ * How wide a ring's line is in the drawing, in px at the scene's unit: 2, or less at a small unit, where three rings
+ * a third of a swell apart (0.18 of a unit) would otherwise run together. It never takes more than half the room
+ * between two rings, so the gap between them is at least as wide as the line.
+ */
+const ringLine = (unit: number) => +Math.min(2, unit * 0.09).toFixed(2);
 
 /**
  * A failed dish sags: it tips 12° about its own centre, its face turning down. Its parts (the dish, the feed in
@@ -238,26 +244,36 @@ export function isoMast({
     layer: 0,
     depth,
     key: key && `${key}-rings`,
-    render: (ctx): VNode =>
-      h(
+    render: (ctx): VNode => {
+      const line = ringLine(ctx.unit);
+      return h(
         "g",
-        { transform: flat(ctx, BASE + SLAB / 2), fill: "none", stroke: TONE_VAR[meta.tone], "stroke-width": 2 },
-        RINGS.slice(0, rings).map((size, i) =>
-          h("circle", {
+        {
+          transform: flat(ctx, BASE + SLAB / 2),
+          fill: "none",
+          stroke: TONE_VAR[meta.tone],
+          "stroke-width": line,
+          style: { "--iso-ring-w": `${line}px` },
+        },
+        RINGS.slice(0, rings).map((size, i) => {
+          const rest = size / RINGS[0];
+          return h("circle", {
             key: `ring${i}`,
             r: RINGS[0] * ctx.unit,
             class: "iso-ring",
-            // as thick on screen at every size and on the dish's slant: a ring that swells does not thin out
-            "vector-effect": "non-scaling-stroke",
             // all from one size, evenly spaced through the swell (the more traffic, the more often a ring goes out);
-            // the keyframe's scale replaces the one at rest while it runs
+            // the keyframe's scale replaces the one at rest while it runs, and its stroke-width keeps the line
+            // `line` wide in the drawing however far the ring swells. Drawn at its scale, not at a fixed size on
+            // screen, so the rings stay apart when the scene is shown small
             style: {
-              transform: `scale(${+(size / RINGS[0]).toFixed(3)})`,
+              transform: `scale(${+rest.toFixed(3)})`,
+              "stroke-width": `${+(line / rest).toFixed(3)}px`,
               animation: `iso-wave 1.8s linear ${(-i * 1.8) / rings}s infinite`,
             },
-          }),
-        ),
-      ),
+          });
+        }),
+      );
+    },
   };
   return withLabel({ ...mast, apart: [slab] }, label, top, status);
 }
