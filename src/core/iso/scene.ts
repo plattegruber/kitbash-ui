@@ -1802,12 +1802,14 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
     min: size ? [0, 0, 0] : b.min,
     max: [size ? size[0] : b.max[0], size ? size[1] : b.max[1], height ?? b.max[2]],
   });
+  const enters = (t: IsoTravel, b: IsoBox) =>
+    entersBox(t, b) || ((!!size || height !== undefined) && entersBox(t, sortBox(b)));
   const movers = all.filter(travels);
   const inside = new Set<IsoPart>();
   for (let grew = !!round; grew;) {
     grew = false;
     for (const p of movers) {
-      if (inside.has(p) || (!entersBox(p.travel!, round!) && !entersBox(p.travel!, sortBox(round!)))) continue;
+      if (inside.has(p) || !enters(p.travel!, round!)) continue;
       inside.add(p);
       const swept = travelBox(p.travel!);
       if (swept) round = union(round!, swept);
