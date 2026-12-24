@@ -11,9 +11,11 @@
 // through an update) and while they come onto the clock the first time they set off, and a stopped drone whose every
 // copy an update makes anew stays where it stopped; and round a floor, a PanZoom's spotlight stays with its crate, it is
 // fitted from the first frame it is shown from a hidden box, a drag or the wheel begun while it glides takes the
-// content where it is drawn, a click or two fingers that rest and lift let the glide go on, what it spotlights moves by
-// its own CSS transition or animation as if it were not, the frame does not move it from under a press, and what a
-// key focuses stays in sight of a glide under way.
+// content where it is drawn, a click or two fingers that rest and lift let the glide go on (also when they jitter by less
+// than PAN_ZOOM_DRAG, by real touch in Chromium, while a pinch still pinches), a drag keeps what the wheel did while it
+// was held and a finger left from a pinch carries the view at once, what it spotlights moves by its own CSS transition
+// or animation as if it were not, the frame does not move it from under a press, and what a key focuses stays in sight
+// of a glide under way.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 // `node scripts/e2e-motion.mjs --only=stacker` runs only the checks whose names contain that text.
@@ -1277,6 +1279,194 @@ for (const shell of SHELLS) {
       if (Math.abs(end - want) > 0.5 || fitted !== "true")
         problems.push(
           `fingers: ${end.toFixed(1)} px wide once lifted, not the fit's ${want.toFixed(1)} (Fit ${fitted})`,
+        );
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: two fingers that jitter by less than PAN_ZOOM_DRAG while a PanZoom glides are a click; a pinch pinches`,
+    async () => {
+      // Chromium: real touch, through the DevTools protocol; Firefox and WebKit: pointer events made in the page
+      const real = ENGINE === "chromium";
+      const page = await open(shell, real ? { hasTouch: true } : {});
+      const cdp = real ? await page.context().newCDPSession(page) : null;
+      const problems = [];
+      const frameOf = '[role="group"][aria-label="The yard"]';
+      await show(page, yard("intake"));
+      await wait(page, 1000);
+      await page.evaluate(() => {
+        window.clicks = 0;
+        document.querySelector("[data-part=content]").addEventListener("click", () => window.clicks++);
+      });
+      const fr = await page.locator(frameOf).boundingBox();
+      // finger 2 moves by `[dx, dy]`; both lift after
+      const at = ([dx, dy]) => [
+        { x: fr.x + 200, y: fr.y + 150, id: 1 },
+        { x: fr.x + 300 + dx, y: fr.y + 150 + dy, id: 2 },
+      ];
+      const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+      const synthetic = (moves) =>
+        page.evaluate(
+          ([moves, frameOf]) => {
+            const content = document.querySelector(`${frameOf} [data-part=content]`);
+            const r = document.querySelector(frameOf).getBoundingClientRect();
+            const send = (type, id, x, y) =>
+              content.dispatchEvent(
+                new PointerEvent(type, {
+                  bubbles: true,
+                  cancelable: true,
+                  pointerId: 60 + id,
+                  pointerType: "touch",
+                  isPrimary: id === 1,
+                  button: type === "pointermove" ? -1 : 0,
+                  clientX: r.x + x,
+                  clientY: r.y + y,
+                }),
+              );
+            send("pointerdown", 1, 200, 150);
+            send("pointerdown", 2, 300, 150);
+            let last = [300, 150];
+            for (const [dx, dy] of moves) send("pointermove", 2, (last = [300 + dx, 150 + dy])[0], last[1]);
+            send("pointerup", 2, ...last);
+            send("pointerup", 1, 200, 150);
+            // the click a browser may send for the press: a pinch swallows it
+            content.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+          },
+          [moves, frameOf],
+        );
+      const press = async (moves) => {
+        if (!real) return synthetic(moves);
+        await touch("touchStart", [at([0, 0])[0]]);
+        await touch("touchStart", at([0, 0]));
+        for (const move of moves) {
+          await wait(page, 16);
+          await touch("touchMove", at(move));
+        }
+        await wait(page, 30);
+        await touch("touchEnd", []);
+      };
+      const read = () =>
+        page.evaluate((frameOf) => {
+          const frame = document.querySelector(frameOf);
+          return {
+            width: frame.querySelector("[data-part=content]").getBoundingClientRect().width,
+            fit: frame.querySelector("[data-zoom=fit]").getAttribute("aria-disabled"),
+            clicks: window.clicks,
+          };
+        }, frameOf);
+      const want = (await read()).width;
+      const cases = [
+        { name: "1 px", moves: [[1, 0]], pinch: false },
+        { name: "0.3 px", moves: [[0.3, 0.3]], pinch: false },
+        {
+          name: "a pinch",
+          moves: [
+            [10, 0],
+            [20, 0],
+            [40, 0],
+          ],
+          pinch: true,
+        },
+      ];
+      for (const { name, moves, pinch } of cases) {
+        // a spotlight given back sets off a 700 ms glide to the fit; two fingers rest on it 150 ms in
+        await show(page, yard("done", "WO-1"));
+        await wait(page, 1500);
+        const before = (await read()).clicks;
+        await show(page, yard("done"));
+        await wait(page, 150);
+        await press(moves);
+        await wait(page, 1300);
+        const { width, fit, clicks } = await read();
+        if (pinch) {
+          if (fit !== null || Math.abs(width - want) < 2)
+            problems.push(
+              `${name}: ${width.toFixed(1)} px wide once lifted (the fit's ${want.toFixed(1)}), Fit ${fit}`,
+            );
+          if (clicks !== before) problems.push(`${name}: its click reached the content`);
+        } else {
+          if (fit !== "true" || Math.abs(width - want) > 0.5)
+            problems.push(
+              `${name}: ${width.toFixed(1)} px wide once lifted, not the fit's ${want.toFixed(1)} (Fit ${fit})`,
+            );
+          if (!real && clicks !== before + 1) problems.push(`${name}: its click did not reach the content`);
+        }
+        // the view given back, if the press took it
+        if (fit === null) await page.click("[data-zoom=fit]");
+        await wait(page, 900);
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a PanZoom drag keeps what the wheel did while it was held, and a finger left from a pinch carries at once`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      const frameOf = '[role="group"][aria-label="The yard"]';
+      await show(page, yard("intake"));
+      await wait(page, 1000);
+      const rect = () =>
+        page.evaluate((frameOf) => {
+          const r = document.querySelector(`${frameOf} [data-part=content]`).getBoundingClientRect();
+          return [r.x, r.y, r.width];
+        }, frameOf);
+      const off = (a, b, want) =>
+        Math.abs(b[0] - a[0] - want[0]) > 1 || Math.abs(b[1] - a[1] - want[1]) > 1 || Math.abs(b[2] / a[2] - 1) > 0.01;
+      const fr = await page.locator(frameOf).boundingBox();
+      // the mouse pressed on the content, the wheel turned 40 px, then a drag of 10 px to the right
+      const start = await rect();
+      await page.mouse.move(fr.x + 200, fr.y + 150);
+      await page.mouse.down();
+      await page.mouse.wheel(0, 40);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+      for (let i = 1; i <= 5; i++) await page.mouse.move(fr.x + 200 + 2 * i, fr.y + 150);
+      await page.mouse.up();
+      const dragged = await rect();
+      if (off(start, dragged, [10, -40]))
+        problems.push(`wheel then drag: moved ${dragged[0] - start[0]}, ${dragged[1] - start[1]}, not 10, -40`);
+      await page.click("[data-zoom=fit]");
+      await wait(page, 900);
+      // two fingers pinch, one lifts, the other moves 2 px: the view goes with it at once
+      const [pinched, carried] = await page.evaluate((frameOf) => {
+        const content = document.querySelector(`${frameOf} [data-part=content]`);
+        const r = document.querySelector(frameOf).getBoundingClientRect();
+        const send = (type, id, x, y) =>
+          content.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              pointerId: 70 + id,
+              pointerType: "touch",
+              isPrimary: id === 1,
+              button: type === "pointermove" ? -1 : 0,
+              clientX: r.x + x,
+              clientY: r.y + y,
+            }),
+          );
+        const at = () => {
+          const b = content.getBoundingClientRect();
+          return [b.x, b.y, b.width];
+        };
+        send("pointerdown", 1, 200, 150);
+        send("pointerdown", 2, 300, 150);
+        send("pointermove", 2, 340, 150);
+        send("pointerup", 2, 340, 150);
+        const pinched = at();
+        send("pointermove", 1, 202, 151);
+        const carried = at();
+        send("pointerup", 1, 202, 151);
+        return [pinched, carried];
+      }, frameOf);
+      if (off(pinched, carried, [2, 1]))
+        problems.push(
+          `a finger left from a pinch: moved ${carried[0] - pinched[0]}, ${carried[1] - pinched[1]}, not 2, 1`,
         );
       await page.close();
       if (page.errors.length) return page.errors[0];
