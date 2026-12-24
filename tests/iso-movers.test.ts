@@ -1414,6 +1414,35 @@ describe("movers in a group", () => {
         }
   });
 
+  it("a drone in front of one member of a group and behind another is drawn on the side it covers more of", () => {
+    // The drone is in front of the box and behind the tower's cab, in one group: drawn as one, the group cannot be on
+    // both sides of it. It is drawn in front, over the box it covers much of, and so over a corner of the cab. By the
+    // centres of the group, which a far box draws out, it was drawn behind, under the box.
+    const outer = isoGroup({ key: "outer" }, [
+      isoBox({ at: [0.3, 0.3, 0], size: [1.5, 1.5, 1.5] }),
+      isoBox({ at: [7.1, 7.1, 0], size: [1.5, 1.5, 1.5] }),
+      isoGroup({ at: [3.7, 3.7, 0], key: "in" }, [
+        isoTower({ at: [0, 0, 0], size: [1.2, 1.2, 2.6], load: 0.5, status: "running", label: { title: "Tower" } }),
+      ]),
+    ]);
+    const drone = isoRover({
+      variant: "drone",
+      route: [
+        [2.45, 2.45, 2],
+        [5.85, 2.45, 2],
+        [5.85, 5.85, 2],
+        [2.45, 5.85, 2],
+      ],
+      period: 4,
+      delay: 0.19,
+      key: "d",
+      status: "running",
+      carrying: "info",
+    });
+    const order = drawOrder([isoFloor({ size: [10, 10] }), outer, drone]);
+    expect(stillShown(order, "d")).toBeGreaterThan(order.findIndex((p) => p.key === "outer"));
+  });
+
   it("a nested group with a label or a zone is ordered by what it draws, as one without", () => {
     // An inner group with something drawn apart (a label, a zone) was copied without it into the outer group, and the
     // copy lost the boxes of what it draws: the outer group fell back to the inner one's whole box, and a cart passing

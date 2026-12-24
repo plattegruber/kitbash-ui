@@ -205,6 +205,26 @@ function overlapOnScreen(a: IsoBox, b: IsoBox): boolean {
 }
 
 /**
+ * How much of the screen two boxes cover both, in units of the plane they project onto (0 when they cannot overlap).
+ * A box covers the screen where z − y, z − x and x − y each lie between its own bounds: the two cover both where the
+ * first two lie in both pairs of bounds (a rectangle) and the third does too (a strip across it).
+ */
+function overlapArea(a: IsoBox, b: IsoBox): number {
+  const lo1 = Math.max(a.min[2] - a.max[1], b.min[2] - b.max[1]),
+    hi1 = Math.min(a.max[2] - a.min[1], b.max[2] - b.min[1]);
+  const lo2 = Math.max(a.min[2] - a.max[0], b.min[2] - b.max[0]),
+    hi2 = Math.min(a.max[2] - a.min[0], b.max[2] - b.min[0]);
+  const c = Math.max(a.min[0] - a.max[1], b.min[0] - b.max[1]),
+    d = Math.min(a.max[0] - a.min[1], b.max[0] - b.min[1]);
+  if (hi1 <= lo1 || hi2 <= lo2 || d <= c) return 0;
+  // along the rectangle's first side, the length of the second inside the strip is clamp(v - c) − clamp(v - d), with
+  // the clamp to the second side's bounds: H is that clamp's integral
+  const H = (w: number) =>
+    w <= lo2 ? lo2 * w : w <= hi2 ? (lo2 * lo2 + w * w) / 2 : (lo2 * lo2 + hi2 * hi2) / 2 + hi2 * (w - hi2);
+  return Math.max(0, H(hi1 - c) - H(lo1 - c) - (H(hi1 - d) - H(lo1 - d)));
+}
+
+/**
  * Which of two boxes is drawn first: -1 = a, 1 = b, 0 = either (they cannot overlap on screen), null = they
  * share space, so geometry cannot say. One box is behind another when it lies wholly beyond the other's far side
  * along x, along y, or below it along z: the eye looks along −x, −y and −z at once.
@@ -650,36 +670,45 @@ function followTravel(
     const centres = centreDepth(o.box) <= depth ? 1 : -1;
     if (!o.inner) return centres;
     // In a group's box, by what the group draws there: in front of (or behind) each of its parts it can cover or be
-    // covered by, when all agree. A member that travels on its clock is where it is at that moment; one that keeps
-    // other time could be anywhere on its route, so its route has a say only where no other part has one.
-    let side: Beside = 0,
+    // covered by. Where they disagree, the group is drawn as one all the same: on the side of those it covers more of
+    // the screen with, so the least is drawn wrong. A member that travels on its clock is where it is at that moment;
+    // one that keeps other time could be anywhere on its route, so its route has a say only where no other part has one.
+    let sides = 0,
+      front = 0,
+      behind = 0,
       unsure = false,
       loose: Beside = 0,
       doubt = false;
-    for (const b of o.inner) {
-      let q: Beside | null;
-      if (isMover(b)) {
-        const phase = phaseOf(b.travel);
-        if (!phase) {
-          q = relate(box, b.sweep);
-          if (q === null || (q && loose && q !== loose)) doubt = true;
-          else if (q) loose = q;
-          continue;
-        }
-        const pose = b.travel.pose(phase(f));
-        if (pose.hidden) continue;
-        const at = poseInto(pose, memberBox);
-        for (let k = 0; k < 3; k++) {
-          at.min[k] += b.shift[k];
-          at.max[k] += b.shift[k];
-        }
-        q = relate(box, at);
-      } else q = relate(box, b);
+    const vote = (b: IsoBox) => {
+      const q = relate(box, b);
       if (q === null) unsure = true;
-      else if (q && side && q !== side) return centres;
-      else if (q) side = q;
+      else if (q > 0) ((sides |= 1), (front += overlapArea(box, b)));
+      else if (q < 0) ((sides |= 2), (behind += overlapArea(box, b)));
+    };
+    for (const b of o.inner) {
+      if (!isMover(b)) {
+        vote(b);
+        continue;
+      }
+      const phase = phaseOf(b.travel);
+      if (!phase) {
+        const q = relate(box, b.sweep);
+        if (q === null || (q && loose && q !== loose)) doubt = true;
+        else if (q) loose = q;
+        continue;
+      }
+      const pose = b.travel.pose(phase(f));
+      if (pose.hidden) continue;
+      const at = poseInto(pose, memberBox);
+      for (let k = 0; k < 3; k++) {
+        at.min[k] += b.shift[k];
+        at.max[k] += b.shift[k];
+      }
+      vote(at);
     }
-    return side || (unsure || doubt ? centres : loose);
+    if (sides === 1 || sides === 2) return sides === 1 ? 1 : -1;
+    if (sides) return front > behind ? 1 : behind > front ? -1 : centres;
+    return unsure || doubt ? centres : loose;
   };
   // a partner that jumps back to its start comes in behind the rest: each stretch lies between two such jumps
   // (a partner followed over several laps of its own jumps back once per lap)
