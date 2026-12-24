@@ -274,8 +274,21 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
         cx + LANE_CRATE / 2 < x + w &&
         cy + LANE_CRATE / 2 >= y &&
         cy + LANE_CRATE / 2 < y + d;
-      const frame = (grow: number) =>
-        silhouette([-grow, -grow, 0], [LANE_CRATE + grow * 2, LANE_CRATE + grow * 2, LANE_CRATE + grow], unit);
+      // A mark round a crate (chosen, focused): the crate's outline, a regular hexagon about its middle, where it is
+      // drawn round, grown by a pixel of the drawing (for the crate's own lines, which grow as it is enlarged) and by
+      // `gap` pixels on screen however far a PanZoom enlarges it; but never by more than `most` of a unit, so that far
+      // out it shrinks with the crate and stays inside the lane's window, which clips it
+      const crateOutline = silhouette([0, 0, 0], [LANE_CRATE, LANE_CRATE, LANE_CRATE], unit);
+      const inner = +(LANE_CRATE * ISO_COS * unit).toFixed(2);
+      const around = (gap: number, most: number, line: number) => {
+        const stroke = screenStroke(line);
+        const reach = `min(1 + ${gap} / var(--pan-zoom-scale, 1), ${+(most * unit).toFixed(2)})`;
+        return {
+          points: crateOutline,
+          ...stroke,
+          style: { ...stroke.style, transform: `scale(calc(1 + ${reach} / ${inner}))` },
+        };
+      };
       // in one spot, those buried first: one that comes to be buried there goes in under the crate on top
       const sorted = [...crates].sort(
         (a, b) => a.at[0] + a.at[1] + a.at[2] - (b.at[0] + b.at[1] + b.at[2]) || +!!b.hidden - +!!a.hidden,
@@ -448,20 +461,13 @@ export function isoLane({ at, size, height = 1.3, crates, only, selectable, dept
               !flag &&
                 !c.hidden &&
                 c.selected &&
-                h("polygon", {
-                  key: "selected",
-                  points: frame(0.07),
-                  fill: "none",
-                  stroke: "var(--color-ink)",
-                  ...screenStroke(1.5),
-                }),
+                h("polygon", { key: "selected", fill: "none", stroke: "var(--color-ink)", ...around(1.5, 0.12, 1.5) }),
               button &&
                 h("polygon", {
                   key: "ring",
-                  points: frame(0.15),
                   fill: "none",
                   stroke: "var(--color-info)",
-                  ...screenStroke(2),
+                  ...around(5, 0.26, 2),
                   class: SELECTABLE_RING_CLASS,
                 }),
             ),

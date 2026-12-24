@@ -878,6 +878,45 @@ describe("attachPanZoom", () => {
       expect(s.glide()).toBe("view");
       expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: true });
     });
+    it("a press that is only a click lets a button's or a key's glide go on, from where it held it", () => {
+      for (const start of ["in", "ArrowLeft"]) {
+        const s = stage();
+        s.attach();
+        if (start === "in") s.button("in").click();
+        else s.keydown(s.button("in"), start);
+        const going = s.view();
+        expect(s.glide()).toBe("step");
+        // a fifth of the way there
+        const at = { x: going.x / 5, y: going.y / 5, scale: 0.5 + (going.scale - 0.5) / 5 };
+        const real = window.getComputedStyle.bind(window);
+        const spy = vi
+          .spyOn(window, "getComputedStyle")
+          .mockImplementation((el, pseudo) =>
+            el === s.content
+              ? ({ transform: `matrix(${at.scale}, 0, 0, ${at.scale}, ${at.x}, ${at.y})` } as CSSStyleDeclaration)
+              : real(el, pseudo),
+          );
+        s.pointer("pointerdown", 1, [50, 50]);
+        expect(s.view()).toEqual(at);
+        s.pointer("pointerup", 1, [50, 50]);
+        // on its way again, not drawn at its end at once
+        expect(s.view()).toEqual(going);
+        expect(s.glide()).toBe("step");
+        expect(s.states.at(-1)!.fitted).toBe(false);
+        spy.mockRestore();
+      }
+    });
+    it("two fingers that rest and lift without moving are a click too", () => {
+      const s = gliding();
+      s.pointer("pointerdown", 1, [50, 50]);
+      s.pointer("pointerdown", 2, [150, 50]);
+      expect(s.view()).toEqual({ x: -115, y: -57, scale: 0.669 });
+      s.pointer("pointerup", 1, [50, 50]);
+      s.pointer("pointerup", 2, [150, 50]);
+      expect(s.view()).toEqual(FIT);
+      expect(s.glide()).toBe("view");
+      expect(s.states.at(-1)).toEqual({ scale: 0.5, fitted: true });
+    });
     it("but once the glide is over, the view is where it went", () => {
       const s = gliding("matrix(0.5, 0, 0, 0.5, 0, 0)");
       s.pointer("pointerdown", 1, [50, 50]);
@@ -1008,6 +1047,58 @@ describe("attachPanZoom", () => {
     });
   });
 
+  it("leaves the page's own CSS transitions and animations in place, and finds the thing again when they end", async () => {
+    // WebKit does not put a CSSTransition or a CSSAnimation back as it was once its effect has been set aside
+    for (const kind of ["CSSTransition", "CSSAnimation"]) {
+      const s = stage();
+      s.attach();
+      class Effect {
+        writes = 0;
+        #target: Element | null = null;
+        get target() {
+          return this.#target;
+        }
+        set target(el: Element | null) {
+          this.writes++;
+          this.#target = el;
+        }
+        getComputedTiming() {
+          return { endTime: 1500 };
+        }
+      }
+      class Css {}
+      vi.stubGlobal("KeyframeEffect", Effect);
+      vi.stubGlobal(kind, Css);
+      const el = s.thing("x", [100, 100]);
+      const effect = new Effect();
+      effect.target = el;
+      effect.writes = 0;
+      let end!: () => void;
+      let done = false;
+      const glide = Object.assign(new Css(), {
+        effect,
+        playState: "running",
+        finished: new Promise<void>((r) => (end = r)),
+      });
+      el.getAnimations = () => (done ? [] : [glide as unknown as Animation]);
+      el.getBoundingClientRect = () => {
+        const v = s.view();
+        const [x, y] = done ? [600, 400] : [100, 100];
+        return box(100 + v.x + x * v.scale, 50 + v.y + y * v.scale, 40 * v.scale, 40 * v.scale);
+      };
+      s.frame.setAttribute("data-spotlight", "x");
+      await nextFrame();
+      expect(effect.writes).toBe(0);
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(120, 1);
+      done = true;
+      end();
+      await nextFrame();
+      expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+      expect(under(s.view(), [200, 150])[1]).toBeCloseTo(420, 1);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("gives the content the scale it is drawn at, for lines that keep their width on screen", async () => {
     const s = stage();
     s.attach();
@@ -1069,6 +1160,67 @@ describe("attachPanZoom", () => {
     expect(s.view()).toEqual({ ...after, x: after.x + 6 });
     s.pointer("pointerup", 1, [56, 50]);
     expect(s.view()).toEqual({ ...after, x: after.x + 6 });
+  });
+
+  it("two fingers that rest without moving while the spotlight changes let the view go to it when they lift", async () => {
+    const s = stage();
+    s.thing("ship", [600, 400]);
+    s.attach();
+    s.pointer("pointerdown", 1, [50, 50]);
+    s.pointer("pointerdown", 2, [150, 50]);
+    s.frame.setAttribute("data-spotlight", "ship");
+    await nextFrame();
+    expect(s.view()).toEqual(FIT);
+    s.pointer("pointerup", 2, [150, 50]);
+    s.pointer("pointerup", 1, [50, 50]);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    expect(under(s.view(), [200, 150])[1]).toBeCloseTo(420, 1);
+    expect(s.glide()).toBe("view");
+    expect(s.states.at(-1)!.fitted).toBe(true);
+  });
+
+  it("keeps the reader's view in the frame when the content shrinks under it", () => {
+    const s = stage();
+    s.attach();
+    for (let i = 0; i < 3; i++) s.button("in").click();
+    // dragged as far as it goes toward the far end: a strip of the content is left in the frame
+    s.pointer("pointerdown", 1, [10, 10]);
+    s.pointer("pointermove", 1, [-5000, -5000]);
+    s.pointer("pointerup", 1, [-5000, -5000]);
+    const theirs = s.view();
+    expect(theirs.x).toBeCloseTo(32 - 800 * theirs.scale, 1);
+    // the content loses most of its width and height (a line of seven becomes three)
+    s.sizes.content = [240, 180];
+    s.resize();
+    const v = s.view();
+    const kept = keepInFrame(theirs, [400, 300], [240, 180]);
+    expect(v.x).toBeCloseTo(kept.x, 1);
+    expect(v.y).toBeCloseTo(kept.y, 1);
+    expect(v.scale).toBe(theirs.scale);
+    expect(v.x + 240 * v.scale).toBeGreaterThanOrEqual(32 - 0.01);
+    expect(v.y + 180 * v.scale).toBeGreaterThanOrEqual(32 - 0.01);
+    expect(s.glide()).toBeUndefined();
+    expect(s.states.at(-1)!.fitted).toBe(false);
+  });
+
+  it("and when it shrinks under a drag after its last move, draws the view held in the frame once the drag ends", () => {
+    const s = stage();
+    s.attach();
+    for (let i = 0; i < 3; i++) s.button("in").click();
+    s.pointer("pointerdown", 1, [10, 10]);
+    s.pointer("pointermove", 1, [-5000, -5000]);
+    const theirs = s.view();
+    s.sizes.content = [240, 180];
+    s.resize();
+    // not moved from under the hand
+    expect(s.view()).toEqual(theirs);
+    s.pointer("pointerup", 1, [-5000, -5000]);
+    const kept = keepInFrame(theirs, [400, 300], [240, 180]);
+    expect(s.view().x).toBeCloseTo(kept.x, 1);
+    expect(s.view().y).toBeCloseTo(kept.y, 1);
+    expect(s.view().scale).toBe(theirs.scale);
+    expect(s.glide()).toBeUndefined();
+    expect(s.states.at(-1)!.fitted).toBe(false);
   });
 
   it("forgets a press let go outside the frame", async () => {

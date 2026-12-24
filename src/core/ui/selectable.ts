@@ -23,7 +23,8 @@ export interface SelectHandlers {
 export const SELECTABLE_CLASS = "group/select cursor-pointer outline-none";
 /**
  * Classes for the focus ring drawn inside a selectable element: shown while it has keyboard focus. Draw it in
- * `var(--color-info)`, 2px on screen (`screenStroke(2)`), just outside the shape, as `focus-ring` does for HTML.
+ * `var(--color-info)`, 2px on screen (`screenStroke(2)`), just outside the shape, as `focus-ring` does for HTML. In a
+ * `PanZoom`, keep the gap on screen too (divide it by `var(--pan-zoom-scale, 1)` in CSS, as `selectArea` does).
  */
 export const SELECTABLE_RING_CLASS = "pointer-events-none opacity-0 group-focus-visible/select:opacity-100";
 
@@ -58,15 +59,21 @@ export function selectButton(id: string, label: string, selected = false, classN
 
 /**
  * What a reader presses in a drawing: an invisible rectangle over the thing (`x`, `y`, `width`, `height` in the
- * drawing's pixels) that takes the pointer, and the focus ring 3px outside it. Make these the only children of the
+ * drawing's pixels) that takes the pointer, and the focus ring 3px outside it. In a `PanZoom` the ring stays as close
+ * on screen at any zoom: one of the drawing's pixels out (for the shape's own outline, enlarged with it) and two of the
+ * screen's (a scene fitted to its box keeps it 3 of the drawing's pixels out). Make these the only children of the
  * element made with `selectButton` (or of a link), drawn over the thing, and mark the thing's own text
  * `aria-hidden`: a button that holds no text is named by its label alone, which the visible words are part of.
  */
 export function selectArea(x: number, y: number, width: number, height: number): VNode[] {
+  const ring = screenStroke(2);
+  // a pixel of the drawing, for the shape's own outline (which grows as it is enlarged), and two on screen
+  const gap = "(1px + 2px / var(--pan-zoom-scale, 1))";
   return [
     h("rect", { key: "hit", x, y, width, height, fill: "none", "pointer-events": "all" }),
     h("rect", {
       key: "ring",
+      // where it is at the drawing's own size; the style below moves it with a PanZoom's scale
       x: x - 3,
       y: y - 3,
       width: width + 6,
@@ -74,7 +81,16 @@ export function selectArea(x: number, y: number, width: number, height: number):
       rx: 3,
       fill: "none",
       stroke: "var(--color-info)",
-      ...screenStroke(2),
+      ...ring,
+      // the gap on screen, as the line's width is: SVG geometry as CSS, which overrides the attributes above
+      style: {
+        ...ring.style,
+        x: `calc(${x}px - ${gap})`,
+        y: `calc(${y}px - ${gap})`,
+        width: `calc(${width}px + 2 * ${gap})`,
+        height: `calc(${height}px + 2 * ${gap})`,
+        rx: `calc(${gap})`,
+      },
       class: SELECTABLE_RING_CLASS,
     }),
   ];
