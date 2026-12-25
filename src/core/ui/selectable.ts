@@ -200,9 +200,23 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
     }
   };
 
+  // What a press went down on, and where. The drawing can move under a press that stays put (a cart on its route, a
+  // crate gliding), or show another copy of the same thing there (a mover's copies take turns), so its click lands on
+  // what holds both: a press that stayed put selects what it went down on.
+  let down: { id: string; x: number; y: number } | null = null;
+  const pointerdown = (e: Event) => {
+    const p = e as PointerEvent;
+    const el = p.isPrimary !== false && p.button === 0 ? owner(p.target) : null;
+    down = el ? { id: el.getAttribute("data-select")!, x: p.clientX, y: p.clientY } : null;
+  };
   const click = (e: Event) => {
+    const [was, m] = [down, e as MouseEvent];
+    down = null;
     const el = owner(e.target);
     if (el) on.onSelect?.(el.getAttribute("data-select")!);
+    // a click from that press (not a key's, nor a script's), the hand where it went down
+    else if (was && m.detail > 0 && Math.hypot(m.clientX - was.x, m.clientY - was.y) <= PRESS_SLOP)
+      on.onSelect?.(was.id);
   };
   const keydown = (e: Event) => {
     const event = e as KeyboardEvent;
@@ -378,12 +392,14 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
     attributeFilter: ["role", "tabindex", "href", "aria-current"],
   });
   settle();
+  root.addEventListener("pointerdown", pointerdown);
   root.addEventListener("click", click);
   root.addEventListener("keydown", keydown);
   root.addEventListener("focusin", focusin);
   root.addEventListener("focusout", focusout);
   return () => {
     watch?.disconnect();
+    root.removeEventListener("pointerdown", pointerdown);
     root.removeEventListener("click", click);
     root.removeEventListener("keydown", keydown);
     root.removeEventListener("focusin", focusin);
@@ -399,6 +415,8 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
 }
 
 const BUTTON = '[data-select][role="button"][tabindex]';
+/** How far, in CSS pixels, a hand may move between a press and its click and still select what it went down on. */
+const PRESS_SLOP = 8;
 /** How long a thing that cannot take focus yet is waited for: about two seconds of frames. */
 const WAIT_FRAMES = 120;
 const frame = (fn: () => void) =>

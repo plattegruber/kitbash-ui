@@ -20,6 +20,7 @@ import {
   groundAreas,
   groundRound,
   LABEL_STEP_UP,
+  moverTarget,
   routeTrack,
 } from "./iso-internal";
 import { routeMotion, type IsoRouteProps } from "./route";
@@ -1344,6 +1345,12 @@ export interface IsoAgentProps extends Partial<Omit<IsoRouteProps, "status">> {
   /** Default "running". With a `route`, it walks only while running; otherwise it stands where `progress` puts it. */
   status?: Status;
   /**
+   * A press on it selects this id (`onSelect`), standing or walking its route: a `PanZoom` given the same id as its
+   * `spotlight` follows it. It is not a stop for the keyboard (a moving thing is hard to press, and focus would chase
+   * it): give the same id a button too (an `isoLabel` with `select`, or a list beside the scene).
+   */
+  select?: string;
+  /**
    * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
    * drawn in front. A mover given one is drawn once, in that place in the order, instead of following its route
    * through it. Leave it out and the scene works the order out as it moves.
@@ -1420,12 +1427,23 @@ function drawAgent(ctx: IsoCtx, at: Vec3, status: Status): VNode {
  * routes across it by at least a mover's width and a margin (an agent is 0.38 wide, a cart 0.46). Its antenna and its
  * bob keep their size from unit 32 up, and shrink with a smaller unit.
  */
-export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...walk }: IsoAgentProps = {}): IsoPart {
+export function isoAgent({
+  at = [0, 0, 0],
+  status = "running",
+  select,
+  depth,
+  key,
+  ...walk
+}: IsoAgentProps = {}): IsoPart {
   checkPoint("isoAgent", "at", at);
   checkStatus("isoAgent", "status", status);
+  if (select !== undefined) checkText("isoAgent", "select", select);
   const s = AGENT;
   const height = s + 0.2 + 0.3; // hovering, with its antenna
-  if (!walk.route) return part(at, [s, s], (ctx) => drawAgent(ctx, at, status), { height, depth, key });
+  /** One drawing with its far corner at `from`: with `select`, over what a press takes. */
+  const drawn = (ctx: IsoCtx, from: Vec3) =>
+    moverTarget(select, { at: from, size: [s, s, height] }, ctx, [drawAgent(ctx, from, status)]);
+  if (!walk.route) return part(at, [s, s], (ctx) => drawn(ctx, at)[0], { height, depth, key });
   // walking: drawn around its centre, which the route moves
   const motion = routeMotion({ ...walk, route: walk.route, status }, "isoAgent");
   const centred: Vec3 = [-s / 2, -s / 2, 0];
@@ -1434,7 +1452,7 @@ export function isoAgent({ at = [0, 0, 0], status = "running", depth, key, ...wa
     part(
       [here[0] - s / 2, here[1] - s / 2, here[2]],
       [s, s],
-      (ctx) => motion.carrier(ctx, show, [drawAgent({ ...ctx, offset: [0, 0, 0] }, centred, status)], undefined, laps),
+      (ctx) => motion.carrier(ctx, show, drawn({ ...ctx, offset: [0, 0, 0] }, centred), undefined, laps),
       { height, depth, key: copyKey },
     );
   const track = routeTrack({ ...walk, route: walk.route }, key && `${key}-track`);

@@ -1650,3 +1650,411 @@ describe("attachPanZoom", () => {
     expect(s.states.length).toBe(told);
   });
 });
+
+describe("attachPanZoom follows a spotlit thing that moves round a loop", () => {
+  /**
+   * A stage whose animation frames and clock the test turns: `flush()` runs the frames asked for, `clock.now` is the
+   * page's time in ms. `cart(id, at)` puts something in the content as a mover is drawn: copies that each carry the id,
+   * in a carrier that loops round its route (an animation without end, moving it), only `shown` of them visible.
+   */
+  function looping() {
+    const s = stage();
+    const frames = new Map<number, FrameRequestCallback>();
+    let next = 1;
+    const asked = { count: 0 };
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((fn) => {
+      asked.count++;
+      frames.set(next, fn);
+      return next++;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => void frames.delete(id));
+    const clock = { now: 0 };
+    vi.spyOn(performance, "now").mockImplementation(() => clock.now);
+    class Effect {
+      constructor(public moves = true) {}
+      getComputedTiming() {
+        return { iterations: Infinity, endTime: Infinity };
+      }
+      getKeyframes() {
+        return this.moves
+          ? [
+              { offset: 0, offsetDistance: "0%" },
+              { offset: 1, offsetDistance: "100%" },
+            ]
+          : [{ offset: 0, visibility: "hidden" }];
+      }
+    }
+    vi.stubGlobal("KeyframeEffect", Effect);
+    const state = { at: [100, 100] as PanZoomPoint, size: [40, 40] as PanZoomPoint, play: "running" };
+    /** `where`: where this one is, when it is not the one `state` moves (a second mover). */
+    const cart = (id: string, copies = 3, shown = 1, where: { at: PanZoomPoint; size: PanZoomPoint } = state) =>
+      Array.from({ length: copies }, (_, k) => {
+        const carrier = s.content.appendChild(document.createElement("div"));
+        // its route and the copy's showing: only the route moves it
+        const loops = [new Effect(true), new Effect(false)].map((effect) => ({
+          effect,
+          get playState() {
+            return state.play;
+          },
+        }));
+        carrier.getAnimations = () => loops as unknown as Animation[];
+        const el = carrier.appendChild(document.createElement("span"));
+        el.setAttribute("data-select", id);
+        el.setAttribute("aria-hidden", "true");
+        if (k !== shown) el.style.visibility = "hidden";
+        // a hidden copy stands elsewhere, as one drawn for another stretch of the route might be measured
+        el.getBoundingClientRect = () => {
+          const v = s.view();
+          const [x, y] = k === shown ? where.at : [700, 500];
+          return box(100 + v.x + x * v.scale, 50 + v.y + y * v.scale, where.size[0] * v.scale, where.size[1] * v.scale);
+        };
+        return el;
+      });
+    const flush = () => {
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach((fn) => fn(clock.now));
+    };
+    /** The point of the content in the middle of the frame. */
+    const middle = () => under(s.view(), [200, 150]);
+    return { ...s, cart, state, flush, clock, frames, asked, middle };
+  }
+
+  it("moves in on the copy shown, then keeps it in the middle every frame, at one scale, without a glide", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    // moving in from the fit, by the frame's own steps rather than a glide that would leave it behind
+    expect(s.glide()).toBeUndefined();
+    expect(s.frames.size).toBe(1);
+    const scale = 0.5 * 2.5;
+    for (let t = 100; t <= 1400; t += 100) {
+      s.clock.now = t;
+      s.state.at = [100 + t / 4, 100 + t / 10];
+      s.flush();
+      expect(s.frames.size, `${t} ms`).toBe(1);
+    }
+    expect(s.view().scale).toBeCloseTo(scale, 5);
+    expect(s.middle()[0]).toBeCloseTo(100 + 1400 / 4 + 20, 1);
+    expect(s.middle()[1]).toBeCloseTo(100 + 140 + 20, 1);
+    // larger as it turns a corner: the view follows it, and does not zoom
+    s.state.size = [80, 60];
+    s.state.at = [300, 200];
+    s.clock.now = 1500;
+    s.flush();
+    expect(s.view().scale).toBeCloseTo(scale, 5);
+    expect(s.middle()[0]).toBeCloseTo(340, 1);
+    expect(s.middle()[1]).toBeCloseTo(230, 1);
+    expect(s.glide()).toBeUndefined();
+    expect(s.states.at(-1)).toEqual({ scale, fitted: true });
+  });
+
+  it("spotlit from one mover to another, chooses the scale again and eases over to it", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.cart("drone");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    expect(s.view().scale).toBeCloseTo(1.25, 5);
+    // the other one: larger, and elsewhere
+    s.state.size = [300, 240];
+    s.state.at = [400, 300];
+    s.frame.setAttribute("data-spotlight", "drone");
+    await settle();
+    s.clock.now = 1100;
+    s.flush();
+    // on its way, not there at a jump
+    expect(s.middle()[0]).toBeLessThan(540);
+    s.clock.now = 2000;
+    s.flush();
+    expect(s.view().scale).toBeLessThan(1.25);
+    expect(s.middle()[0]).toBeCloseTo(550, 1);
+    expect(s.middle()[1]).toBeCloseTo(420, 1);
+  });
+
+  it("eases in over the 700 ms of a view's glide, from where the view was", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.attach();
+    s.state.at = [400, 300];
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    const seen: number[] = [];
+    for (let t = 0; t <= 800; t += 100) {
+      s.clock.now = t;
+      s.flush();
+      seen.push(s.view().scale);
+    }
+    // from the fit (0.5) to 2.5 times it, never past, there by 700 ms; told once, where it is going, as a glide is
+    for (let k = 1; k < seen.length; k++) expect(seen[k]).toBeGreaterThanOrEqual(seen[k - 1] - 1e-9);
+    expect(s.states.filter((t) => t.scale !== 0.5)).toEqual([{ scale: 1.25, fitted: true }]);
+    expect(seen[1]).toBeGreaterThan(0.5);
+    expect(seen[1]).toBeLessThan(1.25);
+    expect(seen[7]).toBeCloseTo(1.25, 5);
+    expect(s.middle()[0]).toBeCloseTo(420, 1);
+  });
+
+  it("stops at once when the reader takes the view, and goes on from Fit", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    s.pointer("pointerdown", 1, [50, 50]);
+    // a press only: the view stays where it is while it is held, and the loop goes on
+    s.state.at = [150, 120];
+    s.clock.now = 1100;
+    const held = s.view();
+    s.flush();
+    expect(s.view()).toEqual(held);
+    expect(s.frames.size).toBe(1);
+    s.pointer("pointermove", 1, [90, 90]);
+    expect(s.frames.size).toBe(0);
+    s.pointer("pointerup", 1, [90, 90]);
+    const theirs = s.view();
+    s.state.at = [500, 300];
+    s.clock.now = 1200;
+    s.flush();
+    await settle();
+    expect(s.view()).toEqual(theirs);
+    expect(s.frames.size).toBe(0);
+    // given back: it moves in on the thing again, and follows it
+    s.button("fit").click();
+    expect(s.frames.size).toBe(1);
+    s.clock.now = 2000;
+    s.flush();
+    expect(s.middle()[0]).toBeCloseTo(520, 1);
+    expect(s.middle()[1]).toBeCloseTo(320, 1);
+  });
+
+  it("a press that stays put lets it go on, moving in again from where it held the view", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    s.pointer("pointerdown", 1, [50, 50]);
+    s.state.at = [400, 300];
+    s.clock.now = 1100;
+    s.flush();
+    s.pointer("pointerup", 1, [50, 50]);
+    s.clock.now = 1200;
+    s.flush();
+    // on its way back to it, not there at a jump
+    expect(s.middle()[0]).toBeGreaterThan(120);
+    expect(s.middle()[0]).toBeLessThan(420);
+    s.clock.now = 2000;
+    s.flush();
+    expect(s.middle()[0]).toBeCloseTo(420, 1);
+  });
+
+  it("stops when the spotlight goes, gliding back to the fit; when the thing stops, framing it where it stands", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    s.frame.removeAttribute("data-spotlight");
+    await settle();
+    // (the one frame any change of spotlight looks again in, which finds nothing to do)
+    s.flush();
+    expect(s.frames.size).toBe(0);
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBe("view");
+    // stopped (held where it is: its loops paused), the frame moves in on where it stands, with a glide, once
+    s.state.at = [600, 100];
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    expect(s.frames.size).toBe(1);
+    s.state.play = "paused";
+    s.clock.now = 2000;
+    s.flush();
+    await settle();
+    // (and looks once more in the next frame, for where it comes to rest: where it is)
+    expect(s.frames.size).toBe(1);
+    s.flush();
+    expect(s.frames.size).toBe(0);
+    expect(s.middle()[0]).toBeCloseTo(620, 1);
+    expect(s.middle()[1]).toBeCloseTo(120, 1);
+    // set going again (the renderer changes it), it is followed again
+    s.state.play = "running";
+    s.content.lastElementChild!.setAttribute("style", "");
+    await settle();
+    s.flush();
+    expect(s.frames.size).toBe(1);
+  });
+
+  it("nothing runs while nothing is spotlit, nor for a thing that does not loop, nor once cleaned up", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.thing("ship", [300, 300]);
+    const off = s.attach();
+    await settle();
+    expect(s.frames.size).toBe(0);
+    s.frame.setAttribute("data-spotlight", "ship");
+    await settle();
+    s.flush();
+    await settle();
+    expect(s.frames.size).toBe(0);
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    expect(s.frames.size).toBe(1);
+    off();
+    expect(s.frames.size).toBe(0);
+  });
+
+  it("follows nothing while the frame is scrolled out of sight, and moves in on the thing when it comes back", async () => {
+    const s = looping();
+    let seen: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(fn: typeof seen) {
+          seen = fn;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    s.cart("cart");
+    const off = s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    expect(s.frames.size).toBe(1);
+    seen!([{ isIntersecting: false }]);
+    expect(s.frames.size).toBe(0);
+    // spotlit afresh, or the content changing, while out of sight: still nothing runs
+    s.frame.setAttribute("data-spotlight", "cart");
+    s.content.lastElementChild!.setAttribute("style", "");
+    await settle();
+    s.flush();
+    expect(s.frames.size).toBe(0);
+    // in sight again: it moves in on where the thing is now, and follows it
+    s.state.at = [500, 300];
+    seen!([{ isIntersecting: true }]);
+    expect(s.frames.size).toBe(1);
+    s.clock.now = 1100;
+    s.flush();
+    expect(s.middle()[0]).toBeLessThan(510);
+    s.clock.now = 2000;
+    s.flush();
+    expect(s.middle()[0]).toBeCloseTo(520, 1);
+    off();
+    expect(s.frames.size).toBe(0);
+  });
+
+  it("stops while the tab or the frame is hidden, and moves in on where the thing is when shown again", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    let hidden = true;
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(s.frames.size).toBe(0);
+    s.state.at = [500, 400];
+    hidden = false;
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(s.frames.size).toBe(1);
+    s.clock.now = 2000;
+    s.flush();
+    expect(s.middle()[0]).toBeCloseTo(520, 1);
+    // a frame drawn at no size (a closed Collapsible)
+    s.sizes.frame = [0, 0];
+    s.flush();
+    expect(s.frames.size).toBe(0);
+    s.sizes.frame = [400, 300];
+    s.resize();
+    expect(s.frames.size).toBe(1);
+    delete (document as { hidden?: boolean }).hidden;
+  });
+
+  it("follows the mover, not a label that selects the same id and stands where it is", async () => {
+    const s = looping();
+    s.cart("cart");
+    // the button the reader chose it by, far from where the cart is
+    s.thing("cart", [20, 540]);
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    for (let t = 100; t <= 1200; t += 100) {
+      s.clock.now = t;
+      s.state.at = [100 + t / 4, 100];
+      s.flush();
+    }
+    expect(s.view().scale).toBeCloseTo(1.25, 5);
+    expect(s.middle()[0]).toBeCloseTo(100 + 1200 / 4 + 20, 1);
+    expect(s.middle()[1]).toBeCloseTo(120, 1);
+  });
+
+  it("sets off after a mover again when motion is no longer reduced, with nothing in the content changed", async () => {
+    const changes: (() => void)[] = [];
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_: string, fn: () => void) => changes.push(fn),
+      removeEventListener: (_: string, fn: () => void) => changes.splice(changes.indexOf(fn), 1),
+    }));
+    const s = looping();
+    s.cart("cart");
+    // reduced: its loop is taken away, and it stands where it is
+    s.state.play = "idle";
+    const off = s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.flush();
+    expect(s.frames.size).toBe(0);
+    expect(changes.length).toBe(1);
+    // no longer reduced: it loops again, and the frame follows it
+    s.state.play = "running";
+    changes.forEach((fn) => fn());
+    expect(s.frames.size).toBe(1);
+    s.clock.now = 100;
+    s.flush();
+    expect(s.frames.size).toBe(1);
+    s.state.at = [400, 300];
+    s.clock.now = 1000;
+    s.flush();
+    expect(s.middle()[0]).toBeCloseTo(420, 1);
+    off();
+    expect(changes.length).toBe(0);
+  });
+
+  it("looks once more in the frame after its loop goes, and frames it where it comes to rest", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    // its loop taken away (motion reduced) while it is still drawn where it was: the follow ends there
+    s.state.play = "idle";
+    s.clock.now = 1300;
+    s.flush();
+    // drawn at its still place a frame later, with nothing in the content changed
+    s.state.at = [500, 400];
+    s.flush();
+    expect(s.glide()).toBe("view");
+    expect(s.middle()[0]).toBeCloseTo(520, 1);
+    expect(s.middle()[1]).toBeCloseTo(420, 1);
+    s.flush();
+    expect(s.frames.size).toBe(0);
+  });
+});

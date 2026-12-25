@@ -80,6 +80,7 @@
   import FoldCopy from "./FoldCopy.svelte";
   import FoldGroups from "./FoldGroups.svelte";
   import FoldUsage from "./FoldUsage.svelte";
+  import MoverPanel from "./MoverPanel.svelte";
   import PanZoomPanel from "./PanZoomPanel.svelte";
   import SelectableFloorPanel from "./SelectableFloorPanel.svelte";
   import SelectableGraphPanel from "./SelectableGraphPanel.svelte";
@@ -658,6 +659,8 @@
         <SelectableFloorPanel {sim} />
         <!-- A hall larger than its panel, in a frame to pan and zoom -->
         <PanZoomPanel {sim} />
+        <!-- Movers that select, followed by a spotlight -->
+        <MoverPanel />
       </div>
     </Section>
   </main>

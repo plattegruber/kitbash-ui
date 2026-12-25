@@ -45,9 +45,10 @@ export interface PanZoomOptions extends PanZoomHandlers {
   label: string;
   /**
    * The id of something in the content to move in on (what it carries as `data-select`: a station, an item, a
-   * critter), for as long as it is given and the reader has not taken the view: an unattended display shows where
-   * something just happened. The view glides there, and back to the fit when it is taken away. All of the thing is
-   * framed: 2.5 times the fitted size, or less where that would leave some of it out of the frame.
+   * critter, a cart), for as long as it is given and the reader has not taken the view: an unattended display shows
+   * where something just happened. The view glides there, and back to the fit when it is taken away. All of the thing
+   * is framed: 2.5 times the fitted size, or less where that would leave some of it out of the frame. A mover that loops
+   * round a route is followed each frame, at one scale, until it stops.
    */
   spotlight?: string;
   class?: string;
@@ -81,6 +82,10 @@ const DRIFT = 16;
  * the scale the hand leaves.
  */
 const RESTYLE = 120;
+/** How long, in ms, the view takes to move in on a spotlit thing that moves round a loop: as long as a view's glide. */
+const CHASE = 700;
+/** How often, at most, in ms, a thing followed round its loop is looked up again while the content does not change. */
+const LOOK_AGAIN = 250;
 
 const IDENTITY: PanZoomView = { x: 0, y: 0, scale: 1 };
 const finite = (...values: number[]) => values.every(Number.isFinite);
@@ -177,6 +182,8 @@ export const isDrag = (dx: number, dy: number, start = PAN_ZOOM_DRAG) => Math.hy
 /** How far from the frame's edges, in pixels, a spotlit thing is kept, and what the keyboard brings into the frame. */
 const MARGIN = 8;
 const SVG = "http://www.w3.org/2000/svg";
+/** What a keyframe holds besides the properties it animates, and what only shows and hides a thing (a mover's copies). */
+const STILL_KEYS = new Set(["offset", "computedOffset", "easing", "composite", "visibility", "opacity"]);
 /** The box round two boxes. */
 const union = (a: PanZoomBox, b: PanZoomBox): PanZoomBox => [
   Math.min(a[0], b[0]),
@@ -323,6 +330,13 @@ export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
  *   `data-select`, all of it in the frame (`spotlightView`), and stays with it: to where it is going while it glides,
  *   after it when it moves, and to it when it comes into the content. What is too large to frame whole even at the fit
  *   keeps its button (the `[data-select]` element with `role="button"`: what the reader chose it by) in the frame.
+ * - What loops round a route (a running cart, drone or agent with `select`: an animation without end that moves it, on
+ *   it or on what holds it) is followed every animation frame instead: the view moves in on it over 700 ms, then keeps
+ *   the copy of it shown now in the middle of the frame, at the scale chosen from its size when it was spotlit. It stops
+ *   at once when the reader takes the view, the spotlight goes, the thing stops looping (it is then framed where it
+ *   stands), the frame or the tab is hidden or the frame is scrolled out of sight, or on cleanup. With motion reduced
+ *   nothing loops, and nothing is followed. Another thing spotlit in its place is moved over to the same way, and what
+ *   carries the id without looping (a label) is not followed.
  *
  * The view glides (a CSS transition, which reduced motion turns off) only when the frame moves it; under the
  * reader's hand it follows at once. The content carries the scale it is drawn at as `--pan-zoom-scale`, so a line
@@ -385,8 +399,11 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     }, RESTYLE);
   };
 
-  /** Draw the view as it now is; `glide`: the frame moved it, so it travels there. */
-  const draw = (glide?: "step" | "view") => {
+  /**
+   * Draw the view as it now is; `glide`: the frame moved it, so it travels there. `going`: the scale the frame is on
+   * its way to by steps of its own (moving in on a thing it follows), told as a glide's end is.
+   */
+  const draw = (glide?: "step" | "view", going?: number) => {
     shown = own ?? lit ?? fit;
     halted = undefined;
     due = false;
@@ -394,13 +411,14 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     else delete content.dataset.glide;
     content.style.transform = viewTransform(shown);
     writeScale();
-    const state: PanZoomState = { scale: shown.scale, fitted: !own };
+    const state: PanZoomState = { scale: going ?? shown.scale, fitted: !own };
     if (state.scale === told.scale && state.fitted === told.fitted) return;
     told = state;
     on.onViewChange?.(state);
   };
   /** The reader's view becomes `next`, under the hand that holds the content. */
   const steer = (next: PanZoomView, glide?: "step" | "view") => {
+    unchase();
     own = keepInFrame(next, frameSize(), contentSize());
     draw(glide);
   };
@@ -465,18 +483,62 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     // not drawn (hidden, or a group with nothing in it): it is nowhere
     return r.width === 0 && r.height === 0 ? undefined : [r.left, r.top, r.right, r.bottom];
   };
+  /**
+   * Whether `el` moves round a loop: an animation without end, running, that moves it (not one that only shows and
+   * hides it), on it or on what holds it in the content. A cart on its route, an agent walking one.
+   */
+  const loops = (el: Element) => {
+    for (let up: Element | null = el; up && up !== content; up = up.parentElement) {
+      if (typeof KeyframeEffect === "undefined") return false;
+      for (const a of typeof up.getAnimations === "function" ? up.getAnimations() : [])
+        if (
+          a.playState === "running" &&
+          a.effect instanceof KeyframeEffect &&
+          a.effect.getComputedTiming().iterations === Infinity &&
+          a.effect.getKeyframes().some((k) => Object.keys(k).some((p) => !STILL_KEYS.has(p)))
+        )
+          return true;
+    }
+    return false;
+  };
+  /** Whether what `lit` frames moves round a loop (see `loops`): the frame then follows it each frame (see `chase`). */
+  let litLoops = false;
+  /**
+   * While a thing that loops is followed: what carries its id, and which of those loop, as last looked up. Looked up
+   * again when the content changes, and at least every `LOOK_AGAIN` ms: a look at an element's animations goes through
+   * every animation on the page, which on a busy one costs more than the rest of a frame's follow.
+   */
+  let lookup: { id: string; els: Element[]; loops: Map<Element, boolean>; at: number } | undefined;
   /** Each spotlight measured gives its glides' end a turn of its own: the one before it is forgotten. */
   let aimed = 0;
   /** Where the spotlit thing is, as a view; none when nothing is spotlit or it is not in the content. */
-  const spotlight = (): PanZoomView | undefined => {
+  const spotlight = (following = false): PanZoomView | undefined => {
     litBox = undefined;
+    litLoops = false;
     const id = frame.getAttribute("data-spotlight");
-    if (id === null) return undefined;
-    const els = [...content.querySelectorAll("[data-select]")].filter((el) => el.getAttribute("data-select") === id);
+    if (id === null) return (lookup = undefined);
+    const now = win?.performance.now() ?? 0;
+    const kept = following && lookup?.id === id && now - lookup.at < LOOK_AGAIN ? lookup : undefined;
+    const els =
+      kept?.els ?? [...content.querySelectorAll("[data-select]")].filter((el) => el.getAttribute("data-select") === id);
+    lookup = following ? (kept ?? { id, els, loops: new Map(), at: now }) : undefined;
+    const looped = (el: Element) => {
+      if (!lookup) return loops(el);
+      if (!lookup.loops.has(el)) lookup.loops.set(el, loops(el));
+      return lookup.loops.get(el)!;
+    };
+    // a mover is drawn as several copies, one shown at a time (see IsoTravel): what is framed is the one shown now
+    const seen = win ? els.filter((el) => win.getComputedStyle(el).visibility !== "hidden") : els;
+    const measured = seen.length > 0 ? seen : els;
+    litLoops = measured.some(looped);
+    // what is followed is what loops: a label or a button that selects the same id stands where it is, and framed with
+    // it the mover would wander off to the frame's edge
+    const framed = litLoops ? measured.filter(looped) : measured;
     // where it is going: measured with its glides set aside for the moment (nothing is drawn in between), and found
     // again once they have ended. The page's own CSS transitions and animations are only waited for: WebKit does not
     // put one back as it was (a transition jumps to its end, an animation to its start)
-    const glides = typeof KeyframeEffect === "undefined" ? [] : glidesOf(els);
+    // (a thing followed each frame is measured where it is drawn: it has no end to aim at)
+    const glides = following || typeof KeyframeEffect === "undefined" ? [] : glidesOf(els);
     const css = (a: Animation) =>
       (typeof CSSTransition !== "undefined" && a instanceof CSSTransition) ||
       (typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation);
@@ -494,7 +556,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
         const r = drawnBox(el);
         if (!r) continue;
         if (!pressed && el.getAttribute("role") === "button") pressed = r;
-        box = box ? union(box, r) : r;
+        if (framed.includes(el)) box = box ? union(box, r) : r;
       }
     } finally {
       for (const [effect, target] of aside) effect.target = target;
@@ -520,21 +582,29 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   };
 
   /** Fit again, and find the spotlight again; draw only what has moved (`drift`: the spotlit thing, by more than a little). */
-  const measure = (drift = false) => {
+  const measure = (drift = false, following = false) => {
     const [frameAt, contentAt] = [frameSize(), contentSize()];
     // hidden (a closed Collapsible), or not laid out yet: nothing to fit to, and the view is kept as it is
     if (!(frameAt[0] > 0 && frameAt[1] > 0 && contentAt[0] > 0 && contentAt[1] > 0)) {
       unseen = true;
+      unchase();
       return;
     }
     // drawn for the first time, or again: no glide into it, from a view nobody saw
     const snap = unseen;
     unseen = false;
     fit = fitView(frameAt, contentAt);
-    lit = spotlight();
+    lit = spotlight(following);
     // the reader's view, held where a strip of the content is still in the frame: content that shrank (a line that
     // lost stations) does not leave it looking at nothing
     if (own) own = keepInFrame(own, frameAt, contentAt);
+    // what is spotlit moves round a loop: followed each frame, while it does
+    if (!own && lit && litLoops) return chase(snap);
+    const stopped = following && chased !== undefined;
+    unchase();
+    // it has just stopped looping: looked at once more in the next frame, as a still thing, for where it comes to rest
+    // (Firefox, motion reduced, draws it at its still place a frame after its loop has gone; a glide is aimed at then)
+    if (stopped) follow();
     const kept = drift && !own && lit && litBox ? drawnNear(lit, shown, litBox, DRIFT) : near(own ?? lit ?? fit, shown);
     if (!snap && !halted && kept) return;
     // a hand holds the content: it is not moved from under it (a drag would take it from where it was held)
@@ -544,10 +614,69 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     }
     draw(own || snap ? undefined : "view");
   };
+  /**
+   * Following a spotlit thing that moves round a loop, which no glide can keep up with: `frame`, the next frame asked
+   * for; `scale`, chosen once from its size (for the fit it was chosen at, and the `id` spotlit); `from` and `start`, the
+   * view it moves in from and when, eased into the follow over `CHASE` ms. None while nothing that loops is spotlit.
+   */
+  let chased: { frame: number; id: string; scale: number; fit: number; from?: PanZoomView; start: number } | undefined;
+  /** Whether any of the frame is on screen: one scrolled out of sight follows nothing (see `sight`). */
+  let inSight = true;
+  const unchase = () => {
+    if (chased?.frame) win?.cancelAnimationFrame(chased.frame);
+    chased = undefined;
+  };
+  /** The view on the spotlit thing (`lit`, `litBox`) as it is drawn this frame, centred at the scale chosen for it. */
+  const chase = (snap: boolean) => {
+    if (!win || !lit || !litBox) return;
+    // nobody sees it: no frame is spent on it, and it moves in on the thing again once it is in sight
+    if (!inSight) return unchase();
+    const now = win.performance.now();
+    const id = frame.getAttribute("data-spotlight") ?? "";
+    // another thing spotlit, or another fit: its scale is chosen again, and the view moves over to it
+    if (!chased || chased.fit !== fit.scale || chased.id !== id)
+      chased = {
+        frame: chased?.frame ?? 0,
+        id,
+        scale: lit.scale,
+        fit: fit.scale,
+        from: snap ? undefined : drawnView(),
+        start: now,
+      };
+    const [fw, fh] = frameSize();
+    const [l, t, r, b] = litBox;
+    const scale = chased.scale;
+    let next: PanZoomView = { scale, x: fw / 2 - ((l + r) / 2) * scale, y: fh / 2 - ((t + b) / 2) * scale };
+    if (pointers.size > 0) {
+      // a hand holds the content: not moved from under it, and moved in on the thing again from there once it lets go
+      [chased.from, chased.start] = [shown, now];
+    } else {
+      const k = chased.from ? (now - chased.start) / CHASE : 1;
+      if (chased.from && k < 1) {
+        const e = 1 - (1 - Math.max(0, k)) ** 3;
+        const { from } = chased;
+        next = {
+          scale: from.scale + (next.scale - from.scale) * e,
+          x: from.x + (next.x - from.x) * e,
+          y: from.y + (next.y - from.y) * e,
+        };
+      } else chased.from = undefined;
+      lit = next;
+      draw(undefined, scale);
+    }
+    chased.frame ||= win.requestAnimationFrame(() => {
+      if (!chased) return;
+      chased.frame = 0;
+      // the tab hidden, the frame hidden, the spotlight gone, the view taken, the thing stopped: measure says
+      if (alive && !own && !doc.hidden && inSight && frame.hasAttribute("data-spotlight")) measure(true, true);
+      else unchase();
+    });
+  };
   /** Measure again in the next frame, once: what the spotlit thing does there (a glide, a move) is known by then. */
   let soon = 0;
   const follow = () => {
-    if (soon || !alive || !win) return;
+    // a thing followed each frame is measured then anyway
+    if (soon || !alive || !win || chased) return;
     soon = win.requestAnimationFrame(() => {
       soon = 0;
       if (alive && !own && frame.hasAttribute("data-spotlight")) measure(true);
@@ -563,7 +692,8 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     own = undefined;
     // the spotlight may have moved while the view was the reader's
     lit = spotlight();
-    draw("view");
+    if (lit && litLoops) chase(false);
+    else draw("view");
     regrip();
   };
 
@@ -737,7 +867,9 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   sizes?.observe(content);
   // What happens in the content while something is spotlit: the thing comes into it, moves or sets off.
   const moves = new MutationObserver((records) => {
-    if (records.some((r) => r.target !== content)) follow();
+    if (!records.some((r) => r.target !== content)) return;
+    lookup = undefined;
+    follow();
   });
   const watch = () => {
     if (frame.hasAttribute("data-spotlight"))
@@ -764,6 +896,26 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   frame.addEventListener("focusin", reveal);
   frame.addEventListener("scroll", unscroll);
   doc.addEventListener("keydown", key, true);
+  // a tab hidden follows nothing; shown again, it moves in on where the thing is now
+  const tab = () => (doc.hidden ? unchase() : frame.hasAttribute("data-spotlight") && measure());
+  doc.addEventListener("visibilitychange", tab);
+  // and so does a frame scrolled out of sight (a panel far down a page)
+  const sight =
+    typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver((entries) => {
+          const now = entries[entries.length - 1].isIntersecting;
+          if (now === inSight) return;
+          inSight = now;
+          if (!now) unchase();
+          else if (frame.hasAttribute("data-spotlight")) measure();
+        });
+  sight?.observe(frame);
+  // motion reduced or let go again: what is spotlit stops looping (framed where it stands) or sets off round its loop
+  // with no change in the content to tell
+  const calm = typeof win?.matchMedia === "function" ? win.matchMedia("(prefers-reduced-motion: reduce)") : undefined;
+  const recalm = () => frame.hasAttribute("data-spotlight") && follow();
+  calm?.addEventListener?.("change", recalm);
   watch();
   measure();
   if (frame.hasAttribute("data-spotlight")) follow();
@@ -779,11 +931,15 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     frame.removeEventListener("focusin", reveal);
     frame.removeEventListener("scroll", unscroll);
     doc.removeEventListener("keydown", key, true);
+    doc.removeEventListener("visibilitychange", tab);
+    calm?.removeEventListener?.("change", recalm);
+    unchase();
     clearTimeout(forget);
     clearTimeout(unkey);
     clearTimeout(restyle);
     if (soon) win?.cancelAnimationFrame(soon);
     sizes?.disconnect();
+    sight?.disconnect();
     marks.disconnect();
     moves.disconnect();
     delete frame.dataset.dragging;

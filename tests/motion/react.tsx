@@ -20,8 +20,8 @@ function Motion() {
         onSelect={
           spec.kind === "tanks"
             ? (selected) => setSpec({ ...spec, selected })
-            : spec.kind === "group"
-              ? () => {}
+            : spec.kind === "group" || spec.kind === "movers"
+              ? (id) => (window.picked = [...(window.picked ?? []), id])
               : undefined
         }
       />

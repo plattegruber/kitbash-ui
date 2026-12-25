@@ -2,7 +2,17 @@ import { STATUS_META, TONE_VAR, type Tone } from "../status";
 import { h, type VNode } from "../vnode";
 import { drawBox, drawPlane } from "./parts";
 import { project, type Vec3 } from "./projection";
-import { checkHeld, checkStatus, checkTone, checkWord, groundAreas, groundRound, routeTrack } from "./iso-internal";
+import {
+  checkHeld,
+  checkStatus,
+  checkText,
+  checkTone,
+  checkWord,
+  groundAreas,
+  groundRound,
+  moverTarget,
+  routeTrack,
+} from "./iso-internal";
 import { routeMotion, type IsoRouteProps } from "./route";
 import type { IsoCtx, IsoPart, IsoPose } from "./scene";
 
@@ -16,6 +26,12 @@ export interface IsoRoverProps extends IsoRouteProps {
   variant?: "cart" | "drone";
   /** Tone of the crate it carries. Omit for an empty deck. */
   carrying?: Tone;
+  /**
+   * A press on it selects this id (`onSelect`), wherever it is on its route: a `PanZoom` given the same id as its
+   * `spotlight` follows it. It is not a stop for the keyboard (a moving thing is hard to press, and focus would chase
+   * it): give the same id a button too (an `isoLabel` with `select`, or a list beside the scene).
+   */
+  select?: string;
   /**
    * Fix the draw order by hand: a number compared with the middle (x + y + z) of every other object's box, higher
    * drawn in front. A mover given one is drawn once, in that place in the order, instead of following its route
@@ -56,9 +72,10 @@ export function isoRover(
    */
   { held }: { held?: object } = {},
 ): IsoPart {
-  const { variant = "cart", status = "running", carrying, depth, key } = props;
+  const { variant = "cart", status = "running", carrying, select, depth, key } = props;
   checkWord("isoRover", "variant", variant, ["cart", "drone"]);
   if (carrying !== undefined) checkTone("isoRover", "carrying", carrying);
+  if (select !== undefined) checkText("isoRover", "select", select);
   // before its status is looked up: a word from another vocabulary is named, not a TypeError
   checkStatus("isoRover", "status", status);
   checkHeld("isoRover", held);
@@ -81,12 +98,16 @@ export function isoRover(
     return { at: [p[0] - l / 2, p[1] - w / 2, p[2]], size: [l, w, tall], look: heading };
   };
 
-  /** One drawing of the rover around the origin, heading along `look`. */
+  /** One drawing of the rover around the origin, heading along `look`: with `select`, over what a press takes. */
   const body = (ctx: IsoCtx, look: string | undefined): VNode[] => {
     const local = { ...ctx, offset: [0, 0, 0] as Vec3 };
-    return drone
-      ? drawDrone(local, status, meta, carrying)
-      : drawCart(local, look === "y" ? "y" : "x", status, meta, carrying);
+    const heading = look === "y" ? "y" : "x";
+    return moverTarget(
+      select,
+      pose([0, 0, 0], heading),
+      local,
+      drone ? drawDrone(local, status, meta, carrying) : drawCart(local, heading, status, meta, carrying),
+    );
   };
 
   const here = motion.point(motion.still);

@@ -25,7 +25,11 @@
       extent={extentOf(spec)}
       unit={spec.unit ?? 40}
       parts={sceneParts(spec)}
-      onSelect={spec.kind === "tanks" ? choose : spec.kind === "group" ? () => {} : undefined}
+      onSelect={spec.kind === "tanks"
+        ? choose
+        : spec.kind === "group" || spec.kind === "movers"
+          ? (id) => (window.picked = [...(window.picked ?? []), id])
+          : undefined}
     />
   {/if}
 {/snippet}

@@ -3,6 +3,7 @@
 // PanZoom, if asked), given its props by `window.motion.show(spec)`.
 import {
   h,
+  isoAgent,
   isoBox,
   isoConveyor,
   isoCrane,
@@ -60,9 +61,10 @@ export interface MotionSpec {
    * floor: a FactoryFloor with `floor` as its props; crane, belt: one over a floor, `status` its status; convoy: carts
    * on one circuit, held by one object, `status` their status; rack: a rack with a stacker, `count` crates in it;
    * group: the docs' selectable group round a belt `length` long ("line"), beside a hall ("hall"); tanks: tanks A, B
-   * and C in a row and Z far in front of them, each with a label that selects it (a press selects it).
+   * and C in a row and Z far in front of them, each with a label that selects it (a press selects it); movers: a cart
+   * ("cart"), a drone ("drone") and an agent ("agent") that each select their id, round a box, `status` their status.
    */
-  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group" | "tanks";
+  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group" | "tanks" | "movers";
   /** tanks: which of "a", "b", "c" and "z" stand. Default all four. */
   tanks?: string[];
   /** tanks: the one selected. */
@@ -98,7 +100,42 @@ export const sceneParts = (spec: MotionSpec): IsoChild[] =>
     ? group(spec.length ?? 16)
     : spec.kind === "tanks"
       ? tanks(spec.tanks ?? Object.keys(TANKS), spec.selected)
-      : parts(spec.kind as "crane" | "belt" | "convoy" | "rack", spec.status, spec.convoy, spec.inner, spec);
+      : spec.kind === "movers"
+        ? movers(spec.status)
+        : parts(spec.kind as "crane" | "belt" | "convoy" | "rack", spec.status, spec.convoy, spec.inner, spec);
+
+/** Seconds a mover of `movers` takes to go round once. */
+export const MOVER_CYCLE = 4;
+/**
+ * A cart round a box (drawn in several copies, in front of it and behind it), a drone over it and an agent that walks
+ * by it, each selecting its own id, on one cycle of `MOVER_CYCLE` s.
+ */
+const movers = (status: Status = "running"): IsoChild[] => [
+  isoFloor({ size: [8, 4] }),
+  isoBox({ at: [3, 1.4, 0], size: [1.4, 0.5, 0.9], key: "box" }),
+  isoRover({ route: CIRCUIT, period: MOVER_CYCLE, status, select: "cart", key: "cart" }),
+  isoRover({
+    route: CIRCUIT.map(([x, y]) => [x + 0.2, y + 0.9, 1.4]) as typeof CIRCUIT,
+    period: MOVER_CYCLE,
+    delay: 1,
+    status,
+    variant: "drone",
+    carrying: "info",
+    select: "drone",
+    key: "drone",
+  }),
+  isoAgent({
+    route: [
+      [1.2, 3.3, 0],
+      [6.6, 3.3, 0],
+    ],
+    loop: "shuttle",
+    period: MOVER_CYCLE / 2,
+    status,
+    select: "agent",
+    key: "agent",
+  }),
+];
 
 /** A machine you built, made selectable as components.md says: its label's button and its body, one id. */
 const group = (length: number): IsoChild[] => {
@@ -167,6 +204,8 @@ export function convoyTruth(
 declare global {
   interface Window {
     motion: { show: (spec: MotionSpec | null) => void; ready?: string };
+    /** What the drawing selected, in order (a group's, the movers'). */
+    picked?: string[];
     convoyTruth: typeof convoyTruth;
   }
 }

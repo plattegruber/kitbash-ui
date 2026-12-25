@@ -4,7 +4,8 @@
  * types from the other files that import it.
  */
 import { STATUSES, TONE_VAR, type Status, type Tone } from "../status";
-import { h } from "../vnode";
+import { hitBox, selectHit, selectTarget, type HitBox } from "../ui/selectable";
+import { h, type VNode } from "../vnode";
 import { add, ratio } from "./iso-math";
 import { project, type Vec3 } from "./projection";
 import type { IsoRouteProps } from "./route";
@@ -221,6 +222,42 @@ function checkLabel(
 
 /** px: how far a label's leader rises from its point before it steps across to its flag (isoLabel's `step`). */
 const LABEL_STEP_UP = 6;
+
+/**
+ * How far, in px, a mover's press area reaches past what it draws on each side: a moving thing is pressed a moment
+ * after the hand set off for it.
+ */
+const MOVER_REACH = 4;
+
+/**
+ * A mover's drawing as something a press selects `id` by (`selectTarget`), over a press area (`selectHit`) round the
+ * box it fills (`at` its far-bottom corner, `size` its sides, in world units about `offset`): what it draws grown by
+ * `MOVER_REACH` on each side and to `HIT_MIN` each way. Not a stop for the keyboard. Each copy of a mover that travels
+ * carries it, and only the copy on show takes the press: the area takes none while it is hidden (`visibility`). No
+ * `id`: the drawing as it is.
+ */
+function moverTarget(
+  id: string | undefined,
+  { at, size }: { at: Vec3; size: Vec3 },
+  { unit, offset }: Pick<IsoCtx, "unit" | "offset">,
+  children: VNode[],
+): VNode[] {
+  if (id === undefined) return children;
+  const box: HitBox = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const dx of [0, size[0]])
+    for (const dy of [0, size[1]])
+      for (const dz of [0, size[2]]) {
+        const [x, y] = project(add(offset, [at[0] + dx, at[1] + dy, at[2] + dz]), unit);
+        [box[0], box[1], box[2], box[3]] = [
+          Math.min(box[0], x),
+          Math.min(box[1], y),
+          Math.max(box[2], x),
+          Math.max(box[3], y),
+        ];
+      }
+  const own: HitBox = [box[0] - MOVER_REACH, box[1] - MOVER_REACH, box[2] + MOVER_REACH, box[3] + MOVER_REACH];
+  return [h("g", selectTarget(id), selectHit(hitBox(own).map((n) => +n.toFixed(1)) as HitBox), children)];
+}
 
 /* ── Routes: showing a copy of a mover only during its stretches ─────────── */
 
@@ -513,6 +550,7 @@ export {
   mastRings,
   moreBox,
   morePlace,
+  moverTarget,
   pct,
   pennantBox,
   routeTrack,
