@@ -205,3 +205,98 @@ export function tableIntent(target: EventTarget | null): { sort: string } | { se
   const select = target.closest<HTMLElement>("tbody [data-id]")?.dataset.id;
   return select ? { select } : undefined;
 }
+
+const ROW = "tbody [data-select]";
+
+/**
+ * Make a rendered `dataTable` answer: a press on a sortable header calls `onSort`, a press on a row `onSelect`, read
+ * from `on` at the time, so attach once. Keeps keyboard focus in the table as rows come and go: when the row that has
+ * focus leaves, focus goes to the row now in its place (the next one, else the one before), else to a sort button, else
+ * to the table, never to the page; when rows re-sort, it stays on its own row. Focus the reader sends away stays away.
+ * Call on the element that contains the table; returns a cleanup function.
+ */
+export function attachDataTable(root: HTMLElement, on: DataTableHandlers): () => void {
+  const click = (e: MouseEvent) => {
+    const intent = tableIntent(e.target);
+    if (intent && "sort" in intent) on.onSort?.(intent.sort);
+    else if (intent) on.onSelect?.(intent.select);
+  };
+  const buttons = () => [...root.querySelectorAll<HTMLElement>(ROW)];
+  const idOf = (el: Element) => el.getAttribute("data-select")!;
+  // The row button that has focus, and the ids of the rows in order while it had it, to find its place should it leave
+  let held: { el: HTMLElement; id: string; ids: string[] } | null = null;
+  // the table itself, made focusable to hold focus when no row and no sort button is left
+  let lent: HTMLElement | null = null;
+  let live = true;
+  const fell = () => !document.activeElement || document.activeElement === document.body;
+  /** Whether focus cannot stay on the held button: it left the table, was moved (which drops focus), or is no row. */
+  const gone = (el: HTMLElement, changes: MutationRecord[]) =>
+    !root.contains(el) ||
+    !el.matches(ROW) ||
+    changes.some((c) => [...c.removedNodes].some((n) => n === el || n.contains(el)));
+  const recover = () => {
+    if (!live || !held) return;
+    const { id, ids } = held;
+    const all = buttons();
+    const by = (want: string) => all.find((b) => idOf(b) === want);
+    const at = ids.indexOf(id);
+    const next =
+      by(id) ??
+      ids
+        .slice(at + 1)
+        .map(by)
+        .find(Boolean) ??
+      ids.slice(0, Math.max(0, at)).reverse().map(by).find(Boolean) ??
+      all[Math.min(Math.max(0, at), all.length - 1)] ??
+      root.querySelector<HTMLElement>("[data-sort]");
+    if (next) return next.focus({ preventScroll: true });
+    const table = root.querySelector("table");
+    if (!table) return;
+    if (!table.hasAttribute("tabindex")) {
+      table.setAttribute("tabindex", "-1");
+      lent = table;
+    }
+    held = null;
+    table.focus({ preventScroll: true });
+  };
+  const follow = (changes: MutationRecord[]) => {
+    if (!held) return;
+    if (fell()) {
+      if (gone(held.el, changes)) recover();
+    } else if (document.activeElement !== held.el)
+      held = null; // focus is somewhere else, on purpose
+    // still on it: its place is where it is now
+    else if (held.el.matches(ROW)) held = { el: held.el, id: idOf(held.el), ids: buttons().map(idOf) };
+  };
+  const watch = typeof MutationObserver === "undefined" ? null : new MutationObserver(follow);
+  watch?.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-select"] });
+  const focusin = (e: FocusEvent) => {
+    const t = e.target;
+    held = t instanceof HTMLElement && t.matches(ROW) ? { el: t, id: idOf(t), ids: buttons().map(idOf) } : null;
+  };
+  const focusout = (e: FocusEvent) => {
+    if (e.relatedTarget) return void (held = null);
+    // Focus went nowhere: the reader or the app sent it away (`blur()`), or a renderer removed or moved the row (which
+    // Chromium reports as a blur while the button is still in place). Judged once the change is done, before anything
+    // else runs: what the renderer did is waiting in the observer's queue.
+    const was = held;
+    queueMicrotask(() => {
+      if (!live || !was || held !== was || document.activeElement === was.el) return; // (the window lost focus)
+      if (!fell()) return void (held = null); // to a frame
+      const changes = watch?.takeRecords() ?? [];
+      if (gone(was.el, changes)) recover();
+      else held = null;
+    });
+  };
+  root.addEventListener("click", click);
+  root.addEventListener("focusin", focusin);
+  root.addEventListener("focusout", focusout);
+  return () => {
+    watch?.disconnect();
+    root.removeEventListener("click", click);
+    root.removeEventListener("focusin", focusin);
+    root.removeEventListener("focusout", focusout);
+    live = false;
+    lent?.removeAttribute("tabindex");
+  };
+}

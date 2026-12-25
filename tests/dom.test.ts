@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toHtml } from "../src/core/vnode";
 import { attachBoard, board } from "../src/core/ui/board";
-import { dataTable, tableIntent } from "../src/core/ui/data-table";
+import { attachDataTable, dataTable, tableIntent, type TableColumn } from "../src/core/ui/data-table";
 import { attachMenu, menu } from "../src/core/ui/menu";
 import { workOrderList } from "../src/core/ui/work-order-list";
 import { describeWith, tooltipDelayMs } from "../src/core/ui/tooltip";
@@ -286,5 +286,119 @@ describe("dataTable", () => {
     expect(toHtml(dataTable({ label: "x", columns: [{ id: "a", label: "A" }], rows: [], empty: "No runs" }))).toContain(
       "No runs",
     );
+  });
+});
+
+describe("attachDataTable", () => {
+  const draw = (ids: string[], columns: TableColumn[] = [{ id: "n", label: "Name", sortable: true }]) =>
+    toHtml(
+      dataTable({ label: "Movers", selectable: true, columns, rows: ids.map((id) => ({ id, cells: { n: id } })) }),
+    );
+  const setup = (ids = ["a", "b", "c"], columns?: TableColumn[]) => {
+    const root = mount(draw(ids, columns));
+    const on = { onSelect: vi.fn(), onSort: vi.fn() };
+    disposers.push(attachDataTable(root, on));
+    return { root, on, row: (id: string) => root.querySelector<HTMLElement>(`tbody tr[data-id="${id}"]`)! };
+  };
+  const button = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`[data-select="${id}"]`)!;
+  const focused = () => document.activeElement?.getAttribute("data-select") ?? document.activeElement?.tagName;
+  // the observer's callback and the controller's own judgement both run as microtasks
+  const settle = () => new Promise((r) => setTimeout(r));
+
+  it("routes a press on a row or a sortable header, read from the handlers at the time", () => {
+    const { root, on } = setup();
+    (root.querySelector('tbody tr[data-id="c"] td') as HTMLElement).click();
+    (root.querySelector('[data-sort="n"] svg') as unknown as HTMLElement).dispatchEvent(
+      new MouseEvent("click", { bubbles: true }),
+    );
+    root.querySelector("caption")!.click();
+    expect(on.onSelect.mock.calls).toEqual([["c"]]);
+    expect(on.onSort.mock.calls).toEqual([["n"]]);
+  });
+  it("when the focused row leaves, focus goes to the next row", async () => {
+    const { root, row } = setup();
+    button(root, "b").focus();
+    row("b").remove();
+    await settle();
+    expect(focused()).toBe("c");
+  });
+  it("as Chromium does it: a blur reported while the row is still there, then the row goes", async () => {
+    const { root, row } = setup();
+    const b = button(root, "b");
+    b.focus();
+    // Chromium fires the blur of a removed element before it removes it, with focus already on the page
+    b.blur();
+    row("b").remove();
+    await settle();
+    expect(focused()).toBe("c");
+    // …and a row moved by a re-sort keeps it
+    button(root, "c").blur();
+    row("c").parentElement!.prepend(row("c"));
+    await settle();
+    expect(focused()).toBe("c");
+  });
+  it("when the last row leaves, focus goes to the one before it", async () => {
+    const { root, row } = setup();
+    button(root, "c").focus();
+    row("c").remove();
+    await settle();
+    expect(focused()).toBe("b");
+  });
+  it("when every row leaves, focus goes to a sort button, else to the table: never to the page", async () => {
+    for (const columns of [undefined, [{ id: "n", label: "Name" }]]) {
+      const { root } = setup(["a", "b"], columns);
+      button(root, "a").focus();
+      root.querySelector("tbody")!.replaceChildren();
+      await settle();
+      expect(root.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).toBe(root.querySelector(columns ? "table" : "[data-sort]"));
+      disposers.splice(0).forEach((off) => off());
+      if (columns) expect(root.querySelector("table")!.hasAttribute("tabindex")).toBe(false);
+      document.body.innerHTML = "";
+    }
+  });
+  it("when the rows re-sort, focus stays on its own row", async () => {
+    const { root, row } = setup();
+    button(root, "b").focus();
+    // moving a focused element drops its focus, in every browser
+    row("b").parentElement!.append(row("b"));
+    await settle();
+    expect(focused()).toBe("b");
+    // and the place it holds is the new one: when it leaves now, the row before it takes focus
+    row("b").remove();
+    await settle();
+    expect(focused()).toBe("c");
+  });
+  it("focus the reader or the app sends away stays away, even if the row then leaves", async () => {
+    const { root, row } = setup();
+    button(root, "b").focus();
+    button(root, "b").blur();
+    await settle();
+    row("b").remove();
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    // and when the app removes it straight after, as a renderer does (a moment later, not in the same run of script:
+    // a blur and then a removal in one run is what Chromium reports for a removal alone)
+    button(root, "a").focus();
+    button(root, "a").blur();
+    await Promise.resolve();
+    row("a").remove();
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    // focus taken elsewhere on the page
+    const outside = document.body.appendChild(document.createElement("button"));
+    button(root, "c").focus();
+    outside.focus();
+    row("c").remove();
+    await settle();
+    expect(document.activeElement).toBe(outside);
+  });
+  it("detached, it does nothing", async () => {
+    const { root, row } = setup();
+    button(root, "b").focus();
+    disposers.splice(0).forEach((off) => off());
+    row("b").remove();
+    await settle();
+    expect(document.activeElement).toBe(document.body);
   });
 });
