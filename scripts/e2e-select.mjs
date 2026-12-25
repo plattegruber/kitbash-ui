@@ -148,24 +148,30 @@ const watchFocus = (svg, prefix, ms) =>
   );
 
 async function run({ shell, path }) {
-  let page, graph, floor;
+  let page, graph, floor, opening;
   const panel = (title) =>
     page
       .locator("section, div")
       .filter({ has: page.getByText(title, { exact: true }) })
       .last();
-  // the page is opened for the first of its checks that runs (with --only, perhaps none)
-  const open = async () => {
-    if (page) return;
-    page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
-    // the docs pages are long and busy; on a loaded machine one step can take seconds
-    page.setDefaultTimeout(120000);
-    await page.goto(`http://127.0.0.1:${port}${path}`);
-    await page.waitForLoadState("networkidle");
-    graph = panel(GRAPH).locator("svg[role=group]").first();
-    floor = panel(FLOOR).locator("svg[role=group]").first();
-    await graph.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  };
+  // The page is opened for the first of its checks that runs (with --only, perhaps none). Should that fail, each of its
+  // checks fails with the reason, not with what was left undefined.
+  const open = () =>
+    (opening ??= (async () => {
+      page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+      // the docs pages are long and busy; on a loaded machine one step can take seconds
+      page.setDefaultTimeout(120000);
+      await page.goto(`http://127.0.0.1:${port}${path}`);
+      graph = panel(GRAPH).locator("svg[role=group]").first();
+      floor = panel(FLOOR).locator("svg[role=group]").first();
+      // Firefox never calls a docs page idle, though nothing is in flight: there, wait for what the checks use
+      if (ENGINE === "firefox") {
+        await graph.waitFor();
+        await floor.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+      } else await page.waitForLoadState("networkidle");
+      await graph.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    })());
   const onPage = (name, fn) =>
     check(name, async () => {
       await open();
