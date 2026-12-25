@@ -2273,6 +2273,58 @@ for (const shell of SHELLS) {
     },
   );
 
+  await check(
+    `${shell}: a press held while a mover drives on from under it, or swaps copies, selects what it went down on`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await show(page, movers());
+      await wait(page, 400);
+      // what each press went down on, as the page saw it
+      await page.evaluate(() => {
+        window.downs = [];
+        document.addEventListener(
+          "pointerdown",
+          (e) => window.downs.push(e.target.closest?.("[data-select]")?.getAttribute("data-select") ?? null),
+          true,
+        );
+      });
+      let away = 0;
+      for (let k = 0; k < 9; k++) {
+        const id = ["cart", "drone", "agent"][k % 3];
+        const at = await page.evaluate((id) => {
+          const el = [...document.querySelectorAll(`[data-select="${id}"]`)].find(
+            (e) => getComputedStyle(e).visibility !== "hidden",
+          );
+          const r = el.querySelector('rect[pointer-events="visible"]').getBoundingClientRect();
+          const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+          return document.elementFromPoint(x, y)?.closest("[data-select]") === el ? [x, y] : null;
+        }, id);
+        if (!at) continue;
+        await page.mouse.move(at[0], at[1]);
+        await page.mouse.down();
+        // held long enough for it to leave the point (a cart goes a quarter of its circuit a second)
+        await wait(page, 300);
+        const left = await page.evaluate(
+          ([x, y, id]) => document.elementFromPoint(x, y)?.closest("[data-select]")?.getAttribute("data-select") !== id,
+          [...at, id],
+        );
+        if (left) away++;
+        await page.mouse.up();
+        await wait(page, 150);
+      }
+      const [downs, got] = await page.evaluate(() => [window.downs, window.picked ?? []]);
+      // each press that went down on a mover selected it, whatever was under the hand when it let go
+      const want = downs.filter((d) => d !== null);
+      if (got.join() !== want.join()) problems.push(`went down on ${want.join()}, selected ${got.join()}`);
+      if (want.length < 6) problems.push(`only ${want.length} presses went down on a mover`);
+      if (away < 3) problems.push(`only ${away} movers left the point while held, which proves little`);
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
   // A drone alone is drawn as one copy; round a tall box, as several: every one of its copies is new (their keys
   // change), so none is left to take where it stood from.
   await check(`${shell}: a stopped drone whose every copy an update makes anew stays where it stopped`, async () => {

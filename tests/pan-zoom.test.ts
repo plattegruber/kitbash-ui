@@ -1750,6 +1750,32 @@ describe("attachPanZoom follows a spotlit thing that moves round a loop", () => 
     expect(s.states.at(-1)).toEqual({ scale, fitted: true });
   });
 
+  it("spotlit from one mover to another, chooses the scale again and eases over to it", async () => {
+    const s = looping();
+    s.cart("cart");
+    s.cart("drone");
+    s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    expect(s.view().scale).toBeCloseTo(1.25, 5);
+    // the other one: larger, and elsewhere
+    s.state.size = [300, 240];
+    s.state.at = [400, 300];
+    s.frame.setAttribute("data-spotlight", "drone");
+    await settle();
+    s.clock.now = 1100;
+    s.flush();
+    // on its way, not there at a jump
+    expect(s.middle()[0]).toBeLessThan(540);
+    s.clock.now = 2000;
+    s.flush();
+    expect(s.view().scale).toBeLessThan(1.25);
+    expect(s.middle()[0]).toBeCloseTo(550, 1);
+    expect(s.middle()[1]).toBeCloseTo(420, 1);
+  });
+
   it("eases in over the 700 ms of a view's glide, from where the view was", async () => {
     const s = looping();
     s.cart("cart");
@@ -1880,6 +1906,48 @@ describe("attachPanZoom follows a spotlit thing that moves round a loop", () => 
     s.frame.setAttribute("data-spotlight", "cart");
     await settle();
     expect(s.frames.size).toBe(1);
+    off();
+    expect(s.frames.size).toBe(0);
+  });
+
+  it("follows nothing while the frame is scrolled out of sight, and moves in on the thing when it comes back", async () => {
+    const s = looping();
+    let seen: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(fn: typeof seen) {
+          seen = fn;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    s.cart("cart");
+    const off = s.attach();
+    s.frame.setAttribute("data-spotlight", "cart");
+    await settle();
+    s.clock.now = 1000;
+    s.flush();
+    expect(s.frames.size).toBe(1);
+    seen!([{ isIntersecting: false }]);
+    expect(s.frames.size).toBe(0);
+    // spotlit afresh, or the content changing, while out of sight: still nothing runs
+    s.frame.setAttribute("data-spotlight", "cart");
+    s.content.lastElementChild!.setAttribute("style", "");
+    await settle();
+    s.flush();
+    expect(s.frames.size).toBe(0);
+    // in sight again: it moves in on where the thing is now, and follows it
+    s.state.at = [500, 300];
+    seen!([{ isIntersecting: true }]);
+    expect(s.frames.size).toBe(1);
+    s.clock.now = 1100;
+    s.flush();
+    expect(s.middle()[0]).toBeLessThan(510);
+    s.clock.now = 2000;
+    s.flush();
+    expect(s.middle()[0]).toBeCloseTo(520, 1);
     off();
     expect(s.frames.size).toBe(0);
   });

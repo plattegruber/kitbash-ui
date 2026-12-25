@@ -334,7 +334,8 @@ export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
  *   it or on what holds it) is followed every animation frame instead: the view moves in on it over 700 ms, then keeps
  *   the copy of it shown now in the middle of the frame, at the scale chosen from its size when it was spotlit. It stops
  *   at once when the reader takes the view, the spotlight goes, the thing stops looping (it is then framed where it
- *   stands), the frame or the tab is hidden, or on cleanup. With motion reduced nothing loops, and nothing is followed.
+ *   stands), the frame or the tab is hidden or the frame is scrolled out of sight, or on cleanup. With motion reduced
+ *   nothing loops, and nothing is followed.
  *
  * The view glides (a CSS transition, which reduced motion turns off) only when the frame moves it; under the
  * reader's hand it follows at once. The content carries the scale it is drawn at as `--pan-zoom-scale`, so a line
@@ -607,10 +608,12 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   };
   /**
    * Following a spotlit thing that moves round a loop, which no glide can keep up with: `frame`, the next frame asked
-   * for; `scale`, chosen once from its size (for the fit it was chosen at); `from` and `start`, the view it moves in from
-   * and when, eased into the follow over `CHASE` ms. None while nothing that loops is spotlit.
+   * for; `scale`, chosen once from its size (for the fit it was chosen at, and the `id` spotlit); `from` and `start`, the
+   * view it moves in from and when, eased into the follow over `CHASE` ms. None while nothing that loops is spotlit.
    */
-  let chased: { frame: number; scale: number; fit: number; from?: PanZoomView; start: number } | undefined;
+  let chased: { frame: number; id: string; scale: number; fit: number; from?: PanZoomView; start: number } | undefined;
+  /** Whether any of the frame is on screen: one scrolled out of sight follows nothing (see `sight`). */
+  let inSight = true;
   const unchase = () => {
     if (chased?.frame) win?.cancelAnimationFrame(chased.frame);
     chased = undefined;
@@ -618,10 +621,15 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   /** The view on the spotlit thing (`lit`, `litBox`) as it is drawn this frame, centred at the scale chosen for it. */
   const chase = (snap: boolean) => {
     if (!win || !lit || !litBox) return;
+    // nobody sees it: no frame is spent on it, and it moves in on the thing again once it is in sight
+    if (!inSight) return unchase();
     const now = win.performance.now();
-    if (!chased || chased.fit !== fit.scale)
+    const id = frame.getAttribute("data-spotlight") ?? "";
+    // another thing spotlit, or another fit: its scale is chosen again, and the view moves over to it
+    if (!chased || chased.fit !== fit.scale || chased.id !== id)
       chased = {
         frame: chased?.frame ?? 0,
+        id,
         scale: lit.scale,
         fit: fit.scale,
         from: snap ? undefined : drawnView(),
@@ -883,6 +891,18 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   // a tab hidden follows nothing; shown again, it moves in on where the thing is now
   const tab = () => (doc.hidden ? unchase() : frame.hasAttribute("data-spotlight") && measure());
   doc.addEventListener("visibilitychange", tab);
+  // and so does a frame scrolled out of sight (a panel far down a page)
+  const sight =
+    typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver((entries) => {
+          const now = entries[entries.length - 1].isIntersecting;
+          if (now === inSight) return;
+          inSight = now;
+          if (!now) unchase();
+          else if (frame.hasAttribute("data-spotlight")) measure();
+        });
+  sight?.observe(frame);
   watch();
   measure();
   if (frame.hasAttribute("data-spotlight")) follow();
@@ -905,6 +925,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     clearTimeout(restyle);
     if (soon) win?.cancelAnimationFrame(soon);
     sizes?.disconnect();
+    sight?.disconnect();
     marks.disconnect();
     moves.disconnect();
     delete frame.dataset.dragging;

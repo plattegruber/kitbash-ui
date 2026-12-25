@@ -1,7 +1,9 @@
+// @vitest-environment jsdom
 // Movers that select: an isoRover (cart, drone) or an isoAgent given `select`. Every copy the scene draws of it carries
 // the target, over a press area that takes the pointer only while that copy is shown; it is never a stop for the
 // keyboard, and its id is checked.
 import { describe, expect, it } from "vitest";
+import { attachSelect } from "../src/core/ui/selectable";
 import {
   HIT_MIN,
   drawOrder,
@@ -176,5 +178,55 @@ describe("a mover with `select`", () => {
       "isoAgent: `select` must be a string",
     );
     expect(() => isoAgent({ select: 1 as unknown as string })).toThrow("isoAgent: `select` must be a string (got 1)");
+  });
+});
+
+describe("a press on a mover that moves, or swaps copies, under the hand", () => {
+  /** A scene with a cart round a box, in the document and selecting, and the ids it selected. */
+  function yard() {
+    const root = document.body.appendChild(document.createElement("div"));
+    root.innerHTML = toHtml(isoScene({ extent: [8, 4, 3], label: "Yard", parts: [middle, MOVERS[0][1]("cart")] }, "y"));
+    const picked: string[] = [];
+    const off = attachSelect(root, { onSelect: (id) => picked.push(id) });
+    const copies = [...root.querySelectorAll('[data-select="cart"]')];
+    const svg = root.querySelector("svg")!;
+    const press = (type: string, on: Element, x: number, y: number, detail = 1) =>
+      on.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, detail }));
+    return { root, picked, off, copies, svg, press };
+  }
+
+  it("selects what it went down on when its click lands on what holds the copies (the hand stayed put)", () => {
+    const y = yard();
+    expect(y.copies.length).toBeGreaterThan(1);
+    // down on one copy, up on the next one shown there: the click goes to the drawing that holds both
+    y.press("pointerdown", y.copies[0].firstElementChild!, 100, 80);
+    y.press("click", y.svg, 103, 82);
+    expect(y.picked).toEqual(["cart"]);
+    // the cart drove on from under a press: the same
+    y.press("pointerdown", y.copies[1].firstElementChild!, 40, 40);
+    y.press("click", y.svg, 40, 40);
+    expect(y.picked).toEqual(["cart", "cart"]);
+    y.off();
+    y.root.remove();
+  });
+
+  it("not when the hand moved away, the click was a key's or a script's, or the press began elsewhere", () => {
+    const y = yard();
+    y.press("pointerdown", y.copies[0].firstElementChild!, 100, 80);
+    y.press("click", y.svg, 140, 80);
+    // a press on nothing, then a click there: nothing
+    y.press("pointerdown", y.svg, 100, 80);
+    y.press("click", y.svg, 100, 80);
+    // a click no press made (detail 0), after a press on the cart whose click went elsewhere
+    y.press("pointerdown", y.copies[0].firstElementChild!, 100, 80);
+    y.press("click", y.svg, 100, 80, 0);
+    // and the press is spent: a later click, with no press of its own, does not use it
+    y.press("click", y.svg, 100, 80);
+    expect(y.picked).toEqual([]);
+    // a click on the copy itself selects, as ever
+    y.press("click", y.copies[1].firstElementChild!, 0, 0, 0);
+    expect(y.picked).toEqual(["cart"]);
+    y.off();
+    y.root.remove();
   });
 });
