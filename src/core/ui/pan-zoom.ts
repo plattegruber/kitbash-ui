@@ -397,8 +397,11 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     }, RESTYLE);
   };
 
-  /** Draw the view as it now is; `glide`: the frame moved it, so it travels there. */
-  const draw = (glide?: "step" | "view") => {
+  /**
+   * Draw the view as it now is; `glide`: the frame moved it, so it travels there. `going`: the scale the frame is on
+   * its way to by steps of its own (moving in on a thing it follows), told as a glide's end is.
+   */
+  const draw = (glide?: "step" | "view", going?: number) => {
     shown = own ?? lit ?? fit;
     halted = undefined;
     due = false;
@@ -406,7 +409,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     else delete content.dataset.glide;
     content.style.transform = viewTransform(shown);
     writeScale();
-    const state: PanZoomState = { scale: shown.scale, fitted: !own };
+    const state: PanZoomState = { scale: going ?? shown.scale, fitted: !own };
     if (state.scale === told.scale && state.fitted === told.fitted) return;
     told = state;
     on.onViewChange?.(state);
@@ -643,7 +646,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
         };
       } else chased.from = undefined;
       lit = next;
-      draw();
+      draw(undefined, scale);
     }
     chased.frame ||= win.requestAnimationFrame(() => {
       if (!chased) return;

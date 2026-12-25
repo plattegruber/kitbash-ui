@@ -1763,8 +1763,9 @@ describe("attachPanZoom follows a spotlit thing that moves round a loop", () => 
       s.flush();
       seen.push(s.view().scale);
     }
-    // from the fit (0.5) to 2.5 times it, never past, there by 700 ms
+    // from the fit (0.5) to 2.5 times it, never past, there by 700 ms; told once, where it is going, as a glide is
     for (let k = 1; k < seen.length; k++) expect(seen[k]).toBeGreaterThanOrEqual(seen[k - 1] - 1e-9);
+    expect(s.states.filter((t) => t.scale !== 0.5)).toEqual([{ scale: 1.25, fitted: true }]);
     expect(seen[1]).toBeGreaterThan(0.5);
     expect(seen[1]).toBeLessThan(1.25);
     expect(seen[7]).toBeCloseTo(1.25, 5);
