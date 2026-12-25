@@ -2210,6 +2210,101 @@ for (const shell of SHELLS) {
   );
 
   await check(
+    `${shell}: a PanZoom moves from one followed mover to another without a jump, and follows again when motion is let go`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await countFrames(page);
+      await show(page, movers("cart"));
+      await wait(page, 1200);
+      // in a frame, the agent is spotlit in the cart's place: how far it is from the frame's middle then, and in the
+      // frames after (the spec is the one `movers("agent")` gives)
+      const offs = await page.evaluate(
+        (spec) =>
+          new Promise((resolve) => {
+            const frame = document.querySelector('[role="group"][aria-label="The yard"]');
+            const off = () => {
+              const el = [...frame.querySelectorAll('[data-select="agent"]')].find(
+                (e) => getComputedStyle(e).visibility !== "hidden",
+              );
+              const [r, f] = [el.getBoundingClientRect(), frame.getBoundingClientRect()];
+              return Math.hypot(
+                r.left + r.width / 2 - f.left - f.width / 2,
+                r.top + r.height / 2 - f.top - f.height / 2,
+              );
+            };
+            const out = [];
+            requestAnimationFrame(() => {
+              out.push(off());
+              window.motion.show(spec);
+              const read = () => {
+                out.push(off());
+                if (out.length < 60) requestAnimationFrame(read);
+                else resolve(out);
+              };
+              requestAnimationFrame(read);
+            });
+          }),
+        movers("agent"),
+      );
+      // moved in on from where the view was, as a glide would: not there in the next frame
+      if (!(offs[0] > 60)) problems.push(`the agent stood only ${offs[0].toFixed(0)} px from the middle`);
+      else if (offs[1] < 0.5 * offs[0])
+        problems.push(`the view jumped to the agent: ${offs[0].toFixed(0)} px off, then ${offs[1].toFixed(0)}`);
+      if (!(offs.at(-1) < 40)) problems.push(`the agent is ${offs.at(-1).toFixed(0)} px off once moved in on`);
+      const [after] = await followed(page, "agent", 1);
+      if (!after.inside) problems.push(`the agent is not in the frame once moved to`);
+      // motion reduced: framed where it stands, nothing runs; let go again with nothing else changed: followed again
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await wait(page, 600);
+      const calm = await framesIn(page, 500);
+      if (calm !== 0) problems.push(`${calm} frames with motion reduced`);
+      // framed where it then stands (Firefox draws it there a frame after its loop has gone)
+      const [still] = await followed(page, "agent", 1);
+      if (!still.inside || !(Math.hypot(...still.off) <= 40))
+        problems.push(`motion reduced, the agent stands ${still.off.map(Math.round)} px off the frame's middle`);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await wait(page, 1000);
+      const again = await followed(page, "agent", 1500);
+      const off = Math.max(...again.map((s) => Math.hypot(...s.off)));
+      if (again.some((s) => !s.inside) || !(off <= 40))
+        problems.push(`motion let go again, the agent is ${off.toFixed(0)} px off the frame's middle`);
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a PanZoom scrolled out of sight follows nothing, and follows its mover again when back`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await countFrames(page);
+      await show(page, movers("cart"));
+      await wait(page, 1000);
+      if ((await framesIn(page, 500)) < 10) problems.push(`not followed in sight`);
+      await page.evaluate(() => {
+        document.body.style.paddingBottom = "3000px";
+        window.scrollTo(0, 2000);
+      });
+      await wait(page, 200);
+      const away = await framesIn(page);
+      if (away !== 0) problems.push(`${away} frames out of sight`);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      // moved in on again (700 ms), then followed
+      await wait(page, 900);
+      const back = await followed(page, "cart", 500);
+      const off = Math.max(...back.map((s) => Math.hypot(...s.off)));
+      if (back.some((s) => !s.inside) || !(off <= 40))
+        problems.push(`back in sight, the cart is ${off.toFixed(0)} px off`);
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
     `${shell}: a press on a moving cart, drone or agent selects it; a hidden copy never takes one`,
     async () => {
       const page = await open(shell);

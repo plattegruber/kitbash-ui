@@ -335,7 +335,8 @@ export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
  *   the copy of it shown now in the middle of the frame, at the scale chosen from its size when it was spotlit. It stops
  *   at once when the reader takes the view, the spotlight goes, the thing stops looping (it is then framed where it
  *   stands), the frame or the tab is hidden or the frame is scrolled out of sight, or on cleanup. With motion reduced
- *   nothing loops, and nothing is followed.
+ *   nothing loops, and nothing is followed. Another thing spotlit in its place is moved over to the same way, and what
+ *   carries the id without looping (a label) is not followed.
  *
  * The view glides (a CSS transition, which reduced motion turns off) only when the frame moves it; under the
  * reader's hand it follows at once. The content carries the scale it is drawn at as `--pan-zoom-scale`, so a line
@@ -530,6 +531,9 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     const seen = win ? els.filter((el) => win.getComputedStyle(el).visibility !== "hidden") : els;
     const measured = seen.length > 0 ? seen : els;
     litLoops = measured.some(looped);
+    // what is followed is what loops: a label or a button that selects the same id stands where it is, and framed with
+    // it the mover would wander off to the frame's edge
+    const framed = litLoops ? measured.filter(looped) : measured;
     // where it is going: measured with its glides set aside for the moment (nothing is drawn in between), and found
     // again once they have ended. The page's own CSS transitions and animations are only waited for: WebKit does not
     // put one back as it was (a transition jumps to its end, an animation to its start)
@@ -552,7 +556,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
         const r = drawnBox(el);
         if (!r) continue;
         if (!pressed && el.getAttribute("role") === "button") pressed = r;
-        if (measured.includes(el)) box = box ? union(box, r) : r;
+        if (framed.includes(el)) box = box ? union(box, r) : r;
       }
     } finally {
       for (const [effect, target] of aside) effect.target = target;
@@ -596,7 +600,11 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     if (own) own = keepInFrame(own, frameAt, contentAt);
     // what is spotlit moves round a loop: followed each frame, while it does
     if (!own && lit && litLoops) return chase(snap);
+    const stopped = following && chased !== undefined;
     unchase();
+    // it has just stopped looping: looked at once more in the next frame, as a still thing, for where it comes to rest
+    // (Firefox, motion reduced, draws it at its still place a frame after its loop has gone; a glide is aimed at then)
+    if (stopped) follow();
     const kept = drift && !own && lit && litBox ? drawnNear(lit, shown, litBox, DRIFT) : near(own ?? lit ?? fit, shown);
     if (!snap && !halted && kept) return;
     // a hand holds the content: it is not moved from under it (a drag would take it from where it was held)
@@ -660,7 +668,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
       if (!chased) return;
       chased.frame = 0;
       // the tab hidden, the frame hidden, the spotlight gone, the view taken, the thing stopped: measure says
-      if (alive && !own && !doc.hidden && frame.hasAttribute("data-spotlight")) measure(true, true);
+      if (alive && !own && !doc.hidden && inSight && frame.hasAttribute("data-spotlight")) measure(true, true);
       else unchase();
     });
   };
@@ -903,6 +911,11 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
           else if (frame.hasAttribute("data-spotlight")) measure();
         });
   sight?.observe(frame);
+  // motion reduced or let go again: what is spotlit stops looping (framed where it stands) or sets off round its loop
+  // with no change in the content to tell
+  const calm = typeof win?.matchMedia === "function" ? win.matchMedia("(prefers-reduced-motion: reduce)") : undefined;
+  const recalm = () => frame.hasAttribute("data-spotlight") && follow();
+  calm?.addEventListener?.("change", recalm);
   watch();
   measure();
   if (frame.hasAttribute("data-spotlight")) follow();
@@ -919,6 +932,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     frame.removeEventListener("scroll", unscroll);
     doc.removeEventListener("keydown", key, true);
     doc.removeEventListener("visibilitychange", tab);
+    calm?.removeEventListener?.("change", recalm);
     unchase();
     clearTimeout(forget);
     clearTimeout(unkey);

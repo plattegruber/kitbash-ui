@@ -299,11 +299,12 @@ give the frame a height:
   onto the floor after the spotlight named it. Take it away and the view goes back to the fit.
 - A spotlit mover that loops round a route (a running cart, drone or agent) is followed every frame: the view moves in
   on it over 700 ms and then keeps it in the middle of the frame, at one scale chosen from its size, measuring the copy
-  of it that is shown. Spotlight another and the view moves over to it, at a scale chosen for it. Following stops at
-  once when the reader takes the view, the spotlight goes, the mover stops (it is then framed where it stands), the
-  frame or the tab is hidden, or the frame is cleaned up, and pauses while the frame is scrolled out of sight; nothing
-  runs while nothing that moves is spotlit. With `prefers-reduced-motion` the movers stand still, and the view frames
-  one where it stands.
+  of it that is shown (a label that selects the same id stays where it is, and is not what the view follows). Spotlight
+  another and the view moves over to it, at a scale chosen for it. Following stops at once when the reader takes the
+  view, the spotlight goes, the mover stops (it is then framed where it stands), the frame or the tab is hidden, or the
+  frame is cleaned up, and pauses while the frame is scrolled out of sight; nothing runs while nothing that moves is
+  spotlit. With `prefers-reduced-motion` the movers stand still, and the view frames one where it stands; let go again,
+  it follows again.
 - The view glides only when the frame moves it (to a spotlight, to the fit, for a button), never under the reader's
   hand, and not at all with `prefers-reduced-motion`. `onViewChange` reports `{ scale, fitted }`, and `maxZoom`
   (default 6) is how far the reader can zoom in.
