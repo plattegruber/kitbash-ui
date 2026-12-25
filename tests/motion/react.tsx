@@ -1,8 +1,8 @@
-import { FactoryFloor, IsoScene, PanZoom } from "@/react";
+import { DataTable, FactoryFloor, IsoScene, PanZoom } from "@/react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { extentOf, sceneParts, type MotionSpec } from "./scene";
+import { extentOf, sceneParts, TABLE_COLUMNS, tableRows, type MotionSpec } from "./scene";
 
 function Motion() {
   const [spec, setSpec] = useState<MotionSpec | null>(null);
@@ -11,6 +11,14 @@ function Motion() {
   const drawing =
     spec.kind === "floor" ? (
       <FactoryFloor {...spec.floor!} onSelect={() => {}} />
+    ) : spec.kind === "table" ? (
+      <DataTable
+        label="Rows"
+        columns={TABLE_COLUMNS}
+        rows={tableRows(spec)}
+        selected={spec.selected}
+        onSelect={(selected) => setSpec({ ...spec, selected })}
+      />
     ) : (
       <IsoScene
         label={spec.kind}

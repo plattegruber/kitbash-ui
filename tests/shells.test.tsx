@@ -9,10 +9,12 @@ import { h } from "../src/core/vnode";
 import { Button } from "../src/react/button";
 import { Callout } from "../src/react/callout";
 import { Checkbox } from "../src/react/checkbox";
+import { DataTable } from "../src/react/data-table";
 import { Switch } from "../src/react/switch";
 import { Tooltip } from "../src/react/tooltip";
 import { render } from "../src/react/view";
 import SvelteCallout from "../src/svelte/Callout.svelte";
+import SvelteDataTable from "../src/svelte/DataTable.svelte";
 import View from "../src/svelte/View.svelte";
 import ButtonForm from "./fixtures/ButtonForm.svelte";
 import { Job, jobs } from "./fixtures/floor-job.svelte";
@@ -144,6 +146,54 @@ describe.each(["react", "svelte"] as const)("%s Checkbox and Switch in a form", 
     expect(box.required).toBe(true);
     expect(box.getAttribute("aria-describedby")).toBe("why");
     expect(el.querySelector('input[name="live"]')?.getAttribute("role")).toBe("switch");
+  });
+});
+
+describe.each(["react", "svelte"] as const)("%s DataTable, selectable", (shell) => {
+  const columns = [{ id: "n", label: "Name", sortable: true }];
+  const rows = (ids: string[]) => ids.map((id) => ({ id, cells: { n: id } }));
+  const setup = (onSelect: (id: string) => void, onSort: (column: string) => void) => {
+    if (shell === "react") {
+      const draw = (ids: string[]) => (
+        <DataTable label="Movers" columns={columns} rows={rows(ids)} selected="b" onSelect={onSelect} onSort={onSort} />
+      );
+      const { el, rerender } = react(draw(["a", "b", "c"]));
+      return { el, show: (ids: string[]) => rerender(draw(ids)) };
+    }
+    const { el, set } = svelte(SvelteDataTable, {
+      label: "Movers",
+      columns,
+      rows: rows(["a", "b", "c"]),
+      selected: "b",
+      onSelect,
+      onSort,
+    });
+    return { el, show: (ids: string[]) => set({ rows: rows(ids) }) };
+  };
+  const focused = () => document.activeElement?.getAttribute("data-select") ?? document.activeElement?.tagName;
+
+  it("when the focused row leaves, focus goes to the row now in its place, not to the page", async () => {
+    const { el, show } = setup(
+      () => {},
+      () => {},
+    );
+    el.querySelector<HTMLElement>('[data-select="b"]')!.focus();
+    show(["a", "c"]);
+    await Promise.resolve();
+    expect(focused()).toBe("c");
+    // re-sorted, it stays on its own row
+    show(["c", "a"]);
+    await Promise.resolve();
+    expect(focused()).toBe("c");
+  });
+  it("reports a press on a row or a sortable header", () => {
+    const onSelect = vi.fn();
+    const onSort = vi.fn();
+    const { el } = setup(onSelect, onSort);
+    click(el.querySelector('tbody tr[data-id="c"] td'));
+    click(el.querySelector('[data-sort="n"]'));
+    expect(onSelect.mock.calls).toEqual([["c"]]);
+    expect(onSort.mock.calls).toEqual([["n"]]);
   });
 });
 

@@ -3,7 +3,9 @@
 // while the simulation moves its crates, a small crate takes the pointer over a box larger than it draws, and in a
 // PanZoom what a key brings into view is clear of the frame's controls, its focus ring 2px wide at any zoom. And on
 // tests/motion/index.html, when the selected label that has focus leaves a scene of hand-placed tanks (its button drawn
-// last), focus goes to a tank beside it, not to the one drawn just before it, far off; in a PanZoom zoomed in too.
+// last), focus goes to a tank beside it, not to the one drawn just before it, far off; in a PanZoom zoomed in too. And in
+// a selectable DataTable there, when the row that has focus leaves, focus goes to the row now in its place (the one before
+// when it was last, a sort button when none is left), stays on its own row through a re-sort, and stays away once sent away.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
 // `node scripts/e2e-select.mjs --only=neighbour` runs only the checks whose names contain that text.
 import { existsSync } from "node:fs";
@@ -345,6 +347,57 @@ for (const { shell } of PAGES)
         }
       },
     );
+
+// A selectable DataTable of rows A, B and C: the reader is on a row, and the rows change under it
+for (const { shell } of PAGES)
+  await check(`${shell}: when the focused row leaves a DataTable, focus goes to the row now in its place`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, reducedMotion: "reduce" });
+    page.setDefaultTimeout(120000);
+    try {
+      await page.goto(`http://127.0.0.1:${port}/tests/motion/index.html?shell=${shell}`);
+      await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 60000 });
+      const show = (rows) => page.evaluate((rows) => window.motion.show({ kind: "table", rows }), rows);
+      const focused = () =>
+        page.evaluate(() => {
+          const a = document.activeElement;
+          if (!a || a === document.body) return "page";
+          return a.getAttribute("data-select") ?? a.getAttribute("data-sort") ?? a.tagName.toLowerCase();
+        });
+      const want = async (what, after) => {
+        await page.waitForTimeout(100);
+        const at = await focused();
+        return at === what ? "" : `${after}, focus is on ${at}, not ${what}`;
+      };
+      await show(["a", "b", "c"]);
+      await page.locator('[data-sort="n"]').focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      const steps = [
+        [["a", "b", "c"], "b", "on B by the keyboard"],
+        [["a", "c"], "c", "B gone"],
+        [["c", "a"], "c", "re-sorted"],
+        [["a"], "a", "C, the last, gone"],
+        [[], "n", "every row gone"],
+      ];
+      for (const [rows, what, after] of steps) {
+        if (rows.length < 3) await show(rows);
+        const wrong = await want(what, after);
+        if (wrong) return wrong;
+      }
+      // the keys still answer: back on a row, Enter selects it
+      await show(["a", "b"]);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      const current = await page.locator('tbody tr[aria-current="true"]').getAttribute("data-id");
+      if (current !== "a") return `Enter on A selected ${current}`;
+      // sent away, focus stays away when the row leaves
+      await page.evaluate(() => document.activeElement.blur());
+      await show(["b"]);
+      return await want("page", "blurred, then A gone");
+    } finally {
+      await page.close();
+    }
+  });
 
 // The example's Control Room: a busy line, where a crate is hidden for a moment as it passes the arm station
 await check("example: on the Control Room's floor, focus stays on a crate as it moves through the line", async () => {

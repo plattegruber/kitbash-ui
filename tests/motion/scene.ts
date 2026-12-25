@@ -1,5 +1,5 @@
 // What the page `npm run e2e` drives to watch motion over time (scripts/e2e-motion.mjs): one drawing at a time, a
-// FactoryFloor, a crane, a belt, a convoy, a selectable group or selectable tanks, in a box the script can hide and show (and in a
+// FactoryFloor, a crane, a belt, a convoy, a selectable group or selectable tanks (or a selectable DataTable), in a box the script can hide and show (and in a
 // PanZoom, if asked), given its props by `window.motion.show(spec)`.
 import {
   h,
@@ -20,6 +20,8 @@ import {
   type IsoChild,
   type IsoPart,
   type Status,
+  type TableColumn,
+  type TableRow,
   type Vec3,
 } from "@/core";
 
@@ -62,12 +64,15 @@ export interface MotionSpec {
    * on one circuit, held by one object, `status` their status; rack: a rack with a stacker, `count` crates in it;
    * group: the docs' selectable group round a belt `length` long ("line"), beside a hall ("hall"); tanks: tanks A, B
    * and C in a row and Z far in front of them, each with a label that selects it (a press selects it); movers: a cart
-   * ("cart"), a drone ("drone") and an agent ("agent") that each select their id, round a box, `status` their status.
+   * ("cart"), a drone ("drone") and an agent ("agent") that each select their id, round a box, `status` their status;
+   * table: a selectable DataTable of `rows`, sortable by name (a press selects the row).
    */
-  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group" | "tanks" | "movers";
+  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group" | "tanks" | "movers" | "table";
+  /** table: the ids of its rows, in order. Default "a", "b" and "c". */
+  rows?: string[];
   /** tanks: which of "a", "b", "c" and "z" stand. Default all four. */
   tanks?: string[];
-  /** tanks: the one selected. */
+  /** tanks, table: the one selected. */
   selected?: string;
   /** group: the belt's length. */
   length?: number;
@@ -94,7 +99,12 @@ export interface MotionSpec {
 export const extentOf = (spec: MotionSpec): Vec3 =>
   spec.kind === "group" ? [(spec.length ?? 16) + 2, 6, 2] : spec.kind === "tanks" ? [10, 10, 2] : [8, 4, 3];
 
-/** What a scene of `spec` holds, for any kind but floor. */
+/** table: its columns, and its rows by id. */
+export const TABLE_COLUMNS: TableColumn[] = [{ id: "n", label: "Name", sortable: true }];
+export const tableRows = (spec: MotionSpec): TableRow[] =>
+  (spec.rows ?? ["a", "b", "c"]).map((id) => ({ id, cells: { n: `Row ${id}` } }));
+
+/** What a scene of `spec` holds, for any kind but floor and table. */
 export const sceneParts = (spec: MotionSpec): IsoChild[] =>
   spec.kind === "group"
     ? group(spec.length ?? 16)
