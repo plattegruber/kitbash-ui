@@ -2063,14 +2063,17 @@ function outlineSide(outline: Node, body: Node, other: Node, box: IsoBox = other
 }
 
 /**
- * The drawing order with each chosen part's outline put in, as the weakest of orders: nothing else changes places with
- * anything it can cover on screen. Each outline goes where the least of what crosses it is drawn on the wrong side of
- * it (weighed by how much of the band round its frame each covers; a copy moment by moment while it is shown, as it can
- * be behind the outline for part of its trip and in front of it for the rest), and of such places the nearest just
- * after its body (which it runs round, clear of it on screen: its body is not weighed). Then what is still on the wrong
- * side of it crosses over to the right one where it passes only what it cannot cover. Where the outline's box closes a loop with
- * others (a belt beside the body, a crane's trolley over the belt behind it), the outline is what is drawn wrong, never
- * a belt's crate.
+ * The drawing order with each chosen part's outline put in, as the weakest of orders: every two parts that can cover
+ * each other on screen keep the order they have without it, so choosing a part changes nothing else in the picture.
+ * Within that, the outline is drawn over everything round it that its box puts behind it and under everything in front
+ * (weighed by how much of the band round its frame each covers; a copy moment by moment while it is shown, as it can be
+ * behind the outline for part of its trip and in front of it for the rest). Its body, which it runs round clear of on
+ * screen, is not weighed. Where those sides cannot all be kept (a belt beside the body, a crane's trolley over the belt
+ * behind it: one part that must be drawn over the outline comes, through what overlaps what, before one that must be
+ * drawn under it), the sides weighing least in all are given up, so the outline is what is drawn wrong, never a belt's
+ * crate (`outlineSides`). The outline goes where the least of what crosses it is drawn on the wrong side, the nearest
+ * such place just after its body; then each part on the wrong side of it crosses over, taking along what it may not
+ * pass (a walkway its legs, a raised belt its stilts), and nothing else moves.
  */
 function placeOutlines(drawn: Node[], outlines: Map<Node, Node>, momentsOf: (copy: Node) => Moment[]): Node[] {
   let out = drawn;
@@ -2103,8 +2106,6 @@ function placeOutlines(drawn: Node[], outlines: Map<Node, Node>, momentsOf: (cop
         else if (side < 0) under[k] += w;
       }
     });
-    const sides = out.map((_, k) => (over[k] > under[k] + 1e-9 ? 1 : under[k] > over[k] + 1e-9 ? -1 : 0));
-    const weights = out.map((_, k) => Math.abs(over[k] - under[k]));
     // cost[p]: the weight drawn wrong with the outline put before out[p] (over one after it, under one before it)
     const cost = new Float64Array(n + 1);
     for (let k = 0; k < n; k++) cost[0] += over[k];
@@ -2113,27 +2114,127 @@ function placeOutlines(drawn: Node[], outlines: Map<Node, Node>, momentsOf: (cop
     let place = home;
     for (let d = 1; d <= n; d++)
       for (const p of [home + d, home - d]) if (p >= 0 && p <= n && cost[p] < cost[place] - 1e-9) place = p;
-    // which are drawn before it; one on the wrong side crosses over where all it passes is clear of it on screen
-    const ahead = out.map((_, k) => k < place);
-    const clear = (k: number, from: number, to: number, side: boolean) => {
-      for (let j = from; j < to; j++) if (ahead[j] === side && overlapOnScreen(boxes[k], boxes[j])) return false;
-      return true;
-    };
-    for (let changed = true; changed;) {
-      changed = false;
-      for (let k = 0; k < n; k++) {
-        if (!weights[k] || ahead[k] === sides[k] > 0) continue;
-        // over one drawn after it: that one comes before it, past those after it that came first; under one drawn
-        // before it, the other way
-        if (ahead[k] ? clear(k, k + 1, n, true) : clear(k, 0, k, false)) {
-          ahead[k] = !ahead[k];
-          changed = true;
-        }
-      }
-    }
+    const ahead = outlineSides(boxes, over, under, place);
     out = [...out.filter((_, k) => ahead[k]), outline, ...out.filter((_, k) => !ahead[k])];
   }
   return out;
+}
+
+/**
+ * Which of `boxes` (in drawing order) are drawn before an outline put in among them at `place`. `over[k]` is how much
+ * `k` is drawn wrong with the outline under it (it belongs under the outline: a back part), `under[k]` with the outline
+ * over it (a front part). Two that overlap on screen keep their order, so a back part after the place crosses before the
+ * outline with everything between that it cannot pass, and a front part before the place crosses after it the same way.
+ * Where a front part reaches a back part after it through what overlaps what, the two cannot both be on their side; of
+ * every such pair one gives way, those that weigh least in all (`leastCut`): the outline is on the right side of every
+ * neighbour wherever an order can put it there. Only the stretch from the first front part that comes too early, or
+ * before a back part, to the place or the last back part is walked.
+ */
+function outlineSides(boxes: IsoBox[], over: Float64Array, under: Float64Array, place: number): boolean[] {
+  const n = boxes.length;
+  const ahead = boxes.map((_, k) => k < place);
+  // the neighbours with a side: drawn under the outline (`back`) or over it (`front`), and by how much
+  const back: number[] = [],
+    front: number[] = [];
+  const weight = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    weight[k] = Math.abs(over[k] - under[k]);
+    if (over[k] > under[k] + 1e-9) back.push(k);
+    else if (under[k] > over[k] + 1e-9) front.push(k);
+  }
+  // all already on their side: the usual case, nothing walked
+  if (!back.some((k) => k >= place) && !front.some((k) => k < place)) return ahead;
+  const lastBack = back.length ? back[back.length - 1] : -1;
+  // Walked once from the first front part to be walked: which of them reach each part through what overlaps what on
+  // screen, after them (a bit each). Those before the place are what a front part takes along; the back parts they
+  // reach are what it holds back (a back part after it that it reaches must then be drawn after the outline too).
+  const walked = front.filter((k) => k < place || k < lastBack);
+  const words = (walked.length + 31) >> 5;
+  // the bits of each part from `at(m)`: which of the walked fronts reach it
+  const bits = new Uint32Array(n * words);
+  const at = (m: number) => m * words;
+  const has = (m: number, s: number) => (bits[at(m) + (s >> 5)] & (1 << (s & 31))) !== 0;
+  const reached: number[] = [];
+  for (let m = walked.length ? walked[0] : n, s = 0; m <= Math.max(place - 1, lastBack); m++) {
+    let mine = false;
+    if (walked[s] === m) ((bits[at(m) + (s >> 5)] |= 1 << (s & 31)), (mine = true), s++);
+    for (const r of reached) {
+      // (one whose fronts this already has needs no test)
+      let more = false;
+      for (let w = 0; w < words && !more; w++) more = (bits[at(r) + w] & ~bits[at(m) + w]) !== 0;
+      if (!more || !overlapOnScreen(boxes[r], boxes[m])) continue;
+      for (let w = 0; w < words; w++) bits[at(m) + w] |= bits[at(r) + w];
+      mine = true;
+    }
+    if (mine) reached.push(m);
+  }
+  const fronts = (m: number) => walked.filter((_, s) => has(m, s));
+  const clash = new Map<number, number[]>();
+  for (const m of back) for (const k of fronts(m)) (clash.get(k) ?? clash.set(k, []).get(k)!).push(m);
+  const lost = clash.size ? leastCut(clash, weight) : new Set<number>();
+  // a front part before the place crosses after the outline with all it reaches before it
+  const kept = walked.map((k) => k < place && !lost.has(k));
+  for (const m of reached) if (m < place && walked.some((_, s) => kept[s] && has(m, s))) ahead[m] = false;
+  // a back part after it crosses before it with all that reaches it from after the place: walked back from the last
+  const behind = back.filter((k) => k >= place && !lost.has(k));
+  if (behind.length) {
+    const taken: number[] = [];
+    for (let m = behind[behind.length - 1], s = behind.length - 1; m >= place; m--) {
+      const mine = behind[s] === m ? (s--, true) : taken.some((r) => overlapOnScreen(boxes[r], boxes[m]));
+      if (mine) (taken.push(m), (ahead[m] = true));
+    }
+  }
+  return ahead;
+}
+
+/**
+ * The lightest set of parts to give way so that no two in `clash` (each front part, the back parts it holds back) both
+ * keep their side: a least weighted cover of the clashes, by the most that can flow from a source through the front
+ * parts (each as much as it weighs) and the back parts (each as much as it weighs) to a sink. Where it is cut, a front
+ * part cut off from the source gives way, and a back part still reached from it.
+ */
+function leastCut(clash: Map<number, number[]>, weight: Float64Array): Set<number> {
+  const parts = [...new Set([...clash].flatMap(([k, ms]) => [k, ...ms]))];
+  // nodes: 0 the source, 1 the sink, then the parts; edges in pairs, each with its way back
+  const node = new Map(parts.map((k, a) => [k, 2 + a]));
+  const size = 2 + parts.length;
+  const to: number[] = [],
+    room: number[] = [],
+    out: number[][] = Array.from({ length: size }, () => []);
+  const edge = (a: number, b: number, c: number) => {
+    (out[a].push(to.length), to.push(b), room.push(c));
+    (out[b].push(to.length), to.push(a), room.push(0));
+  };
+  for (const [k, ms] of clash) {
+    edge(0, node.get(k)!, weight[k]);
+    for (const m of ms) edge(node.get(k)!, node.get(m)!, Infinity);
+  }
+  for (const m of new Set([...clash.values()].flat())) edge(node.get(m)!, 1, weight[m]);
+  // the shortest path with room left from the source, by the edge into each node (-1: not reached)
+  const paths = () => {
+    const via = new Array<number>(size).fill(-1);
+    via[0] = -2;
+    const queue = [0];
+    for (let q = 0; q < queue.length && via[1] === -1; q++)
+      for (const e of out[queue[q]])
+        if (via[to[e]] === -1 && room[e] > 1e-12) {
+          via[to[e]] = e;
+          queue.push(to[e]);
+        }
+    return via;
+  };
+  for (let via = paths(); via[1] !== -1; via = paths()) {
+    let most = Infinity;
+    for (let v = 1; v !== 0; v = to[via[v] ^ 1]) most = Math.min(most, room[via[v]]);
+    for (let v = 1; v !== 0; v = to[via[v] ^ 1]) ((room[via[v]] -= most), (room[via[v] ^ 1] += most));
+  }
+  const reached = paths();
+  const lost = new Set<number>();
+  for (const [k, ms] of clash) {
+    if (reached[node.get(k)!] === -1) lost.add(k);
+    for (const m of ms) if (reached[node.get(m)!] !== -1) lost.add(m);
+  }
+  return lost;
 }
 
 /** The order a scene will draw these parts in, back to front. Useful for testing a part you wrote. */

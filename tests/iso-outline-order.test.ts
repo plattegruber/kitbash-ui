@@ -24,6 +24,8 @@ const grown = ([x, y, z]: Vec3, [w, d, hgt]: Vec3): IsoBox => ({
 });
 const keys = (parts: IsoChild[]) => drawOrder(parts).map((p) => p.key);
 const ctx = { unit: 32, pid: "t", offset: [0, 0, 0] as Vec3 };
+// the sweeps take a few seconds each, more on a busy machine
+const SLOW = { timeout: 60_000 };
 
 describe("a chosen part's outline in the draw order", () => {
   for (const variant of ["arm", "scanner", "gate"] as const)
@@ -357,7 +359,7 @@ describe("a chosen part's outline orders nothing else", () => {
     }
   });
 
-  it("lets something pass it only over what it cannot cover, swept round chosen stations and a tower", () => {
+  it("lets something pass it only over what it cannot cover, swept round chosen stations and a tower", SLOW, () => {
     // where a neighbour must be drawn under the outline and the pieces that stand up out of its frame over it, though
     // the neighbour comes after them, the neighbour moves before those pieces, which it never overlaps on screen: the
     // picture of everything but the outline is the same
@@ -501,3 +503,418 @@ describe("a chosen part's outline orders nothing else", () => {
     }
   });
 });
+
+// Round 8 put the outline in after the sort and then let a part on the wrong side of it cross alone, past only what it
+// cannot cover. A walkway, a raised belt or a crane's bar behind the chosen part could not: its own legs, stilts or
+// frame overlap it on screen, so it stayed after the outline and painted over its back edge whenever anything stood in
+// front of the chosen part. Now a part crosses with what it may not pass, and where sides cannot all be kept, the
+// lightest give way: what is checked here is that order by construction, against a brute-force search.
+describe("a chosen part's outline against raised parts behind it", () => {
+  const chosen = () =>
+    isoStation({
+      at: [4, 4, 0],
+      size: [1.6, 1.4, 1.2],
+      variant: "machine",
+      status: "running",
+      label: { title: "Build", selected: true },
+      key: "c",
+    });
+
+  it("is drawn over a walkway on legs behind a chosen machine, with a crate in front", () => {
+    const order = keys([
+      chosen(),
+      isoBox({ at: [3.35, 2.5, 1.2], size: [0.5, 6, 0.2], key: "walk" }), // wholly behind the outline (x 3.35..3.85 < 3.88)
+      isoBox({ at: [3.5, 2.7, 0], size: [0.2, 0.2, 1.2], key: "leg0" }),
+      isoBox({ at: [3.5, 8.1, 0], size: [0.2, 0.2, 1.2], key: "leg1" }),
+      isoBox({ at: [5.8, 4.2, 0], size: [0.6, 0.6, 1], key: "crate" }), // anything in front of the machine
+    ]);
+    expect(order.indexOf("walk"), order.join(" ")).toBeLessThan(order.indexOf("c-selected"));
+    expect(order.indexOf("crate"), order.join(" ")).toBeGreaterThan(order.indexOf("c-selected"));
+  });
+
+  it("is drawn over a raised belt behind a chosen machine, with a machine in front", () => {
+    const order = keys([
+      chosen(),
+      isoConveyor({ at: [3.3, 2.5, 1.2], axis: "y", length: 6, width: 0.5, key: "e" }),
+      isoStation({ at: [5.8, 4, 0], size: [1.6, 1.4, 1.2], variant: "machine", key: "d" }),
+    ]);
+    expect(order.indexOf("e"), order.join(" ")).toBeLessThan(order.indexOf("c-selected"));
+    expect(order.indexOf("d"), order.join(" ")).toBeGreaterThan(order.indexOf("c-selected"));
+  });
+
+  it(
+    "keeps to its side of a walkway, a raised belt and a crane's bar behind it, whatever stands in front",
+    SLOW,
+    () => {
+      const bodies: [string, (at: Vec3) => IsoPart][] = [
+        ...(["machine", "scanner", "gate"] as const).map((variant): [string, (at: Vec3) => IsoPart] => [
+          variant,
+          (at) =>
+            isoStation({
+              at,
+              size: [1.6, 1.4, 1.2],
+              variant,
+              status: "running",
+              label: { title: "C", selected: true },
+              key: "c",
+            }),
+        ]),
+        [
+          "shed",
+          (at) =>
+            isoShed({ at, size: [1.8, 1.6, 1], status: "running", label: { title: "C", selected: true }, key: "c" }),
+        ],
+      ];
+      // behind the part's far face along x (or y), at `gap`, lifted to `z`
+      const behind: Record<string, (flip: boolean, z: number, gap: number) => IsoChild[]> = {
+        walkway: (flip, z, gap) => {
+          const at = turn([4 - 0.5 - gap, 2.5, z], flip);
+          const leg = (k: number) =>
+            isoBox({ at: turn([at[flip ? 1 : 0] + 0.15, 2.5 + k, 0], flip), size: [0.2, 0.2, z], key: `e-leg${k}` });
+          return [isoBox({ at, size: turn([0.5, 6, 0.2], flip), key: "e" }), leg(0.2), leg(5.6)];
+        },
+        belt: (flip, z, gap) => [
+          isoConveyor({
+            at: turn([4 - 0.5 - gap, 2.5, z], flip),
+            axis: flip ? "x" : "y",
+            length: 6,
+            width: 0.5,
+            items: 2,
+            status: "running",
+            key: "e",
+          }),
+        ],
+        crane: (flip, z, gap) => [
+          ...isoCrane({
+            at: turn([4 - 1.6 - gap, 2.5, 0], flip),
+            axis: flip ? "y" : "x",
+            span: 1.4,
+            width: 6,
+            height: z + 1,
+            status: "running",
+            carrying: "info",
+            period: 6,
+            key: "e",
+          }),
+        ],
+      };
+      const fronts: Record<string, (flip: boolean, size: Vec3) => IsoChild> = {
+        none: () => false,
+        box: (flip, [w]) => isoBox({ at: turn([4 + w + 0.2, 4.2, 0], flip), size: [0.6, 0.6, 1], key: "f" }),
+        station: (flip, [w]) =>
+          isoStation({ at: turn([4 + w + 0.2, 4, 0], flip), size: [1.6, 1.4, 1.2], status: "idle", key: "f" }),
+        rover: (flip, [w, d]) =>
+          isoRover({
+            route: [turn([4 + w + 0.4, 3, 0], flip), turn([4 + w + 0.4, 4 + d + 1, 0], flip)],
+            loop: "shuttle",
+            period: 3,
+            status: "running",
+            key: "f",
+          }),
+      };
+      let checked = 0;
+      for (const [name, body] of bodies)
+        for (const [kind, raise] of Object.entries(behind))
+          for (const flip of [false, true])
+            for (const z of [1, 1.2, 1.4])
+              for (const gap of [0.15, 0.3])
+                for (const [what, front] of Object.entries(fronts)) {
+                  const make = (selected: boolean) => {
+                    const b = body(turn([4, 4, 0], flip));
+                    const part = selected ? b : withoutChoice(b);
+                    return [part, ...raise(flip, z, gap), front(flip, turn([...b.footprint, 0], flip))];
+                  };
+                  const scene = `${name}, ${kind} at z ${z}, gap ${gap}, along ${flip ? "y" : "x"}, ${what} in front`;
+                  expect(wrongSides(make(true)), scene).toEqual([]);
+                  keepsPairs(make, scene);
+                  checked++;
+                }
+      expect(checked).toBe(4 * 3 * 2 * 3 * 2 * 4);
+    },
+  );
+
+  it("changes no order between two parts that overlap on screen, and no copy, chosen or not", SLOW, () => {
+    const random = seeded(9);
+    let moved = 0;
+    for (let s = 0; s < 240; s++) {
+      const make = randomScene(random, { movers: true });
+      keepsPairs(make, `scene ${s}`);
+      if (rest(make(true)).join() !== rest(make(false)).join()) moved++;
+    }
+    // some scenes need a part to cross the outline
+    expect(moved).toBeGreaterThan(0);
+  });
+
+  it(
+    "is on the right side of every neighbour wherever an order can put it there, and else gives up the least",
+    SLOW,
+    () => {
+      const random = seeded(17);
+      let checked = 0,
+        loops = 0,
+        crossed = 0;
+      for (let s = 0; checked < 400 && s < 4000; s++) {
+        const make = randomScene(random, { movers: false });
+        const result = bruteForce(make);
+        if (!result) continue;
+        checked++;
+        const { best, actual, kept, what } = result;
+        expect(kept, `scene ${s}: ${what}`).toBe(true);
+        expect(actual, `scene ${s}: ${what}`).toBeCloseTo(best, 6);
+        if (best > 0) loops++;
+        if (rest(make(true)).join() !== rest(make(false)).join()) crossed++;
+      }
+      expect(checked).toBe(400);
+      // the sweep reaches scenes where something must cross the outline, and ones with no right order
+      expect(crossed).toBeGreaterThan(10);
+      expect(loops).toBeGreaterThan(0);
+    },
+  );
+});
+
+/** `[x, y, z]`, or with `flip` the same with x and y swapped. */
+const turn = ([x, y, z]: Vec3, flip: boolean): Vec3 => (flip ? [y, x, z] : [x, y, z]);
+/** The part as it is drawn with nothing chosen. */
+const withoutChoice = (p: IsoPart): IsoPart => ({ ...p, apart: p.apart?.filter((q) => !q.key?.endsWith("-selected")) });
+const rest = (parts: IsoChild[]) => keys(parts).filter((k) => !k?.endsWith("-selected"));
+const allParts = (ps: IsoChild[]): IsoPart[] =>
+  ps.flatMap((p) => (Array.isArray(p) ? allParts(p) : p ? [p, ...allParts(p.apart ?? [])] : []));
+/** The box of a piece, or for a copy of one that travels, all the space it passes through. */
+const space = (parts: IsoChild[], key: string): IsoBox => {
+  const p = allParts(parts).find((q) => q.key === key || q.key === key.replace(/-\d+$/, ""))!;
+  if (!p.travel) return boxOf(p);
+  const boxes = Array.from({ length: 101 }, (_, k) => p.travel!.pose(k / 100)).map(({ at, size }) => ({
+    min: at,
+    max: [at[0] + size[0], at[1] + size[1], at[2] + size[2]] as Vec3,
+  }));
+  return {
+    min: [0, 1, 2].map((k) => Math.min(...boxes.map((b) => b.min[k]))) as Vec3,
+    max: [0, 1, 2].map((k) => Math.max(...boxes.map((b) => b.max[k]))) as Vec3,
+  };
+};
+/** Chosen or not, the same copies are drawn, and every two that can overlap on screen are drawn in the same order. */
+function keepsPairs(make: (selected: boolean) => IsoChild[], what: string) {
+  const [on, off] = [rest(make(true)), rest(make(false))] as string[][];
+  expect(keys(make(true)).filter((k) => k?.endsWith("-selected")).length, what).toBeGreaterThan(0);
+  expect([...on].sort(), what).toEqual([...off].sort());
+  if (on.join() === off.join()) return;
+  const parts = make(false);
+  for (let a = 0; a < on.length; a++)
+    for (let b = a + 1; b < on.length; b++) {
+      if (off.indexOf(on[a]) < off.indexOf(on[b])) continue;
+      const pair = `${what}: ${on[a]} and ${on[b]}, ${on} | ${off}`;
+      expect(relate(space(parts, on[a]), space(parts, on[b])), pair).toBe(0);
+    }
+}
+/** Each still piece of the object layer that the outline's box puts wholly on one side of it, drawn on the other. */
+function wrongSides(parts: IsoChild[]): string[] {
+  const order = drawOrder(parts);
+  const wrong: string[] = [];
+  order.forEach((o, at) => {
+    if (!o.key?.endsWith("-selected")) return;
+    order.forEach((x, k) => {
+      if (x === o || x.travel || x.layer !== 0 || /-crate/.test(x.key ?? "")) return;
+      const r = relate(boxOf(o), boxOf(x));
+      if ((r === 1 && at < k) || (r === -1 && at > k)) wrong.push(`${o.key} ${r === 1 ? "under" : "over"} ${x.key}`);
+    });
+  });
+  return wrong;
+}
+
+/** A small deterministic random source. */
+const seeded = (seed: number) => () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
+/**
+ * A chosen part with two to four things round it, behind it, in front of it or anywhere: boxes, walkways on legs,
+ * slabs, slabs over it, raised belts, and with `movers` belts with crates on the floor, carts and a crane. Each `make(selected)` draws the same scene, chosen or not.
+ */
+function randomScene(random: () => number, { movers }: { movers: boolean }): (selected: boolean) => IsoChild[] {
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)];
+  const grid = (lo: number, hi: number) => lo + Math.round(random() * (hi - lo) * 10) / 10;
+  const kind = pick(["machine", "scanner", "gate", "arm", "shed", "tower"] as const);
+  const body = (selected: boolean): IsoPart => {
+    const label = { title: "C", selected };
+    if (kind === "shed") return isoShed({ at: [4, 4, 0], size: [1.6, 1.4, 1], status: "running", label, key: "c" });
+    if (kind === "tower")
+      return isoTower({ at: [4, 4, 0], size: [1.2, 1.2, 2.6], load: 0.5, status: "running", label, key: "c" });
+    return isoStation({ at: [4, 4, 0], size: [1.6, 1.4, 1.2], variant: kind, status: "running", label, key: "c" });
+  };
+  const things: IsoChild[][] = [];
+  const count = 2 + Math.floor(random() * 3);
+  for (let n = 0; n < count; n++) {
+    const key = `x${n}`;
+    // laid out along x, or with `flip` along y: what lies behind the part's far face, before its near face, or anywhere
+    const flip = random() < 0.5;
+    const near = 4 + body(false).footprint[flip ? 1 : 0];
+    // the first a raised thing, the second a box: the scenes where a part must cross the outline
+    const what =
+      n === 0
+        ? pick(["walkway", "raised", "slab"] as const)
+        : n === 1
+          ? "box"
+          : pick(
+              movers
+                ? (["box", "walkway", "slab", "raised", "belt", "rover", "crane"] as const)
+                : (["box", "walkway", "slab", "bridge", "raised"] as const),
+            );
+    const z = pick([0.8, 1, 1.2, 1.5, 2, 2.8]);
+    const length = grid(2, 6);
+    const size: Vec3 =
+      what === "box"
+        ? [grid(0.3, 1), grid(0.3, 1), grid(0.3, 3)]
+        : what === "bridge"
+          ? [length, grid(0.4, 0.8), 0.2]
+          : what === "crane"
+            ? [1.4, length, z + 1]
+            : [0.5, length, 0.2];
+    const gap = grid(0.05, 0.6);
+    const x =
+      n === 0
+        ? 4 - size[0] - gap
+        : n === 1
+          ? near + gap
+          : pick([4 - size[0] - gap, near + gap, grid(1.5, 7), what === "bridge" ? grid(1.5, 4) : near + gap]);
+    const y = what === "box" ? grid(2.5, 6) : grid(1, 5);
+    const at = turn([x, y, 0], flip);
+    const lifted = turn([x, y, z], flip);
+    if (what === "box" || what === "slab" || what === "bridge")
+      things.push([isoBox({ at: what === "box" ? at : lifted, size: turn(size, flip), key })]);
+    else if (what === "walkway") {
+      const leg = (k: number) =>
+        isoBox({ at: turn([x + 0.15, y + k, 0], flip), size: [0.2, 0.2, z], key: `${key}-leg${k}` });
+      things.push([isoBox({ at: lifted, size: turn(size, flip), key }), leg(0.1), leg(length - 0.3)]);
+    } else if (what === "raised")
+      things.push([
+        isoConveyor({ at: turn([x, y, pick([1, 1.2])], flip), axis: flip ? "x" : "y", length, width: 0.5, key }),
+      ]);
+    else if (what === "belt")
+      things.push([
+        isoConveyor({ at, axis: flip ? "x" : "y", length, width: 0.5, items: 2, period: 4, status: "running", key }),
+      ]);
+    else if (what === "rover")
+      things.push([
+        isoRover({ route: [at, turn([x, y + length, 0], flip)], loop: "shuttle", period: 4, status: "running", key }),
+      ]);
+    else
+      things.push([
+        ...isoCrane({
+          at,
+          axis: flip ? "y" : "x",
+          span: 1.4,
+          width: length,
+          height: z + 1,
+          status: "running",
+          carrying: "info",
+          period: 6,
+          key,
+        }),
+      ]);
+  }
+  return (selected) => [body(selected), ...things.flat()];
+}
+
+/**
+ * The outline's place against a brute-force search, for a scene of still parts: every order that keeps each two parts
+ * that overlap on screen as they are with nothing chosen, by the set drawn after the outline, and the least weight
+ * (of the band round the outline's frame each covers) that any of them draws on the wrong side. Null for a scene that
+ * cannot be judged so: one where parts share space, or one too large to search.
+ */
+function bruteForce(make: (selected: boolean) => IsoChild[]) {
+  const on = drawOrder(make(true)).filter((p) => p.layer === 0);
+  const off = drawOrder(make(false)).filter((p) => p.layer === 0);
+  if (off.length > 18 || off.some((p) => p.travel)) return null;
+  const outline = on.find((p) => p.key === "c-selected")!;
+  const body = boxOf(off.find((p) => p.key === "c")!);
+  const ob = boxOf(outline);
+  const boxes = off.map(boxOf);
+  // what the outline's band takes on screen, and the side each it touches is on: -1 over the outline, 1 under it
+  const frame: IsoBox = {
+    min: [ob.min[0] + 0.12, ob.min[1] + 0.12, ob.min[2]],
+    max: [ob.max[0] - 0.12, ob.max[1] - 0.12, ob.max[2] - 0.12],
+  };
+  const side: number[] = [],
+    weight: number[] = [];
+  for (let k = 0; k < off.length; k++) {
+    // two of different things that share space
+    const thing = (key?: string) => key?.split("-")[0];
+    for (let j = 0; j < k; j++)
+      if (thing(off[j].key) !== thing(off[k].key) && relate(boxes[j], boxes[k]) === null) return null;
+    const w = off[k].key === "c" ? 0 : screenArea(ob, boxes[k]) - screenArea(frame, boxes[k]);
+    if (w > 1e-9 && w < 1e-5) return null;
+    const r = relate(ob, boxes[k]) ?? relate(body, boxes[k]);
+    if (w >= 1e-5 && !r) return null;
+    side.push(w >= 1e-5 ? (r === 1 ? 1 : -1) : 0);
+    weight.push(w >= 1e-5 ? w : 0);
+  }
+  const n = off.length;
+  const next = boxes.map((b, i) => boxes.flatMap((c, j) => (j > i && relate(b, c) !== 0 ? [j] : [])));
+  // every set closed under what comes after on screen, last part first
+  const after = new Array<boolean>(n).fill(false);
+  let best = Infinity;
+  const search = (i: number, cost: number) => {
+    if (cost >= best - 1e-12) return;
+    if (i < 0) return void (best = cost);
+    for (const a of [true, false]) {
+      if (a && next[i].some((j) => !after[j])) continue;
+      after[i] = a;
+      search(i - 1, cost + ((a && side[i] > 0) || (!a && side[i] < 0) ? weight[i] : 0));
+    }
+    after[i] = false;
+  };
+  search(n - 1, 0);
+  const at = on.indexOf(outline);
+  const where = (p: IsoPart) => on.findIndex((q) => q.key === p.key);
+  let actual = 0;
+  off.forEach((p, k) => {
+    const late = where(p) > at;
+    if ((late && side[k] > 0) || (!late && side[k] < 0)) actual += weight[k];
+  });
+  // every two that overlap on screen in the same order
+  const kept = next.every((js, i) => js.every((j) => where(off[i]) < where(off[j])));
+  const what = `${on.map((p) => p.key).join(" ")} | ${off.map((p, k) => `${p.key}${side[k] ? (side[k] > 0 ? "<" : ">") : ""}`).join(" ")}`;
+  return { best, actual, kept, what };
+}
+
+/**
+ * How much of the screen two boxes cover both, in the plane of z − y and z − x: each box covers the hexagon where those
+ * and x − y lie between its bounds, so two cover the hexagon of their bounds intersected; clipped and measured here.
+ */
+function screenArea(a: IsoBox, b: IsoBox): number {
+  const lo = (f: (box: IsoBox, end: "min" | "max") => number) => Math.max(f(a, "min"), f(b, "min"));
+  const hi = (f: (box: IsoBox, end: "min" | "max") => number) => Math.min(f(a, "max"), f(b, "max"));
+  const zy = (box: IsoBox, e: "min" | "max") => (e === "min" ? box.min[2] - box.max[1] : box.max[2] - box.min[1]);
+  const zx = (box: IsoBox, e: "min" | "max") => (e === "min" ? box.min[2] - box.max[0] : box.max[2] - box.min[0]);
+  const xy = (box: IsoBox, e: "min" | "max") => (e === "min" ? box.min[0] - box.max[1] : box.max[0] - box.min[1]);
+  const [p0, p1, q0, q1, c, d] = [lo(zy), hi(zy), lo(zx), hi(zx), lo(xy), hi(xy)];
+  if (p1 <= p0 || q1 <= q0 || d <= c) return 0;
+  // x − y = (z − y) − (z − x): clip the rectangle to c <= p − q <= d
+  let poly: [number, number][] = [
+    [p0, q0],
+    [p1, q0],
+    [p1, q1],
+    [p0, q1],
+  ];
+  const clip = (inside: (pt: [number, number]) => number) => {
+    const res: [number, number][] = [];
+    poly.forEach((cur, i) => {
+      const prev = poly[(i + poly.length - 1) % poly.length];
+      const [fc, fp] = [inside(cur), inside(prev)];
+      if (fc >= 0 !== fp >= 0) {
+        const t = fp / (fp - fc);
+        res.push([prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])]);
+      }
+      if (fc >= 0) res.push(cur);
+    });
+    poly = res;
+  };
+  clip(([p, q]) => p - q - c);
+  clip(([p, q]) => d - (p - q));
+  let area = 0;
+  poly.forEach(([x0, y0], i) => {
+    const [x1, y1] = poly[(i + 1) % poly.length];
+    area += x0 * y1 - x1 * y0;
+  });
+  return Math.abs(area) / 2;
+}

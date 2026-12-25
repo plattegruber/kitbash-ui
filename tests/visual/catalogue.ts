@@ -565,6 +565,56 @@ const chosenBesideBelt: Shot = {
 };
 
 /**
+ * Chosen machines with a raised part behind them on its own supports and something in front, with motion reduced: a
+ * walkway on two legs, and a raised belt on its stilts. The outline is drawn over the walkway and the belt along its
+ * whole back edge, and under what stands in front (the walkway was drawn over it, as its legs held it back).
+ */
+const chosenBeforeWalkway: Shot = {
+  name: "chosen-before-walkway",
+  reduced: true,
+  items: [
+    scene({
+      extent: [4.6, 6.6, 2.4],
+      unit: 32,
+      label: "A chosen machine before a walkway on legs, a crate in front",
+      parts: [
+        isoFloor({ size: [4.6, 6.6] }),
+        isoStation({
+          at: [1, 2, 0],
+          size: [1.6, 1.4, 1.2],
+          variant: "machine",
+          status: "running",
+          label: { title: "Build", selected: true },
+          key: "c",
+        }),
+        isoBox({ at: [0.35, 0.5, 1.2], size: [0.5, 6, 0.2], key: "walk" }),
+        isoBox({ at: [0.5, 0.7, 0], size: [0.2, 0.2, 1.2], key: "leg0" }),
+        isoBox({ at: [0.5, 6.1, 0], size: [0.2, 0.2, 1.2], key: "leg1" }),
+        isoBox({ at: [2.8, 2.2, 0], size: [0.6, 0.6, 1], key: "crate" }),
+      ],
+    }),
+    scene({
+      extent: [4.6, 6.6, 2.4],
+      unit: 32,
+      label: "A chosen machine before a raised belt, a machine in front",
+      parts: [
+        isoFloor({ size: [4.6, 6.6] }),
+        isoStation({
+          at: [1, 2, 0],
+          size: [1.6, 1.4, 1.2],
+          variant: "machine",
+          status: "running",
+          label: { title: "Build", selected: true },
+          key: "c",
+        }),
+        isoConveyor({ at: [0.3, 0.5, 1.2], axis: "y", length: 6, width: 0.5, key: "e" }),
+        isoStation({ at: [2.8, 2, 0], size: [1.6, 1.4, 1.2], variant: "machine", key: "d" }),
+      ],
+    }),
+  ],
+};
+
+/**
  * A running mast drawn small: fitted into a box at about 0.36, 0.5 and 1 of its size, and at a unit of 12. Its rings
  * swell from one size, a third of a swell apart, and must still read as rings, not one band.
  */
@@ -864,6 +914,7 @@ export const SHOTS: Shot[] = [
   ...UNITS.flatMap((unit) => isoShots(unit).map((shot) => (unit === 32 ? shot : { ...shot, once: true }))),
   yard(32),
   chosenBesideBelt,
+  chosenBeforeWalkway,
   mastSmall,
   ...floors,
   ...charts,
