@@ -102,10 +102,11 @@ export const PAN_ZOOM = {
   /**
    * The element that holds the content (`data-part="content"`), at its own size. It glides only when the frame moves
    * the view (to a spotlight and back, Fit, a new size: 700 ms; a button or a key: 200 ms): under the reader's hand
-   * it follows at once.
+   * it follows at once. Nothing else on it transitions: with motion reduced every transition still runs for a moment,
+   * and a frame shown from a hidden box would paint its first frame unfitted.
    */
   content:
-    "absolute top-0 left-0 w-max origin-top-left ease-snap data-[glide=step]:transition-transform data-[glide=step]:duration-200 data-[glide=view]:transition-transform data-[glide=view]:duration-700",
+    "absolute top-0 left-0 w-max origin-top-left transition-none ease-snap data-[glide=step]:transition-transform data-[glide=step]:duration-200 data-[glide=view]:transition-transform data-[glide=view]:duration-700",
   /** The plate the buttons stand on, in the frame's bottom right corner. */
   controls:
     "absolute right-2 bottom-2 flex cursor-default items-center gap-1 rounded-sm border border-edge bg-paper p-1",
@@ -334,7 +335,8 @@ export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
  *   it or on what holds it) is followed every animation frame instead: the view moves in on it over 700 ms, then keeps
  *   the copy of it shown now in the middle of the frame, at the scale chosen from its size when it was spotlit. It stops
  *   at once when the reader takes the view, the spotlight goes, the thing stops looping (it is then framed where it
- *   stands), the frame or the tab is hidden or the frame is scrolled out of sight, or on cleanup. With motion reduced
+ *   stands), the frame or the tab is hidden or the frame is scrolled out of sight, or on cleanup. Shown again from a
+ *   hidden box, it is on the thing from the first frame it is drawn, and follows it from there. With motion reduced
  *   nothing loops, and nothing is followed. Another thing spotlit in its place is moved over to the same way, and what
  *   carries the id without looping (a label) is not followed.
  *
@@ -622,6 +624,11 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   let chased: { frame: number; id: string; scale: number; fit: number; from?: PanZoomView; start: number } | undefined;
   /** Whether any of the frame is on screen: one scrolled out of sight follows nothing (see `sight`). */
   let inSight = true;
+  /**
+   * Shown again (a Collapsible opened) while last said to be out of sight: the frame is drawn on the thing at once, and
+   * asked about again. If its first answer is that it is in sight, the follow starts there, without a glide.
+   */
+  let asking = false;
   const unchase = () => {
     if (chased?.frame) win?.cancelAnimationFrame(chased.frame);
     chased = undefined;
@@ -629,8 +636,27 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   /** The view on the spotlit thing (`lit`, `litBox`) as it is drawn this frame, centred at the scale chosen for it. */
   const chase = (snap: boolean) => {
     if (!win || !lit || !litBox) return;
+    const [fw, fh] = frameSize();
+    const [l, t, r, b] = litBox;
+    const centred = (scale: number): PanZoomView => ({
+      scale,
+      x: fw / 2 - ((l + r) / 2) * scale,
+      y: fh / 2 - ((t + b) / 2) * scale,
+    });
     // nobody sees it: no frame is spent on it, and it moves in on the thing again once it is in sight
-    if (!inSight) return unchase();
+    if (!inSight) {
+      unchase();
+      // drawn again at a size (a Collapsible opened): the IntersectionObserver tells only once that frame is painted,
+      // so it is drawn on the thing now, and the observer asked again, so that it tells either way (see `sight`)
+      if (snap && sight) {
+        lit = centred(lit.scale);
+        draw(undefined, lit.scale);
+        asking = true;
+        sight.unobserve(frame);
+        sight.observe(frame);
+      }
+      return;
+    }
     const now = win.performance.now();
     const id = frame.getAttribute("data-spotlight") ?? "";
     // another thing spotlit, or another fit: its scale is chosen again, and the view moves over to it
@@ -643,10 +669,8 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
         from: snap ? undefined : drawnView(),
         start: now,
       };
-    const [fw, fh] = frameSize();
-    const [l, t, r, b] = litBox;
     const scale = chased.scale;
-    let next: PanZoomView = { scale, x: fw / 2 - ((l + r) / 2) * scale, y: fh / 2 - ((t + b) / 2) * scale };
+    let next = centred(scale);
     if (pointers.size > 0) {
       // a hand holds the content: not moved from under it, and moved in on the thing again from there once it lets go
       [chased.from, chased.start] = [shown, now];
@@ -905,10 +929,17 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
       ? null
       : new IntersectionObserver((entries) => {
           const now = entries[entries.length - 1].isIntersecting;
+          // shown in sight: the frame drawn on the thing is followed from there. Shown out of sight (below the fold),
+          // it moves in on it once scrolled in, as from any view the reader comes back to
+          const reopened = asking;
+          asking = false;
           if (now === inSight) return;
           inSight = now;
           if (!now) unchase();
-          else if (frame.hasAttribute("data-spotlight")) measure();
+          else if (frame.hasAttribute("data-spotlight")) {
+            if (reopened) unseen = true;
+            measure();
+          }
         });
   sight?.observe(frame);
   // motion reduced or let go again: what is spotlit stops looping (framed where it stands) or sets off round its loop
