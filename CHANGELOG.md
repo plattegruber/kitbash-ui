@@ -11,7 +11,7 @@ A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, label
 every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
 review), and a third round cleared what the reviewers left. A third hunt found 14 more, mostly in `PanZoom`, and four
 more turned up in review. A fourth hunt found 14 more, mostly edge cases, and three more turned up in review. A fifth
-hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turned up 5 more. A seventh found 3, and review turned up 1 more. These are the fixes.
+hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turned up 5 more. A seventh found 3, and review turned up 1 more; an eighth found 3, and review turned up 1 more. These are the fixes.
 
 ### Upgrade notes
 
@@ -205,7 +205,8 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
   scene is sorted. It is still just after its body when nothing else is near, but a test that pinned its index among
   other parts may see it move. Choosing a part can also change the listed order of parts that never overlap on screen,
   so a test comparing `drawOrder` with and without `selected` should ignore those pairs. A group holding a chosen part
-  is ordered by its box without the outline, the same as unchosen.
+  is ordered by its box without the outline, the same as unchosen. A part behind a chosen part on supports may be listed
+  before `<key>-selected` together with its legs or stilts, and a part in front of it after it.
 - **`PanZoom` `spotlight`: visible copies and loops.** When some of the elements carrying the spotlit id are hidden
   with `visibility`, the view now frames only the visible ones (all of them if none is visible, as before). A spotlit
   element that moves by an endless running animation (on it or on what holds it) is now followed every frame, where
@@ -234,6 +235,9 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
   cleaned up, and it pauses while the frame is scrolled out of sight. Nothing runs while nothing that moves is
   spotlit. With `prefers-reduced-motion` the movers stand still and the view frames one where it stands; turned off
   again, following picks up. Both docs pages show this in panel I-26.
+- `attachDataTable(root, { onSort, onSelect })`: the DOM controller behind `DataTable`, for an app that renders
+  `dataTable()` itself. It routes header and row presses and keeps keyboard focus in the table. Attach it once and call
+  the cleanup function it returns.
 - `isoCritter({ at, name, status, pose, size, select })`: a critter standing on the floor of a scene, for the worker
   beside its station. It is the critter `critter()` draws from the same name, whole, scaled with the scene's `unit`
   (`size` is in world units; default 1.5, the 48 px critter at unit 32) and drawn in the detail of the critter size
@@ -577,13 +581,29 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
     `selected` station). The belt along its near side used to hide crates part of each trip, and for good with reduced
     motion: under a crane's trolley or a slab crossing the belt, beside a chosen tower with a default belt, beside any
     chosen part with a belt narrower than 0.6. A cart on a deck pressed against a chosen machine did the same.
-  - Choosing a part no longer changes how anything else is drawn: same copies, same picture. Where the outline cannot be
-    on the right side of everything round it, the outline gives way: a crate passing within its band can cover a short
-    stretch of it.
+  - Choosing a part no longer changes how anything else is drawn: same copies, same picture. The outline is drawn over
+    everything round it that stands behind it, and under what stands in front, including a raised part on its own
+    supports (a walkway or slab on leg boxes, an `isoConveyor` lifted with `at`'s z on its stilts, an `isoCrane`'s bar),
+    also when something stands in front of the chosen part. Where no order can put the outline on the right side of
+    everything round it, it gives up only the sides that cover least of its frame: a crate passing within its band can
+    cover a short stretch of it.
   - In a selectable drawing (`IsoScene` with `onSelect`, `TaskGraph`, `FactoryFloor`), when the thing with keyboard
     focus leaves the drawing, focus goes to the thing nearest where it was last drawn, in a zoomed or panned `PanZoom`
     too. A selected hand-placed label (drawn last) used to hand focus to the front-most label in the scene, however far
     away; a `FactoryFloor` crate that leaves now hands it to the crate beside it in its row.
+- **Eighth hunt.**
+  - A `PanZoom` whose `spotlight` follows a moving cart, drone or agent inside a box that is hidden and shown again (a
+    `Collapsible`, a collapsed `Pane`, a `Dialog`) is on it, at its follow scale, from the first frame it is drawn, and
+    follows it from there. It used to paint the unfitted scene at 100% (or, opened again, the old view) while its plate
+    already read the follow scale, then zoom in over 700 ms.
+  - With motion reduced, in Firefox and Safari, a `PanZoom` shown from a hidden box no longer paints its first frame
+    unfitted at 100% before jumping to its fit or spotlight. Its content now transitions only while it glides
+    (`transition-none` on the content element).
+  - A selectable `DataTable` (one given `onSelect`) keeps keyboard focus when the row that has it leaves: focus moves to
+    the row now in its place (the next one, or the one before when the last row left; with no rows left, a sort button,
+    else the table). It no longer falls to the page. When rows re-sort, focus stays on its own row, and focus the
+    reader or the app moves elsewhere stays there. Call `blur()` before changing the rows, not after: a `blur()` after
+    the change in the same handler looks exactly like the row leaving.
 
 ## 1.0.0 (2026-12-23)
 
