@@ -206,11 +206,34 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
   other parts may see it move. Choosing a part can also change the listed order of parts that never overlap on screen,
   so a test comparing `drawOrder` with and without `selected` should ignore those pairs. A group holding a chosen part
   is ordered by its box without the outline, the same as unchosen.
+- **`PanZoom` `spotlight`: visible copies and loops.** When some of the elements carrying the spotlit id are hidden
+  with `visibility`, the view now frames only the visible ones (all of them if none is visible, as before). A spotlit
+  element that moves by an endless running animation (on it or on what holds it) is now followed every frame, where
+  before it was framed once where it was measured. If your own content puts a `data-select` id inside a looping CSS
+  animation that moves it and you want the view still, spotlight an element outside the loop.
+- **`attachSelect` held presses.** In every selectable drawing (`IsoScene`, `FactoryFloor`, `TaskGraph`), a pointer
+  press that went down on something selectable and was let go within 8 px now selects it even when the click lands
+  outside it, because the drawing moved or swapped elements under the hand. Before, such a click selected nothing.
+  Clicks from the keyboard or from script are unchanged.
 - **Spotlight on large things.** `PanZoom`'s `spotlight` on something large (more than about two fifths of the frame
   at the fit) now shows it less close, so that all of it is in the frame.
 
 ### Added
 
+- **Movers you can select.** `isoRover` (a cart or a drone) and `isoAgent` (walking a route or standing) take `select`.
+  A press on the mover selects that id through `onSelect` (`IsoScene`, `attachSelect`), wherever it is on its route.
+  Each copy the scene draws carries the id, and only the copy on show takes the press. The press area reaches 4 px past
+  what the mover draws and is at least 24 px each way, and a press that stays put selects what it went down on even
+  when the mover drove on from under it, so a moving cart can still be pressed. A mover is not a keyboard stop: give the
+  same id a control too, such as a list or `Segmented` beside the scene, or a label with `select`.
+- **A `PanZoom` spotlight follows a mover.** Give a `PanZoom` the id of a running cart, drone or agent as its
+  `spotlight` and the view moves in on it over 700 ms, then keeps it in the middle of the frame every animation frame,
+  at one scale chosen from its size. A label that selects the same id is not what the view follows. Spotlight another
+  mover and the view moves over to it. Following stops at once when the reader takes the view (Fit gives it back), the
+  spotlight goes, the mover stops (it is then framed where it stands), the frame or the tab is hidden, or the frame is
+  cleaned up, and it pauses while the frame is scrolled out of sight. Nothing runs while nothing that moves is
+  spotlit. With `prefers-reduced-motion` the movers stand still and the view frames one where it stands; turned off
+  again, following picks up. Both docs pages show this in panel I-26.
 - `isoCritter({ at, name, status, pose, size, select })`: a critter standing on the floor of a scene, for the worker
   beside its station. It is the critter `critter()` draws from the same name, whole, scaled with the scene's `unit`
   (`size` is in world units; default 1.5, the 48 px critter at unit 32) and drawn in the detail of the critter size

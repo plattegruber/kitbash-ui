@@ -1297,7 +1297,8 @@
         "@kitbash/core",
         "@kitbash/core-iso",
         "@kitbash/core-iso-math",
-        "@kitbash/core-route"
+        "@kitbash/core-route",
+        "@kitbash/core-selectable"
       ],
       "files": [
         {
