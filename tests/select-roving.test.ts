@@ -197,6 +197,53 @@ describe("one stop for the keyboard", () => {
     expect(document.activeElement).toBe(root.querySelector("svg"));
   });
 
+  it("when the focused thing goes, focus goes to the thing nearest it on screen, not to the one before it in the markup", async () => {
+    // A selected label is drawn last, so its button is last in the markup: the one before it there is the front-most
+    // label of the scene, wherever that stands (Z, far off), not B's neighbour on screen (A or C)
+    const at: Record<string, [number, number]> = { a: [0, 0], c: [100, 0], z: [400, 300], b: [50, 0] };
+    const root = mount(
+      `<svg>${Object.keys(at)
+        .map(
+          (k) =>
+            `<g data-select="${k}" role="button" tabindex="0"${k === "b" ? ' aria-current="true"' : ""}><rect/></g>`,
+        )
+        .join("")}</svg>`,
+    );
+    for (const el of root.querySelectorAll<SVGElement>("[data-select]")) {
+      const [x, y] = at[el.dataset.select!];
+      el.getBoundingClientRect = () => new DOMRect(x, y, 20, 20);
+    }
+    disposers.push(attachSelect(root, {}));
+    const b = root.querySelector<SVGElement>('[data-select="b"]')!;
+    b.focus();
+    b.remove();
+    await tick();
+    expect(["a", "c"]).toContain(id(document.activeElement));
+  });
+
+  it("where the focused thing was is where it was last drawn, not where it took focus", async () => {
+    // B takes focus beside A, the drawing changes and B moves over beside Z, then B goes: focus goes to Z, not to A
+    // (the next in the markup, Z, B, A) nor to where B stood when it took focus
+    const at: Record<string, [number, number]> = { z: [400, 300], b: [50, 0], a: [0, 0] };
+    const root = mount(
+      `<svg>${Object.keys(at)
+        .map((k) => `<g data-select="${k}" role="button" tabindex="0"><rect/></g>`)
+        .join("")}</svg>`,
+    );
+    for (const el of root.querySelectorAll<SVGElement>("[data-select]"))
+      el.getBoundingClientRect = () => new DOMRect(...at[el.dataset.select!], 20, 20);
+    disposers.push(attachSelect(root, {}));
+    const b = root.querySelector<SVGElement>('[data-select="b"]')!;
+    b.focus();
+    at.b = [420, 300];
+    root.querySelector("svg")!.append(document.createElementNS("http://www.w3.org/2000/svg", "g"));
+    await tick();
+    expect(document.activeElement).toBe(b);
+    b.remove();
+    await tick();
+    expect(id(document.activeElement)).toBe("z");
+  });
+
   it("a focused crate that is hidden hands focus to the drawing until it can take it again, never to the page", async () => {
     const root = floor();
     disposers.push(attachSelect(root, {}));
