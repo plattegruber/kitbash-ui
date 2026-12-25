@@ -16,7 +16,9 @@
 // was held and a finger left from a pinch carries the view at once, Fit pressed beside a dragging finger answers and the
 // finger carries its glide on from where it is drawn, what it spotlights moves by its own CSS transition or animation
 // as if it were not, the frame does not move it from under a press, and what a key focuses stays in sight of a glide
-// under way.
+// under way; and a cart, a drone and an agent given `select` take a press on the copy shown (a hidden copy never
+// does), and a PanZoom that spotlights one follows it round its loop each frame, at one scale, inside the frame (with
+// motion reduced, framed where it stands), and stops when the reader drags, the spotlight goes, it stops or on unmount.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 // `node scripts/e2e-motion.mjs --only=stacker` runs only the checks whose names contain that text.
@@ -2018,6 +2020,253 @@ for (const shell of SHELLS) {
         return { name: document.activeElement.getAttribute("aria-label"), share: (w * h) / (e.width * e.height) };
       });
       if (!(seen.share > 0.99)) problems.push(`focus (${seen.name}) ${Math.round(seen.share * 100)}% in sight`);
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  // Movers that select (a cart, a drone, an agent, each given `select`): a press on the copy shown selects it, a
+  // hidden copy never takes one, and a PanZoom that spotlights one follows it round its loop each frame, and stops.
+  const MOVER_CYCLE = 4;
+  const movers = (spotlight, status) => ({ kind: "movers", status, pan: { height: 360, spotlight } });
+  /** Counts the animation frames the page asks for from now on (`window.rafs`). */
+  const countFrames = (page) =>
+    page.evaluate(() => {
+      if (window.rafs !== undefined) return;
+      window.rafs = 0;
+      const ask = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (fn) =>
+        ask((t) => {
+          window.rafs++;
+          fn(t);
+        });
+    });
+  /** How many frames the page ran in `ms`. */
+  const framesIn = async (page, ms = 800) => {
+    const a = await page.evaluate(() => window.rafs);
+    await wait(page, ms);
+    return (await page.evaluate(() => window.rafs)) - a;
+  };
+  /**
+   * Each frame for `ms`: where the shown copy of `id` is drawn, from the frame's middle ([dx, dy]), whether all of it
+   * is inside the frame, how many of its copies are shown, and the scale the content is drawn at.
+   */
+  const followed = (page, id, ms) =>
+    page.evaluate(
+      ([id, ms]) =>
+        new Promise((resolve) => {
+          const frame = document.querySelector('[role="group"][aria-label="The yard"]');
+          const content = frame.querySelector("[data-part=content]");
+          const out = [];
+          const t0 = performance.now();
+          const read = () => {
+            const f = frame.getBoundingClientRect();
+            const on = [...frame.querySelectorAll("[data-select]")].filter(
+              (el) => el.getAttribute("data-select") === id && getComputedStyle(el).visibility !== "hidden",
+            );
+            // what is drawn of it, without its press area
+            const shapes = on.flatMap((el) => [...el.querySelectorAll("polygon, path, circle, ellipse, line, rect")]);
+            const boxes = shapes.filter((s) => s.getAttribute("pointer-events") !== "visible");
+            const r = boxes.map((s) => s.getBoundingClientRect()).filter((b) => b.width || b.height);
+            const [l, t, rr, b] = r.length
+              ? [
+                  Math.min(...r.map((x) => x.left)),
+                  Math.min(...r.map((x) => x.top)),
+                  Math.max(...r.map((x) => x.right)),
+                  Math.max(...r.map((x) => x.bottom)),
+                ]
+              : [NaN, NaN, NaN, NaN];
+            out.push({
+              shown: on.length,
+              off: [(l + rr) / 2 - (f.left + f.width / 2), (t + b) / 2 - (f.top + f.height / 2)],
+              inside: l >= f.left && t >= f.top && rr <= f.right && b <= f.bottom,
+              scale: content.getBoundingClientRect().width / content.offsetWidth,
+            });
+            if (performance.now() - t0 < ms) requestAnimationFrame(read);
+            else resolve(out);
+          };
+          requestAnimationFrame(read);
+        }),
+      [id, ms],
+    );
+
+  await check(
+    `${shell}: a PanZoom follows a spotlit cart, drone and agent round their loops, inside the frame, at one scale`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await show(page, movers());
+      await wait(page, 600);
+      // the cart over two whole cycles, the drone and the agent over one
+      for (const [id, cycles] of [
+        ["cart", 2],
+        ["drone", 1],
+        ["agent", 1],
+      ]) {
+        await show(page, movers(id));
+        // in from the fit (700 ms), then followed
+        await wait(page, 900);
+        const seen = await followed(page, id, cycles * MOVER_CYCLE * 1000);
+        const scales = seen.map((s) => s.scale);
+        const out = seen.filter((s) => !s.inside).length;
+        const worst = Math.max(...seen.map((s) => Math.hypot(...s.off)));
+        const copies = new Set(seen.map((s) => s.shown));
+        if (seen.length < cycles * MOVER_CYCLE * 20) problems.push(`${id}: only ${seen.length} frames`);
+        if (out) problems.push(`${id}: out of the frame in ${out} of ${seen.length} frames`);
+        if (!(worst <= 40)) problems.push(`${id}: up to ${worst.toFixed(0)} px off the frame's middle`);
+        if (Math.max(...scales) - Math.min(...scales) > 1e-3)
+          problems.push(`${id}: zoomed ${Math.min(...scales).toFixed(3)}–${Math.max(...scales).toFixed(3)}`);
+        if (!(Math.min(...scales) > 1.2)) problems.push(`${id}: not moved in on (scale ${scales[0].toFixed(3)})`);
+        if (copies.size !== 1 || !copies.has(1)) problems.push(`${id}: ${[...copies]} copies shown at once`);
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a PanZoom's follow stops when the reader drags, the spotlight goes, the mover stops, and on unmount`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await countFrames(page);
+      const transform = () => page.evaluate(() => document.querySelector("[data-part=content]").style.transform);
+      await show(page, movers());
+      await wait(page, 400);
+      const idle = await framesIn(page);
+      if (idle !== 0) problems.push(`${idle} frames with nothing spotlit`);
+      await show(page, movers("cart"));
+      await wait(page, 400);
+      const on = await framesIn(page);
+      if (on < 20) problems.push(`only ${on} frames in 800 ms while it follows`);
+      // the reader drags: the view is theirs and nothing runs
+      const fr = await page.locator('[role="group"][aria-label="The yard"]').boundingBox();
+      await page.mouse.move(fr.x + 30, fr.y + 30);
+      await page.mouse.down();
+      await page.mouse.move(fr.x + 70, fr.y + 50, { steps: 4 });
+      await page.mouse.up();
+      await wait(page, 100);
+      const theirs = await transform();
+      const dragged = await framesIn(page);
+      if (dragged !== 0) problems.push(`${dragged} frames after a drag`);
+      if ((await transform()) !== theirs) problems.push(`the view moved after a drag`);
+      // Fit gives it back: followed again; the spotlight cleared: nothing runs
+      await page.click("[data-zoom=fit]");
+      await wait(page, 300);
+      if ((await framesIn(page, 500)) < 10) problems.push(`not followed again after Fit`);
+      await show(page, movers());
+      await wait(page, 100);
+      const cleared = await framesIn(page);
+      if (cleared !== 0) problems.push(`${cleared} frames after the spotlight was cleared`);
+      // stopped (any status but running), it is framed where it stands, and nothing runs
+      await show(page, movers("drone"));
+      await wait(page, 1200);
+      await show(page, movers("drone", "idle"));
+      await wait(page, 1200);
+      const stopped = await framesIn(page);
+      if (stopped !== 0) problems.push(`${stopped} frames once the drone stopped`);
+      const [still] = await followed(page, "drone", 1);
+      if (!still.inside || Math.hypot(...still.off) > 24)
+        problems.push(`stopped, the drone stands ${still.off.map(Math.round)} px off the middle`);
+      // unmounted while it follows
+      await show(page, movers("agent"));
+      await wait(page, 500);
+      await show(page, null);
+      await wait(page, 100);
+      const gone = await framesIn(page);
+      if (gone !== 0) problems.push(`${gone} frames after unmount`);
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: with motion reduced, a PanZoom frames a spotlit mover where it stands, and runs nothing`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await countFrames(page);
+      await show(page, movers());
+      await wait(page, 300);
+      for (const id of ["cart", "drone", "agent"]) {
+        await show(page, movers(id));
+        await wait(page, 300);
+        const frames = await framesIn(page);
+        const seen = await followed(page, id, 300);
+        if (frames !== 0) problems.push(`${id}: ${frames} frames`);
+        const offs = seen.map((s) => Math.hypot(...s.off));
+        if (seen.some((s) => !s.inside) || Math.max(...offs) > 24)
+          problems.push(`${id}: ${Math.round(Math.max(...offs))} px off the middle`);
+        if (Math.max(...seen.map((s) => s.scale)) < 1.2) problems.push(`${id}: not moved in on`);
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a press on a moving cart, drone or agent selects it; a hidden copy never takes one`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await show(page, movers());
+      await wait(page, 400);
+      // every frame for a whole cycle: what takes a press at the middle of each copy's press area
+      const seen = await page.evaluate(
+        (ms) =>
+          new Promise((resolve) => {
+            const out = { tries: 0, hidden: 0, lost: 0, copies: {} };
+            const t0 = performance.now();
+            const read = () => {
+              for (const id of ["cart", "drone", "agent"]) {
+                const els = [...document.querySelectorAll(`[data-select="${id}"]`)];
+                out.copies[id] = Math.max(out.copies[id] ?? 0, els.length);
+                for (const el of els) {
+                  const r = el.querySelector('rect[pointer-events="visible"]').getBoundingClientRect();
+                  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                  const owner = hit?.closest("[data-select]");
+                  out.tries++;
+                  if (owner && getComputedStyle(owner).visibility === "hidden") out.hidden++;
+                  // shown, and not behind the box: it takes the press
+                  if (getComputedStyle(el).visibility !== "hidden" && !owner && !hit?.closest("svg")) out.lost++;
+                }
+              }
+              if (performance.now() - t0 < ms) requestAnimationFrame(read);
+              else resolve(out);
+            };
+            requestAnimationFrame(read);
+          }),
+        MOVER_CYCLE * 1000,
+      );
+      if (seen.hidden) problems.push(`a hidden copy took the point ${seen.hidden} times in ${seen.tries}`);
+      for (const [id, n] of Object.entries(seen.copies))
+        if (id !== "agent" && n < 2) problems.push(`${id}: drawn in ${n} copy, which proves nothing`);
+      // pressed with the pointer where it is drawn, as it moves: each selects its own id (the cart where nothing covers it)
+      const picked = [];
+      for (let k = 0; k < 9; k++) {
+        const id = ["cart", "drone", "agent"][k % 3];
+        const at = await page.evaluate((id) => {
+          const el = [...document.querySelectorAll(`[data-select="${id}"]`)].find(
+            (e) => getComputedStyle(e).visibility !== "hidden",
+          );
+          const r = el.querySelector('rect[pointer-events="visible"]').getBoundingClientRect();
+          const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+          return document.elementFromPoint(x, y)?.closest("[data-select]") === el ? [x, y] : null;
+        }, id);
+        if (!at) continue;
+        await page.mouse.click(at[0], at[1]);
+        picked.push(id);
+        await wait(page, 120);
+      }
+      const got = (await page.evaluate(() => window.picked)) ?? [];
+      // a press lands a moment after it was aimed: the mover has moved a few pixels, inside its press area still
+      if (got.join() !== picked.join()) problems.push(`pressed ${picked.join()}, selected ${got.join()}`);
+      if (picked.length < 6) problems.push(`only ${picked.length} presses could be aimed`);
       await page.close();
       if (page.errors.length) return page.errors[0];
       if (problems.length) return problems.join("; ");

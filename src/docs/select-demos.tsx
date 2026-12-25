@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Board, FactoryFloor, IsoScene, PanZoom, Panel, Segmented, TaskGraph } from "@/react";
 import { crewScene, crewSpotlights } from "./crew";
+import { describeMover, moverOptions, moverScene } from "./movers";
 import { LINKED_PLAN, PANE_CARDS, PANE_COLUMNS, describeAction, describeChoice } from "./select-samples";
 import { SceneScroll } from "./parts";
 import { floorItems, type SimState } from "./sim";
@@ -119,6 +120,40 @@ export function PanZoomPanel({ sim }: { sim: SimState }) {
           <span className="num text-ink">{zoom}</span>. Drag or scroll to pan; pinch, or scroll with Ctrl or ⌘ held, to
           zoom about the pointer. A spotlight moves the view while it is not yours; Fit gives it back.
         </span>
+      </div>
+    </Panel>
+  );
+}
+
+export function MoverPanel() {
+  const [selected, setSelected] = useState("cart-1");
+  return (
+    <Panel code="I-26" title="Follow a cart, a drone or an agent" flush>
+      <div className="grid md:grid-cols-[1fr_14rem]">
+        <PanZoom
+          label="The floor: drag to pan, pinch to zoom"
+          spotlight={selected || undefined}
+          className="h-80 border-line text-ink max-md:border-b md:border-r"
+        >
+          <IsoScene {...moverScene({ run: "running" })} onSelect={setSelected} />
+        </PanZoom>
+        <div className="flex flex-col gap-2 p-3 text-sm">
+          <Segmented
+            label="Follow"
+            name="react-movers"
+            size="sm"
+            options={moverOptions}
+            value={selected}
+            onChange={setSelected}
+            className="flex-wrap"
+          />
+          <span className="label text-ink-3">Selected</span>
+          <span className="text-ink">{describeMover(selected)}</span>
+          <span className="text-xs leading-5 text-ink-2">
+            Press a mover in the drawing, or choose one here: the frame follows it round its route until you drag. A
+            mover is not a stop for the keyboard, so the list is how a keyboard reaches it.
+          </span>
+        </div>
       </div>
     </Panel>
   );

@@ -123,6 +123,30 @@ isoStation({ at: [1, 1, 0], status: "running", label: { title: "Build", select: 
 isoCritter({ at: [3.2, 1.6, 0], name: "builder-07", status: "running", pose: "edit", select: "build" }),
 ```
 
+Movers take `select` the same way: a cart or a drone (`isoRover`) and an agent, walking a route or standing. A press on
+it selects that id wherever it is on its route. The scene draws a mover in several copies, one shown at a time as it
+passes behind and in front of things; each carries the id, and only the one shown takes a press. Its press area is a
+little larger than what it draws, so a moving cart can still be pressed. It is never a stop for the keyboard (focus
+would chase it round the floor), so give the same id a button beside it: a row in a list, or a label. Spotlight the
+same id in a `PanZoom` and the view follows it.
+
+```tsx
+const parts = [
+  isoRover({ route: aisle, period: 8, select: "cart-1" }),
+  isoAgent({ route: walk, loop: "shuttle", select: "agent-1" }),
+];
+<PanZoom label="The yard" spotlight={selected} className="h-80">
+  <IsoScene extent={[10, 6, 3]} label="The yard" parts={parts} onSelect={setSelected} />
+</PanZoom>;
+{
+  movers.map((m) => (
+    <Button key={m.id} onClick={() => setSelected(m.id)} aria-pressed={selected === m.id}>
+      {m.name}
+    </Button>
+  ));
+}
+```
+
 A mover stands where `progress` puts it while it is not running. To stop one where it is and set it off again from
 there, keep its props and pass them on through `setRouteStatus` whenever its status changes:
 
@@ -258,12 +282,18 @@ give the frame a height:
   `0` fits; what a key moves focus to inside the content (a station's label) is brought into the frame, clear of
   those buttons, and kept there if the view is gliding somewhere else.
 - `spotlight` is the id of something in the content, as it carries it in `data-select` (a station, an item, an
-  `isoCritter` with `select`). While it is given and the view is not the reader's, the view moves in on that thing: a
+  `isoCritter`, a rover or an agent with `select`). While it is given and the view is not the reader's, the view moves in on that thing: a
   display nobody is touching shows where something just happened. All of the thing is in the frame: two and a half times
   the fitted size, or less where that would leave some of it out (a selectable group round a long belt). What is too
   large to frame whole even at the fit keeps its label's button in the frame. It stays with the thing: to where a crate
   is going as it glides there, after it when it is sent on later, and to it when it comes onto the floor after the
   spotlight named it. Take it away and the view goes back to the fit.
+- A spotlit mover that loops round a route (a running cart, drone or agent) is followed every frame: the view moves in
+  on it over 700 ms and then keeps it in the middle of the frame, at one scale chosen from its size, measuring the copy
+  of it that is shown. Following stops at once when the reader takes the view, the spotlight goes, the mover stops (it
+  is then framed where it stands), the frame or the tab is hidden, or the frame is cleaned up; nothing runs while
+  nothing that moves is spotlit. With `prefers-reduced-motion` the movers stand still, and the view frames one where it
+  stands.
 - The view glides only when the frame moves it (to a spotlight, to the fit, for a button), never under the reader's
   hand, and not at all with `prefers-reduced-motion`. `onViewChange` reports `{ scale, fitted }`, and `maxZoom`
   (default 6) is how far the reader can zoom in.
