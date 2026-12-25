@@ -11,7 +11,7 @@ A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, label
 every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
 review), and a third round cleared what the reviewers left. A third hunt found 14 more, mostly in `PanZoom`, and four
 more turned up in review. A fourth hunt found 14 more, mostly edge cases, and three more turned up in review. A fifth
-hunt found 5, and review turned up 4 more. These are the fixes.
+hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turned up 5 more. These are the fixes.
 
 ### Upgrade notes
 
@@ -179,6 +179,30 @@ hunt found 5, and review turned up 4 more. These are the fixes.
 - **Chosen outlines.** The ink outline (the `polygon` keyed `selected`) of a selected hand-placed `isoStation`,
   `isoTower` or `isoRack`, and of a chosen `FactoryFloor` press, is a different polygon. Update markup or screenshot
   snapshots that show one.
+- **Chosen outlines are their own part.** A chosen part's outline `polygon` is no longer the last child of the part's
+  own group: a part of its own draws it just after the part, keyed `<key>-selected` (on `FactoryFloor`,
+  `<station id>-selected`). With `select` (or a selectable `FactoryFloor`) it sits in its own `[data-select]` target for
+  the same id. A chosen part with no `select` no longer gets a group put round its body. Choosing or unchoosing leaves
+  the body's markup untouched, but neighbouring parts may change places in the drawing order where they were free to.
+  Update markup snapshots and any code that looked for the outline inside the part's element.
+- **`isoCrane` returns nine parts instead of five.** Each end frame is now its two legs and its crossbar, keyed
+  `<key>-far-a`, `<key>-far-b`, `<key>-far-bar` and the same for `near`; `<key>-far` and `<key>-near` are gone. Code that
+  counts the crane's parts or finds a frame by key needs updating, and screenshots of a crane over a belt laid along its
+  span change.
+- **Fewer mover copies.** A packed belt, belts that meet on screen, a stopped belt and a one-way convoy render fewer
+  copies of their movers, so the copies' keys (`<key>-crate3-1`) and visibility keyframes change. Update snapshot tests
+  of scene markup; what is drawn does not change.
+- **Stacker values in grid units.** The stacker's inline `--iso-stack-dx`, `--iso-stack-dy` and `--iso-stack-lift` are
+  plain numbers in grid units (`-0.866`, not `-34.6px`), and a new `--iso-stack-u` (the scene's unit in px, never
+  transitioned) sits on the stacker group and its carriage; the transforms multiply by it. kitbash.css registers the
+  three as `syntax: "<number>"` with `initial-value: 0`. If you copied kitbash.css, take the new `@property` blocks: the
+  old `<length>` registration does not draw the stacker's run.
+- **FactoryFloor labels with `items`.** With `items`, labels keep clear of all three crew places at every station,
+  staffed or not. On a floor where a station has fewer than three `agents`, labels can stand higher or step aside once,
+  and the frame can grow with them; reshoot screenshot tests of such floors. Without `items`, labels still keep clear
+  only of the crew there now.
+- **Spotlight on large things.** `PanZoom`'s `spotlight` on something large (more than about two fifths of the frame
+  at the fit) now shows it less close, so that all of it is in the frame.
 
 ### Added
 
@@ -488,6 +512,38 @@ hunt found 5, and review turned up 4 more. These are the fixes.
     layout that switches `unit` as its column narrows). It glides only when `count` moves it to a new slot.
   - docs/components.md says how to make a machine you built selectable (`selectTarget` on its body and a label with
     `select`), and the `code` example on `isoStation` fits on every variant at the default unit.
+- **Sixth hunt: depth order.**
+  - A chosen part's ink outline (a `label` with `selected: true` on `isoStation`, `isoTower`, `isoShed`, `isoTank`,
+    `isoRack` or `isoMast`, and the station named by `FactoryFloor`'s `selected`) takes its own place in the depth
+    order, always just after the part it frames. A tower behind a chosen arm, scanner or gate station no longer covers
+    the outline's back edge, and a chosen tower's outline no longer crosses a shed in front of it. Lamps, a gate's raised
+    boom and a chimney still stand over the outline's far edges.
+  - `isoCrane`: a belt laid along the span, between the legs, is drawn in front of the far legs and behind the near
+    ones. The far frame's front leg used to go behind the belt and the near frame's back leg over its rollers.
+- **Sixth hunt: belts.**
+  - A belt packed with crates no longer draws each crate once for every crate on it. `isoConveyor` with many `items`
+    close together, straight or along `points`, drew items² copies: 60 long with 46 crates made 2,116 copies (2.7 MB of
+    markup, about 12 frames a second), and a U path 40 long made 961. Each crate is now about two copies (91 for those
+    46, 132 KB), still in order round the turns and against anything passing.
+  - Two packed belts that meet on screen, one lifted over the other or side by side, no longer cut each other's crates
+    at every crate's jump: two 25-crate belts crossing drew 1,250 copies and now draw 98. A stopped belt and a one-way
+    convoy (`loop: "once"`) draw fewer copies too.
+- **Sixth hunt: stacker.**
+  - An `isoRack` stacker whose `count` changed while it was stopped (any `status` but `running`, or the rack full)
+    sets off from the in-feed when it runs again. It used to appear at the slot it stored into before it stopped, a bay
+    and a shelf away, then slide 600 ms to the new one.
+  - A running stacker whose `count` and the scene's `unit` change in one update glides from its slot as drawn at the
+    new unit; it used to start up to 35 px past the rack's end. Sent to a new slot mid-glide, it carries on at its speed.
+- **Sixth hunt: PanZoom and FactoryFloor.**
+  - `PanZoom`'s `spotlight` frames all of what it names: it still moves in to 2.5 times the fit, but less where that
+    would leave part of the thing out (8 px in from the frame's edges). A selectable group round a long belt used to show
+    the belt's middle with its button off-screen. Something too large to frame whole even at the fit keeps its label's
+    button in the frame. `spotlightView(centre, frame, fit, size?)` takes the thing's size for a frame of your own.
+  - In Firefox, a spotlight on a station whose arm swings or whose critter works no longer moves the view each time the
+    content updates: the spotlit thing is measured by the shapes it draws.
+  - `FactoryFloor` with `items`: labels and the scene's frame stand still when a station's `agents` goes between none
+    and some. At unit 20 a crew of two going to none used to move four labels by 40–94 px and shrink the frame by 40 px.
+    An `agents` that is not a number still puts nobody at the station.
 
 ## 1.0.0 (2026-12-23)
 
