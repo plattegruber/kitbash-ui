@@ -91,6 +91,11 @@ export interface MotionSpec {
   unit?: number;
   /** The box holding the drawing is hidden (as a closed Collapsible's body is). */
   hidden?: boolean;
+  /**
+   * The box is in a native `<details>` ("details") or the kit's `Disclosure` ("disclosure"), `#wrap`, closed at first and
+   * left to the reader: the script opens and closes it by its summary.
+   */
+  wrap?: "details" | "disclosure";
   /** The drawing is in a PanZoom this tall (px), with this spotlight. */
   pan?: { height: number; spotlight?: string };
 }

@@ -317,8 +317,8 @@ export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
  * something happens, so a shell can attach once and keep the handlers current. Returns a cleanup function.
  *
  * - The content is fitted to the frame, whole and centred, and fitted again when either changes size, until the reader
- *   moves it. Then the view is theirs until they press Fit. A frame that is hidden (a closed `Collapsible`) keeps its
- *   view, and shows it, fitted to its new size, from the first frame it is drawn again.
+ *   moves it. Then the view is theirs until they press Fit. A frame that is hidden (a closed `Collapsible` or
+ *   `Disclosure`) keeps its view, and shows it, fitted to its new size, from the first frame it is drawn again.
  * - A drag pans. So does the wheel, both ways. Two fingers on a touch screen pinch and carry. A pinch on a trackpad,
  *   or the wheel with Ctrl or ⌘ held, zooms about the pointer. The page behind does not scroll or zoom meanwhile. A
  *   hand that takes the content while it glides takes it where it is drawn, and the frame does not move it from under
@@ -586,8 +586,12 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   /** Fit again, and find the spotlight again; draw only what has moved (`drift`: the spotlit thing, by more than a little). */
   const measure = (drift = false, following = false) => {
     const [frameAt, contentAt] = [frameSize(), contentSize()];
-    // hidden (a closed Collapsible), or not laid out yet: nothing to fit to, and the view is kept as it is
-    if (!(frameAt[0] > 0 && frameAt[1] > 0 && contentAt[0] > 0 && contentAt[1] > 0)) {
+    // hidden (a closed Collapsible), or not laid out yet: nothing to fit to, and the view is kept as it is. So too in a
+    // closed <details>, which keeps the frame's size but does not draw it (content-visibility: hidden)
+    if (
+      !(frameAt[0] > 0 && frameAt[1] > 0 && contentAt[0] > 0 && contentAt[1] > 0) ||
+      frame.checkVisibility?.() === false
+    ) {
       unseen = true;
       unchase();
       return;
@@ -936,12 +940,19 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
           if (now === inSight) return;
           inSight = now;
           if (!now) unchase();
-          else if (frame.hasAttribute("data-spotlight")) {
+          // or shown again while nothing could be measured (no size, or not drawn): drawn as it now is, at once
+          else if (unseen || frame.hasAttribute("data-spotlight")) {
             if (reopened) unseen = true;
             measure();
           }
         });
   sight?.observe(frame);
+  // a <details> (or a <dialog>) round the frame opened or closed: it keeps its size, so nothing else says so before the
+  // frame is painted (the IntersectionObserver tells after). Measured now, it is drawn as it is from that first frame
+  const opens = new MutationObserver((records) => {
+    if (records.some((r) => r.target !== frame && r.target.contains(frame))) measure();
+  });
+  opens.observe(doc, { subtree: true, attributes: true, attributeFilter: ["open"] });
   // motion reduced or let go again: what is spotlit stops looping (framed where it stands) or sets off round its loop
   // with no change in the content to tell
   const calm = typeof win?.matchMedia === "function" ? win.matchMedia("(prefers-reduced-motion: reduce)") : undefined;
@@ -973,6 +984,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     sight?.disconnect();
     marks.disconnect();
     moves.disconnect();
+    opens.disconnect();
     delete frame.dataset.dragging;
     delete content.dataset.glide;
     content.style.transform = "";

@@ -1,4 +1,4 @@
-import { DataTable, FactoryFloor, IsoScene, PanZoom } from "@/react";
+import { DataTable, Disclosure, FactoryFloor, IsoScene, PanZoom } from "@/react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -34,7 +34,7 @@ function Motion() {
         }
       />
     );
-  return (
+  const box = (
     <div id="box" hidden={spec.hidden} style={{ width: 1000 }}>
       {spec.pan ? (
         <PanZoom label="The yard" spotlight={spec.pan.spotlight} style={{ height: spec.pan.height }}>
@@ -45,6 +45,20 @@ function Motion() {
       )}
     </div>
   );
+  if (spec.wrap === "details")
+    return (
+      <details id="wrap">
+        <summary>Floor</summary>
+        {box}
+      </details>
+    );
+  if (spec.wrap === "disclosure")
+    return (
+      <Disclosure id="wrap" summary="Floor">
+        {box}
+      </Disclosure>
+    );
+  return box;
 }
 
 export function draw(root: HTMLElement) {

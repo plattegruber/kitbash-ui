@@ -10,7 +10,7 @@
 // each by its own) are drawn in order with each other before they have run, wherever they stop at once (and stay there
 // through an update) and while they come onto the clock the first time they set off, and a stopped drone whose every
 // copy an update makes anew stays where it stopped; and round a floor, a PanZoom's spotlight stays with its crate, it is
-// fitted from the first frame it is shown from a hidden box, a drag or the wheel begun while it glides takes the
+// fitted from the first frame it is shown from a hidden box (a closed <details> or Disclosure too, followed or still), a drag or the wheel begun while it glides takes the
 // content where it is drawn, a click or two fingers that rest and lift let the glide go on (also when they jitter by less
 // than PAN_ZOOM_DRAG, by real touch in Chromium, while a pinch still pinches), a drag keeps what the wheel did while it
 // was held and a finger left from a pinch carries the view at once, Fit pressed beside a dragging finger answers and the
@@ -2351,6 +2351,136 @@ for (const shell of SHELLS) {
         if (problems.length) return problems.join("; ");
       },
     );
+
+  // In a closed <details> (native, or the kit's Disclosure) the frame keeps its size: content-visibility hides it, so
+  // nothing tells it it is hidden by its size. Opened by its summary, it is drawn as from any hidden box: on the cart it
+  // follows, or at its view, from the first frame painted, with no ease or glide into it.
+  /**
+   * Press the summary of `#wrap` in an animation frame, and read `what` as that frame is painted (after layout, from a
+   * ResizeObserver on the details, which grows), then each frame for `ms`. The first entry is the frame painted.
+   */
+  const opened = (page, what, ms = 1200) =>
+    page.evaluate(
+      ([what, ms]) =>
+        new Promise((resolve) => {
+          const read = new Function(`return ${what}`);
+          const wrap = document.getElementById("wrap");
+          const out = [];
+          const ro = new ResizeObserver(() => {
+            if (out.length || !wrap.open) return;
+            out.push(read());
+            ro.disconnect();
+          });
+          requestAnimationFrame(() => {
+            ro.observe(wrap);
+            wrap.querySelector(":scope > summary").click();
+            const t0 = performance.now();
+            const next = () => {
+              // a frame the ResizeObserver did not see painted is read here: none is skipped
+              if (!out.length) out.push(null);
+              out.push(read());
+              if (performance.now() - t0 < ms) requestAnimationFrame(next);
+              else resolve(out);
+            };
+            requestAnimationFrame(next);
+          });
+        }),
+      [what, ms],
+    );
+  const closeWrap = (page) =>
+    page.evaluate(() => {
+      const wrap = document.getElementById("wrap");
+      if (wrap.open) wrap.querySelector(":scope > summary").click();
+    });
+  /** The followed cart: how far it shows from the frame's middle, the scale drawn, and where it is in the content. */
+  const CART = `(() => {
+    const frame = document.querySelector('[role="group"][aria-label="The yard"]');
+    const content = frame.querySelector("[data-part=content]");
+    const el = [...frame.querySelectorAll('[data-select="cart"]')].find((e) => getComputedStyle(e).visibility !== "hidden");
+    const [r, f, c] = [el, frame, content].map((e) => e.getBoundingClientRect());
+    const scale = c.width / content.offsetWidth;
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    return { off: Math.hypot(x - f.left - f.width / 2, y - f.top - f.height / 2), scale, at: [(x - c.left) / scale, (y - c.top) / scale], glide: content.dataset.glide ?? "" };
+  })()`;
+  /** The view drawn: the content's transform as painted, and its glide. */
+  const VIEW = `(() => { const c = document.querySelector("[data-part=content]"); const r = c.getBoundingClientRect(); return { at: [+r.left.toFixed(1), +r.top.toFixed(1), +r.width.toFixed(1)], glide: c.dataset.glide ?? "" }; })()`;
+  for (const wrap of ["details", "disclosure"]) {
+    await check(
+      `${shell}: a PanZoom in a closed ${wrap} is on its followed cart from the first frame it is opened, and follows without a glide`,
+      async () => {
+        const page = await open(shell);
+        const problems = [];
+        await show(page, { ...movers("cart"), wrap });
+        await wait(page, 1500);
+        for (const round of ["first open", "opened again"]) {
+          const seen = await opened(page, CART);
+          if (!seen[0]) problems.push(`${round}: the details did not open`);
+          const scale = seen.at(-1).scale;
+          if (!(scale > 1.2)) problems.push(`${round}: not moved in on (scale ${scale.toFixed(3)})`);
+          // the first frame painted, and each after it: at the scale it is followed at, the cart in the middle (read in a
+          // frame before the view has followed the cart in it, by as far as the cart went since the frame before)
+          const off = seen.findIndex((s, k) => {
+            if (!s) return true;
+            const went = k && seen[k - 1] ? dist(s.at, seen[k - 1].at) * scale : 0;
+            return Math.abs(s.scale - scale) > 1e-3 || !(s.off <= 8 + went) || s.glide === "view";
+          });
+          if (off !== -1)
+            problems.push(
+              `${round}: frame ${off} is drawn at ${seen[off]?.scale.toFixed(3)} (${scale.toFixed(3)} followed), the cart ${seen[off]?.off.toFixed(0)} px off the middle`,
+            );
+          // closed while the cart goes on: opened again, the view it was left at is stale
+          await closeWrap(page);
+          await wait(page, 1500);
+        }
+        await page.close();
+        if (page.errors.length) return page.errors[0];
+        if (problems.length) return problems.join("; ");
+      },
+    );
+
+    await check(
+      `${shell}: a PanZoom in a closed ${wrap} shows a spotlight set, changed or taken away while closed from the first frame it is opened, without a glide`,
+      async () => {
+        const page = await open(shell);
+        const problems = [];
+        // standing still: framed where it stands
+        const still = (spotlight) => ({ ...movers(spotlight, "idle"), wrap });
+        await show(page, still("cart"));
+        await wait(page, 800);
+        const views = {};
+        for (const [round, spotlight] of [
+          ["spotlit from the start", "cart"],
+          ["the spotlight taken away while closed", undefined],
+          ["spotlit again while closed", "cart"],
+          ["another thing spotlit while closed", "drone"],
+        ]) {
+          await show(page, still(spotlight));
+          await wait(page, 1000);
+          const seen = await opened(page, VIEW, 900);
+          const end = seen.at(-1);
+          views[round] = end.at.join(",");
+          const off = seen.findIndex(
+            (s) => !s || s.glide === "view" || s.at.some((v, k) => Math.abs(v - end.at[k]) > 0.5),
+          );
+          if (off !== -1)
+            problems.push(
+              `${round}: frame ${off} is drawn at ${seen[off]?.at} (${end.at} at the end), glide "${seen[off]?.glide}"`,
+            );
+          await closeWrap(page);
+          await wait(page, 300);
+        }
+        // each a view of its own: the spotlight moved it
+        if (
+          new Set(Object.values(views)).size !== 3 ||
+          views["spotlit from the start"] !== views["spotlit again while closed"]
+        )
+          problems.push(`views: ${JSON.stringify(views)}`);
+        await page.close();
+        if (page.errors.length) return page.errors[0];
+        if (problems.length) return problems.join("; ");
+      },
+    );
+  }
 
   await check(
     `${shell}: a PanZoom scrolled out of sight follows nothing, and follows its mover again when back`,

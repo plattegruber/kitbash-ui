@@ -1035,6 +1035,66 @@ describe("attachPanZoom", () => {
     expect(s.states.some((state) => state.scale === 1)).toBe(false);
   });
 
+  it("in a closed <details>, which keeps its size, it is hidden all the same: nothing glides, and it is drawn as it is once opened", async () => {
+    const s = stage();
+    let seen: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(fn: typeof seen) {
+          seen = fn;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const details = document.body.appendChild(document.createElement("details"));
+    details.open = true;
+    details.append(s.frame);
+    // content-visibility: hidden keeps the frame's layout size, and the browser says it is not drawn
+    let drawn = true;
+    s.frame.checkVisibility = () => drawn;
+    s.thing("ship", [600, 400]);
+    s.frame.setAttribute("data-spotlight", "ship");
+    s.attach();
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    const toggle = async (open: boolean) => {
+      drawn = open;
+      details.open = open;
+      await settle();
+    };
+    await toggle(false);
+    // the spotlight taken away while closed: no glide is set going on what is not drawn, and the view is kept
+    const kept = s.content.style.transform;
+    s.frame.removeAttribute("data-spotlight");
+    await nextFrame();
+    expect(s.content.style.transform).toBe(kept);
+    expect(s.glide()).toBeUndefined();
+    // opened: fitted at once, before the frame is painted, without a glide
+    await toggle(true);
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBeUndefined();
+    // spotlit again while closed, and opened: on it at once
+    await toggle(false);
+    s.frame.setAttribute("data-spotlight", "ship");
+    await nextFrame();
+    expect(s.view()).toEqual(FIT);
+    await toggle(true);
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    expect(s.glide()).toBeUndefined();
+    // hidden and shown again with nothing to say so but the IntersectionObserver (content-visibility set by the app)
+    seen!([{ isIntersecting: false }]);
+    drawn = false;
+    s.frame.removeAttribute("data-spotlight");
+    await nextFrame();
+    expect(s.glide()).toBeUndefined();
+    drawn = true;
+    seen!([{ isIntersecting: true }]);
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBeUndefined();
+  });
+
   describe("a hand that takes the content while it glides takes it where it is drawn", () => {
     /** Zoomed in twice, then Fit pressed: gliding back to the fit, drawn at `drawn` this moment. */
     const gliding = (drawn = "matrix(0.669, 0, 0, 0.669, -115, -57)") => {

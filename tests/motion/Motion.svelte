@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DataTable, FactoryFloor, IsoScene, PanZoom } from "@/svelte";
+  import { DataTable, Disclosure, FactoryFloor, IsoScene, PanZoom } from "@/svelte";
   import { flushSync } from "svelte";
   import { extentOf, sceneParts, TABLE_COLUMNS, tableRows, type MotionSpec } from "./scene";
 
@@ -36,7 +36,7 @@
   {/if}
 {/snippet}
 
-{#if spec}
+{#snippet box(spec: MotionSpec)}
   <div id="box" hidden={spec.hidden} style="width: 1000px">
     {#if spec.pan}
       <PanZoom label="The yard" spotlight={spec.pan.spotlight} style="height: {spec.pan.height}px">
@@ -46,4 +46,17 @@
       {@render drawing(spec)}
     {/if}
   </div>
+{/snippet}
+
+{#if spec?.wrap === "details"}
+  <details id="wrap">
+    <summary>Floor</summary>
+    {@render box(spec)}
+  </details>
+{:else if spec?.wrap === "disclosure"}
+  <Disclosure id="wrap" summary="Floor">
+    {@render box(spec)}
+  </Disclosure>
+{:else if spec}
+  {@render box(spec)}
 {/if}
