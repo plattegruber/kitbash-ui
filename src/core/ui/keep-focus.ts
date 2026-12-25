@@ -16,8 +16,8 @@ export interface KeepFocusOptions<P> {
 }
 
 /**
- * Keep focus inside `root` when the item that has it is moved or leaves: on the same item wherever it went, else
- * where `next` says, never on the page. Focus the reader or the app sends away stays away, and a recovery that did
+ * Keep focus inside `root` when the item that has it is moved or leaves: on the same element if the renderer put it
+ * back in its item, else where `next` says (the same item wherever it went, else a neighbour), never on the page. Focus the reader or the app sends away stays away, and a recovery that did
  * not land is not tried again later. Returns a cleanup function.
  */
 export function keepFocus<P>(root: HTMLElement, { attr, where, next }: KeepFocusOptions<P>): () => void {
@@ -43,10 +43,16 @@ export function keepFocus<P>(root: HTMLElement, { attr, where, next }: KeepFocus
     changes.some((c) => [...c.removedNodes].some((n) => n === el || n.contains(el)));
   const recover = () => {
     if (!live || !held) return;
-    const { id, was } = held;
+    const { el, id, was } = held;
     // Let go first: if focus lands on an item, `focusin` holds it again; if it does not (the target is hidden or
     // inert), nothing is held, so nothing takes focus back from the page later.
     held = null;
+    // The very element, if the renderer put it back in its item (a keyed each re-inserts the items it moves): focus on
+    // a button inside an item stays on that button, as it does when a renderer moves the other items instead.
+    if (root.contains(el) && itemOf(el)?.getAttribute(attr) === id) {
+      el.focus({ preventScroll: true });
+      if (document.activeElement === el) return;
+    }
     const to = next(id, was);
     if (!to) return;
     if (to.tabIndex < 0 && !to.hasAttribute("tabindex")) {

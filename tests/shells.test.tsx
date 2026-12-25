@@ -237,6 +237,21 @@ describe.each(["react", "svelte"] as const)("%s Board keeps focus as the app cha
     await settle();
     expect(focused()).toBe("C-1");
   });
+  it("focus on a card's own button stays on it through a reorder in its column, whichever card moves", async () => {
+    const withRetry = start.map((c) => (c.id === "C-2" ? { ...c, actions: [{ id: "retry", label: "Retry" }] } : c));
+    const { el, show } = setup();
+    show(withRetry);
+    const retry = el.querySelector<HTMLElement>('[data-card="C-2"] [data-action="retry"]')!;
+    retry.focus();
+    let cards = moveCard(withRetry, "C-2", "a", "C-1");
+    show(cards);
+    await settle();
+    expect(document.activeElement).toBe(retry);
+    cards = moveCard(cards, "C-1", "a", "C-2");
+    show(cards);
+    await settle();
+    expect(document.activeElement).toBe(retry);
+  });
   it("a card the app moves to another column keeps focus; one it removes hands it to its neighbour", async () => {
     const { el, show } = setup();
     el.querySelector<HTMLElement>('[data-card="C-1"]')!.focus();

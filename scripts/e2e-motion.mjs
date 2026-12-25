@@ -2563,6 +2563,7 @@ for (const shell of SHELLS) {
       const a = document.activeElement;
       if (!a || a === document.body) return "page";
       if (a.hasAttribute("data-board")) return "board";
+      if (a.hasAttribute("data-action")) return `${a.dataset.action}@${a.closest("[data-card]")?.dataset.card}`;
       return a.getAttribute("data-card") ?? a.getAttribute("data-id") ?? a.tagName.toLowerCase();
     });
   const columnOf = (page, id) =>
@@ -2602,6 +2603,13 @@ for (const shell of SHELLS) {
     await page.evaluate(() => document.activeElement.blur());
     await board(["C-6", "a"]);
     await want("page", "blurred, then C-5 gone");
+    // focus on a card's own button stays on that button through a reorder in its column, whichever card is moved
+    await board(["C-7", "a"], ["C-8", "a", "retry"]);
+    await page.locator('[data-card="C-8"] [data-action]').focus();
+    await board(["C-8", "a", "retry"], ["C-7", "a"]);
+    await want("retry@C-8", "C-8 moved before C-7, its button focused");
+    await board(["C-7", "a"], ["C-8", "a", "retry"]);
+    await want("retry@C-8", "C-7 moved before C-8, its button focused");
     await page.close();
     if (page.errors.length) return page.errors[0];
     if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;

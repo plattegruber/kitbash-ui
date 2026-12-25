@@ -77,8 +77,8 @@ export interface MotionSpec {
   kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group" | "tanks" | "movers" | "table" | "board" | "orders";
   /** table, orders: the ids of its rows, in order. Default "a", "b" and "c". */
   rows?: string[];
-  /** board: each card's id and its column, in order. */
-  cards?: [id: string, column: string][];
+  /** board: each card's id and its column, in order, and the id of an action the card carries, if any. */
+  cards?: [id: string, column: string, action?: string][];
   /** tanks: which of "a", "b", "c" and "z" stand. Default all four. */
   tanks?: string[];
   /** tanks, table: the one selected. */
@@ -116,10 +116,17 @@ export const tableRows = (spec: MotionSpec): TableRow[] =>
 /** board: its columns, its cards, and the spec once a card is moved (as an app applies `onMove`). */
 export const BOARD_COLUMNS: BoardColumn[] = ["a", "b", "c"].map((id) => ({ id, label: `Column ${id}` }));
 export const boardCards = (spec: MotionSpec): BoardCard[] =>
-  (spec.cards ?? []).map(([id, column]) => ({ id, column, title: `Card ${id}`, status: "queued" }));
+  (spec.cards ?? []).map(([id, column, action]) => ({
+    id,
+    column,
+    title: `Card ${id}`,
+    status: "queued",
+    actions: action ? [{ id: action, label: action }] : undefined,
+  }));
 export const boardMoved = (spec: MotionSpec, id: string, column: string, before?: string): MotionSpec => {
   window.moves = [...(window.moves ?? []), `${id}>${column}${before ? `<${before}` : ""}`];
-  return { ...spec, cards: moveCard(boardCards(spec), id, column, before).map((c) => [c.id, c.column]) };
+  const cards = moveCard(boardCards(spec), id, column, before);
+  return { ...spec, cards: cards.map((c) => [c.id, c.column, c.actions?.[0]?.id]) };
 };
 /** orders: its rows. */
 export const orderRows = (spec: MotionSpec): WorkOrder[] =>

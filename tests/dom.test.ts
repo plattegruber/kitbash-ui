@@ -217,6 +217,15 @@ describe("attachBoard (focus)", () => {
     await settle();
     expect(focused()).toBe("C-1");
   });
+  it("focus on a card's own button stays on that button when the card is taken out and put back", async () => {
+    const { el, list } = setup([card("C-1", "a"), { ...card("C-2", "a"), actions: [{ id: "retry", label: "Retry" }] }]);
+    const retry = el("C-2").querySelector<HTMLElement>('[data-action="retry"]')!;
+    retry.focus();
+    // as Svelte's keyed each does it, the card is re-inserted: the same button, still in its card
+    list("a").insertBefore(el("C-2"), el("C-1"));
+    await settle();
+    expect(document.activeElement).toBe(retry);
+  });
   it("focus the reader or the app sends away stays away", async () => {
     const { el, redraw } = setup();
     el("C-2").focus();
