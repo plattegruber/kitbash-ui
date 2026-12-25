@@ -11,7 +11,7 @@ A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, label
 every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
 review), and a third round cleared what the reviewers left. A third hunt found 14 more, mostly in `PanZoom`, and four
 more turned up in review. A fourth hunt found 14 more, mostly edge cases, and three more turned up in review. A fifth
-hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turned up 5 more. A seventh found 3, and review turned up 1 more; an eighth found 3, and review turned up 1 more. These are the fixes.
+hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turned up 5 more. A seventh found 3, and review turned up 1 more; an eighth found 3, and review turned up 1 more; a ninth found 5, and review turned up 1 more. These are the fixes.
 
 ### Upgrade notes
 
@@ -216,6 +216,13 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
   press that went down on something selectable and was let go within 8 px now selects it even when the click lands
   outside it, because the drawing moved or swapped elements under the hand. Before, such a click selected nothing.
   Clicks from the keyboard or from script are unchanged.
+- **Arrow keys in a selectable drawing.** An arrow now goes to the nearest thing that lies more that way than across
+  (or in line with it), so a few presses between things that stand diagonally go somewhere else (in the docs'
+  `FactoryFloor`, 4 of 52). Nothing to do unless a test pins a particular arrow path through such a scene.
+- **`Board` drags carry their own type.** A card's drag now carries `application/x-kitbash-card` as well as
+  `text/plain`, and `Board` ignores `dragover` and `drop` without it. A test that fires synthetic drag events at a
+  `Board` should pass the `dataTransfer` from `dragstart` on to `dragover` and `drop`. Code that reads `text/plain` from
+  a dropped card is unchanged.
 - **Spotlight on large things.** `PanZoom`'s `spotlight` on something large (more than about two fifths of the frame
   at the fit) now shows it less close, so that all of it is in the frame.
 
@@ -235,6 +242,9 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
   cleaned up, and it pauses while the frame is scrolled out of sight. Nothing runs while nothing that moves is
   spotlit. With `prefers-reduced-motion` the movers stand still and the view frames one where it stands; turned off
   again, following picks up. Both docs pages show this in panel I-26.
+- `attachWorkOrderList(root, { onSelect })`: the DOM controller behind `WorkOrderList`, for an app that renders
+  `workOrderList()` itself. It routes row presses and keeps keyboard focus in the list. Attach it once and call the
+  cleanup function it returns.
 - `attachDataTable(root, { onSort, onSelect })`: the DOM controller behind `DataTable`, for an app that renders
   `dataTable()` itself. It routes header and row presses and keeps keyboard focus in the table. Attach it once and call
   the cleanup function it returns.
@@ -604,6 +614,27 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
     else the table). It no longer falls to the page. When rows re-sort, focus stays on its own row, and focus the
     reader or the app moves elsewhere stays there. Call `blur()` before changing the rows, not after: a `blur()` after
     the change in the same handler looks exactly like the row leaving.
+- **Ninth hunt.**
+  - A `PanZoom` inside a closed `Disclosure`, a native `<details>` or a `hidden="until-found"` box opens straight onto
+    the view it should show: on a mover it follows with `spotlight`, or at the fit, from the first frame painted, with
+    no ease. Before, a followed mover was up to about 340 px off and eased in over about 650 ms, and a `spotlight`
+    changed or removed while closed glided into place on open. It now behaves as it did in a closed `Collapsible`,
+    `Dialog` or `display: none` box, whether the reader opens it or the app does.
+  - A `DataTable` with `onSelect` whose focused row leaves in the same update that hides the table leaves focus where
+    the page puts it. Before, the next change to `rows` could pull focus back onto a row after the reader had moved on.
+  - In a selectable drawing (`IsoScene`, `FactoryFloor`, `TaskGraph` with `onSelect`), an arrow key goes to the nearest
+    thing that lies that way on screen, not to something almost straight above or below. ArrowLeft from a label goes to
+    the label level with it on the left, even when another stands a little left and well below. When nothing lies that
+    way, the arrow still goes to the nearest thing on that side.
+  - A `Board` keeps keyboard focus when the app moves, reorders or removes cards. The focused card keeps it wherever it
+    goes (in Svelte, a reorder in its column used to lose it); focus on one of a card's `actions` stays on that button.
+    When the focused card leaves, focus goes to the next card in its column, else the one before, else the first card
+    of the nearest column, else the board. It no longer falls to the page, and focus moved elsewhere stays there.
+  - A selectable `WorkOrderList` keeps keyboard focus on its row when rows move; when that row leaves, focus goes to
+    the next row, else the one before, else the list.
+  - A `Board` drag that the app cuts short (it moves or removes the held card) ends cleanly. Before, the column's
+    dashed drop outline and insertion bar stayed until the next drag, and a link or file dropped on the board later was
+    applied as a move of that card.
 
 ## 1.0.0 (2026-12-23)
 

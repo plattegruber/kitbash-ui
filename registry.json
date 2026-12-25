@@ -166,6 +166,7 @@
         "@kitbash/core-badge",
         "@kitbash/core-button",
         "@kitbash/core-identity-plate",
+        "@kitbash/core-keep-focus",
         "@kitbash/core-prose",
         "@kitbash/core-status-lamp",
         "@kitbash/core-work-order-list"
@@ -1359,6 +1360,21 @@
       ]
     },
     {
+      "name": "core-keep-focus",
+      "type": "registry:item",
+      "title": "core-keep-focus",
+      "description": "Framework-free drawing and logic for keep-focus.",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "src/core/ui/keep-focus.ts",
+          "type": "registry:file",
+          "target": "kitbash/core/ui/keep-focus.ts"
+        }
+      ]
+    },
+    {
       "name": "core-key-values",
       "type": "registry:item",
       "title": "core-key-values",
@@ -2183,6 +2199,7 @@
       "registryDependencies": [
         "@kitbash/core",
         "@kitbash/core-badge",
+        "@kitbash/core-keep-focus",
         "@kitbash/core-status-lamp"
       ],
       "files": [
@@ -2286,6 +2303,7 @@
         "@kitbash/core-iso-math",
         "@kitbash/core-item-group",
         "@kitbash/core-kbd",
+        "@kitbash/core-keep-focus",
         "@kitbash/core-key-values",
         "@kitbash/core-lane",
         "@kitbash/core-load-matrix",
@@ -3945,6 +3963,7 @@
         "@kitbash/core-iso-math",
         "@kitbash/core-item-group",
         "@kitbash/core-kbd",
+        "@kitbash/core-keep-focus",
         "@kitbash/core-key-values",
         "@kitbash/core-lane",
         "@kitbash/core-load-matrix",

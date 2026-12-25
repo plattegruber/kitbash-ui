@@ -74,6 +74,7 @@
     "@kitbash/core-iso-math",
     "@kitbash/core-item-group",
     "@kitbash/core-kbd",
+    "@kitbash/core-keep-focus",
     "@kitbash/core-key-values",
     "@kitbash/core-lane",
     "@kitbash/core-load-matrix",
