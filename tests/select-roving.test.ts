@@ -221,6 +221,29 @@ describe("one stop for the keyboard", () => {
     expect(["a", "c"]).toContain(id(document.activeElement));
   });
 
+  it("where the focused thing was is where it was last drawn, not where it took focus", async () => {
+    // B takes focus beside A, the drawing changes and B moves over beside Z, then B goes: focus goes to Z, not to A
+    // (the next in the markup, Z, B, A) nor to where B stood when it took focus
+    const at: Record<string, [number, number]> = { z: [400, 300], b: [50, 0], a: [0, 0] };
+    const root = mount(
+      `<svg>${Object.keys(at)
+        .map((k) => `<g data-select="${k}" role="button" tabindex="0"><rect/></g>`)
+        .join("")}</svg>`,
+    );
+    for (const el of root.querySelectorAll<SVGElement>("[data-select]"))
+      el.getBoundingClientRect = () => new DOMRect(...at[el.dataset.select!], 20, 20);
+    disposers.push(attachSelect(root, {}));
+    const b = root.querySelector<SVGElement>('[data-select="b"]')!;
+    b.focus();
+    at.b = [420, 300];
+    root.querySelector("svg")!.append(document.createElementNS("http://www.w3.org/2000/svg", "g"));
+    await tick();
+    expect(document.activeElement).toBe(b);
+    b.remove();
+    await tick();
+    expect(id(document.activeElement)).toBe("z");
+  });
+
   it("a focused crate that is hidden hands focus to the drawing until it can take it again, never to the page", async () => {
     const root = floor();
     disposers.push(attachSelect(root, {}));
