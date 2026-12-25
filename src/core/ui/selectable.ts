@@ -448,8 +448,10 @@ function drawn(el: Element) {
  * The thing nearest `from` on screen in direction `[dx, dy]`: of those that lie that way (their middle at least as far
  * along it as across it, or their boxes in line: sharing a row, or a column), the one with the least distance along it
  * plus twice the distance across it (none across when in line), ties going to the nearer. When nothing lies that way,
- * the same of those whose middle is merely on that side, so every thing can be reached. Things not drawn (no box, or
- * hidden) are passed over.
+ * the same of those whose middle is merely on that side, so an arrow with anything on its side still moves. That does
+ * not promise every thing an arrow in: one that lies diagonally from each of its neighbours, each time behind a better
+ * one, can be no arrow's target (as it could under the half-plane rule alone). Things not drawn (no box, or hidden) are
+ * passed over.
  */
 function nearest(from: Element, all: Element[], [dx, dy]: [number, number]): Element | undefined {
   const a = from.getBoundingClientRect();

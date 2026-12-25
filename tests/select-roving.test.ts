@@ -148,7 +148,17 @@ describe("one stop for the keyboard", () => {
     expect(go("b", "ArrowUp")).toBe("a");
   });
 
-  it("with nothing that way, an arrow still goes to a thing on that side, so every thing can be reached", () => {
+  it("up and down, an arrow goes to a thing below, not to one almost level with it", () => {
+    // D a little below A and far to its right; E straight below A, further off
+    const go = boxes({ a: [100, 100, 120, 110], d: [180, 104, 200, 114], e: [100, 290, 120, 300] });
+    expect(go("a", "ArrowDown")).toBe("e");
+    expect(go("a", "ArrowRight")).toBe("d");
+    expect(go("e", "ArrowUp")).toBe("a");
+    // from D nothing lies above, and A is a little above it: Up still goes there
+    expect(go("d", "ArrowUp")).toBe("a");
+  });
+
+  it("with nothing that way, an arrow still goes to a thing on that side", () => {
     // B is a little left of A and well below it: no thing lies more left than down, yet Left still reaches B
     const go = boxes({ a: [361, 144, 389, 169], b: [330, 225, 358, 250] });
     expect(go("a", "ArrowLeft")).toBe("b");
