@@ -2014,36 +2014,65 @@ function sortParts(parts: IsoChild[]): Node[] {
     }
     for (const g of again) made[g] = copiesOfGroup(groups[g]);
   }
-  return [...below, ...placeOutlines(orderObjects([...objects, ...copies]), outlines), ...above];
+  // a copy's moments while it is shown, for placing an outline against it: a mover that passes behind a chosen part
+  // and then before it (a belt round it) is weighed where it is, not by the space it sweeps; and with motion reduced,
+  // where it stands for good
+  const momentsOf = (c: Node): Moment[] => {
+    const travel = travels.get(c.mover!)!;
+    const shown = (f: number) => !c.show || c.show.some(([a, b]) => f >= a - EPS && (f < b - EPS || b >= 1 - EPS));
+    const out: Moment[] = [];
+    for (let n = 0; n < OUTLINE_SAMPLES; n++) {
+      const f = (n + 0.5) / OUTLINE_SAMPLES;
+      const pose = shown(f) && travel.pose(f);
+      if (pose && !pose.hidden) out.push({ box: poseInto(pose, scratch()), weight: 1 / OUTLINE_SAMPLES });
+    }
+    const m = byMover.get(c.mover!);
+    if (m && clocks.get(m.i) && shown(standOf(m))) {
+      const box = freshBox(m);
+      if (box) out.push({ box, weight: 1 });
+    }
+    return out;
+  };
+  return [...below, ...placeOutlines(orderObjects([...objects, ...copies]), outlines, momentsOf), ...above];
 }
+
+/** A moment of a copy, for placing an outline against it: where it stands then, and how much that moment counts. */
+interface Moment {
+  box: IsoBox;
+  weight: number;
+}
+/** How many moments of a copy's cycle an outline is weighed against. */
+const OUTLINE_SAMPLES = 48;
 
 const near = (a: number, b: number) => a === b || Math.abs(a - b) < 1e-6;
 
 /**
  * Where a chosen part's `outline` is drawn against `other`: 1 = over it (after it), -1 = under it (before it), 0 =
- * either. By the outline's box (for a copy, the space it sweeps while shown); where that shares space with the other,
- * as its `body` is; where that does too, by their centres, the outline's a hair beyond its body's.
+ * either. By the outline's box against `box` (the other's, or for a copy, where it stands at one moment, by default the
+ * space it sweeps while shown); where that shares space with the other, as its `body` is; where that does too, by their
+ * centres, the outline's a hair beyond its body's.
  */
-function outlineSide(outline: Node, body: Node, other: Node): -1 | 0 | 1 {
+function outlineSide(outline: Node, body: Node, other: Node, box: IsoBox = other.swept ?? other.box): -1 | 0 | 1 {
   if (other.fixed) return byDepth(outline, other) <= 0 ? -1 : 1;
-  const box = other.swept ?? other.box;
   const r = relate(outline.box, box);
   if (r !== null) return r;
   const s = relate(body.box, box);
   if (s !== null) return s;
-  return byDepth(outline, other) <= 0 ? -1 : 1;
+  const depth = other.swept ? centreDepth(box) : other.depth;
+  return (outline.depth - depth || outline.i - other.i) <= 0 ? -1 : 1;
 }
 
 /**
  * The drawing order with each chosen part's outline put in, as the weakest of orders: nothing else changes places with
  * anything it can cover on screen. Each outline goes where the least of what crosses it is drawn on the wrong side of
- * it (weighed by how much of the band round its frame each covers), and of such places the nearest just after its body
- * (which it runs round, clear of it on screen: its body is not weighed). Then what is still on the wrong side of it
- * crosses over to the right one where it passes only what it cannot cover. Where the outline's box closes a loop with
+ * it (weighed by how much of the band round its frame each covers; a copy moment by moment while it is shown, as it can
+ * be behind the outline for part of its trip and in front of it for the rest), and of such places the nearest just
+ * after its body (which it runs round, clear of it on screen: its body is not weighed). Then what is still on the wrong
+ * side of it crosses over to the right one where it passes only what it cannot cover. Where the outline's box closes a loop with
  * others (a belt beside the body, a crane's trolley over the belt behind it), the outline is what is drawn wrong, never
  * a belt's crate.
  */
-function placeOutlines(drawn: Node[], outlines: Map<Node, Node>): Node[] {
+function placeOutlines(drawn: Node[], outlines: Map<Node, Node>, momentsOf: (copy: Node) => Moment[]): Node[] {
   let out = drawn;
   for (const [outline, body] of outlines) {
     const n = out.length;
@@ -2054,19 +2083,32 @@ function placeOutlines(drawn: Node[], outlines: Map<Node, Node>): Node[] {
       min: [min[0] + 0.12, min[1] + 0.12, min[2]],
       max: [max[0] - 0.12, max[1] - 0.12, max[2] - 0.12],
     };
-    const boxes = out.map((o) => o.swept ?? o.box);
-    const sides = out.map((o) => (o === body ? 0 : outlineSide(outline, body, o)));
-    const weights = out.map((_, k) => {
-      const w = sides[k] ? overlapArea(outline.box, boxes[k]) - overlapArea(frame, boxes[k]) : 0;
+    const band = (b: IsoBox) => {
+      const w = overlapArea(outline.box, b) - overlapArea(frame, b);
       return w > 1e-9 ? w : 0;
+    };
+    const boxes = out.map((o) => o.swept ?? o.box);
+    // how much each would be drawn wrong with the outline under it (over: it should be drawn over it) and over it: a
+    // still part by its box, a copy moment by moment while it is shown
+    const over = new Float64Array(n),
+      under = new Float64Array(n);
+    out.forEach((o, k) => {
+      if (o === body || !overlapOnScreen(outline.box, boxes[k])) return;
+      const moments = o.mover === undefined || o.fixed ? [{ box: boxes[k], weight: 1 }] : momentsOf(o);
+      for (const { box, weight } of moments) {
+        const w = band(box) * weight;
+        if (!w) continue;
+        const side = outlineSide(outline, body, o, box);
+        if (side > 0) over[k] += w;
+        else if (side < 0) under[k] += w;
+      }
     });
+    const sides = out.map((_, k) => (over[k] > under[k] + 1e-9 ? 1 : under[k] > over[k] + 1e-9 ? -1 : 0));
+    const weights = out.map((_, k) => Math.abs(over[k] - under[k]));
     // cost[p]: the weight drawn wrong with the outline put before out[p] (over one after it, under one before it)
     const cost = new Float64Array(n + 1);
-    for (let k = 0; k < n; k++) if (sides[k] > 0) cost[0] += weights[k];
-    for (let p = 1; p <= n; p++) {
-      const k = p - 1;
-      cost[p] = cost[p - 1] + (sides[k] > 0 ? -weights[k] : sides[k] < 0 ? weights[k] : 0);
-    }
+    for (let k = 0; k < n; k++) cost[0] += over[k];
+    for (let p = 1; p <= n; p++) cost[p] = cost[p - 1] - over[p - 1] + under[p - 1];
     const home = out.indexOf(body) + 1 || n;
     let place = home;
     for (let d = 1; d <= n; d++)

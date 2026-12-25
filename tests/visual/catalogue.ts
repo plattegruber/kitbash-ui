@@ -500,15 +500,12 @@ const yard = (unit: number): Shot => ({
 });
 
 /**
- * A running mast drawn small: fitted into a box at about 0.36, 0.5 and 1 of its size, and at a unit of 12. Its rings
- * swell from one size, a third of a swell apart, and must still read as rings, not one band.
- */
-/**
- * Chosen parts beside a belt, with motion reduced: an arm station under a gantry crane, a tower over a belt's start.
+ * Chosen parts beside a belt, with motion reduced, in both shells: an arm station under a gantry crane, a tower over a belt's start.
  * Their outlines give way to every other order, so each crate stands on its belt (one was drawn under it for good).
  */
 const chosenBesideBelt: Shot = {
   name: "chosen-beside-belt",
+  both: true,
   reduced: true,
   items: [
     scene({
@@ -567,6 +564,10 @@ const chosenBesideBelt: Shot = {
   ],
 };
 
+/**
+ * A running mast drawn small: fitted into a box at about 0.36, 0.5 and 1 of its size, and at a unit of 12. Its rings
+ * swell from one size, a third of a swell apart, and must still read as rings, not one band.
+ */
 const mastSmall: Shot = {
   name: "mast-small",
   items: [

@@ -414,6 +414,49 @@ describe("a chosen part's outline orders nothing else", () => {
     expect(moved).toBeLessThan(40);
   });
 
+  // A belt that runs behind a chosen part and turns down its far side: every crate copy sweeps space both behind the
+  // outline and, by its centre, round it, but stands wholly behind it at every moment. Weighed by the space each copy
+  // sweeps, the outline went under them all (several places before its body), and each crate passing behind the part
+  // covered its frame; weighed where each stands while it is shown, it is drawn over them, just after its body.
+  it("is drawn over a belt that turns round behind the chosen part, and its crates", () => {
+    for (const [name, kind] of kinds)
+      for (const turn of ["x", "y"])
+        for (const width of [0.7, 1])
+          for (const items of [4, 8]) {
+            const make = (selected: boolean) => [
+              isoFloor({ size: [8, 6], at: [-0.5, -0.5, 0] }),
+              isoConveyor({
+                points:
+                  turn === "x"
+                    ? [
+                        [1, 3.2, 0],
+                        [1, 0.4, 0],
+                        [5.7, 0.4, 0],
+                      ]
+                    : [
+                        [5.7, 0.4, 0],
+                        [1, 0.4, 0],
+                        [1, 3.2, 0],
+                      ],
+                width,
+                items,
+                period: 4,
+                status: "running",
+                key: "bl",
+              }),
+              kind([1.75, 1.05, 0], selected),
+            ];
+            const what = `${name}, ${width} wide, ${items} crates, turning ${turn}`;
+            const order = keys(make(true));
+            const at = order.indexOf("c-selected");
+            // the belt and every copy of its crates lie wholly behind the outline's box, whenever they are shown
+            for (const k of order.filter((k) => /^bl(-|$)/.test(k ?? "")))
+              expect(order.indexOf(k), `${what}: ${k} in ${order.join(" ")}`).toBeLessThan(at);
+            expect(at, `${what}: ${order.join(" ")}`).toBeGreaterThan(order.indexOf("c"));
+            same(make, what);
+          }
+  });
+
   it("changes nothing else on FactoryFloor, and in a group", () => {
     for (const variant of ["machine", "scanner", "arm", "gate", "dock"] as const)
       for (const at of ["a", "b"]) {
