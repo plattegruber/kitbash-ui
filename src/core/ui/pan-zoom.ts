@@ -102,10 +102,11 @@ export const PAN_ZOOM = {
   /**
    * The element that holds the content (`data-part="content"`), at its own size. It glides only when the frame moves
    * the view (to a spotlight and back, Fit, a new size: 700 ms; a button or a key: 200 ms): under the reader's hand
-   * it follows at once.
+   * it follows at once. Nothing else on it transitions: with motion reduced every transition still runs for a moment,
+   * and a frame shown from a hidden box would paint its first frame unfitted.
    */
   content:
-    "absolute top-0 left-0 w-max origin-top-left ease-snap data-[glide=step]:transition-transform data-[glide=step]:duration-200 data-[glide=view]:transition-transform data-[glide=view]:duration-700",
+    "absolute top-0 left-0 w-max origin-top-left transition-none ease-snap data-[glide=step]:transition-transform data-[glide=step]:duration-200 data-[glide=view]:transition-transform data-[glide=view]:duration-700",
   /** The plate the buttons stand on, in the frame's bottom right corner. */
   controls:
     "absolute right-2 bottom-2 flex cursor-default items-center gap-1 rounded-sm border border-edge bg-paper p-1",
