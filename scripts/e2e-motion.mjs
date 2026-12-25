@@ -18,7 +18,8 @@
 // as if it were not, the frame does not move it from under a press, and what a key focuses stays in sight of a glide
 // under way; and a cart, a drone and an agent given `select` take a press on the copy shown (a hidden copy never
 // does), and a PanZoom that spotlights one follows it round its loop each frame, at one scale, inside the frame (with
-// motion reduced, framed where it stands), and stops when the reader drags, the spotlight goes, it stops or on unmount.
+// motion reduced, framed where it stands), is on it from the first frame it is shown from a hidden box, and stops when
+// the reader drags, the spotlight goes, it stops or on unmount.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 // `node scripts/e2e-motion.mjs --only=stacker` runs only the checks whose names contain that text.
@@ -2269,6 +2270,77 @@ for (const shell of SHELLS) {
       const off = Math.max(...again.map((s) => Math.hypot(...s.off)));
       if (again.some((s) => !s.inside) || !(off <= 40))
         problems.push(`motion let go again, the agent is ${off.toFixed(0)} px off the frame's middle`);
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
+
+  await check(
+    `${shell}: a PanZoom shown from a hidden box is on its followed cart from the first frame, and follows without a glide`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      await show(page, { ...movers("cart"), hidden: true });
+      await wait(page, 500);
+      for (const round of ["first open", "opened again"]) {
+        // in the frame it is shown: after layout, before it is painted (what that frame shows), then each frame after
+        const seen = await page.evaluate(
+          (spec) =>
+            new Promise((resolve) => {
+              const box = document.getElementById("box");
+              const read = () => {
+                const frame = document.querySelector('[role="group"][aria-label="The yard"]');
+                const content = frame.querySelector("[data-part=content]");
+                const el = [...frame.querySelectorAll('[data-select="cart"]')].find(
+                  (e) => getComputedStyle(e).visibility !== "hidden",
+                );
+                const [r, f, c] = [el, frame, content].map((e) => e.getBoundingClientRect());
+                const scale = c.width / content.offsetWidth;
+                const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+                return {
+                  off: Math.hypot(x - f.left - f.width / 2, y - f.top - f.height / 2),
+                  scale,
+                  // where it is in the content, at its own size
+                  at: [(x - c.left) / scale, (y - c.top) / scale],
+                };
+              };
+              const out = [];
+              const ro = new ResizeObserver(() => {
+                if (out.length || !box.getBoundingClientRect().width) return;
+                out.push(read());
+                ro.disconnect();
+              });
+              requestAnimationFrame(() => {
+                ro.observe(box);
+                window.motion.show(spec);
+                const t0 = performance.now();
+                const next = () => {
+                  out.push(read());
+                  if (performance.now() - t0 < 1200) requestAnimationFrame(next);
+                  else resolve(out);
+                };
+                requestAnimationFrame(next);
+              });
+            }),
+          movers("cart"),
+        );
+        const scale = seen.at(-1).scale;
+        if (!(scale > 1.2)) problems.push(`${round}: not moved in on (scale ${scale.toFixed(3)})`);
+        // the first frame painted, and each after it: at the scale it is followed at, the cart in the middle. Read in a
+        // frame before the view has followed the cart in it, by as far as the cart went since the frame before
+        const off = seen.findIndex((s, k) => {
+          const went = k ? dist(s.at, seen[k - 1].at) * scale : 0;
+          return Math.abs(s.scale - scale) > 1e-3 || !(s.off <= 8 + went);
+        });
+        if (off !== -1)
+          problems.push(
+            `${round}: frame ${off} is drawn at ${seen[off].scale.toFixed(3)} (${scale.toFixed(3)} followed), the cart ${seen[off].off.toFixed(0)} px off the middle`,
+          );
+        await show(page, { ...movers("cart"), hidden: true });
+        // closed while the cart goes on: opened again, the view it was left at is stale
+        await wait(page, 1500);
+      }
       await page.close();
       if (page.errors.length) return page.errors[0];
       if (problems.length) return problems.join("; ");

@@ -1956,6 +1956,98 @@ describe("attachPanZoom follows a spotlit thing that moves round a loop", () => 
     expect(s.frames.size).toBe(0);
   });
 
+  it("shown from a hidden box, is on the thing from the first frame, before it is said to be in sight, and follows without a glide", async () => {
+    const s = looping();
+    let seen: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(fn: typeof seen) {
+          seen = fn;
+        }
+        observe() {
+          observed++;
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    let observed = 0;
+    // in a closed Collapsible, spotlit: nothing has a size, and the observer says it is out of sight
+    s.sizes.frame = [0, 0];
+    s.sizes.content = [0, 0];
+    s.cart("cart");
+    s.frame.setAttribute("data-spotlight", "cart");
+    const off = s.attach();
+    seen!([{ isIntersecting: false }]);
+    await settle();
+    s.flush();
+    expect(s.frames.size).toBe(0);
+    const open = () => {
+      s.sizes.frame = [400, 300];
+      s.sizes.content = [800, 600];
+      s.resize();
+    };
+    const close = () => {
+      s.sizes.frame = [0, 0];
+      s.sizes.content = [0, 0];
+      s.resize();
+      seen!([{ isIntersecting: false }]);
+    };
+    for (const at of [
+      [100, 100],
+      [500, 300],
+    ] as PanZoomPoint[]) {
+      s.state.at = at;
+      // opened: drawn on it at once, at the scale it is followed at, before any frame and before the observer says so
+      open();
+      expect(s.view().scale, `opened at ${at}`).toBeCloseTo(1.25, 5);
+      expect(s.middle()[0]).toBeCloseTo(at[0] + 20, 1);
+      expect(s.middle()[1]).toBeCloseTo(at[1] + 20, 1);
+      expect(s.glide()).toBeUndefined();
+      expect(s.states.at(-1)).toEqual({ scale: 1.25, fitted: true });
+      expect(s.frames.size).toBe(0);
+      // said to be in sight once that frame is painted: followed from where it is, with no glide in from anywhere
+      s.state.at = [at[0] + 10, at[1]];
+      seen!([{ isIntersecting: true }]);
+      expect(s.frames.size).toBe(1);
+      expect(s.middle()[0]).toBeCloseTo(at[0] + 30, 1);
+      s.clock.now += 100;
+      s.state.at = [at[0] + 20, at[1] + 5];
+      s.flush();
+      expect(s.view().scale).toBeCloseTo(1.25, 5);
+      expect(s.middle()[0]).toBeCloseTo(at[0] + 40, 1);
+      expect(s.middle()[1]).toBeCloseTo(at[1] + 25, 1);
+      s.clock.now += 1000;
+      s.flush();
+      close();
+      s.flush();
+      expect(s.frames.size).toBe(0);
+    }
+    // opened where nobody sees it (below the fold): drawn on it, the observer asked again, and still no frame runs
+    s.state.at = [300, 200];
+    const asked = observed;
+    open();
+    expect(s.middle()[0]).toBeCloseTo(320, 1);
+    expect(observed).toBe(asked + 1);
+    seen!([{ isIntersecting: false }]);
+    await settle();
+    s.flush();
+    expect(s.frames.size).toBe(0);
+    // scrolled in later: it moves in on the thing from the view it was drawn at, as a frame scrolled back does
+    s.state.at = [500, 300];
+    seen!([{ isIntersecting: true }]);
+    expect(s.middle()[0]).toBeCloseTo(320, 1);
+    s.clock.now += 100;
+    s.flush();
+    expect(s.middle()[0]).toBeGreaterThan(330);
+    expect(s.middle()[0]).toBeLessThan(510);
+    s.clock.now += 1000;
+    s.flush();
+    expect(s.middle()[0]).toBeCloseTo(520, 1);
+    off();
+  });
+
   it("stops while the tab or the frame is hidden, and moves in on where the thing is when shown again", async () => {
     const s = looping();
     s.cart("cart");
