@@ -317,8 +317,8 @@ export function panZoomControls({ scale, fitted }: PanZoomState): VNode {
  * something happens, so a shell can attach once and keep the handlers current. Returns a cleanup function.
  *
  * - The content is fitted to the frame, whole and centred, and fitted again when either changes size, until the reader
- *   moves it. Then the view is theirs until they press Fit. A frame that is hidden (a closed `Collapsible` or
- *   `Disclosure`) keeps its view, and shows it, fitted to its new size, from the first frame it is drawn again.
+ *   moves it. Then the view is theirs until they press Fit. A frame that is hidden (a closed `Collapsible`,
+ *   `Disclosure` or `Dialog`) keeps its view, and shows it, fitted to its new size, from the first frame it is drawn again.
  * - A drag pans. So does the wheel, both ways. Two fingers on a touch screen pinch and carry. A pinch on a trackpad,
  *   or the wheel with Ctrl or ⌘ held, zooms about the pointer. The page behind does not scroll or zoom meanwhile. A
  *   hand that takes the content while it glides takes it where it is drawn, and the frame does not move it from under
@@ -362,6 +362,12 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
   let told = PAN_ZOOM_START;
   /** Nothing measured since the frame was last drawn at a size: hidden, or not laid out yet. */
   let unseen = true;
+  /**
+   * Hidden while it keeps its size (a closed `<details>`): nothing that tells of a size tells when it is drawn again.
+   * One hidden by having none (`display: none`, a closed `<dialog>`) is told of by the ResizeObserver, once the scene in
+   * it has put its loops on the page's clock.
+   */
+  let shut = false;
   /** The glide a press stopped where the content was drawn: it goes on if the press is only a click. */
   let halted: "step" | "view" | undefined;
   /** What the frame would have moved while a hand held the content: it moves when the hand lets go, if it only clicked. */
@@ -588,14 +594,14 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     const [frameAt, contentAt] = [frameSize(), contentSize()];
     // hidden (a closed Collapsible), or not laid out yet: nothing to fit to, and the view is kept as it is. So too in a
     // closed <details>, which keeps the frame's size but does not draw it (content-visibility: hidden)
-    if (
-      !(frameAt[0] > 0 && frameAt[1] > 0 && contentAt[0] > 0 && contentAt[1] > 0) ||
-      frame.checkVisibility?.() === false
-    ) {
+    const sized = frameAt[0] > 0 && frameAt[1] > 0 && contentAt[0] > 0 && contentAt[1] > 0;
+    if (!sized || frame.checkVisibility?.() === false) {
       unseen = true;
+      shut = sized;
       unchase();
       return;
     }
+    shut = false;
     // drawn for the first time, or again: no glide into it, from a view nobody saw
     const snap = unseen;
     unseen = false;
@@ -947,12 +953,26 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
           }
         });
   sight?.observe(frame);
-  // a <details> (or a <dialog>) round the frame opened or closed: it keeps its size, so nothing else says so before the
-  // frame is painted (the IntersectionObserver tells after). Measured now, it is drawn as it is from that first frame
+  // a <details> round the frame opened or closed (or a `hidden="until-found"` box shown): the frame keeps its size, so
+  // nothing else says so before it is painted (the IntersectionObserver tells after). Measured now, it is drawn as it is
+  // from that first frame. Not a <dialog> or a `hidden` box shown from no size: the ResizeObserver measures that, once
+  // the loops in it are on the page's clock (measured before, a mover is found where its loop starts). And looked at
+  // again as the next frame starts, before it is painted: Firefox, opened by a click between frames, moves what loops
+  // in what it did not draw only then (found where it stood when it was hidden)
+  let reshown = 0;
   const opens = new MutationObserver((records) => {
-    if (records.some((r) => r.target !== frame && r.target.contains(frame))) measure();
+    if ((unseen && !shut) || !records.some((r) => r.target !== frame && r.target.contains(frame))) return;
+    const opened = shut;
+    measure();
+    if (!opened || shut || reshown || !win) return;
+    reshown = win.requestAnimationFrame(() => {
+      reshown = 0;
+      if (!alive) return;
+      unseen = true;
+      measure();
+    });
   });
-  opens.observe(doc, { subtree: true, attributes: true, attributeFilter: ["open"] });
+  opens.observe(doc, { subtree: true, attributes: true, attributeFilter: ["open", "hidden"] });
   // motion reduced or let go again: what is spotlit stops looping (framed where it stands) or sets off round its loop
   // with no change in the content to tell
   const calm = typeof win?.matchMedia === "function" ? win.matchMedia("(prefers-reduced-motion: reduce)") : undefined;
@@ -980,6 +1000,7 @@ export function attachPanZoom(frame: HTMLElement, on: PanZoomHandlers = {}): () 
     clearTimeout(unkey);
     clearTimeout(restyle);
     if (soon) win?.cancelAnimationFrame(soon);
+    if (reshown) win?.cancelAnimationFrame(reshown);
     sizes?.disconnect();
     sight?.disconnect();
     marks.disconnect();

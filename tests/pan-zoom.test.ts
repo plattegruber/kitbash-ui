@@ -1095,6 +1095,90 @@ describe("attachPanZoom", () => {
     expect(s.glide()).toBeUndefined();
   });
 
+  it("in a <dialog>, which has no size while closed, is measured once it has one, not as it opens", async () => {
+    const s = stage();
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    dialog.setAttribute("open", "");
+    dialog.append(s.frame);
+    // where the thing is drawn: where its loop starts as the dialog opens, and on the page's clock once the scene in it
+    // is told it has a size (attachMotion, by a ResizeObserver)
+    let at: PanZoomPoint = [600, 400];
+    const ship = s.thing("ship", [0, 0]);
+    ship.getBoundingClientRect = () => {
+      const v = s.view();
+      return box(100 + v.x + at[0] * v.scale, 50 + v.y + at[1] * v.scale, 40 * v.scale, 40 * v.scale);
+    };
+    s.frame.setAttribute("data-spotlight", "ship");
+    s.attach();
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    dialog.removeAttribute("open");
+    s.sizes.frame = [0, 0];
+    s.resize();
+    await settle();
+    // opened: it is not measured yet, with the thing where its loop starts
+    at = [100, 100];
+    dialog.setAttribute("open", "");
+    s.sizes.frame = [400, 300];
+    await settle();
+    at = [600, 400];
+    s.resize();
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    expect(s.glide()).toBeUndefined();
+  });
+
+  it('in a hidden="until-found" box, which keeps its size, is drawn as it is the moment the box is shown', async () => {
+    const s = stage();
+    const outer = document.body.appendChild(document.createElement("div"));
+    outer.append(s.frame);
+    let drawn = true;
+    s.frame.checkVisibility = () => drawn;
+    s.thing("ship", [600, 400]);
+    s.frame.setAttribute("data-spotlight", "ship");
+    s.attach();
+    drawn = false;
+    outer.setAttribute("hidden", "until-found");
+    s.frame.removeAttribute("data-spotlight");
+    await settle();
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    // shown (found by the page's search, or by the app): before the frame is painted, with nothing else to tell
+    drawn = true;
+    outer.removeAttribute("hidden");
+    await settle();
+    expect(s.view()).toEqual(FIT);
+    expect(s.glide()).toBeUndefined();
+  });
+
+  it("opened from a closed <details>, is looked at again as the next frame starts, and drawn where the thing is then", async () => {
+    const s = stage();
+    const details = document.body.appendChild(document.createElement("details"));
+    details.open = true;
+    details.append(s.frame);
+    let drawn = true;
+    s.frame.checkVisibility = () => drawn;
+    // Firefox, opened by a click between frames: what was hidden is drawn where it stood until that frame starts
+    let at: PanZoomPoint = [600, 400];
+    const ship = s.thing("ship", [0, 0]);
+    ship.getBoundingClientRect = () => {
+      const v = s.view();
+      return box(100 + v.x + at[0] * v.scale, 50 + v.y + at[1] * v.scale, 40 * v.scale, 40 * v.scale);
+    };
+    s.frame.setAttribute("data-spotlight", "ship");
+    s.attach();
+    drawn = false;
+    details.open = false;
+    await settle();
+    at = [100, 100];
+    drawn = true;
+    details.open = true;
+    await settle();
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(120, 1);
+    // the frame starts: the thing is where it is now, and the frame is drawn on it, without a glide
+    at = [600, 400];
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(under(s.view(), [200, 150])[0]).toBeCloseTo(620, 1);
+    expect(s.glide()).toBeUndefined();
+  });
+
   describe("a hand that takes the content while it glides takes it where it is drawn", () => {
     /** Zoomed in twice, then Fit pressed: gliding back to the fit, drawn at `drawn` this moment. */
     const gliding = (drawn = "matrix(0.669, 0, 0, 0.669, -115, -57)") => {

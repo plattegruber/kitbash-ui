@@ -1,4 +1,4 @@
-import { DataTable, Disclosure, FactoryFloor, IsoScene, PanZoom } from "@/react";
+import { DataTable, Dialog, Disclosure, FactoryFloor, IsoScene, PanZoom } from "@/react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -51,6 +51,12 @@ function Motion() {
         <summary>Floor</summary>
         {box}
       </details>
+    );
+  if (spec.wrap === "dialog")
+    return (
+      <Dialog open={!!spec.open} title="Floor" onClose={() => {}}>
+        <div id="wrap">{box}</div>
+      </Dialog>
     );
   if (spec.wrap === "disclosure")
     return (

@@ -10,7 +10,7 @@
 // each by its own) are drawn in order with each other before they have run, wherever they stop at once (and stay there
 // through an update) and while they come onto the clock the first time they set off, and a stopped drone whose every
 // copy an update makes anew stays where it stopped; and round a floor, a PanZoom's spotlight stays with its crate, it is
-// fitted from the first frame it is shown from a hidden box (a closed <details> or Disclosure too, followed or still), a drag or the wheel begun while it glides takes the
+// fitted from the first frame it is shown from a hidden box (a closed <details>, Disclosure or Dialog too, followed or still), a drag or the wheel begun while it glides takes the
 // content where it is drawn, a click or two fingers that rest and lift let the glide go on (also when they jitter by less
 // than PAN_ZOOM_DRAG, by real touch in Chromium, while a pinch still pinches), a drag keeps what the wheel did while it
 // was held and a finger left from a pinch carries the view at once, Fit pressed beside a dragging finger answers and the
@@ -2356,37 +2356,46 @@ for (const shell of SHELLS) {
   // nothing tells it it is hidden by its size. Opened by its summary, it is drawn as from any hidden box: on the cart it
   // follows, or at its view, from the first frame painted, with no ease or glide into it.
   /**
-   * Press the summary of `#wrap` in an animation frame, and read `what` as that frame is painted (after layout, from a
-   * ResizeObserver on the details, which grows), then each frame for `ms`. The first entry is the frame painted.
+   * Open `#wrap` and read `what` as the frame it opens in is painted (after layout, from a ResizeObserver on `#wrap`,
+   * which grows), then each frame after for `ms`. The first entry is the frame painted. `how` opens it: "click", the
+   * pointer on its summary, as a reader does, between frames; "frame", its summary clicked in an animation frame, after
+   * the browser has moved what loops for that frame; or a spec to show (its Dialog open), as an app's update does.
    */
-  const opened = (page, what, ms = 1200) =>
-    page.evaluate(
-      ([what, ms]) =>
-        new Promise((resolve) => {
-          const read = new Function(`return ${what}`);
-          const wrap = document.getElementById("wrap");
-          const out = [];
+  const opened = async (page, what, ms = 1200, how = "click") => {
+    await page.evaluate(
+      ([what, ms]) => {
+        const read = new Function(`return ${what}`);
+        const wrap = document.getElementById("wrap");
+        const out = [];
+        window.reading = new Promise((resolve) => {
           const ro = new ResizeObserver(() => {
-            if (out.length || !wrap.open) return;
+            if (out.length || !wrap.closest("details, dialog").open) return;
             out.push(read());
             ro.disconnect();
-          });
-          requestAnimationFrame(() => {
-            ro.observe(wrap);
-            wrap.querySelector(":scope > summary").click();
             const t0 = performance.now();
-            const next = () => {
-              // a frame the ResizeObserver did not see painted is read here: none is skipped
-              if (!out.length) out.push(null);
+            const each = () => {
               out.push(read());
-              if (performance.now() - t0 < ms) requestAnimationFrame(next);
+              if (performance.now() - t0 < ms) requestAnimationFrame(each);
               else resolve(out);
             };
-            requestAnimationFrame(next);
+            requestAnimationFrame(each);
           });
-        }),
+          ro.observe(wrap);
+          // never opened
+          setTimeout(() => resolve(out), ms + 10000);
+        });
+      },
       [what, ms],
     );
+    // the observer's first word, of the closed size, is had before it opens
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    if (how === "click") await page.click("#wrap > summary");
+    else if (how === "frame")
+      await page.evaluate(() => requestAnimationFrame(() => document.querySelector("#wrap > summary").click()));
+    else await show(page, how);
+    const out = await page.evaluate(() => window.reading);
+    return out.length ? out : [null];
+  };
   const closeWrap = (page) =>
     page.evaluate(() => {
       const wrap = document.getElementById("wrap");
@@ -2412,8 +2421,12 @@ for (const shell of SHELLS) {
         const problems = [];
         await show(page, { ...movers("cart"), wrap });
         await wait(page, 1500);
-        for (const round of ["first open", "opened again"]) {
-          const seen = await opened(page, CART);
+        for (const [round, how] of [
+          ["first open", "click"],
+          ["opened again", "click"],
+          ["opened again in an animation frame", "frame"],
+        ]) {
+          const seen = await opened(page, CART, 1200, how);
           if (!seen[0]) problems.push(`${round}: the details did not open`);
           const scale = seen.at(-1).scale;
           if (!(scale > 1.2)) problems.push(`${round}: not moved in on (scale ${scale.toFixed(3)})`);
@@ -2481,6 +2494,40 @@ for (const shell of SHELLS) {
       },
     );
   }
+
+  // A Dialog round the frame is display: none while closed, as a Collapsible's body: the frame has no size, and it is
+  // measured once it has one again (the ResizeObserver), when the scene's loops are back on the page's clock. Measured
+  // as the dialog's `open` changes, before that, the cart is found where its loop starts.
+  await check(
+    `${shell}: a PanZoom in a closed Dialog is on its followed cart from the first frame it is opened`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      const spec = (open) => ({ ...movers("cart"), wrap: "dialog", open });
+      await show(page, spec(false));
+      await wait(page, 1500);
+      for (const round of ["first open", "opened again"]) {
+        const seen = await opened(page, CART, 1200, spec(true));
+        if (!seen[0]) problems.push(`${round}: the dialog did not open`);
+        const scale = seen.at(-1).scale;
+        if (!(scale > 1.2)) problems.push(`${round}: not moved in on (scale ${scale.toFixed(3)})`);
+        const off = seen.findIndex((s, k) => {
+          if (!s) return true;
+          const went = k && seen[k - 1] ? dist(s.at, seen[k - 1].at) * scale : 0;
+          return Math.abs(s.scale - scale) > 1e-3 || !(s.off <= 8 + went) || s.glide === "view";
+        });
+        if (off !== -1)
+          problems.push(
+            `${round}: frame ${off} is drawn at ${seen[off]?.scale.toFixed(3)} (${scale.toFixed(3)} followed), the cart ${seen[off]?.off.toFixed(0)} px off the middle`,
+          );
+        await show(page, spec(false));
+        await wait(page, 1500);
+      }
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return problems.join("; ");
+    },
+  );
 
   await check(
     `${shell}: a PanZoom scrolled out of sight follows nothing, and follows its mover again when back`,

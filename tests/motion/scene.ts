@@ -93,9 +93,12 @@ export interface MotionSpec {
   hidden?: boolean;
   /**
    * The box is in a native `<details>` ("details") or the kit's `Disclosure` ("disclosure"), `#wrap`, closed at first and
-   * left to the reader: the script opens and closes it by its summary.
+   * left to the reader: the script opens and closes it by its summary. Or in the kit's `Dialog` ("dialog"), open while
+   * `open`, the box in `#wrap` in its body.
    */
-  wrap?: "details" | "disclosure";
+  wrap?: "details" | "disclosure" | "dialog";
+  /** The `Dialog` round the box is open (`wrap: "dialog"`). */
+  open?: boolean;
   /** The drawing is in a PanZoom this tall (px), with this spotlight. */
   pan?: { height: number; spotlight?: string };
 }

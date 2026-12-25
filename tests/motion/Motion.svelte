@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DataTable, Disclosure, FactoryFloor, IsoScene, PanZoom } from "@/svelte";
+  import { DataTable, Dialog, Disclosure, FactoryFloor, IsoScene, PanZoom } from "@/svelte";
   import { flushSync } from "svelte";
   import { extentOf, sceneParts, TABLE_COLUMNS, tableRows, type MotionSpec } from "./scene";
 
@@ -53,6 +53,10 @@
     <summary>Floor</summary>
     {@render box(spec)}
   </details>
+{:else if spec?.wrap === "dialog"}
+  <Dialog open={!!spec.open} title="Floor" onClose={() => {}}>
+    <div id="wrap">{@render box(spec)}</div>
+  </Dialog>
 {:else if spec?.wrap === "disclosure"}
   <Disclosure id="wrap" summary="Floor">
     {@render box(spec)}
