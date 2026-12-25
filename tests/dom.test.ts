@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toHtml } from "../src/core/vnode";
-import { attachBoard, board } from "../src/core/ui/board";
+import { attachBoard, board, moveCard } from "../src/core/ui/board";
 import { attachDataTable, dataTable, tableIntent, type TableColumn } from "../src/core/ui/data-table";
 import { attachMenu, menu } from "../src/core/ui/menu";
-import { workOrderList } from "../src/core/ui/work-order-list";
+import { attachWorkOrderList, workOrderList } from "../src/core/ui/work-order-list";
 import { describeWith, tooltipDelayMs } from "../src/core/ui/tooltip";
 
 const mount = (html: string) => {
@@ -114,6 +114,156 @@ describe("attachBoard (keyboard)", () => {
   });
 });
 
+describe("attachBoard (focus)", () => {
+  const columns = [
+    { id: "a", label: "A" },
+    { id: "b", label: "B" },
+    { id: "c", label: "C" },
+  ];
+  type Card = {
+    id: string;
+    title: string;
+    column: string;
+    status: "queued";
+    actions?: { id: string; label: string }[];
+  };
+  const card = (id: string, column: string): Card => ({ id, title: id, column, status: "queued" });
+  const start = [card("C-1", "a"), card("C-2", "a"), card("C-3", "a"), card("C-4", "b")];
+  const setup = (
+    cards: Card[] = start,
+    on: { onMove?: (id: string, column: string, before?: string) => void } = {},
+  ) => {
+    const root = mount(toHtml(board({ label: "Board", columns, cards, movable: true })));
+    disposers.push(attachBoard(root, on));
+    const el = (id: string) => root.querySelector<HTMLElement>(`[data-card="${id}"]`)!;
+    const list = (column: string) => root.querySelector(`[data-column="${column}"] ul`)!;
+    /** Redraw the whole board, every element new, as a renderer without keys would. */
+    const redraw = (next: Card[]) => {
+      root.innerHTML = toHtml(board({ label: "Board", columns, cards: next, movable: true }));
+    };
+    return { root, el, list, redraw };
+  };
+  const focused = () =>
+    document.activeElement?.getAttribute("data-card") ??
+    (document.activeElement?.hasAttribute("data-board") ? "board" : document.activeElement?.tagName);
+  // the observer's callback and the controller's own judgement both run as microtasks
+  const settle = () => new Promise((r) => setTimeout(r));
+
+  it("when the app moves the focused card to another column, focus stays on it", async () => {
+    const { el, list } = setup();
+    el("C-2").focus();
+    // as React does it: the same element, taken out of one list and put in another
+    list("c").append(el("C-2"));
+    await settle();
+    expect(focused()).toBe("C-2");
+  });
+  it("…and when the app redraws the board with new elements", async () => {
+    const { el, redraw } = setup();
+    el("C-2").focus();
+    redraw(moveCard(start, "C-2", "c"));
+    await settle();
+    expect(focused()).toBe("C-2");
+    expect(document.activeElement).toBe(el("C-2"));
+  });
+  it("when a card is moved past the focused one, or the focused one within its column, it keeps focus", async () => {
+    const { el, list } = setup();
+    el("C-1").focus();
+    // as Svelte's keyed each does it: the moved card is taken out and put back, which drops its focus
+    list("a").insertBefore(el("C-2"), el("C-1"));
+    await settle();
+    expect(focused()).toBe("C-1");
+    list("a").append(el("C-1"));
+    await settle();
+    expect(focused()).toBe("C-1");
+  });
+  it("when the focused card leaves, focus goes to the next card in its column, else the one before", async () => {
+    const { el } = setup();
+    el("C-2").focus();
+    el("C-2").remove();
+    await settle();
+    expect(focused()).toBe("C-3");
+    el("C-3").remove();
+    await settle();
+    expect(focused()).toBe("C-1");
+  });
+  it("when its column is left empty, focus goes to the first card of the nearest column, else to the board", async () => {
+    const { el, redraw } = setup([card("C-1", "a"), card("C-4", "b"), card("C-5", "c")]);
+    el("C-4").focus();
+    redraw([card("C-1", "a"), card("C-5", "c")]);
+    await settle();
+    // the next column first, when two are as near
+    expect(focused()).toBe("C-5");
+    redraw([card("C-1", "a")]);
+    await settle();
+    expect(focused()).toBe("C-1");
+    redraw([]);
+    await settle();
+    expect(focused()).toBe("board");
+  });
+  it("a keyboard move keeps focus on the moved card, wherever the app puts it", async () => {
+    const { el, list } = setup(start, {
+      onMove: (id, column) => list(column).append(el(id)),
+    });
+    el("C-1").focus();
+    key(el("C-1"), "ArrowRight", true);
+    await settle();
+    expect(focused()).toBe("C-1");
+    expect(el("C-1").closest("[data-column]")?.getAttribute("data-column")).toBe("b");
+  });
+  it("focus on a card's own button follows the card, to the card itself once the button is gone", async () => {
+    const { el, redraw } = setup([{ ...card("C-1", "a"), actions: [{ id: "retry", label: "Retry" }] }]);
+    el("C-1").querySelector<HTMLElement>('[data-action="retry"]')!.focus();
+    redraw([card("C-1", "b")]);
+    await settle();
+    expect(focused()).toBe("C-1");
+  });
+  it("focus on a card's own button stays on that button when the card is taken out and put back", async () => {
+    const { el, list } = setup([card("C-1", "a"), { ...card("C-2", "a"), actions: [{ id: "retry", label: "Retry" }] }]);
+    const retry = el("C-2").querySelector<HTMLElement>('[data-action="retry"]')!;
+    retry.focus();
+    // as Svelte's keyed each does it, the card is re-inserted: the same button, still in its card
+    list("a").insertBefore(el("C-2"), el("C-1"));
+    await settle();
+    expect(document.activeElement).toBe(retry);
+  });
+  it("focus the reader or the app sends away stays away", async () => {
+    const { el, redraw } = setup();
+    el("C-2").focus();
+    el("C-2").blur();
+    await settle();
+    redraw(start.filter((c) => c.id !== "C-2"));
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    const outside = document.body.appendChild(document.createElement("button"));
+    el("C-1").focus();
+    outside.focus();
+    redraw(start.filter((c) => c.id !== "C-1"));
+    await settle();
+    expect(document.activeElement).toBe(outside);
+  });
+  it("when focus could not be put back, it is not taken back later", async () => {
+    const { el, redraw } = setup();
+    el("C-1").focus();
+    redraw(start.filter((c) => c.id !== "C-1"));
+    // the card that would take focus cannot (hidden, say)
+    el("C-2").focus = () => {};
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    // the board changes again: focus stays where the reader left it
+    redraw(start.filter((c) => c.id !== "C-1" && c.id !== "C-3"));
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+  it("detached, it does nothing", async () => {
+    const { el } = setup();
+    el("C-2").focus();
+    disposers.splice(0).forEach((off) => off());
+    el("C-2").remove();
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 describe("board cards", () => {
   const card = (extra: object) =>
     mount(
@@ -153,9 +303,19 @@ describe("board cards", () => {
 
 describe("attachBoard (drag and drop)", () => {
   // jsdom has no DragEvent or layout, so this drives the handlers with plain events; a real browser run is in CI's a11y job and the docs.
+  // One drag carries one DataTransfer from dragstart to drop, as in a browser: what dragstart sets, dragover reads.
+  const transfer = (types: string[] = []) => ({
+    types,
+    effectAllowed: "",
+    setData(type: string) {
+      if (!types.includes(type)) types.push(type);
+    },
+  });
+  let dataTransfer = transfer();
   const drag = (el: Element, type: string, init: object = {}) => {
+    if (type === "dragstart") dataTransfer = transfer();
     const e = new Event(type, { bubbles: true, cancelable: true });
-    Object.assign(e, { dataTransfer: { setData() {}, effectAllowed: "" }, clientY: 0, ...init });
+    Object.assign(e, { dataTransfer, clientY: 0, ...init });
     el.dispatchEvent(e);
   };
   const setup = () => {
@@ -194,6 +354,40 @@ describe("attachBoard (drag and drop)", () => {
     drag(q('[data-column="doing"]'), "dragover");
     drag(q('[data-card="a"]'), "dragend");
     expect(markers()).toBe(0);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+  it("a drag whose card the app re-rendered away ends when its dragend fires on the detached card", () => {
+    const { root, onMove, q, markers } = setup();
+    const a = q('[data-card="a"]');
+    drag(a, "dragstart");
+    drag(q('[data-card="b"]'), "dragover");
+    expect(markers()).toBeGreaterThan(0);
+    // the app moves the card while it is held: its old element is gone, and the browser ends the drag there
+    a.remove();
+    drag(a, "dragend");
+    expect(markers()).toBe(0);
+    // so a link or a file dropped on the board later is not taken for the card
+    drag(q('[data-column="doing"]'), "dragover", { dataTransfer: transfer(["text/uri-list", "text/plain"]) });
+    drag(q('[data-column="doing"]'), "drop", { dataTransfer: transfer(["text/uri-list", "text/plain"]) });
+    expect(onMove).not.toHaveBeenCalled();
+    expect(markers()).toBe(0);
+    // and the next card drag still works
+    drag(q('[data-card="b"]'), "dragstart");
+    drag(q('[data-column="todo"]'), "dragover");
+    drag(q('[data-column="todo"]'), "drop");
+    expect(onMove).toHaveBeenCalledWith("b", "todo", undefined);
+    expect(root.querySelectorAll("[data-drop],[data-before]")).toHaveLength(0);
+  });
+  it("only the board's own drag is highlighted or dropped, even while a card is held", () => {
+    const { onMove, q, markers } = setup();
+    drag(q('[data-card="a"]'), "dragstart");
+    const foreign = { dataTransfer: transfer(["Files"]) };
+    const over = new Event("dragover", { bubbles: true, cancelable: true });
+    Object.assign(over, { clientY: 0, ...foreign });
+    q('[data-column="doing"]').dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(false);
+    expect(markers()).toBe(0);
+    drag(q('[data-column="doing"]'), "drop", foreign);
     expect(onMove).not.toHaveBeenCalled();
   });
 });
@@ -240,6 +434,59 @@ describe("workOrderList", () => {
     expect(marker.className).toContain("bg-ink");
     expect(marker.className).toContain("scale-x-100");
     expect(marker.className).not.toContain("signal");
+  });
+});
+
+describe("attachWorkOrderList", () => {
+  const draw = (ids: string[]) =>
+    toHtml(workOrderList({ selectable: true, items: ids.map((id) => ({ id, title: id, status: "queued" as const })) }));
+  const setup = (ids = ["a", "b", "c"]) => {
+    const root = mount(draw(ids));
+    const on = { onSelect: vi.fn() };
+    disposers.push(attachWorkOrderList(root, on));
+    const row = (id: string) => root.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+    return { root, on, row, redraw: (next: string[]) => void (root.innerHTML = draw(next)) };
+  };
+  const focused = () => document.activeElement?.getAttribute("data-id") ?? document.activeElement?.tagName;
+  const settle = () => new Promise((r) => setTimeout(r));
+
+  it("reports a press on a row", () => {
+    const { root, on, row } = setup();
+    (row("b").querySelector('[data-part="title"]') as HTMLElement).click();
+    root.querySelector("ul")!.click();
+    expect(on.onSelect.mock.calls).toEqual([["b"]]);
+  });
+  it("when the focused row leaves, focus goes to the next row, else the one before, else the list", async () => {
+    const { root, row, redraw } = setup();
+    row("b").focus();
+    row("b").closest("li")!.remove();
+    await settle();
+    expect(focused()).toBe("c");
+    redraw(["a"]);
+    await settle();
+    expect(focused()).toBe("a");
+    redraw([]);
+    await settle();
+    expect(document.activeElement).toBe(root.querySelector("ul"));
+    disposers.splice(0).forEach((off) => off());
+    expect(root.querySelector("ul")!.hasAttribute("tabindex")).toBe(false);
+  });
+  it("when rows move, focus stays on its own row", async () => {
+    const { row } = setup();
+    row("a").focus();
+    const li = row("a").closest("li")!;
+    li.parentElement!.append(li);
+    await settle();
+    expect(focused()).toBe("a");
+  });
+  it("focus the reader or the app sends away stays away", async () => {
+    const { row, redraw } = setup();
+    row("b").focus();
+    row("b").blur();
+    await settle();
+    redraw(["a", "c"]);
+    await settle();
+    expect(document.activeElement).toBe(document.body);
   });
 });
 

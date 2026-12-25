@@ -1,12 +1,26 @@
 <script lang="ts">
-  import { DataTable, Dialog, Disclosure, FactoryFloor, IsoScene, PanZoom } from "@/svelte";
+  import { Board, DataTable, Dialog, Disclosure, FactoryFloor, IsoScene, PanZoom, WorkOrderList } from "@/svelte";
   import { flushSync } from "svelte";
-  import { extentOf, sceneParts, TABLE_COLUMNS, tableRows, type MotionSpec } from "./scene";
+  import {
+    BOARD_COLUMNS,
+    boardCards,
+    boardMoved,
+    extentOf,
+    orderRows,
+    sceneParts,
+    TABLE_COLUMNS,
+    tableRows,
+    type MotionSpec,
+  } from "./scene";
 
   let spec = $state<MotionSpec | null>(null);
   // tanks, table: a press selects the tank or the row, as an app would
   const choose = (selected: string) => {
     if (spec) spec = { ...spec, selected };
+  };
+  // board: a move applied as an app would
+  const move = (id: string, column: string, before?: string) => {
+    if (spec) spec = boardMoved(spec, id, column, before);
   };
   window.motion = {
     show: (next) => {
@@ -19,6 +33,10 @@
 {#snippet drawing(spec: MotionSpec)}
   {#if spec.kind === "floor"}
     <FactoryFloor {...spec.floor!} onSelect={() => {}} />
+  {:else if spec.kind === "board"}
+    <Board label="Cards" columns={BOARD_COLUMNS} cards={boardCards(spec)} onMove={move} />
+  {:else if spec.kind === "orders"}
+    <WorkOrderList items={orderRows(spec)} selected={spec.selected} onSelect={choose} />
   {:else if spec.kind === "table"}
     <DataTable label="Rows" columns={TABLE_COLUMNS} rows={tableRows(spec)} selected={spec.selected} onSelect={choose} />
   {:else}

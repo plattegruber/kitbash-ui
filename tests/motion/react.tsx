@@ -1,8 +1,18 @@
-import { DataTable, Dialog, Disclosure, FactoryFloor, IsoScene, PanZoom } from "@/react";
+import { Board, DataTable, Dialog, Disclosure, FactoryFloor, IsoScene, PanZoom, WorkOrderList } from "@/react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { extentOf, sceneParts, TABLE_COLUMNS, tableRows, type MotionSpec } from "./scene";
+import {
+  BOARD_COLUMNS,
+  boardCards,
+  boardMoved,
+  extentOf,
+  orderRows,
+  sceneParts,
+  TABLE_COLUMNS,
+  tableRows,
+  type MotionSpec,
+} from "./scene";
 
 function Motion() {
   const [spec, setSpec] = useState<MotionSpec | null>(null);
@@ -11,6 +21,19 @@ function Motion() {
   const drawing =
     spec.kind === "floor" ? (
       <FactoryFloor {...spec.floor!} onSelect={() => {}} />
+    ) : spec.kind === "board" ? (
+      <Board
+        label="Cards"
+        columns={BOARD_COLUMNS}
+        cards={boardCards(spec)}
+        onMove={(...move) => setSpec(boardMoved(spec, ...move))}
+      />
+    ) : spec.kind === "orders" ? (
+      <WorkOrderList
+        items={orderRows(spec)}
+        selected={spec.selected}
+        onSelect={(selected) => setSpec({ ...spec, selected })}
+      />
     ) : spec.kind === "table" ? (
       <DataTable
         label="Rows"

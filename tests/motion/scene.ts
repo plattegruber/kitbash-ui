@@ -1,5 +1,6 @@
 // What the page `npm run e2e` drives to watch motion over time (scripts/e2e-motion.mjs): one drawing at a time, a
-// FactoryFloor, a crane, a belt, a convoy, a selectable group or selectable tanks (or a selectable DataTable), in a box the script can hide and show (and in a
+// FactoryFloor, a crane, a belt, a convoy, a selectable group or selectable tanks (or a selectable DataTable, a movable Board or a
+// selectable WorkOrderList), in a box the script can hide and show (and in a
 // PanZoom, if asked), given its props by `window.motion.show(spec)`.
 import {
   h,
@@ -14,8 +15,11 @@ import {
   isoRover,
   isoShed,
   isoTank,
+  moveCard,
   relate,
   selectTarget,
+  type BoardCard,
+  type BoardColumn,
   type FactoryFloorProps,
   type IsoChild,
   type IsoPart,
@@ -23,6 +27,7 @@ import {
   type TableColumn,
   type TableRow,
   type Vec3,
+  type WorkOrder,
 } from "@/core";
 
 /** A convoy's carts: `delay` and `progress` of each, on one circuit of `CONVOY_PERIOD` s. */
@@ -65,11 +70,15 @@ export interface MotionSpec {
    * group: the docs' selectable group round a belt `length` long ("line"), beside a hall ("hall"); tanks: tanks A, B
    * and C in a row and Z far in front of them, each with a label that selects it (a press selects it); movers: a cart
    * ("cart"), a drone ("drone") and an agent ("agent") that each select their id, round a box, `status` their status;
-   * table: a selectable DataTable of `rows`, sortable by name (a press selects the row).
+   * table: a selectable DataTable of `rows`, sortable by name (a press selects the row); board: a Board of `cards` in
+   * columns "a", "b" and "c" (a move is applied with `moveCard` and kept in `window.moves`); orders: a selectable
+   * WorkOrderList of `rows`.
    */
-  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group" | "tanks" | "movers" | "table";
-  /** table: the ids of its rows, in order. Default "a", "b" and "c". */
+  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group" | "tanks" | "movers" | "table" | "board" | "orders";
+  /** table, orders: the ids of its rows, in order. Default "a", "b" and "c". */
   rows?: string[];
+  /** board: each card's id and its column, in order, and the id of an action the card carries, if any. */
+  cards?: [id: string, column: string, action?: string][];
   /** tanks: which of "a", "b", "c" and "z" stand. Default all four. */
   tanks?: string[];
   /** tanks, table: the one selected. */
@@ -112,7 +121,26 @@ export const TABLE_COLUMNS: TableColumn[] = [{ id: "n", label: "Name", sortable:
 export const tableRows = (spec: MotionSpec): TableRow[] =>
   (spec.rows ?? ["a", "b", "c"]).map((id) => ({ id, cells: { n: `Row ${id}` } }));
 
-/** What a scene of `spec` holds, for any kind but floor and table. */
+/** board: its columns, its cards, and the spec once a card is moved (as an app applies `onMove`). */
+export const BOARD_COLUMNS: BoardColumn[] = ["a", "b", "c"].map((id) => ({ id, label: `Column ${id}` }));
+export const boardCards = (spec: MotionSpec): BoardCard[] =>
+  (spec.cards ?? []).map(([id, column, action]) => ({
+    id,
+    column,
+    title: `Card ${id}`,
+    status: "queued",
+    actions: action ? [{ id: action, label: action }] : undefined,
+  }));
+export const boardMoved = (spec: MotionSpec, id: string, column: string, before?: string): MotionSpec => {
+  window.moves = [...(window.moves ?? []), `${id}>${column}${before ? `<${before}` : ""}`];
+  const cards = moveCard(boardCards(spec), id, column, before);
+  return { ...spec, cards: cards.map((c) => [c.id, c.column, c.actions?.[0]?.id]) };
+};
+/** orders: its rows. */
+export const orderRows = (spec: MotionSpec): WorkOrder[] =>
+  (spec.rows ?? ["a", "b", "c"]).map((id) => ({ id, title: `Order ${id}`, status: "queued" }));
+
+/** What a scene of `spec` holds, for any kind but floor, table, board and orders. */
 export const sceneParts = (spec: MotionSpec): IsoChild[] =>
   spec.kind === "group"
     ? group(spec.length ?? 16)
@@ -222,6 +250,8 @@ export function convoyTruth(
 declare global {
   interface Window {
     motion: { show: (spec: MotionSpec | null) => void; ready?: string };
+    /** board: the moves the app applied, as "id>column<before". */
+    moves?: string[];
     /** What the drawing selected, in order (a group's, the movers'). */
     picked?: string[];
     convoyTruth: typeof convoyTruth;
