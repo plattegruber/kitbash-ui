@@ -249,7 +249,13 @@ export function attachDataTable(root: HTMLElement, on: DataTableHandlers): () =>
       ids.slice(0, Math.max(0, at)).reverse().map(by).find(Boolean) ??
       all[Math.min(Math.max(0, at), all.length - 1)] ??
       root.querySelector<HTMLElement>("[data-sort]");
-    if (next) return next.focus({ preventScroll: true });
+    if (next) {
+      next.focus({ preventScroll: true });
+      // It could not take focus (the app hid the table in the same update): focus is the page's now, and a row that
+      // arrives later must not pull it back.
+      if (document.activeElement !== next) held = null;
+      return;
+    }
     const table = root.querySelector("table");
     if (!table) return;
     if (!table.hasAttribute("tabindex")) {
