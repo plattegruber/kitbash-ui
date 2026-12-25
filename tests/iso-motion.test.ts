@@ -974,6 +974,9 @@ describe("attachMotion over time", () => {
   });
 
   it("holds a loop that stops where it stood, though its part draws it stopped with another delay", async () => {
+    // the page's clock stands still meanwhile: where the cart stood is read once, and must not move on with the time a
+    // loaded machine takes to run the test
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => 7000);
     const cart = document.createElement("span"),
       copy = document.createElement("span");
     const list = [clockLoop(cart, { duration: 18000 })];
@@ -995,6 +998,7 @@ describe("attachMotion over time", () => {
     expect(list[0].currentTime).toBeGreaterThanOrEqual(0);
     off();
     root.remove();
+    clock.mockRestore();
   });
 
   it("sets a held loop off from where it stood, and brings it back onto the page's clock without a jump", async () => {
