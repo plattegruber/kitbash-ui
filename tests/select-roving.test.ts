@@ -197,6 +197,30 @@ describe("one stop for the keyboard", () => {
     expect(document.activeElement).toBe(root.querySelector("svg"));
   });
 
+  it("when the focused thing goes, focus goes to the thing nearest it on screen, not to the one before it in the markup", async () => {
+    // A selected label is drawn last, so its button is last in the markup: the one before it there is the front-most
+    // label of the scene, wherever that stands (Z, far off), not B's neighbour on screen (A or C)
+    const at: Record<string, [number, number]> = { a: [0, 0], c: [100, 0], z: [400, 300], b: [50, 0] };
+    const root = mount(
+      `<svg>${Object.keys(at)
+        .map(
+          (k) =>
+            `<g data-select="${k}" role="button" tabindex="0"${k === "b" ? ' aria-current="true"' : ""}><rect/></g>`,
+        )
+        .join("")}</svg>`,
+    );
+    for (const el of root.querySelectorAll<SVGElement>("[data-select]")) {
+      const [x, y] = at[el.dataset.select!];
+      el.getBoundingClientRect = () => new DOMRect(x, y, 20, 20);
+    }
+    disposers.push(attachSelect(root, {}));
+    const b = root.querySelector<SVGElement>('[data-select="b"]')!;
+    b.focus();
+    b.remove();
+    await tick();
+    expect(["a", "c"]).toContain(id(document.activeElement));
+  });
+
   it("a focused crate that is hidden hands focus to the drawing until it can take it again, never to the page", async () => {
     const root = floor();
     disposers.push(attachSelect(root, {}));

@@ -17,7 +17,13 @@ function Motion() {
         extent={extentOf(spec)}
         unit={spec.unit ?? 40}
         parts={sceneParts(spec)}
-        onSelect={spec.kind === "group" ? () => {} : undefined}
+        onSelect={
+          spec.kind === "tanks"
+            ? (selected) => setSpec({ ...spec, selected })
+            : spec.kind === "group"
+              ? () => {}
+              : undefined
+        }
       />
     );
   return (

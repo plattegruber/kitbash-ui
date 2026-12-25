@@ -172,7 +172,8 @@ export function selectTarget(id: string, className?: string) {
  * `aria-current`), else on the first, and goes on out of the drawing. Inside it the arrow keys move to the nearest
  * thing on screen that way, and Home and End to the first and the last, in the order a screen reader meets them.
  * Escape is left to the app. Every button and link stays in the accessibility tree, so a screen reader still reads
- * each one. Focus stays on a thing when the drawing moves it, and goes to its neighbour when it leaves the drawing.
+ * each one. Focus stays on a thing when the drawing moves it, and goes to the thing nearest it on screen when it leaves
+ * the drawing.
  * Call on an element that contains the drawing; returns a cleanup function, which puts every stop back.
  */
 export function attachSelect(root: Element, on: SelectHandlers): () => void {
@@ -239,9 +240,11 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
   // it stopped being a button or it was hidden; dropped when the reader takes focus elsewhere. A browser may report the
   // blur of a moved element only once it is back, so a blur that goes nowhere is judged a moment later, after the
   // mutations.
-  // `around`: the ids of the things in order when it took focus, so that focus goes to a neighbour when its own
-  // leaves the drawing altogether (an order shipped), instead of to the start of the page
-  let held: { id: string | null; el: Element; around: (string | null)[] } | null = null;
+  // `around`: the ids of the things in order when it took focus, and `spot`: where it was last drawn, so that focus goes
+  // to a neighbour when its own leaves the drawing altogether (an order shipped), instead of to the start of the page.
+  // The neighbour is the thing nearest that spot on screen: the order of the markup is the order things are drawn in,
+  // and a selected label is drawn last, wherever it stands.
+  let held: { id: string | null; el: Element; around: (string | null)[]; spot: Spot | null } | null = null;
   let live = true;
   // the latest wait for a thing to take focus back from the drawing: an earlier one stops
   let waits = 0;
@@ -255,7 +258,7 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
   const idOf = (el: Element) => el.getAttribute("data-select") ?? el.getAttribute("href");
   const focusin = (e: Event) => {
     const t = e.target;
-    held = t instanceof Element && isItem(t) ? { id: idOf(t), el: t, around: items().map(idOf) } : null;
+    held = t instanceof Element && isItem(t) ? { id: idOf(t), el: t, around: items().map(idOf), spot: spot(t) } : null;
     settle();
   };
   const focusout = (e: Event) => {
@@ -282,27 +285,54 @@ export function attachSelect(root: Element, on: SelectHandlers): () => void {
       if (!(document.activeElement && root.contains(document.activeElement))) settle();
     });
   };
+  /**
+   * The middle of `el` on screen, in widths of the drawing from its top left corner, so the same however a PanZoom
+   * pans or zooms it or the page scrolls; none when it is not drawn. (The drawing, not `root`: a shell's element may
+   * draw no box of its own, `display: contents`.)
+   */
+  const spot = (el: Element): Spot | null => {
+    if (!drawn(el)) return null;
+    const [b, f] = [el.getBoundingClientRect(), (root.querySelector("svg") ?? root).getBoundingClientRect()];
+    const s = f.width || 1;
+    return [(b.left + b.width / 2 - f.left) / s, (b.top + b.height / 2 - f.top) / s];
+  };
   const follow = (changes: MutationRecord[]) => {
     if (!held) return;
     const { el } = held;
+    // a crate moves on: where it is now is where its neighbours are, should it leave
+    if (el.isConnected) held.spot = spot(el) ?? held.spot;
     const active = document.activeElement;
     const moved = changes.some((c) => [...c.removedNodes].some((n) => n === el || n.contains(el)));
     const dropped = !active || active === document.body ? moved || !isItem(el) : active === el && !isItem(el);
     if (dropped) recover(active); // else focus is somewhere on purpose, or still where it was
   };
-  /** Focus back in the drawing, on the held thing's own element, else on the next one that was after it, else on the one before. */
+  /**
+   * Focus back in the drawing, on the held thing's own element, else on the one drawn nearest where it was (ties to the
+   * next one that was after it, then the one before), else, when it was not drawn, on the next one after it or the one
+   * before.
+   */
   const recover = (active: Element | null) => {
     if (!held) return;
-    const { id, around } = held;
+    const { id, around, spot: was } = held;
     const pick = () => {
       const all = items();
       const by = (want: string | null) => all.find((b) => idOf(b) === want);
+      const own = by(id);
+      if (own) return own;
       const at = around.indexOf(id);
-      return (
-        by(id) ??
-        [...around.slice(at + 1), ...around.slice(0, Math.max(0, at)).reverse()].map(by).find((b) => !!b) ??
-        all[0]
-      );
+      const near = [...around.slice(at + 1), ...around.slice(0, Math.max(0, at)).reverse()]
+        .map(by)
+        .filter((b): b is Element => !!b);
+      if (was) {
+        let best: { el: Element; dist: number } | undefined;
+        for (const el of [...near, ...all.filter((b) => !near.includes(b))]) {
+          const there = spot(el);
+          const dist = there && Math.hypot(there[0] - was[0], there[1] - was[1]);
+          if (dist !== null && (!best || dist < best.dist - 1e-6)) best = { el, dist };
+        }
+        if (best) return best.el;
+      }
+      return near[0] ?? all[0];
     };
     const next = pick();
     if (next === active) return;
@@ -375,6 +405,9 @@ const frame = (fn: () => void) =>
   typeof requestAnimationFrame === "function" ? requestAnimationFrame(fn) : setTimeout(fn, 16);
 /** What the keyboard stops on in a drawing: its buttons and its links. */
 const ITEM = `${BUTTON}, svg a[href]`;
+
+/** A point on screen, in widths of the drawing from its top left corner. */
+type Spot = [x: number, y: number];
 
 type Move = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "Home" | "End";
 /** Each arrow key as a screen direction: [x, y]. */

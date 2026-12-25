@@ -1,5 +1,5 @@
 // What the page `npm run e2e` drives to watch motion over time (scripts/e2e-motion.mjs): one drawing at a time, a
-// FactoryFloor, a crane, a belt, a convoy or a selectable group, in a box the script can hide and show (and in a
+// FactoryFloor, a crane, a belt, a convoy, a selectable group or selectable tanks, in a box the script can hide and show (and in a
 // PanZoom, if asked), given its props by `window.motion.show(spec)`.
 import {
   h,
@@ -12,6 +12,7 @@ import {
   isoRack,
   isoRover,
   isoShed,
+  isoTank,
   relate,
   selectTarget,
   type FactoryFloorProps,
@@ -58,9 +59,14 @@ export interface MotionSpec {
   /**
    * floor: a FactoryFloor with `floor` as its props; crane, belt: one over a floor, `status` its status; convoy: carts
    * on one circuit, held by one object, `status` their status; rack: a rack with a stacker, `count` crates in it;
-   * group: the docs' selectable group round a belt `length` long ("line"), beside a hall ("hall").
+   * group: the docs' selectable group round a belt `length` long ("line"), beside a hall ("hall"); tanks: tanks A, B
+   * and C in a row and Z far in front of them, each with a label that selects it (a press selects it).
    */
-  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group";
+  kind: "floor" | "crane" | "belt" | "convoy" | "rack" | "group" | "tanks";
+  /** tanks: which of "a", "b", "c" and "z" stand. Default all four. */
+  tanks?: string[];
+  /** tanks: the one selected. */
+  selected?: string;
   /** group: the belt's length. */
   length?: number;
   floor?: FactoryFloorProps;
@@ -84,13 +90,15 @@ export interface MotionSpec {
 
 /** The scene's extent: a group's floor is as long as its belt. */
 export const extentOf = (spec: MotionSpec): Vec3 =>
-  spec.kind === "group" ? [(spec.length ?? 16) + 2, 6, 2] : [8, 4, 3];
+  spec.kind === "group" ? [(spec.length ?? 16) + 2, 6, 2] : spec.kind === "tanks" ? [10, 10, 2] : [8, 4, 3];
 
 /** What a scene of `spec` holds, for any kind but floor. */
 export const sceneParts = (spec: MotionSpec): IsoChild[] =>
   spec.kind === "group"
     ? group(spec.length ?? 16)
-    : parts(spec.kind as "crane" | "belt" | "convoy" | "rack", spec.status, spec.convoy, spec.inner, spec);
+    : spec.kind === "tanks"
+      ? tanks(spec.tanks ?? Object.keys(TANKS), spec.selected)
+      : parts(spec.kind as "crane" | "belt" | "convoy" | "rack", spec.status, spec.convoy, spec.inner, spec);
 
 /** A machine you built, made selectable as components.md says: its label's button and its body, one id. */
 const group = (length: number): IsoChild[] => {
@@ -104,6 +112,15 @@ const group = (length: number): IsoChild[] => {
     isoShed({ at: [2, 3.5, 0], label: { title: "Hall", select: "hall" }, key: "hall" }),
   ];
 };
+
+const TANKS: Record<string, Vec3> = { a: [1, 1, 0], b: [4, 1, 0], c: [7, 1, 0], z: [8, 8, 0] };
+/** Hand-placed tanks, each labelled with a button that selects it: a selected one's label is drawn last. */
+const tanks = (ids: string[], selected?: string): IsoChild[] => [
+  isoFloor({ size: [10, 10] }),
+  ...ids.map((id) =>
+    isoTank({ at: TANKS[id], key: id, label: { title: id.toUpperCase(), select: id, selected: selected === id } }),
+  ),
+];
 
 export const parts = (
   kind: "crane" | "belt" | "convoy" | "rack",

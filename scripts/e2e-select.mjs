@@ -1,8 +1,11 @@
 // End-to-end check of selection in drawings (TaskGraph, FactoryFloor), on both docs pages, in a real browser: each
 // drawing is one stop for the keyboard, the arrow keys move inside it and Enter selects, focus stays in the drawing
 // while the simulation moves its crates, a small crate takes the pointer over a box larger than it draws, and in a
-// PanZoom what a key brings into view is clear of the frame's controls, its focus ring 2px wide at any zoom.
+// PanZoom what a key brings into view is clear of the frame's controls, its focus ring 2px wide at any zoom. And on
+// tests/motion/index.html, when the selected label that has focus leaves a scene of hand-placed tanks (its button drawn
+// last), focus goes to a tank beside it, not to the one drawn just before it, far off; in a PanZoom zoomed in too.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
+// `node scripts/e2e-select.mjs --only=neighbour` runs only the checks whose names contain that text.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import { chromium } from "playwright";
@@ -37,7 +40,9 @@ const browser = await chromium.launch(executablePath ? { executablePath } : unde
 
 let failed = 0;
 let passed = 0;
+const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice("--only=".length);
 async function check(name, run) {
+  if (ONLY && !name.includes(ONLY)) return;
   try {
     const detail = await run();
     if (detail) throw new Error(detail);
@@ -280,6 +285,66 @@ async function run({ shell, path }) {
 }
 
 for (const p of PAGES) await run(p);
+
+// Tanks A, B and C in a row and Z far in front: the reader selects B with the keyboard, then B goes
+for (const { shell } of PAGES)
+  for (const pan of [false, true])
+    await check(
+      `${shell}: when the focused, selected label leaves the drawing, focus goes to its neighbour${pan ? ", in a PanZoom zoomed in" : ""}`,
+      async () => {
+        const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, reducedMotion: "reduce" });
+        page.setDefaultTimeout(120000);
+        try {
+          await page.goto(`http://127.0.0.1:${port}/tests/motion/index.html?shell=${shell}`);
+          await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 60000 });
+          const spec = (more) => ({ kind: "tanks", pan: pan ? { height: 300 } : undefined, ...more });
+          await page.evaluate((s) => window.motion.show(s), spec({}));
+          const svg = page.locator("svg[role=group]").first();
+          const order = () =>
+            svg.evaluate((el, item) => [...el.querySelectorAll(item)].map((b) => b.dataset.select).join(","), ITEM);
+          if (pan) {
+            await page.locator("[data-zoom=in]").focus();
+            for (let i = 0; i < 3; i++) await page.keyboard.press("+");
+            await page.waitForTimeout(400);
+          }
+          await svg.locator('[data-select="a"][role=button]').focus();
+          for (let i = 0; i < 4 && (await where(svg)) !== "b"; i++) await page.keyboard.press("ArrowRight");
+          if ((await where(svg)) !== "b") return `the arrows did not reach B (focus on ${await where(svg)})`;
+          await page.keyboard.press("Enter");
+          await page.waitForTimeout(300);
+          const before = await order();
+          if (!before.endsWith(",b")) return `once selected, B's button is not last: ${before}`;
+          if ((await where(svg)) !== "b") return `once selected, focus is on ${await where(svg)}`;
+          if (pan) {
+            // the wheel pans the view, focus staying on B, until Z stands about where B stood: where B was is
+            // where it was in the drawing, not on the screen
+            const [b, z] = await svg.evaluate((el) =>
+              ["b", "z"].map((id) => {
+                const r = el.querySelector(`[data-select="${id}"][role=button]`).getBoundingClientRect();
+                return [r.left + r.width / 2, r.top + r.height / 2];
+              }),
+            );
+            const box = await page
+              .locator("[data-part=content]")
+              .first()
+              .evaluate((el) => {
+                const r = el.parentElement.getBoundingClientRect();
+                return [r.left + r.width / 2, r.top + r.height / 2];
+              });
+            await page.mouse.move(box[0], box[1]);
+            await page.mouse.wheel(z[0] - b[0], z[1] - b[1]);
+            await page.waitForTimeout(400);
+            if ((await where(svg)) !== "b") return `after the wheel, focus is on ${await where(svg)}`;
+          }
+          await page.evaluate((s) => window.motion.show(s), spec({ tanks: ["a", "c", "z"], selected: "b" }));
+          await page.waitForTimeout(500);
+          const after = await where(svg);
+          if (after !== "a" && after !== "c") return `B left (${before}) and focus went to ${after}, not to A or C`;
+        } finally {
+          await page.close();
+        }
+      },
+    );
 
 // The example's Control Room: a busy line, where a crate is hidden for a moment as it passes the arm station
 await check("example: on the Control Room's floor, focus stays on a crate as it moves through the line", async () => {

@@ -4,6 +4,10 @@
   import { extentOf, sceneParts, type MotionSpec } from "./scene";
 
   let spec = $state<MotionSpec | null>(null);
+  // tanks: a press selects the tank, as an app would
+  const choose = (selected: string) => {
+    if (spec) spec = { ...spec, selected };
+  };
   window.motion = {
     show: (next) => {
       spec = next;
@@ -21,7 +25,7 @@
       extent={extentOf(spec)}
       unit={spec.unit ?? 40}
       parts={sceneParts(spec)}
-      onSelect={spec.kind === "group" ? () => {} : undefined}
+      onSelect={spec.kind === "tanks" ? choose : spec.kind === "group" ? () => {} : undefined}
     />
   {/if}
 {/snippet}
