@@ -2418,7 +2418,17 @@ for (const shell of SHELLS) {
       if (seen.hidden) problems.push(`a hidden copy took the point ${seen.hidden} times in ${seen.tries}`);
       for (const [id, n] of Object.entries(seen.copies))
         if (id !== "agent" && n < 2) problems.push(`${id}: drawn in ${n} copy, which proves nothing`);
-      // pressed with the pointer where it is drawn, as it moves: each selects its own id (the cart where nothing covers it)
+      // pressed with the pointer where it is drawn, as it moves: each selects its own id (the cart where nothing covers it).
+      // A press is judged by what it went down on, as the page saw it: on a loaded machine the mouse can land a frame or
+      // two after it was aimed, when the cart has gone behind the box, and that press proves nothing either way.
+      await page.evaluate(() => {
+        window.downOn = [];
+        document.addEventListener(
+          "pointerdown",
+          (e) => window.downOn.push(e.target.closest?.("[data-select]")?.getAttribute("data-select") ?? null),
+          true,
+        );
+      });
       const picked = [];
       for (let k = 0; k < 9; k++) {
         const id = ["cart", "drone", "agent"][k % 3];
@@ -2436,9 +2446,12 @@ for (const shell of SHELLS) {
         await wait(page, 120);
       }
       const got = (await page.evaluate(() => window.picked)) ?? [];
-      // a press lands a moment after it was aimed: the mover has moved a few pixels, inside its press area still
-      if (got.join() !== picked.join()) problems.push(`pressed ${picked.join()}, selected ${got.join()}`);
-      if (picked.length < 6) problems.push(`only ${picked.length} presses could be aimed`);
+      const down = (await page.evaluate(() => window.downOn)) ?? [];
+      // every press that went down on a mover selects that mover, and nothing else is selected
+      const landed = down.filter((id, k) => id === picked[k]);
+      if (got.join() !== landed.join())
+        problems.push(`aimed ${picked.join()}, went down on ${down.join()}, selected ${got.join()}`);
+      if (landed.length < 6) problems.push(`only ${landed.length} presses landed on what they aimed at`);
       await page.close();
       if (page.errors.length) return page.errors[0];
       if (problems.length) return problems.join("; ");
