@@ -7,6 +7,7 @@ import { STATUS_META, TONE_TEXT, type Tone } from "../status";
 import { badgeClass, badgeTextClass, type BadgeOptions } from "./badge";
 import { buttonClass } from "./button";
 import { identityPlate } from "./identity-plate";
+import { keepFocus } from "./keep-focus";
 import { LINK_CLASS } from "./prose";
 import { statusGlyph } from "./status-lamp";
 import { type WorkOrder } from "./work-order-list";
@@ -345,6 +346,8 @@ const TOUCH_HOLD_MS = 320;
 const OWN_PRESS = "a[href], button, input, select, textarea, summary, label, [tabindex]";
 /** What, inside a card, is only ever pressed: a drag or a touch-hold that starts on one never lifts the card. */
 const PRESS_ONLY = "button, input, select, textarea";
+/** The type a card's drag carries, so the board answers its own drags and not a link or a file dragged over it. */
+const CARD_TYPE = "application/x-kitbash-card";
 
 export interface BoardHandlers {
   /** A card was dropped or keyboard-moved. Apply it with `moveCard` (or your own store) and re-render. */
@@ -359,6 +362,8 @@ export interface BoardHandlers {
  * Make a rendered board interactive. Mouse: drag a card to any column or between cards.
  * Touch: press and hold a card, then drag; a short swipe still scrolls the board.
  * Keyboard: focus a card, then Shift+←/→ moves it across columns and Shift+↑/↓ reorders it; moves are announced.
+ * Keyboard focus stays on a card wherever the app moves it; when the card leaves, focus goes to the next card in its
+ * column (else the one before, else the first card of the nearest column, else the board), never to the page.
  * Call once on the element that contains the board; returns a cleanup function.
  */
 export function attachBoard(root: HTMLElement, on: BoardHandlers): () => void {
@@ -366,6 +371,13 @@ export function attachBoard(root: HTMLElement, on: BoardHandlers): () => void {
   const all = (sel: string) => [...root.querySelectorAll<HTMLElement>(sel)];
   const cardOf = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>("[data-card]") : null);
   const colOf = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>("[data-column]") : null);
+  const cardEl = (id: string) => root.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`);
+  /** The board as it stands: each column's id and the ids of its cards, in reading order. */
+  const layout = () =>
+    all("[data-column]").map((c) => ({
+      id: c.dataset.column!,
+      cards: [...c.querySelectorAll<HTMLElement>("[data-card]")].map((s) => s.dataset.card!),
+    }));
   const clear = () => {
     all("[data-drop]").forEach((e) => e.removeAttribute("data-drop"));
     all("[data-before]").forEach((e) => e.removeAttribute("data-before"));
@@ -386,7 +398,12 @@ export function attachBoard(root: HTMLElement, on: BoardHandlers): () => void {
     const el = t instanceof Element ? t.closest(PRESS_ONLY) : null;
     return !!el && el !== card && card.contains(el);
   };
+  /** Whether a drag is one of this board's cards: a link, a file or text dragged over it never is. */
+  const ours = (e: DragEvent) => !!dragId && Array.from(e.dataTransfer?.types ?? []).includes(CARD_TYPE);
 
+  // The card a mouse drag lifted. Its `dragend` fires on it even when the app's re-render has taken it out of the
+  // board, from where it never reaches `root`: so it is listened for there too.
+  let lifted: HTMLElement | null = null;
   const dragstart = (e: DragEvent) => {
     const card = cardOf(e.target);
     if (!card || !e.dataTransfer) return;
@@ -394,8 +411,12 @@ export function attachBoard(root: HTMLElement, on: BoardHandlers): () => void {
       e.preventDefault();
       return;
     }
+    dragend();
     const id = (dragId = card.dataset.card!);
+    lifted = card;
+    card.addEventListener("dragend", dragend, { once: true });
     e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData(CARD_TYPE, id);
     e.dataTransfer.setData("text/plain", id);
     // after the browser has taken its drag image; skipped if the drag is already over by then
     requestAnimationFrame(() => dragId === id && card.setAttribute("data-dragging", ""));
@@ -423,25 +444,27 @@ export function attachBoard(root: HTMLElement, on: BoardHandlers): () => void {
   };
   const dragover = (e: DragEvent) => {
     const col = colOf(e.target);
-    if (!dragId || !col) return;
+    if (!col || !ours(e)) return;
     e.preventDefault();
     hover(col, e.clientY);
   };
   const drop = (e: DragEvent) => {
     const col = colOf(e.target);
-    if (!dragId || !col) return;
+    if (!col || !ours(e)) return;
     e.preventDefault();
     commit(col);
-    // Finish here, not in `dragend`: the app's re-render may replace the card, and `dragend` fires on the old,
-    // detached element, from where it never reaches this listener.
+    // Finish here too: the app's re-render on `onMove` may take the card out before its `dragend` comes.
     dragend();
   };
   /** The one way a drag ends, whether dropped, cancelled or interrupted. Safe to call twice. */
-  const dragend = () => {
+  function dragend() {
+    lifted?.removeEventListener("dragend", dragend);
+    lifted?.removeAttribute("data-dragging");
+    lifted = null;
     clear();
     all("[data-dragging]").forEach((e) => e.removeAttribute("data-dragging"));
     dragId = null;
-  };
+  }
 
   // Touch has no native drag-and-drop. Press and hold lifts the card; moving first means the reader is scrolling.
   let hold: ReturnType<typeof setTimeout> | undefined;
@@ -555,14 +578,7 @@ export function attachBoard(root: HTMLElement, on: BoardHandlers): () => void {
     }
     if (!e.shiftKey || !card.draggable) return;
     const cols = all("[data-column]");
-    const to = keyboardMove(
-      e.key,
-      cols.map((c) => ({
-        id: c.dataset.column!,
-        cards: [...c.querySelectorAll<HTMLElement>("[data-card]")].map((s) => s.dataset.card!),
-      })),
-      id,
-    );
+    const to = keyboardMove(e.key, layout(), id);
     const target = to && cols.find((c) => c.dataset.column === to.column);
     if (!to || !target) return;
     const before = to.beforeId;
@@ -570,11 +586,43 @@ export function attachBoard(root: HTMLElement, on: BoardHandlers): () => void {
     e.preventDefault();
     on.onMove?.(id, target.dataset.column!, before);
     announce(name, target);
-    // the shell re-renders; put focus back on the moved card
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => root.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`)?.focus()),
-    );
+    // Focus follows the card through the app's re-render (`keepFocus` below); once drawn, bring it into view, as the
+    // reader moved it there.
+    requestAnimationFrame(() => {
+      const moved = cardEl(id);
+      if (moved?.contains(document.activeElement)) moved.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    });
   };
+  /** Where focus goes when the card that had it is gone: see `attachBoard`. `was` is the board while it had it. */
+  const instead = (id: string, was: { id: string; cards: string[] }[]) => {
+    const same = cardEl(id);
+    if (same) return same;
+    const now = layout();
+    const c = was.findIndex((col) => col.cards.includes(id));
+    const col = was[c];
+    const there = now.findIndex((k) => k.id === col?.id);
+    if (col && there >= 0) {
+      const i = col.cards.indexOf(id);
+      const here = new Set(now[there].cards);
+      const near =
+        col.cards.slice(i + 1).find((k) => here.has(k)) ??
+        col.cards
+          .slice(0, i)
+          .reverse()
+          .find((k) => here.has(k)) ??
+        // cards all new: the one now in its place
+        now[there].cards[Math.min(i, now[there].cards.length - 1)];
+      if (near) return cardEl(near);
+    }
+    // the first card of the nearest column that has one, the next column first when two are as near
+    const from = there >= 0 ? there : Math.max(0, c);
+    const nearest = now
+      .map((k, j) => ({ k, d: Math.abs(j - from) + (j < from ? 0.5 : 0) }))
+      .filter(({ k }) => k.cards.length > 0)
+      .sort((x, y) => x.d - y.d)[0];
+    return (nearest && cardEl(nearest.k.cards[0])) ?? root.querySelector<HTMLElement>("[data-board]");
+  };
+  const unkeep = keepFocus(root, { attr: "data-card", where: layout, next: instead });
 
   root.addEventListener("pointerdown", pointerdown);
   root.addEventListener("mousedown", pointerdown);
@@ -587,6 +635,7 @@ export function attachBoard(root: HTMLElement, on: BoardHandlers): () => void {
   root.addEventListener("touchstart", touchstart, { passive: true });
   root.addEventListener("contextmenu", contextmenu);
   return () => {
+    unkeep();
     touchReset();
     root.removeEventListener("touchstart", touchstart);
     root.removeEventListener("contextmenu", contextmenu);

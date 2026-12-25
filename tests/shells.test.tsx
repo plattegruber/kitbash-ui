@@ -9,12 +9,17 @@ import { h } from "../src/core/vnode";
 import { Button } from "../src/react/button";
 import { Callout } from "../src/react/callout";
 import { Checkbox } from "../src/react/checkbox";
+import { moveCard, type BoardCard } from "../src/core/ui/board";
+import { Board } from "../src/react/board";
 import { DataTable } from "../src/react/data-table";
+import { WorkOrderList } from "../src/react/work-order-list";
 import { Switch } from "../src/react/switch";
 import { Tooltip } from "../src/react/tooltip";
 import { render } from "../src/react/view";
 import SvelteCallout from "../src/svelte/Callout.svelte";
+import SvelteBoard from "../src/svelte/Board.svelte";
 import SvelteDataTable from "../src/svelte/DataTable.svelte";
+import SvelteWorkOrderList from "../src/svelte/WorkOrderList.svelte";
 import View from "../src/svelte/View.svelte";
 import ButtonForm from "./fixtures/ButtonForm.svelte";
 import { Job, jobs } from "./fixtures/floor-job.svelte";
@@ -194,6 +199,89 @@ describe.each(["react", "svelte"] as const)("%s DataTable, selectable", (shell) 
     click(el.querySelector('[data-sort="n"]'));
     expect(onSelect.mock.calls).toEqual([["c"]]);
     expect(onSort.mock.calls).toEqual([["n"]]);
+  });
+});
+
+// A Svelte keyed each re-inserts the cards it moves, which drops their focus: a reorder alone used to lose it
+describe.each(["react", "svelte"] as const)("%s Board keeps focus as the app changes the cards", (shell) => {
+  const columns = [
+    { id: "a", label: "A" },
+    { id: "b", label: "B" },
+    { id: "c", label: "C" },
+  ];
+  const card = (id: string, column: string): BoardCard => ({ id, title: id, column, status: "queued" });
+  const start = [card("C-1", "a"), card("C-2", "a"), card("C-3", "b")];
+  const setup = () => {
+    if (shell === "react") {
+      const draw = (cards: BoardCard[]) => <Board label="Line" columns={columns} cards={cards} onMove={() => {}} />;
+      const { el, rerender } = react(draw(start));
+      return { el, show: (cards: BoardCard[]) => rerender(draw(cards)) };
+    }
+    const { el, set } = svelte(SvelteBoard, { label: "Line", columns, cards: start, onMove: () => {} });
+    return { el, show: (cards: BoardCard[]) => set({ cards }) };
+  };
+  const focused = () => document.activeElement?.getAttribute("data-card") ?? document.activeElement?.tagName;
+  const settle = () => new Promise((r) => setTimeout(r));
+  const at = (el: Element, id: string) =>
+    el.querySelector(`[data-card="${id}"]`)?.closest("[data-column]")?.getAttribute("data-column");
+
+  it("a reorder in the focused card's column, by it or past it, keeps focus on it", async () => {
+    const { el, show } = setup();
+    el.querySelector<HTMLElement>('[data-card="C-1"]')!.focus();
+    let cards = moveCard(start, "C-2", "a", "C-1");
+    show(cards);
+    await settle();
+    expect(focused()).toBe("C-1");
+    cards = moveCard(cards, "C-1", "a");
+    show(cards);
+    await settle();
+    expect(focused()).toBe("C-1");
+  });
+  it("a card the app moves to another column keeps focus; one it removes hands it to its neighbour", async () => {
+    const { el, show } = setup();
+    el.querySelector<HTMLElement>('[data-card="C-1"]')!.focus();
+    const moved = moveCard(start, "C-1", "c");
+    show(moved);
+    await settle();
+    expect(focused()).toBe("C-1");
+    expect(at(el, "C-1")).toBe("c");
+    el.querySelector<HTMLElement>('[data-card="C-2"]')!.focus();
+    show(moved.filter((c) => c.id !== "C-2"));
+    await settle();
+    // its column is empty now: the nearest column's first card
+    expect(focused()).toBe("C-3");
+  });
+});
+
+describe.each(["react", "svelte"] as const)("%s WorkOrderList, selectable", (shell) => {
+  const items = (ids: string[]) => ids.map((id) => ({ id, title: id, status: "queued" as const }));
+  const setup = (onSelect: (id: string) => void) => {
+    if (shell === "react") {
+      const draw = (ids: string[]) => <WorkOrderList items={items(ids)} onSelect={onSelect} />;
+      const { el, rerender } = react(draw(["a", "b", "c"]));
+      return { el, show: (ids: string[]) => rerender(draw(ids)) };
+    }
+    const { el, set } = svelte(SvelteWorkOrderList, { items: items(["a", "b", "c"]), onSelect });
+    return { el, show: (ids: string[]) => set({ items: items(ids) }) };
+  };
+  const focused = () => document.activeElement?.getAttribute("data-id") ?? document.activeElement?.tagName;
+  const settle = () => new Promise((r) => setTimeout(r));
+
+  it("keeps focus on its row when rows move, and hands it on when the row leaves", async () => {
+    const { el, show } = setup(() => {});
+    el.querySelector<HTMLElement>('[data-id="a"]')!.focus();
+    show(["b", "c", "a"]);
+    await settle();
+    expect(focused()).toBe("a");
+    show(["b", "c"]);
+    await settle();
+    expect(focused()).toBe("c");
+  });
+  it("reports a press on a row", () => {
+    const onSelect = vi.fn();
+    const { el } = setup(onSelect);
+    click(el.querySelector('[data-id="b"] [data-part="title"]'));
+    expect(onSelect.mock.calls).toEqual([["b"]]);
   });
 });
 

@@ -502,9 +502,12 @@ describe("board in a narrow pane, with links and badges", () => {
 
   it("a drag that starts on the link carries the card", () => {
     const { q, onMove } = setup();
+    // one DataTransfer for the whole drag, as in a browser: dragover reads the types dragstart set
+    const types: string[] = [];
+    const dataTransfer = { types, effectAllowed: "", setData: (type: string) => void types.push(type) };
     const drag = (el: Element, type: string) => {
       const e = new Event(type, { bubbles: true, cancelable: true });
-      Object.assign(e, { dataTransfer: { setData() {}, effectAllowed: "" }, clientY: 0 });
+      Object.assign(e, { dataTransfer, clientY: 0 });
       el.dispatchEvent(e);
     };
     drag(q('[data-card="a"] a[data-part="link"]'), "dragstart");

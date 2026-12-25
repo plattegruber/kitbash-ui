@@ -1,6 +1,7 @@
 import { cn } from "../cn";
 import { type Status } from "../status";
 import { badgeClass, badgeTextClass } from "./badge";
+import { keepFocus } from "./keep-focus";
 import { statusLamp } from "./status-lamp";
 import { h, type VNode } from "../vnode";
 
@@ -78,4 +79,42 @@ export function workOrderList({ items, selectable, selected, class: className }:
       );
     }),
   );
+}
+
+/**
+ * Make a rendered selectable `workOrderList` answer: a press on a row calls `onSelect`, read from `on` at the time, so
+ * attach once. Keeps keyboard focus in the list as rows come and go: on its own row when rows move, and when that row
+ * leaves, on the row now in its place (the next one, else the one before), else on the list, never on the page. Focus
+ * the reader sends away stays away. Call on the element that contains the list; returns a cleanup function.
+ */
+export function attachWorkOrderList(root: HTMLElement, on: WorkOrderListHandlers): () => void {
+  const rows = () => [...root.querySelectorAll<HTMLElement>("[data-id]")];
+  const click = (e: MouseEvent) => {
+    const row = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-id]") : null;
+    if (row && root.contains(row)) on.onSelect?.(row.dataset.id!);
+  };
+  const unkeep = keepFocus(root, {
+    attr: "data-id",
+    where: () => rows().map((r) => r.dataset.id!),
+    next: (id, ids) => {
+      const all = rows();
+      const by = (want: string) => all.find((r) => r.dataset.id === want);
+      const at = ids.indexOf(id);
+      return (
+        by(id) ??
+        ids
+          .slice(at + 1)
+          .map(by)
+          .find(Boolean) ??
+        ids.slice(0, Math.max(0, at)).reverse().map(by).find(Boolean) ??
+        all[Math.min(Math.max(0, at), all.length - 1)] ??
+        root.querySelector<HTMLElement>("ul")
+      );
+    },
+  });
+  root.addEventListener("click", click);
+  return () => {
+    unkeep();
+    root.removeEventListener("click", click);
+  };
 }

@@ -19,7 +19,8 @@
 // under way; and a cart, a drone and an agent given `select` take a press on the copy shown (a hidden copy never
 // does), and a PanZoom that spotlights one follows it round its loop each frame, at one scale, inside the frame (with
 // motion reduced, framed where it stands), is on it from the first frame it is shown from a hidden box, and stops when
-// the reader drags, the spotlight goes, it stops or on unmount.
+// the reader drags, the spotlight goes, it stops or on unmount. And a Board and a selectable WorkOrderList keep keyboard
+// focus on their card or row as the app moves, reorders and removes them, and a Board drag the app cuts short ends clean.
 // Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
 // `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 // `node scripts/e2e-motion.mjs --only=stacker` runs only the checks whose names contain that text.
@@ -2554,6 +2555,142 @@ for (const shell of SHELLS) {
     if (page.errors.length) return page.errors[0];
     if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;
   });
+
+  // A Board and a WorkOrderList fed by the app: the cards and rows change under the reader's keyboard focus. Moving a
+  // focused element drops its focus, and a keyed each (Svelte's) re-inserts every card it moves.
+  const focusedItem = (page) =>
+    page.evaluate(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body) return "page";
+      if (a.hasAttribute("data-board")) return "board";
+      return a.getAttribute("data-card") ?? a.getAttribute("data-id") ?? a.tagName.toLowerCase();
+    });
+  const columnOf = (page, id) =>
+    page.evaluate((id) => document.querySelector(`[data-card="${id}"]`)?.closest("[data-column]")?.dataset.column, id);
+  await check(`${shell}: a Board keeps focus on its card as the app moves, reorders and removes cards`, async () => {
+    const page = await open(shell);
+    const problems = [];
+    const board = (...cards) => show(page, { kind: "board", cards });
+    const want = async (what, after) => {
+      await wait(page, 150);
+      const at = await focusedItem(page);
+      if (at !== what) problems.push(`${after}: focus on ${at}, not ${what}`);
+    };
+    await board(["C-1", "a"], ["C-2", "a"], ["C-3", "a"], ["C-4", "b"]);
+    await page.locator('[data-card="C-1"]').focus();
+    await board(["C-2", "a"], ["C-1", "a"], ["C-3", "a"], ["C-4", "b"]);
+    await want("C-1", "C-2 moved past it");
+    await board(["C-2", "a"], ["C-3", "a"], ["C-1", "a"], ["C-4", "b"]);
+    await want("C-1", "it moved to the end of its column");
+    await board(["C-2", "a"], ["C-3", "a"], ["C-4", "b"], ["C-1", "c"]);
+    await want("C-1", "it moved to another column");
+    await board(["C-2", "a"], ["C-3", "a"], ["C-4", "b"]);
+    await want("C-4", "it left, its column empty");
+    await page.locator('[data-card="C-2"]').focus();
+    await board(["C-3", "a"], ["C-4", "b"]);
+    await want("C-3", "C-2 left");
+    // the reader's own move, applied by the app
+    await page.keyboard.press("Shift+ArrowRight");
+    await want("C-3", "moved with Shift+ArrowRight");
+    if ((await columnOf(page, "C-3")) !== "b")
+      problems.push(`Shift+ArrowRight left C-3 in ${await columnOf(page, "C-3")}`);
+    await board();
+    await want("board", "every card gone");
+    // sent away, focus stays away
+    await board(["C-5", "a"], ["C-6", "a"]);
+    await page.locator('[data-card="C-5"]').focus();
+    await page.evaluate(() => document.activeElement.blur());
+    await board(["C-6", "a"]);
+    await want("page", "blurred, then C-5 gone");
+    await page.close();
+    if (page.errors.length) return page.errors[0];
+    if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;
+  });
+  await check(
+    `${shell}: a selectable WorkOrderList keeps focus on its row as the app moves and removes rows`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      const want = async (rows, what, after) => {
+        await show(page, { kind: "orders", rows });
+        await wait(page, 150);
+        const at = await focusedItem(page);
+        if (at !== what) problems.push(`${after}: focus on ${at}, not ${what}`);
+      };
+      await show(page, { kind: "orders", rows: ["a", "b", "c"] });
+      await page.locator('[data-id="a"]').focus();
+      await want(["b", "c", "a"], "a", "it moved to the end");
+      await want(["b", "c"], "c", "it left, the last");
+      await want([], "ul", "every row gone");
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;
+    },
+  );
+  // The app moves the card the reader is dragging: the browser ends the drag on the old card, out of the board
+  await check(
+    `${shell}: a Board drag cut short by the app leaves no highlight, and a link dropped later moves nothing`,
+    async () => {
+      const page = await open(shell);
+      const problems = [];
+      const start = [
+        ["C-1", "a"],
+        ["C-2", "a"],
+        ["C-3", "b"],
+      ];
+      const marks = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("[data-drop], [data-before], [data-dragging]")].map(
+            (e) => e.dataset.column ?? e.dataset.card,
+          ),
+        );
+      const drag = async (id, column, during) => {
+        const card = await page.locator(`[data-card="${id}"]`).boundingBox();
+        const col = await page.locator(`[data-column="${column}"] ul`).boundingBox();
+        const [x0, y0] = [card.x + 20, card.y + 20];
+        const [x1, y1] = [col.x + col.width / 2, col.y + col.height / 2];
+        await page.mouse.move(x0, y0);
+        await page.mouse.down();
+        for (let i = 1; i <= 10; i++) await page.mouse.move(x0 + ((x1 - x0) * i) / 10, y0 + ((y1 - y0) * i) / 10);
+        if (!during) return page.mouse.up();
+        await during();
+        await wait(page, 100);
+        // then out of the board, below it, and let go there
+        for (let i = 1; i <= 6; i++) await page.mouse.move(x1, y1 + i * 60);
+        await page.mouse.up();
+      };
+      await show(page, { kind: "board", cards: start });
+      // a plain drag first: this engine drags at all
+      await drag("C-2", "b");
+      await wait(page, 300);
+      let moves = await page.evaluate(() => window.moves ?? []);
+      if (moves.join() !== "C-2>b") problems.push(`a plain drag of C-2 to b applied ${moves.join() || "nothing"}`);
+      await show(page, { kind: "board", cards: start });
+      await page.evaluate(() => (window.moves = []));
+      await drag("C-1", "b", () => show(page, { kind: "board", cards: [start[1], ["C-1", "b"], start[2]] }));
+      await wait(page, 400);
+      const left = await marks();
+      if (left.length) problems.push(`after the drag, marked: ${left.join(", ")}`);
+      // later, a link from elsewhere is dragged over the board and dropped on column c
+      const taken = await page.evaluate(() => {
+        const col = document.querySelector('[data-column="c"] ul');
+        const dataTransfer = new DataTransfer();
+        dataTransfer.setData("text/uri-list", "https://example.com/");
+        dataTransfer.setData("text/plain", "https://example.com/");
+        const r = col.getBoundingClientRect();
+        const at = { bubbles: true, cancelable: true, dataTransfer, clientX: r.x + 20, clientY: r.y + 20 };
+        return ["dragenter", "dragover", "drop"].map((type) => !col.dispatchEvent(new DragEvent(type, at)));
+      });
+      moves = await page.evaluate(() => window.moves ?? []);
+      if (moves.length) problems.push(`the link dropped later applied ${moves.join()}`);
+      if (taken[1] || taken[2]) problems.push(`the board took the link's dragover or drop`);
+      const lit = await marks();
+      if (lit.length) problems.push(`the link marked: ${lit.join(", ")}`);
+      await page.close();
+      if (page.errors.length) return page.errors[0];
+      if (problems.length) return `${problems.length} wrong: ${problems.slice(0, 3).join("; ")}`;
+    },
+  );
 }
 
 await browser.close();
