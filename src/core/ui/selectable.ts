@@ -445,15 +445,26 @@ function drawn(el: Element) {
 }
 
 /**
- * The thing nearest `from` on screen in direction `[dx, dy]`: of those whose middle lies that way, the one with the
- * least distance along it plus twice the distance across it (none across when their boxes share a row, or a column),
- * ties going to the nearer. Things not drawn (no box, or hidden) are passed over.
+ * The thing nearest `from` on screen in direction `[dx, dy]`: of those that lie that way (their middle at least as far
+ * along it as across it, or their boxes in line: sharing a row, or a column), the one with the least distance along it
+ * plus twice the distance across it (none across when in line), ties going to the nearer. When nothing lies that way,
+ * the same of those whose middle is merely on that side, so an arrow with anything on its side still moves. That does
+ * not promise every thing an arrow in: one that lies diagonally from each of its neighbours, each time behind a better
+ * one, can be no arrow's target (as it could under the half-plane rule alone). Things not drawn (no box, or hidden) are
+ * passed over.
  */
 function nearest(from: Element, all: Element[], [dx, dy]: [number, number]): Element | undefined {
   const a = from.getBoundingClientRect();
   const ax = a.left + a.width / 2;
   const ay = a.top + a.height / 2;
-  let best: { el: Element; score: number; dist: number } | undefined;
+  type Best = { el: Element; score: number; dist: number } | undefined;
+  const better = (best: Best, el: Element, score: number, dist: number): Best =>
+    !best || score < best.score - 0.5 || (Math.abs(score - best.score) <= 0.5 && dist < best.dist)
+      ? { el, score, dist }
+      : best;
+  // the best that lies that way, and the best merely on that side
+  let ahead: Best;
+  let aside: Best;
   for (const el of all) {
     if (el === from) continue;
     if (!drawn(el)) continue;
@@ -464,11 +475,11 @@ function nearest(from: Element, all: Element[], [dx, dy]: [number, number]): Ele
     if (along < 1) continue;
     // in line when the boxes overlap across the direction of travel
     const inLine = dx !== 0 ? b.top < a.bottom && b.bottom > a.top : b.left < a.right && b.right > a.left;
-    const across = inLine ? 0 : Math.abs(dx !== 0 ? by - ay : bx - ax);
-    const score = along + 2 * across;
+    const off = Math.abs(dx !== 0 ? by - ay : bx - ax);
+    const score = along + 2 * (inLine ? 0 : off);
     const dist = Math.hypot(bx - ax, by - ay);
-    if (!best || score < best.score - 0.5 || (Math.abs(score - best.score) <= 0.5 && dist < best.dist))
-      best = { el, score, dist };
+    if (inLine || along >= off) ahead = better(ahead, el, score, dist);
+    else aside = better(aside, el, score, dist);
   }
-  return best?.el;
+  return (ahead ?? aside)?.el;
 }

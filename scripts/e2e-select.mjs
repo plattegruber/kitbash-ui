@@ -5,12 +5,14 @@
 // tests/motion/index.html, when the selected label that has focus leaves a scene of hand-placed tanks (its button drawn
 // last), focus goes to a tank beside it, not to the one drawn just before it, far off; in a PanZoom zoomed in too. And in
 // a selectable DataTable there, when the row that has focus leaves, focus goes to the row now in its place (the one before
-// when it was last, a sort button when none is left), stays on its own row through a re-sort, and stays away once sent away.
-// Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser. One line per check.
+// when it was last, a sort button when none is left), stays on its own row through a re-sort, and stays away once sent away,
+// and once the app hid the table as the row left, rows that arrive later do not pull focus back from the page.
+// Run with `npm run e2e`. Set CHROMIUM_PATH to use an already-installed browser, and ENGINE to run it in `firefox` or
+// `webkit` instead of Chromium (after `npx playwright install firefox webkit`). One line per check.
 // `node scripts/e2e-select.mjs --only=neighbour` runs only the checks whose names contain that text.
 import { existsSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
-import { chromium } from "playwright";
+import * as playwright from "playwright";
 import { createServer } from "vite";
 
 const PAGES = [
@@ -36,9 +38,13 @@ const freePort = () =>
 const port = await freePort();
 const server = await createServer({ server: { port, strictPort: true, host: "127.0.0.1" }, logLevel: "error" });
 await server.listen();
+const ENGINE = process.env.ENGINE || "chromium";
+if (!["chromium", "firefox", "webkit"].includes(ENGINE)) throw new Error(`ENGINE: no engine called ${ENGINE}`);
 const executablePath =
-  process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH) ? process.env.CHROMIUM_PATH : undefined;
-const browser = await chromium.launch(executablePath ? { executablePath } : undefined);
+  ENGINE === "chromium" && process.env.CHROMIUM_PATH && existsSync(process.env.CHROMIUM_PATH)
+    ? process.env.CHROMIUM_PATH
+    : undefined;
+const browser = await playwright[ENGINE].launch({ executablePath });
 
 let failed = 0;
 let passed = 0;
@@ -142,21 +148,37 @@ const watchFocus = (svg, prefix, ms) =>
   );
 
 async function run({ shell, path }) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
-  // the docs pages are long and busy; on a loaded machine one step can take seconds
-  page.setDefaultTimeout(120000);
-  await page.goto(`http://127.0.0.1:${port}${path}`);
-  await page.waitForLoadState("networkidle");
+  let page, graph, floor, opening;
   const panel = (title) =>
     page
       .locator("section, div")
       .filter({ has: page.getByText(title, { exact: true }) })
       .last();
-  const graph = panel(GRAPH).locator("svg[role=group]").first();
-  const floor = panel(FLOOR).locator("svg[role=group]").first();
-  await graph.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  // The page is opened for the first of its checks that runs (with --only, perhaps none). Should that fail, each of its
+  // checks fails with the reason, not with what was left undefined.
+  const open = () =>
+    (opening ??= (async () => {
+      page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+      // the docs pages are long and busy; on a loaded machine one step can take seconds
+      page.setDefaultTimeout(120000);
+      await page.goto(`http://127.0.0.1:${port}${path}`);
+      graph = panel(GRAPH).locator("svg[role=group]").first();
+      floor = panel(FLOOR).locator("svg[role=group]").first();
+      // Firefox never calls a docs page idle, though nothing is in flight: there, wait for what the checks use
+      if (ENGINE === "firefox") {
+        await graph.waitFor();
+        await floor.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+      } else await page.waitForLoadState("networkidle");
+      await graph.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    })());
+  const onPage = (name, fn) =>
+    check(name, async () => {
+      await open();
+      return fn();
+    });
 
-  await check(`${shell}: each drawing is one stop, on the selected thing`, async () => {
+  await onPage(`${shell}: each drawing is one stop, on the selected thing`, async () => {
     for (const [svg, want] of [
       [graph, "api"],
       [floor, "build"],
@@ -169,7 +191,7 @@ async function run({ shell, path }) {
     }
   });
 
-  await check(
+  await onPage(
     `${shell}: Tab goes past the graph in one press, and Shift+Tab comes back on its selected node`,
     async () => {
       await graph.locator('[data-select="api"]').focus();
@@ -182,7 +204,7 @@ async function run({ shell, path }) {
     },
   );
 
-  await check(`${shell}: arrows move along the graph, Enter selects, the ring shows`, async () => {
+  await onPage(`${shell}: arrows move along the graph, Enter selects, the ring shows`, async () => {
     await graph.locator('[data-select="api"]').focus();
     await page.keyboard.press("Home");
     const first = await where(graph);
@@ -203,7 +225,7 @@ async function run({ shell, path }) {
     if (!/Selected: Review/.test(said)) return `after ArrowLeft and Enter: "${said}"`;
   });
 
-  await check(
+  await onPage(
     `${shell}: on the floor, focus stays on a crate while the simulation moves it, never on the page`,
     async () => {
       // with the crates' glides on: a crate is hidden for a moment where it passes through a machine
@@ -222,7 +244,7 @@ async function run({ shell, path }) {
     },
   );
 
-  await check(
+  await onPage(
     `${shell}: a crate takes the pointer at least ${24}px wide where nothing is drawn before it`,
     async () => {
       const widths = await floor.evaluate((el) =>
@@ -236,7 +258,7 @@ async function run({ shell, path }) {
     },
   );
 
-  await check(
+  await onPage(
     `${shell}: in a PanZoom, what a key brings into view is clear of the controls, its ring 2px wide`,
     async () => {
       const hall = page.locator('[role=group][aria-label^="The hall"]');
@@ -283,7 +305,7 @@ async function run({ shell, path }) {
         return `its ring ${seen.width?.toFixed(2)} px on screen (${seen.effect})`;
     },
   );
-  await page.close();
+  await page?.close();
 }
 
 for (const p of PAGES) await run(p);
@@ -398,6 +420,50 @@ for (const { shell } of PAGES)
       await page.close();
     }
   });
+
+// The same table in a box the app hides as the focused row leaves (the last one, or one of several), in one update
+for (const { shell } of PAGES)
+  await check(
+    `${shell}: a DataTable hidden as its focused row leaves pulls no focus back when rows arrive`,
+    async () => {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, reducedMotion: "reduce" });
+      page.setDefaultTimeout(120000);
+      try {
+        await page.goto(`http://127.0.0.1:${port}/tests/motion/index.html?shell=${shell}`);
+        await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 60000 });
+        const show = (rows, hidden) =>
+          page.evaluate((s) => window.motion.show({ kind: "table", ...s }), { rows, hidden });
+        const focused = () =>
+          page.evaluate(() => {
+            const a = document.activeElement;
+            if (!a || a === document.body) return "page";
+            return a.getAttribute("data-select") ?? a.getAttribute("data-sort") ?? a.tagName.toLowerCase();
+          });
+        for (const [rows, on, left] of [
+          [["a", "b", "c"], "b", ["a", "c"]],
+          [["a"], "a", []],
+        ]) {
+          await show(rows, false);
+          await page.locator(`[data-select="${on}"]`).focus();
+          await show(left, true);
+          await page.waitForTimeout(100);
+          if ((await focused()) !== "page")
+            return `${on} left as the box was hidden, and focus is on ${await focused()}`;
+          // the reader clicks blank page, then rows arrive and the box shows again
+          await page.mouse.click(1080, 680);
+          await page.waitForTimeout(300);
+          await show([...left, "d"], false);
+          await page.waitForTimeout(100);
+          await show([...left, "d", "e"], false);
+          await page.waitForTimeout(100);
+          const at = await focused();
+          if (at !== "page") return `${on} left as the box was hidden; rows arrived later and focus went to ${at}`;
+        }
+      } finally {
+        await page.close();
+      }
+    },
+  );
 
 // The example's Control Room: a busy line, where a crate is hidden for a moment as it passes the arm station
 await check("example: on the Control Room's floor, focus stays on a crate as it moves through the line", async () => {

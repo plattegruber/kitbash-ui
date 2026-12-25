@@ -117,6 +117,55 @@ describe("one stop for the keyboard", () => {
     expect(stops(root).map(id)).toEqual(["fixtures"]);
   });
 
+  /** Things at the given screen boxes, as `attachSelect` sees them; returns where each arrow from `from` goes. */
+  const boxes = (at: Record<string, [number, number, number, number]>) => {
+    const root = mount(
+      `<svg>${Object.keys(at)
+        .map((k) => `<g data-select="${k}" role="button" tabindex="0"><rect/></g>`)
+        .join("")}</svg>`,
+    );
+    for (const el of root.querySelectorAll<SVGElement>("[data-select]")) {
+      const [left, top, right, bottom] = at[el.dataset.select!];
+      el.getBoundingClientRect = () => new DOMRect(left, top, right - left, bottom - top);
+    }
+    disposers.push(attachSelect(root, {}));
+    return (from: string, k: string) => {
+      const el = root.querySelector<SVGElement>(`[data-select="${from}"]`)!;
+      el.focus();
+      key(el, k);
+      return id(document.activeElement);
+    };
+  };
+
+  it("an arrow goes to the nearest thing that way, not to one almost straight below or above it", () => {
+    // as drawn by three isoLabels: C level with A, far to its left; B a little left of A and well below it
+    const go = boxes({ a: [361, 144, 389, 169], b: [358, 225, 386, 250], c: [140, 144, 167, 169] });
+    expect(go("a", "ArrowLeft")).toBe("c");
+    expect(go("a", "ArrowDown")).toBe("b");
+    expect(go("a", "ArrowRight")).toBe("a");
+    expect(go("a", "ArrowUp")).toBe("a");
+    expect(go("c", "ArrowRight")).toBe("a");
+    expect(go("b", "ArrowUp")).toBe("a");
+  });
+
+  it("up and down, an arrow goes to a thing below, not to one almost level with it", () => {
+    // D a little below A and far to its right; E straight below A, further off
+    const go = boxes({ a: [100, 100, 120, 110], d: [180, 104, 200, 114], e: [100, 290, 120, 300] });
+    expect(go("a", "ArrowDown")).toBe("e");
+    expect(go("a", "ArrowRight")).toBe("d");
+    expect(go("e", "ArrowUp")).toBe("a");
+    // from D nothing lies above, and A is a little above it: Up still goes there
+    expect(go("d", "ArrowUp")).toBe("a");
+  });
+
+  it("with nothing that way, an arrow still goes to a thing on that side", () => {
+    // B is a little left of A and well below it: no thing lies more left than down, yet Left still reaches B
+    const go = boxes({ a: [361, 144, 389, 169], b: [330, 225, 358, 250] });
+    expect(go("a", "ArrowLeft")).toBe("b");
+    expect(go("b", "ArrowRight")).toBe("a");
+    expect(go("a", "ArrowDown")).toBe("b");
+  });
+
   it("leaves keys with a modifier, Escape and Tab alone", () => {
     const root = graph();
     const spec = root.querySelector<SVGElement>('[data-select="spec"]')!;

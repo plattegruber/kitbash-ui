@@ -393,6 +393,37 @@ describe("attachDataTable", () => {
     await settle();
     expect(document.activeElement).toBe(outside);
   });
+  it("when the app hides the table as the focused row leaves, focus stays on the page, then and later", async () => {
+    // jsdom does no layout, so a button in a hidden box would take focus: refuse it, as a browser does
+    const focus = HTMLElement.prototype.focus;
+    const spy = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, o) {
+      if (!this.closest("[hidden]")) focus.call(this, o);
+    });
+    try {
+      // other rows remain (the next row is chosen), and the last row with a sortable column (its sort button is)
+      for (const [ids, gone] of [
+        [["a", "b", "c"], "b"],
+        [["a"], "a"],
+      ] as const) {
+        const { root, row } = setup([...ids]);
+        button(root, gone).focus();
+        root.hidden = true;
+        row(gone).remove();
+        await settle();
+        expect(document.activeElement).toBe(document.body);
+        // rows arrive later, the table shown again: focus is not pulled back from the page
+        root.hidden = false;
+        const fresh = mount(draw(["z"])).querySelector('tbody tr[data-id="z"]')!;
+        root.querySelector("tbody")!.append(fresh);
+        await settle();
+        expect(document.activeElement).toBe(document.body);
+        disposers.splice(0).forEach((off) => off());
+        document.body.innerHTML = "";
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it("detached, it does nothing", async () => {
     const { root, row } = setup();
     button(root, "b").focus();
