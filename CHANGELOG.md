@@ -11,7 +11,7 @@ A bug hunt on the isometric kit at 1.0.0 (depth order with roaming movers, label
 every input, three browsers) found 30 problems, and a second hunt on the fixed kit found 14 more (with three found in
 review), and a third round cleared what the reviewers left. A third hunt found 14 more, mostly in `PanZoom`, and four
 more turned up in review. A fourth hunt found 14 more, mostly edge cases, and three more turned up in review. A fifth
-hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turned up 5 more. These are the fixes.
+hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turned up 5 more. A seventh found 3, and review turned up 1 more. These are the fixes.
 
 ### Upgrade notes
 
@@ -201,6 +201,11 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
   staffed or not. On a floor where a station has fewer than three `agents`, labels can stand higher or step aside once,
   and the frame can grow with them; reshoot screenshot tests of such floors. Without `items`, labels still keep clear
   only of the crew there now.
+- **Outline placement in `drawOrder`.** A chosen part's outline (`<key>-selected`) is now placed once the rest of the
+  scene is sorted. It is still just after its body when nothing else is near, but a test that pinned its index among
+  other parts may see it move. Choosing a part can also change the listed order of parts that never overlap on screen,
+  so a test comparing `drawOrder` with and without `selected` should ignore those pairs. A group holding a chosen part
+  is ordered by its box without the outline, the same as unchosen.
 - **Spotlight on large things.** `PanZoom`'s `spotlight` on something large (more than about two fifths of the frame
   at the fit) now shows it less close, so that all of it is in the frame.
 
@@ -544,6 +549,18 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
   - `FactoryFloor` with `items`: labels and the scene's frame stand still when a station's `agents` goes between none
     and some. At unit 20 a crew of two going to none used to move four labels by 40–94 px and shrink the frame by 40 px.
     An `agents` that is not a number still puts nobody at the station.
+- **Seventh hunt.**
+  - A belt's crates no longer sink into their belt beside a chosen part (a `label` with `selected`, or FactoryFloor's
+    `selected` station). The belt along its near side used to hide crates part of each trip, and for good with reduced
+    motion: under a crane's trolley or a slab crossing the belt, beside a chosen tower with a default belt, beside any
+    chosen part with a belt narrower than 0.6. A cart on a deck pressed against a chosen machine did the same.
+  - Choosing a part no longer changes how anything else is drawn: same copies, same picture. Where the outline cannot be
+    on the right side of everything round it, the outline gives way: a crate passing within its band can cover a short
+    stretch of it.
+  - In a selectable drawing (`IsoScene` with `onSelect`, `TaskGraph`, `FactoryFloor`), when the thing with keyboard
+    focus leaves the drawing, focus goes to the thing nearest where it was last drawn, in a zoomed or panned `PanZoom`
+    too. A selected hand-placed label (drawn last) used to hand focus to the front-most label in the scene, however far
+    away; a `FactoryFloor` crate that leaves now hands it to the crate beside it in its row.
 
 ## 1.0.0 (2026-12-23)
 
