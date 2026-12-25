@@ -74,6 +74,8 @@ export interface Shot {
   both?: boolean;
   /** Photographed in the light theme only, and still: the same parts again at another unit. Keeps the baselines small. */
   once?: boolean;
+  /** Photographed with motion reduced (`prefers-reduced-motion`), on a page of its own: where each mover stands still. */
+  reduced?: boolean;
 }
 
 const scene = (props: IsoSceneProps): Item => ({ kind: "scene", scene: props });
@@ -501,6 +503,70 @@ const yard = (unit: number): Shot => ({
  * A running mast drawn small: fitted into a box at about 0.36, 0.5 and 1 of its size, and at a unit of 12. Its rings
  * swell from one size, a third of a swell apart, and must still read as rings, not one band.
  */
+/**
+ * Chosen parts beside a belt, with motion reduced: an arm station under a gantry crane, a tower over a belt's start.
+ * Their outlines give way to every other order, so each crate stands on its belt (one was drawn under it for good).
+ */
+const chosenBesideBelt: Shot = {
+  name: "chosen-beside-belt",
+  reduced: true,
+  items: [
+    scene({
+      extent: [6.2, 5.8, 3.2],
+      unit: 32,
+      label: "A chosen arm station beside a belt, under a crane",
+      parts: [
+        isoFloor({ size: [6.2, 5.8] }),
+        isoConveyor({
+          at: [2.4, 1.8, 0],
+          axis: "y",
+          length: 3.6,
+          width: 1,
+          items: 2,
+          period: 4,
+          status: "running",
+          key: "b0",
+        }),
+        isoStation({
+          at: [0.8, 3.9, 0],
+          size: [1.6, 1.4, 1.2],
+          variant: "arm",
+          status: "running",
+          label: { title: "Pick", selected: true },
+          key: "ch",
+        }),
+        isoCrane({
+          at: [0.3, 1.8, 0],
+          span: 5.6,
+          width: 2.6,
+          height: 3,
+          status: "running",
+          carrying: "info",
+          period: 6,
+          key: "cr",
+        }),
+      ],
+    }),
+    scene({
+      extent: [5.6, 5, 3],
+      unit: 32,
+      label: "A chosen tower beside a belt",
+      parts: [
+        isoFloor({ size: [5.6, 5] }),
+        isoTower({
+          at: [2, 2, 0],
+          size: [1.8, 1.6, 2.6],
+          load: 0.5,
+          status: "running",
+          label: { title: "Tw", selected: true },
+          key: "b",
+        }),
+        isoConveyor({ at: [0.8, 3.6, 0], axis: "x", length: 4.5, status: "running", items: 4, period: 4, key: "by" }),
+      ],
+    }),
+  ],
+};
+
 const mastSmall: Shot = {
   name: "mast-small",
   items: [
@@ -796,6 +862,7 @@ const critters: Shot[] = [
 export const SHOTS: Shot[] = [
   ...UNITS.flatMap((unit) => isoShots(unit).map((shot) => (unit === 32 ? shot : { ...shot, once: true }))),
   yard(32),
+  chosenBesideBelt,
   mastSmall,
   ...floors,
   ...charts,

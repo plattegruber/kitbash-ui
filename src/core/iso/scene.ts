@@ -257,7 +257,7 @@ interface Node {
   box: IsoBox;
   /** For a group: the boxes of what it draws (see `groupBoxes`). */
   inner?: Inner[];
-  /** The box it is ordered by against what its own box shares space with (`sortsAs`), if not that one. */
+  /** For a chosen part's outline (`sortsAs`): its body's box, which it is placed after once the rest is sorted. */
   shared?: IsoBox;
   /** Identity for an unkeyed part: its slot in the list, and for a copy of a travelling part, which copy. */
   name: string;
@@ -329,12 +329,6 @@ function pairOrder(a: Node, b: Node): -1 | 0 | 1 {
   if (a.fixed || b.fixed) return byDepth(a, b) <= 0 ? -1 : 1;
   const r = relate(a.box, b.box);
   if (r !== null) return r;
-  // one ordered as another box where its own shares space (a chosen part's outline, as its body): as that box is,
-  // free where that one is
-  if (a.shared || b.shared) {
-    const s = relate(a.shared ?? a.box, b.shared ?? b.box);
-    if (s !== null) return s;
-  }
   return byDepth(a, b) <= 0 ? -1 : 1;
 }
 
@@ -709,8 +703,6 @@ function followTravel(
     if (o.fixed) return o.depth <= depth ? 1 : -1;
     const r = relate(box, o.box);
     if (r !== null) return r;
-    const s = o.shared ? relate(box, o.shared) : null;
-    if (s !== null) return s;
     const centres = o.depth <= depth ? 1 : -1;
     if (!o.inner) return centres;
     // In a group's box, by what the group draws there: in front of (or behind) each of its parts it can cover or be
@@ -1415,7 +1407,23 @@ function sortParts(parts: IsoChild[]): Node[] {
       ...(shared && { shared }),
     };
   });
-  const still = flat.filter((s) => !s.p.travel || s.p.depth !== undefined);
+  // A chosen part's outline is the weakest of orders: the rest is sorted as if it were not there, and it is placed
+  // after its body then (`placeOutlines`). Its body is the still part before it (it is drawn apart from it) whose box
+  // is the one it sorts as; one whose body is not in the list is sorted by its own box.
+  const outlines = new Map<Node, Node>();
+  for (const s of flat) {
+    if (!s.shared || s.p.travel || s.fixed || s.p.layer !== 0) continue;
+    const same = (b: IsoBox) =>
+      [0, 1, 2].every((k) => near(b.min[k], s.shared!.min[k]) && near(b.max[k], s.shared!.max[k]));
+    for (let k = s.i - 1; k >= 0; k--) {
+      const b = flat[k];
+      if (b.p.layer === 0 && !b.p.travel && !b.shared && same(b.box)) {
+        outlines.set(s, b);
+        break;
+      }
+    }
+  }
+  const still = flat.filter((s) => (!s.p.travel || s.p.depth !== undefined) && !outlines.has(s));
   const below = still
     .filter((s) => s.p.layer < 0)
     .sort((a, b) => a.p.layer - b.p.layer || a.depth - b.depth || a.i - b.i);
@@ -2006,7 +2014,84 @@ function sortParts(parts: IsoChild[]): Node[] {
     }
     for (const g of again) made[g] = copiesOfGroup(groups[g]);
   }
-  return [...below, ...orderObjects([...objects, ...copies]), ...above];
+  return [...below, ...placeOutlines(orderObjects([...objects, ...copies]), outlines), ...above];
+}
+
+const near = (a: number, b: number) => a === b || Math.abs(a - b) < 1e-6;
+
+/**
+ * Where a chosen part's `outline` is drawn against `other`: 1 = over it (after it), -1 = under it (before it), 0 =
+ * either. By the outline's box (for a copy, the space it sweeps while shown); where that shares space with the other,
+ * as its `body` is; where that does too, by their centres, the outline's a hair beyond its body's.
+ */
+function outlineSide(outline: Node, body: Node, other: Node): -1 | 0 | 1 {
+  if (other.fixed) return byDepth(outline, other) <= 0 ? -1 : 1;
+  const box = other.swept ?? other.box;
+  const r = relate(outline.box, box);
+  if (r !== null) return r;
+  const s = relate(body.box, box);
+  if (s !== null) return s;
+  return byDepth(outline, other) <= 0 ? -1 : 1;
+}
+
+/**
+ * The drawing order with each chosen part's outline put in, as the weakest of orders: nothing else changes places with
+ * anything it can cover on screen. Each outline goes where the least of what crosses it is drawn on the wrong side of
+ * it (weighed by how much of the band round its frame each covers), and of such places the nearest just after its body
+ * (which it runs round, clear of it on screen: its body is not weighed). Then what is still on the wrong side of it
+ * crosses over to the right one where it passes only what it cannot cover. Where the outline's box closes a loop with
+ * others (a belt beside the body, a crane's trolley over the belt behind it), the outline is what is drawn wrong, never
+ * a belt's crate.
+ */
+function placeOutlines(drawn: Node[], outlines: Map<Node, Node>): Node[] {
+  let out = drawn;
+  for (const [outline, body] of outlines) {
+    const n = out.length;
+    // the box it frames: the outline's grown back by chosenOutline's 0.12, so what lies between the two on screen is
+    // the band the outline is drawn in
+    const { min, max } = outline.box;
+    const frame: IsoBox = {
+      min: [min[0] + 0.12, min[1] + 0.12, min[2]],
+      max: [max[0] - 0.12, max[1] - 0.12, max[2] - 0.12],
+    };
+    const boxes = out.map((o) => o.swept ?? o.box);
+    const sides = out.map((o) => (o === body ? 0 : outlineSide(outline, body, o)));
+    const weights = out.map((_, k) => {
+      const w = sides[k] ? overlapArea(outline.box, boxes[k]) - overlapArea(frame, boxes[k]) : 0;
+      return w > 1e-9 ? w : 0;
+    });
+    // cost[p]: the weight drawn wrong with the outline put before out[p] (over one after it, under one before it)
+    const cost = new Float64Array(n + 1);
+    for (let k = 0; k < n; k++) if (sides[k] > 0) cost[0] += weights[k];
+    for (let p = 1; p <= n; p++) {
+      const k = p - 1;
+      cost[p] = cost[p - 1] + (sides[k] > 0 ? -weights[k] : sides[k] < 0 ? weights[k] : 0);
+    }
+    const home = out.indexOf(body) + 1 || n;
+    let place = home;
+    for (let d = 1; d <= n; d++)
+      for (const p of [home + d, home - d]) if (p >= 0 && p <= n && cost[p] < cost[place] - 1e-9) place = p;
+    // which are drawn before it; one on the wrong side crosses over where all it passes is clear of it on screen
+    const ahead = out.map((_, k) => k < place);
+    const clear = (k: number, from: number, to: number, side: boolean) => {
+      for (let j = from; j < to; j++) if (ahead[j] === side && overlapOnScreen(boxes[k], boxes[j])) return false;
+      return true;
+    };
+    for (let changed = true; changed;) {
+      changed = false;
+      for (let k = 0; k < n; k++) {
+        if (!weights[k] || ahead[k] === sides[k] > 0) continue;
+        // over one drawn after it: that one comes before it, past those after it that came first; under one drawn
+        // before it, the other way
+        if (ahead[k] ? clear(k, k + 1, n, true) : clear(k, 0, k, false)) {
+          ahead[k] = !ahead[k];
+          changed = true;
+        }
+      }
+    }
+    out = [...out.filter((_, k) => ahead[k]), outline, ...out.filter((_, k) => !ahead[k])];
+  }
+  return out;
 }
 
 /** The order a scene will draw these parts in, back to front. Useful for testing a part you wrote. */
@@ -2081,8 +2166,10 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
   };
   const travels = (p: IsoPart) => p.layer === 0 && !!p.travel && p.depth === undefined;
   const objects = all.filter((p) => p.layer === 0 && !travels(p)).map(bare);
-  // what the group is sorted by: what it was given, or the box round its parts
-  let round = objects
+  // what the group is sorted by: what it was given, or the box round its parts (but a chosen part's outline, which
+  // orders nothing: the group is sorted as if it were not chosen)
+  const framed = objects.filter((p) => !sortsAs.get(p));
+  let round = framed
     .map((p) => boxOf(p.at, p.footprint, p.height))
     .reduce<IsoBox | null>((b, p) => (b ? union(b, p) : p), null);
   // A part that travels and never enters that box (a cart doing its rounds about a machine) is sorted by the scene
@@ -2126,15 +2213,17 @@ export function isoGroup({ at = [0, 0, 0], size, height, depth, key }: IsoGroupP
   const top = height ?? (round && Number.isFinite(round.max[2]) ? round.max[2] : undefined);
   const corner: Vec3 = size || !round ? at : add(at, round.min);
   const moveBox = (b: IsoBox): IsoBox => ({ min: add(b.min, at), max: add(b.max, at) });
-  const inner = objects.flatMap((p): Inner[] => {
-    if (p.travel) {
-      const sweep = travelBox(p.travel);
-      return sweep ? [{ travel: p.travel, shift: at, sweep: moveBox(sweep) }] : [];
-    }
-    return (groupBoxes.get(p) ?? [boxOf(p.at, p.footprint, p.height)]).map((b) =>
-      isMover(b) ? { ...b, shift: add(b.shift, at), sweep: moveBox(b.sweep) } : moveBox(b),
-    );
-  });
+  const inner = objects
+    .filter((p) => !sortsAs.get(p))
+    .flatMap((p): Inner[] => {
+      if (p.travel) {
+        const sweep = travelBox(p.travel);
+        return sweep ? [{ travel: p.travel, shift: at, sweep: moveBox(sweep) }] : [];
+      }
+      return (groupBoxes.get(p) ?? [boxOf(p.at, p.footprint, p.height)]).map((b) =>
+        isMover(b) ? { ...b, shift: add(b.shift, at), sweep: moveBox(b.sweep) } : moveBox(b),
+      );
+    });
   const group: IsoPart = {
     at: corner,
     footprint: size ?? (round ? [round.max[0] - round.min[0], round.max[1] - round.min[1]] : [0, 0]),

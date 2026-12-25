@@ -1187,7 +1187,7 @@ export function factoryFloor({
     // order, then. Each is drawn at its own depth, or just after the label before it where the line comes back toward
     // the reader (a U's front row), which no label there overlaps.
     labelDepth = Math.max(labelAt[0] + labelAt[1] + labelAt[2] * 0.01, labelDepth + 1e-3);
-    // chosen, it is outlined by a part of its own, sorted by the outline's box, as a hand-placed station is
+    // chosen, it is outlined by a part of its own, placed by the outline's box, as a hand-placed station is
     const outline = chosen
       ? [chosenPart(stationFrame(s.variant, [x, y, 0], [W, D, 1.3]), selectable ? s.id : undefined, station)]
       : [];

@@ -49,9 +49,10 @@ function chosenOutline(ctx: IsoCtx, at: Vec3, [w, d, hgt]: Vec3): VNode {
 /**
  * The outline of a chosen part framed by `frame`, [at, size], as a part of its own: its box is the outline's (the frame
  * grown as chosenOutline grows it), so it is drawn over what stands behind it and under what stands in front of it.
- * Among what shares its space (the pieces of `body`, the part it frames, and what touches it) it is ordered as `body`
- * is, just after it, so what stands up out of the frame (a lamp, a gate's boom raised, a chimney) is drawn over its far
- * edges. With `select`, a target that selects that id. Its key is the body's with `-selected`.
+ * Against what shares its space (the pieces of `body`, the part it frames, and what touches it) it is ordered as `body`
+ * is, so what stands up out of the frame (a lamp, a gate's boom raised, a chimney) is drawn over its far edges. The
+ * weakest of orders: the scene is sorted as if it were not there, then it is put in (`sortsAs`). With `select`, a
+ * target that selects that id. Its key is the body's with `-selected`.
  */
 function chosenPart(frame: [Vec3, Vec3], id: string | undefined, body: IsoPart): IsoPart {
   const [[x, y, z], [w, d, hgt]] = frame;
@@ -89,10 +90,10 @@ function withLabel(
   const target = (p: IsoPart): IsoPart =>
     id === undefined || p.travel ? p : { ...p, render: (ctx) => h("g", selectTarget(id), p.render(ctx)) };
   // the chosen part is outlined round its frame, its body's box unless it says otherwise (what stands apart from it is
-  // not framed: a chimney, a mast's rings), by a part of its own sorted by the outline's box, which reaches past the
+  // not framed: a chimney, a mast's rings), by a part of its own placed by the outline's box, which reaches past the
   // body's: in the body's place, something beside it that the body misses would be drawn on the wrong side of the
   // outline. Choosing adds that part, last, and leaves the body as it was: a renderer keeps all the body had (its
-  // loops, a glide under way)
+  // loops, a glide under way), and the scene orders everything else as it would unchosen
   const body = target(part);
   const outline = label.selected ? [chosenPart(frame, id, part)] : [];
   const flag = (at: Vec3, rise = label.rise) =>

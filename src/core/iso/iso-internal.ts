@@ -442,10 +442,12 @@ function lagTogether(movers: { behind: number; cycle: number }[], cycle: number)
 const groundAreas = new WeakMap<IsoPart, { at: Vec3; footprint: [number, number] }>();
 
 /**
- * The box, relative to a part's `at`, that the scene orders it by against what its own box shares space with (where
- * geometry says nothing): a chosen part's outline, whose box reaches round its body's, is ordered there as its body is
- * (before, after or free, and by its centre where that too shares space), just after it. Under a symbol, so a copy of
- * the part (moved into a group, made a target) keeps it.
+ * Marks a chosen part's outline, with its body's box relative to the outline's `at`. The scene sorts everything else
+ * as if the outline were not there (a group too takes its box from the rest), then puts the outline in where the least
+ * that crosses it is on the wrong side of it, nearest just after its body, moving nothing else past what it can cover
+ * on screen. Against what its own box shares space with it is ordered as its body is (before, after or free, and by
+ * centres where that too shares space). Under a symbol, so a copy of the part (moved into a group, made a target)
+ * keeps it.
  */
 const SORTS_AS = Symbol("iso sorts as");
 type SortsAs = { [SORTS_AS]?: IsoBox };

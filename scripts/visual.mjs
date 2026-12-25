@@ -5,7 +5,8 @@
 // shell draws every shot; the Svelte shell draws those marked `both` and must match the same baselines.
 //
 // What is photographed: each shot in the light theme at 0 ms of the page's clock and, if anything in it loops, again at
-// 1700 ms; and in the dark theme at 0. A shot marked `once` (the same parts at a second unit) only light at 0.
+// 1700 ms; and in the dark theme at 0. A shot marked `once` (the same parts at a second unit) only light at 0. A shot
+// marked `reduced` is drawn on a page of its own with motion reduced, where nothing loops: in each theme at 0.
 //
 // Determinism, so that a shot is drawn the same on every run, wherever it lands on the page, in either shell and on CI:
 // - Chromium is the build Playwright pins (CI installs it; set CHROMIUM_PATH to use another), at a fixed viewport and
@@ -337,61 +338,70 @@ function crop(png, { x, y, width, height }) {
   return out;
 }
 
-const context = await browser.newContext({
-  viewport: { width: 1800, height: 1000 },
-  deviceScaleFactor: 1,
-  reducedMotion: "no-preference",
-  colorScheme: "light",
-  locale: "en-US",
-  timezoneId: "UTC",
-});
-
 try {
-  for (const shell of ["react", "svelte"]) {
-    const page = await context.newPage();
-    const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-    const began = Date.now();
-    await page.goto(`http://127.0.0.1:${port}/tests/visual/index.html?shell=${shell}`);
-    await page.waitForSelector(`html[data-ready="${shell}"]`, { state: "attached", timeout: 120_000 });
-    if (errors.length) throw new Error(`${shell}: the catalogue did not draw:\n${errors.join("\n")}`);
-    const uncovered = await page.evaluate(UNCOVERED);
-    if (uncovered.length)
-      throw new Error(
-        `${shell}: no typeface in src/styles/fonts.css covers ${uncovered.map((c) => `“${c}” U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(", ")}: it would be drawn in a system font, which differs between machines`,
+  // shots marked `reduced` are drawn on a page of their own, with motion reduced (prefers-reduced-motion)
+  for (const reduced of [false, true]) {
+    const context = await browser.newContext({
+      viewport: { width: 1800, height: 1000 },
+      deviceScaleFactor: 1,
+      reducedMotion: reduced ? "reduce" : "no-preference",
+      colorScheme: "light",
+      locale: "en-US",
+      timezoneId: "UTC",
+    });
+    for (const shell of ["react", "svelte"]) {
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      const began = Date.now();
+      await page.goto(`http://127.0.0.1:${port}/tests/visual/index.html?shell=${shell}${reduced ? "&reduced" : ""}`);
+      await page.waitForSelector(`html[data-ready="${shell}"]`, { state: "attached", timeout: 120_000 });
+      if (errors.length) throw new Error(`${shell}: the catalogue did not draw:\n${errors.join("\n")}`);
+      const uncovered = await page.evaluate(UNCOVERED);
+      if (uncovered.length)
+        throw new Error(
+          `${shell}: no typeface in src/styles/fonts.css covers ${uncovered.map((c) => `“${c}” U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(", ")}: it would be drawn in a system font, which differs between machines`,
+        );
+      // let the shells' first effects and the charts' measuring settle before anything is frozen: the markup the same
+      // over three checks in a row (a loaded machine can take longer than any fixed wait)
+      await page.waitForFunction(
+        () => {
+          const now = document.querySelector("main").innerHTML;
+          const w = window;
+          w.__settle = now === w.__last ? (w.__settle ?? 0) + 1 : 0;
+          w.__last = now;
+          return w.__settle >= 3;
+        },
+        undefined,
+        { polling: 100, timeout: 30_000 },
       );
-    // let the shells' first effects and the charts' measuring settle before anything is frozen: the markup the same
-    // over three checks in a row (a loaded machine can take longer than any fixed wait)
-    await page.waitForFunction(
-      () => {
-        const now = document.querySelector("main").innerHTML;
-        const w = window;
-        w.__settle = now === w.__last ? (w.__settle ?? 0) + 1 : 0;
-        w.__last = now;
-        return w.__settle >= 3;
-      },
-      undefined,
-      { polling: 100, timeout: 30_000 },
-    );
-    const all = await page.evaluate(SHOTS);
-    const boxes = await page.evaluate(BOXES);
-    const shots = all.map((s, k) => ({ ...s, box: boxes[k] })).filter((s) => !ONLY || s.id.includes(ONLY));
-    for (const theme of THEMES) {
-      await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
-      // every shot at 0 in each theme; one that moves, again later in its cycle, in the light theme; one marked `once`
-      // (the same parts at another unit) only at 0 in the light theme
-      for (const t of theme === "light" ? MOMENTS : [0]) {
-        await page.evaluate(FREEZE, t);
-        const whole = await capture(page);
-        for (const { id, moves, once, box } of shots)
-          if ((t === 0 || moves) && !(once && (t !== 0 || theme !== "light")))
-            check(`${id}.${theme}.t${t}.png`, crop(whole, box), shell);
+      const all = await page.evaluate(SHOTS);
+      const boxes = await page.evaluate(BOXES);
+      const shots = all.map((s, k) => ({ ...s, box: boxes[k] })).filter((s) => !ONLY || s.id.includes(ONLY));
+      if (reduced && !all.length) {
+        await page.close();
+        continue;
       }
+      for (const theme of THEMES) {
+        await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
+        // every shot at 0 in each theme; one that moves, again later in its cycle, in the light theme; one marked `once`
+        // (the same parts at another unit) only at 0 in the light theme
+        for (const t of theme === "light" ? MOMENTS : [0]) {
+          await page.evaluate(FREEZE, t);
+          const whole = await capture(page);
+          for (const { id, moves, once, box } of shots)
+            if ((t === 0 || moves) && !(once && (t !== 0 || theme !== "light")))
+              check(`${id}.${theme}.t${t}.png`, crop(whole, box), shell);
+        }
+      }
+      if (errors.length) throw new Error(`${shell}: errors while photographing:\n${errors.join("\n")}`);
+      console.log(
+        `${shell}${reduced ? ", motion reduced" : ""}: ${shots.length} shots in ${((Date.now() - began) / 1000).toFixed(0)} s`,
+      );
+      await page.close();
     }
-    if (errors.length) throw new Error(`${shell}: errors while photographing:\n${errors.join("\n")}`);
-    console.log(`${shell}: ${shots.length} shots in ${((Date.now() - began) / 1000).toFixed(0)} s`);
-    await page.close();
+    await context.close();
   }
 } finally {
   await browser.close();
