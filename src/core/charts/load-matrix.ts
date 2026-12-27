@@ -1,6 +1,6 @@
 import { formatPercent } from "../format";
 import { h } from "../vnode";
-import { clamp, emptyChart, type ChartFn } from "./kit";
+import { clamp, emptyChart, finite, type ChartFn } from "./kit";
 
 export interface LoadMatrixRow {
   id: string;
@@ -46,6 +46,7 @@ export const loadMatrix: ChartFn<LoadMatrixProps> = (
     if (c >= 0 && c < cols && r >= 0 && r < rows.length) hover = { r, c };
   }
   const hv = hover as { r: number; c: number } | null;
+  const load = (v: number) => (finite(v) ? formatPercent(v) : "–");
 
   return {
     svg: h(
@@ -65,7 +66,7 @@ export const loadMatrix: ChartFn<LoadMatrixProps> = (
             row.label,
           ),
           row.values.map((v, ci) => {
-            const t = clamp(v, 0, 1);
+            const t = finite(v) ? clamp(v, 0, 1) : 0;
             const s = Math.sqrt(t);
             return h(
               "g",
@@ -101,13 +102,13 @@ export const loadMatrix: ChartFn<LoadMatrixProps> = (
           x: cx(hv.c) + cw / 2,
           y: cyOf(hv.r) - 24,
           flip: hv.c > cols * 0.6,
-          rows: [{ label: `${rows[hv.r].label} · ${columns[hv.c]}`, value: formatPercent(rows[hv.r].values[hv.c]) }],
+          rows: [{ label: `${rows[hv.r].label} · ${columns[hv.c]}`, value: load(rows[hv.r].values[hv.c]) }],
         }
       : undefined,
     table: {
       caption: label,
       head: [rowHeading, ...columns],
-      rows: rows.map((r) => [r.label, ...r.values.map((v) => formatPercent(v))]),
+      rows: rows.map((r) => [r.label, ...r.values.map(load)]),
     },
   };
 };

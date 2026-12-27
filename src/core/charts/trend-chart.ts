@@ -1,5 +1,5 @@
 import { h } from "../vnode";
-import { clamp, emptyChart, linePath, niceMax, niceTicks, texturePattern, type ChartFn } from "./kit";
+import { clamp, emptyChart, finite, linePath, niceMax, niceTicks, texturePattern, type ChartFn } from "./kit";
 
 export interface TrendSeries {
   id: string;
@@ -38,22 +38,41 @@ export const trendChart: ChartFn<TrendChartProps> = (
 ) => {
   const shown = series.slice(0, 4);
   const n = Math.max(0, ...shown.map((s) => s.data.length));
-  if (n === 0) return emptyChart({ width, height, label });
   // A series with no points yet keeps its colour slot and its table column, but draws nothing.
-  const drawn = shown.map((s, i) => ({ s, i })).filter(({ s }) => s.data.length > 0);
+  const drawn = shown.flatMap((s, i) => {
+    let last = s.data.length - 1;
+    while (last >= 0 && !finite(s.data[last])) last--;
+    return last < 0 ? [] : [{ s, i, last }];
+  });
+  if (!drawn.length) return emptyChart({ width, height, label });
+  if (!finite(target?.value)) target = undefined;
   const m = { t: 12, r: 76, b: 24, l: 36 };
   const iw = Math.max(10, width - m.l - m.r),
     ih = height - m.t - m.b;
-  const top = niceMax(Math.max(target?.value ?? 0, ...shown.flatMap((s) => s.data)));
+  const top = niceMax(Math.max(target?.value ?? 0, ...shown.flatMap((s) => s.data.filter(finite))));
   const x = (i: number) => m.l + (i / Math.max(1, n - 1)) * iw;
   const y = (v: number) => m.t + (1 - v / top) * ih;
-  const path = (d: number[]) => linePath(d.map((v, i) => [x(i), y(v)]));
+  // Keep each observation at its original time and close the fill separately on either side of a gap.
+  const path = (data: number[], area = false) => {
+    let d = "";
+    let points: [number, number][] = [];
+    data.forEach((v, i) => {
+      if (!finite(v)) return;
+      points.push([x(i), y(v)]);
+      if (finite(data[i + 1])) return;
+      d += linePath(points);
+      if (area) d += `L${x(i)} ${y(0)}L${points[0][0]} ${y(0)}Z`;
+      else if (points.length === 1) d += "l0 0"; // Round caps make an isolated observation visible.
+      points = [];
+    });
+    return d;
+  };
   const xStep = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 72))));
   const t = pointer ? (pointer.x - m.l) / iw : null;
   const hover = t === null || t < -0.03 || t > 1.03 ? null : clamp(Math.round(t * (n - 1)), 0, n - 1);
 
   // Nudge end labels apart so they never overlap.
-  const ends = drawn.map(({ s, i }) => ({ i, s, y: y(s.data[s.data.length - 1]) })).sort((a, b) => a.y - b.y);
+  const ends = drawn.map(({ s, i, last }) => ({ i, s, last, y: y(s.data[last]) })).sort((a, b) => a.y - b.y);
   for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 13);
 
   return {
@@ -89,10 +108,10 @@ export const trendChart: ChartFn<TrendChartProps> = (
             l,
           ),
       ),
-      shown[0]?.data.length > 0 &&
+      drawn[0].i === 0 &&
         h("path", {
           key: "area",
-          d: `${path(shown[0].data)}L${x(shown[0].data.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z`,
+          d: path(shown[0].data, true),
           fill: `url(#${id})`,
           opacity: 0.4,
         }),
@@ -123,13 +142,13 @@ export const trendChart: ChartFn<TrendChartProps> = (
           "stroke-dasharray": SERIES_DASH[i],
         }),
       ),
-      ends.map(({ i, s, y: ly }) =>
+      ends.map(({ i, s, last, y: ly }) =>
         h(
           "g",
           { key: `e${s.id}` },
           h("circle", {
-            cx: x(s.data.length - 1),
-            cy: y(s.data[s.data.length - 1]),
+            cx: x(last),
+            cy: y(s.data[last]),
             r: 3.5,
             fill: SERIES_COLOR[i],
             stroke: "var(--color-surface)",
@@ -152,7 +171,7 @@ export const trendChart: ChartFn<TrendChartProps> = (
           }),
           shown.map(
             (s, i) =>
-              s.data[hover] !== undefined &&
+              finite(s.data[hover]) &&
               h("circle", {
                 key: s.id,
                 cx: x(hover),
@@ -176,13 +195,13 @@ export const trendChart: ChartFn<TrendChartProps> = (
             rows: shown.map((s, i) => ({
               color: SERIES_COLOR[i],
               label: s.label,
-              value: s.data[hover] === undefined ? "–" : format(s.data[hover]),
+              value: finite(s.data[hover]) ? format(s.data[hover]) : "–",
             })),
           },
     table: {
       caption: label,
       head: ["Time", ...shown.map((s) => s.label)],
-      rows: xLabels.map((l, i) => [l, ...shown.map((s) => String(s.data[i] ?? ""))]),
+      rows: xLabels.map((l, i) => [l, ...shown.map((s) => (finite(s.data[i]) ? String(s.data[i]) : ""))]),
     },
   };
 };
