@@ -1,6 +1,6 @@
 import { formatNumber, formatPercent } from "../format";
 import { h } from "../vnode";
-import { texturePattern, type ChartFn, emptyChart } from "./kit";
+import { finite, texturePattern, type ChartFn, emptyChart } from "./kit";
 
 export interface FlowStage {
   id: string;
@@ -26,7 +26,7 @@ export const flowRibbon: ChartFn<FlowRibbonProps> = ({ stages, height = 200, lab
   const m = { t: 30, b: 34, l: 4, r: 4 };
   const colW = 10;
   const ih = height - m.t - m.b;
-  const max = Math.max(...stages.map((s) => s.count), 1);
+  const max = Math.max(...stages.map((s) => s.count).filter(finite), 1);
   const n = stages.length;
   const x = (i: number) => m.l + (n === 1 ? 0 : (i / (n - 1)) * (width - m.l - m.r - colW));
   const hOf = (c: number) => (c / max) * ih;
@@ -48,7 +48,7 @@ export const flowRibbon: ChartFn<FlowRibbonProps> = ({ stages, height = 200, lab
       ),
       stages.map((s, i) => {
         const next = stages[i + 1];
-        if (!next) return null;
+        if (!next || !finite(s.count) || !finite(next.count)) return null;
         const x1 = x(i) + colW,
           x2 = x(i + 1);
         const mid = (x1 + x2) / 2;
@@ -98,16 +98,21 @@ export const flowRibbon: ChartFn<FlowRibbonProps> = ({ stages, height = 200, lab
         return h(
           "g",
           { key: `c${s.id}` },
-          h("rect", { x: x(i), y: m.t, width: colW, height: Math.max(2, hOf(s.count)), fill: "var(--color-ink)" }),
+          finite(s.count) &&
+            h("rect", { x: x(i), y: m.t, width: colW, height: Math.max(2, hOf(s.count)), fill: "var(--color-ink)" }),
           h("text", { x: tx, y: height - 16, "text-anchor": anchor, class: "label fill-ink text-[10px]" }, s.label),
           h(
             "text",
             { x: tx, y: height - 3, "text-anchor": anchor, class: "num fill-ink-3 text-[10px]" },
-            formatNumber(s.count),
+            finite(s.count) ? formatNumber(s.count) : "–",
           ),
         );
       }),
     ),
-    table: { caption: label, head: ["Stage", "Count"], rows: stages.map((s) => [s.label, String(s.count)]) },
+    table: {
+      caption: label,
+      head: ["Stage", "Count"],
+      rows: stages.map((s) => [s.label, finite(s.count) ? String(s.count) : "–"]),
+    },
   };
 };

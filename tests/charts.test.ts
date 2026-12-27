@@ -31,6 +31,20 @@ const cases: [string, (e: Env) => ChartModel][] = [
   ["sparkline, a NaN among numbers", (e) => sparkline({ data: [1, NaN, 3], label: "x", format: strict }, e)],
   ["trend, no series", (e) => trendChart({ series: [], xLabels: [], label: "x" }, e)],
   [
+    "trend, missing observations and target",
+    (e) =>
+      trendChart(
+        {
+          series: [{ id: "a", label: "A", data: [1, NaN, 3, Infinity] }],
+          xLabels: ["a", "b", "c", "d"],
+          label: "x",
+          format: strict,
+          target: { value: NaN, label: "goal" },
+        },
+        e,
+      ),
+  ],
+  [
     "trend, an empty series",
     (e) => trendChart({ series: [{ id: "a", label: "A", data: [] }], xLabels: [], label: "x", format: strict }, e),
   ],
@@ -60,13 +74,40 @@ const cases: [string, (e: Env) => ChartModel][] = [
   ],
   ["matrix, no rows", (e) => loadMatrix({ rows: [], columns: ["a", "b"], label: "x" }, e)],
   [
+    "matrix, missing loads",
+    (e) =>
+      loadMatrix(
+        { rows: [{ id: "r", label: "R", values: [NaN, 1, Infinity] }], columns: ["a", "b", "c"], label: "x" },
+        e,
+      ),
+  ],
+  [
     "matrix, no columns",
     (e) => loadMatrix({ rows: [{ id: "r", label: "R", values: [] }], columns: [], label: "x" }, e),
   ],
   ["cycle strip, no values", (e) => cycleStrip({ values: [], label: "x", format: strict }, e)],
+  [
+    "cycle strip, missing values",
+    (e) => cycleStrip({ values: [1, NaN, 3, Infinity], limit: Infinity, label: "x", format: strict }, e),
+  ],
   ["cycle strip, one value", (e) => cycleStrip({ values: [5], label: "x", format: strict }, e)],
   ["cycle strip, all zeros", (e) => cycleStrip({ values: [0, 0], label: "x" }, e)],
   ["flow, no stages", (e) => flowRibbon({ stages: [], label: "x" }, e)],
+  [
+    "flow, missing counts",
+    (e) =>
+      flowRibbon(
+        {
+          stages: [
+            { id: "a", label: "A", count: 2 },
+            { id: "b", label: "B", count: NaN },
+            { id: "c", label: "C", count: Infinity },
+          ],
+          label: "x",
+        },
+        e,
+      ),
+  ],
   ["flow, one empty stage", (e) => flowRibbon({ stages: [{ id: "a", label: "A", count: 0 }], label: "x" }, e)],
   [
     "flow, all zeros",
@@ -83,6 +124,21 @@ const cases: [string, (e: Env) => ChartModel][] = [
       ),
   ],
   ["run tape, no runs", (e) => runTape({ runs: [], label: "x" }, e)],
+  [
+    "run tape, missing durations",
+    (e) =>
+      runTape(
+        {
+          runs: [
+            { id: "1", status: "done", duration: 3 },
+            { id: "2", status: "failed", duration: NaN },
+            { id: "3", status: "running", duration: Infinity },
+          ],
+          label: "x",
+        },
+        e,
+      ),
+  ],
   ["run tape, zero duration", (e) => runTape({ runs: [{ id: "1", status: "done", duration: 0 }], label: "x" }, e)],
   ["task graph, no nodes", (e) => taskGraph({ nodes: [], label: "x" }, e)],
   [
@@ -122,6 +178,42 @@ describe("charts with empty and degenerate input", () => {
       expect(text(draw(env))).not.toMatch(/NaN|undefined|Infinity/);
     });
 
+  it("keeps the time slots and breaks both the line and area at a missing observation", () => {
+    const m = trendChart(
+      {
+        series: [{ id: "a", label: "A", data: [1, 2, NaN, 3, 4] }],
+        xLabels: ["a", "b", "c", "d", "e"],
+        label: "x",
+        format: strict,
+      },
+      { ...envs[0], pointer: { x: 180, y: 20 } },
+    );
+    expect(m.table?.rows).toEqual([
+      ["a", "1"],
+      ["b", "2"],
+      ["c", ""],
+      ["d", "3"],
+      ["e", "4"],
+    ]);
+    expect(m.tip?.title).toBe("c");
+    expect(m.tip?.rows[0].value).toBe("–");
+    const paths = m.svg.children.filter((c): c is VNode => typeof c !== "string" && c.tag === "path");
+    expect(paths).toHaveLength(2);
+    for (const path of paths) expect(String(path.attrs.d).match(/M/g)).toHaveLength(2);
+  });
+  it("distinguishes missing loads from zero without moving a later cell", () => {
+    const m = loadMatrix(
+      { rows: [{ id: "r", label: "R", values: [0, NaN, 1] }], columns: ["a", "b", "c"], label: "x" },
+      { ...envs[0], pointer: { x: 200, y: 10 } },
+    );
+    expect(m.table?.rows[0]).toEqual(["R", "0%", "–", "100%"]);
+    expect(m.tip?.rows[0].value).toBe("–");
+  });
+  it("counts only measured cycle times", () => {
+    const m = cycleStrip({ values: [1, NaN, 3, Infinity], label: "x", format: strict }, envs[0]);
+    expect(m.table?.rows[0]).toEqual(["Count", "2"]);
+    expect(m.table?.rows[1]).toEqual(["Median", "2.0"]);
+  });
   it("an empty chart says so, to sighted readers and in its accessible name", () => {
     const m = trendChart({ series: [], xLabels: [], label: "Shipped per hour" }, envs[0]);
     expect(m.svg.attrs["aria-label"]).toBe("Shipped per hour: no data yet");

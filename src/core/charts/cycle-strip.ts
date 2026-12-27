@@ -1,6 +1,6 @@
 import { formatDuration } from "../format";
 import { h } from "../vnode";
-import { niceMax, type ChartFn, emptyChart, quantile } from "./kit";
+import { finite, niceMax, type ChartFn, emptyChart, quantile } from "./kit";
 
 export interface CycleStripProps {
   /** One value per completed unit of work (seconds by default). */
@@ -18,16 +18,18 @@ export interface CycleStripProps {
  * You see the whole distribution: the typical case (p50), the tail (p95) and each straggler by itself.
  */
 export const cycleStrip: ChartFn<CycleStripProps> = (
-  { values, limit, height = 120, format = formatDuration, label },
+  { values: samples, limit, height = 120, format = formatDuration, label },
   { width, pointer },
 ) => {
+  const values = samples.filter(finite);
   if (!values.length) return emptyChart({ width, height: height, label });
+  if (!finite(limit)) limit = undefined;
   const m = { t: 18, b: 22, l: 6, r: 6 };
   const r = 3,
     pitch = r * 2 + 1;
   const iw = Math.max(10, width - m.l - m.r);
   const cy = m.t + (height - m.t - m.b) / 2;
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = values.sort((a, b) => a - b);
   const peak = Math.max(sorted[sorted.length - 1] ?? 1, limit ?? 0);
   // Durations get a clock-friendly axis (multiples of 20 minutes → 5-minute ticks).
   const top = format === formatDuration && peak > 240 ? Math.ceil(peak / 1200) * 1200 : niceMax(peak);

@@ -15,6 +15,10 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
 
 ### Upgrade notes
 
+- `trendChart` leaves gaps at non-finite samples without shifting later points. `runTape`, `flowRibbon` and
+  `loadMatrix` keep the run, stage or cell and show a dash for its missing value. `cycleStrip` counts only
+  finite samples. Pass an explicit zero when you mean zero.
+
 - **Depth order.**
   - `isoStation({ variant: "gate" })` with a depth below about 1.62 now draws a narrower strip: 0.38 at depth 1.3,
     widening to the full 0.7 at 1.62. The post, boom, rest and lamp stay where they were. Deeper gates, including
