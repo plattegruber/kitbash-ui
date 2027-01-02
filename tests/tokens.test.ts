@@ -142,6 +142,18 @@ describe("checkTheme on an app's theme", () => {
     });
   });
 
+  it("checks the documented light override with :root anywhere in the selector list", () => {
+    for (const selectors of [':root, [data-theme="light"]', ".app, :root, .panel", '[data-theme="light"], :root']) {
+      const app = themeFromCss(`${selectors} { --bl-ink: var(--bl-paper); } :root { --bl-ink: var(--bl-edge); }`);
+      expect(app).toEqual({ "--bl-ink": "var(--bl-paper)" });
+      const result = checkTheme({ ...themeFromCss(css), ...app });
+      expect(result.ok).toBe(false);
+      expect(result.contrast).toContainEqual(expect.objectContaining({ fg: "--bl-ink", bg: "--bl-paper", ratio: 1 }));
+    }
+    expect(themeFromCss(css, '[data-theme="light"]')).toEqual(themeFromCss(css));
+    expect(themeFromCss(".outer .panel, .other { --a: 1 } .panel { --a: 2 }", ".panel")).toEqual({ "--a": "2" });
+  });
+
   it("lists every token kitbash.css declares, and nothing it does not", () => {
     expect(THEME_TOKENS).toEqual(Object.keys(themeFromCss(css)));
     expect(new Set(THEME_TOKENS)).toEqual(new Set(Object.keys(themeFromCss(css, '[data-theme="dark"]'))));
