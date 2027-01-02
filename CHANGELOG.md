@@ -298,6 +298,8 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
 
 ### Fixed
 
+- After `chat.reset()` or a new `chat.start()`, late `setOption` replies no longer change the model or
+  add a failure notice, even when the session id is reused.
 - `themeFromCss` reads a selector anywhere in a list such as `:root, [data-theme="light"]`, so `checkTheme`
   checks the colours in that rule.
 - `@kitbash/react` now builds with the ES2017 target of a fresh Next.js app. `checkTheme` still reads

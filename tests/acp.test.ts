@@ -3742,6 +3742,46 @@ describe("connectAcpChat", () => {
     expect(mode()).toBe("auto");
   });
 
+  it("ignores an option reply between reset and the next start", async () => {
+    const { chat, port, link } = setup();
+    const late = deferred<unknown>();
+    port.answers["session/set_config_option"] = () => late.promise;
+    const change = link.setOption("model", "haiku");
+    chat.reset();
+    late.resolve({ configOptions: [{ ...MODEL, currentValue: "haiku" }] });
+    await change;
+    expect(chat.get().options).toEqual([]);
+    chat.start({ sessionId: "sess_2" });
+    expect(chat.get().options).toEqual([]);
+  });
+
+  it.each(["success", "refusal"])("ignores a late %s after resetting into the same session id", async (result) => {
+    const { chat, port, link } = setup();
+    const late = deferred<unknown>();
+    port.answers["session/set_config_option"] = () => late.promise;
+    const change = link.setOption("model", "haiku");
+    chat.reset();
+    chat.start({ sessionId: SESSION, configOptions: [MODEL] });
+    if (result === "success") late.resolve({ configOptions: [{ ...MODEL, currentValue: "haiku" }] });
+    else late.reject(new Error("old request"));
+    await change;
+    expect(chat.get().options.map((option) => option.value)).toEqual(["opus"]);
+    expect(notices(chat)).toEqual([]);
+  });
+
+  it("keeps pending changes out of the next session's rollback even when the id is reused", async () => {
+    const { chat, port, link } = setup();
+    const old = deferred<unknown>();
+    port.answers["session/set_config_option"] = () => old.promise;
+    const first = link.setOption("model", "haiku");
+    chat.start({ sessionId: SESSION, configOptions: [MODEL] });
+    port.answers["session/set_config_option"] = () => Promise.reject(new Error("no"));
+    await link.setOption("model", "haiku");
+    expect(chat.get().options[0].value).toBe("opus");
+    old.resolve({});
+    await first;
+  });
+
   it("setOption does not take back a value the agent has set since", async () => {
     const { chat, port, link } = setup();
     const answer = deferred<unknown>();
