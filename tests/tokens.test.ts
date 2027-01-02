@@ -121,8 +121,8 @@ describe("checkTheme on an app's theme", () => {
     });
     expect(result.unreadable).toEqual(["--bl-critter-line", "--bl-critter-shade"]);
     expect(result.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-paper")?.ok).toBe(true);
-    // a fallback may itself name a token
-    const nested = checkTheme({ ...highContrast, edge: "var(--bl-nope, var(--bl-ink-3))" });
+    // a fallback may itself name a token and span several lines
+    const nested = checkTheme({ ...highContrast, edge: "var(--bl-nope, var(\n  --bl-ink-3\n))" });
     expect(nested.unreadable).toEqual([]);
     expect(nested.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-surface")?.ratio).toBeCloseTo(
       contrastRatio("#333333", "#ffffff")!,
@@ -140,6 +140,18 @@ describe("checkTheme on an app's theme", () => {
       "--bl-ink": "#000",
       "--bl-paper": "#fff",
     });
+  });
+
+  it("checks the documented light override with :root anywhere in the selector list", () => {
+    for (const selectors of [':root, [data-theme="light"]', ".app, :root, .panel", '[data-theme="light"], :root']) {
+      const app = themeFromCss(`${selectors} { --bl-ink: var(--bl-paper); } :root { --bl-ink: var(--bl-edge); }`);
+      expect(app).toEqual({ "--bl-ink": "var(--bl-paper)" });
+      const result = checkTheme({ ...themeFromCss(css), ...app });
+      expect(result.ok).toBe(false);
+      expect(result.contrast).toContainEqual(expect.objectContaining({ fg: "--bl-ink", bg: "--bl-paper", ratio: 1 }));
+    }
+    expect(themeFromCss(css, '[data-theme="light"]')).toEqual(themeFromCss(css));
+    expect(themeFromCss(".outer .panel, .other { --a: 1 } .panel { --a: 2 }", ".panel")).toEqual({ "--a": "2" });
   });
 
   it("lists every token kitbash.css declares, and nothing it does not", () => {

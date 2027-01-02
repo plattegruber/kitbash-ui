@@ -110,7 +110,7 @@ export function checkTheme(tokens: Record<string, string>): ThemeCheck {
   const raw = new Map(Object.entries(tokens).map(([k, v]) => [tokenName(k), String(v ?? "").trim()]));
   // a value that names another token is followed, and so is its fallback; a loop resolves to nothing
   const resolve = (value: string, seen: ReadonlySet<string>): string => {
-    const ref = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.*))?\)$/s.exec(value);
+    const ref = /^var\(\s*(--[\w-]+)\s*(?:,\s*([\s\S]*))?\)$/.exec(value);
     if (!ref) return value;
     const [, name, fallback = ""] = ref;
     const found = seen.has(name) ? "" : resolve(raw.get(name) ?? "", new Set([...seen, name]));
@@ -184,10 +184,16 @@ export function checkTheme(tokens: Record<string, string>): ThemeCheck {
  */
 export function themeFromCss(css: string, selector = ":root"): Record<string, string> {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const start = new RegExp(`(?:^|[}\\s,;])${escaped}\\s*\\{`).exec(text);
-  if (!start) return {};
-  const from = start.index + start[0].length;
+  // Match a whole member of a flat selector list, wherever it appears in the list.
+  let from = 0;
+  for (const rule of text.matchAll(/(?:^|[};])([^{};]+)\{/g)) {
+    const list = rule[1].trim();
+    if (list === selector || list.split(",").some((part) => part.trim() === selector)) {
+      from = rule.index + rule[0].length;
+      break;
+    }
+  }
+  if (!from) return {};
   const end = text.indexOf("}", from);
   const body = text.slice(from, end === -1 ? undefined : end);
   const value = (text: string) => text.trim().replace(/\s*!important$/i, "");

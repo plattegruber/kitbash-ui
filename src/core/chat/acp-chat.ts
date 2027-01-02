@@ -127,6 +127,9 @@ const NO_SESSION = "No session has been started";
 const NOT_SENT = "Some attachments were not sent: this agent does not accept them";
 const NOT_CHANGED = "could not be changed";
 
+// A session can restart with the same id. Count starts and resets without adding to the public chat API.
+const optionEpoch = new WeakMap<AcpChat, number>();
+
 /** The updates that are the agent's own output: after one, a user message that arrives is not an echo of the prompt. */
 const AGENT_OUTPUT: Record<string, true> = {
   agent_message_chunk: true,
@@ -238,11 +241,15 @@ export function createAcpChat(options: AcpChatOptions = {}): AcpChat {
   };
 
   const sessionId = (): string | undefined => session;
+  const forgetOptions = () => optionEpoch.set(chat, (optionEpoch.get(chat) ?? 0) + 1);
 
   const start = (started: AcpSession, init?: AcpInitialize | null): void => {
     const given: Json = isRecord(started) ? started : {};
     const id = words(given.sessionId);
-    if (id !== undefined) session = id;
+    if (id !== undefined) {
+      forgetOptions();
+      session = id;
+    }
     if (given.configOptions != null || given.modes != null) {
       modes = given.modes != null;
       configIds = new Set(acpOptions(started.configOptions).map((option) => option.id));
@@ -406,11 +413,12 @@ export function createAcpChat(options: AcpChatOptions = {}): AcpChat {
   };
 
   const forget = (): void => {
+    forgetOptions();
     echoes.clear();
     pages.clear();
   };
 
-  return {
+  const chat: AcpChat = {
     ...store,
     startTurn,
     endTurn,
@@ -436,6 +444,7 @@ export function createAcpChat(options: AcpChatOptions = {}): AcpChat {
     prompt,
     setOption,
   };
+  return chat;
 }
 
 /**
@@ -472,10 +481,12 @@ export function connectAcpChat(chat: AcpChat, port: AcpPort): AcpChatLink {
       }
     },
     setOption: async (id, value) => {
+      const epoch = optionEpoch.get(chat);
       const option = chat.get().options.find((candidate) => candidate.id === id);
       const request = chat.setOption(id, value);
       if (!option || !request) return;
-      const key = JSON.stringify([request.params.sessionId, id]);
+      const current = () => optionEpoch.get(chat) === epoch && chat.sessionId() === request.params.sessionId;
+      const key = JSON.stringify([epoch, request.params.sessionId, id]);
       const change = changes.get(key) ?? { agreed: option.value, asked: [] };
       changes.set(key, change);
       change.asked.push(value);
@@ -490,6 +501,7 @@ export function connectAcpChat(chat: AcpChat, port: AcpPort): AcpChatLink {
         const response = await port.request(request.method, request.params);
         change.agreed = value;
         settled();
+        if (!current()) return;
         const configOptions = isRecord(response) ? response.configOptions : undefined;
         if (Array.isArray(configOptions))
           chat.sessionUpdate({
@@ -499,7 +511,7 @@ export function connectAcpChat(chat: AcpChat, port: AcpPort): AcpChatLink {
       } catch (error) {
         settled();
         // a refusal for a session the chat no longer shows says nothing about the one it shows now
-        if (chat.sessionId() !== request.params.sessionId) return;
+        if (!current()) return;
         const end = acpEnd({ error });
         const detail = end.kind === "error" ? words(end.message) : undefined;
         // what the agent has now: the newest change it has not refused yet, else the last value it agreed to

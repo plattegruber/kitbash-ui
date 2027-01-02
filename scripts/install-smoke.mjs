@@ -328,7 +328,8 @@ const APPS = [
         { cwd: parent, log },
       );
       componentsJson(dir, { rsc: true, css: "app/globals.css", alias: "@" });
-      await shadcnAdd(dir, log, [...REACT_ITEMS, ...CORE_ITEMS]);
+      // Next checks every copied file at its scaffold's target, including helpers the page never imports.
+      await shadcnAdd(dir, log, ["react"]);
       // Kitbash brings its own typefaces and tokens: the starter's Geist fonts (fetched from Google at build time) and
       // its theme in globals.css would stand over them
       writeFileSync(join(dir, "app/globals.css"), KITBASH_CSS("../kitbash"));
