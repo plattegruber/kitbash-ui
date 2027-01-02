@@ -298,6 +298,8 @@ hunt found 5, and review turned up 4 more. A sixth hunt found 7, and review turn
 
 ### Fixed
 
+- `@kitbash/react` now builds with the ES2017 target of a fresh Next.js app. `checkTheme` still reads
+  `var()` fallbacks written over several lines.
 - **Depth order with roaming movers.**
   - When the draw order has a loop with no right answer (three things each partly in front of the next, such as a
     drone skimming a mast's rings), the scene now breaks it among those pieces only. Movers elsewhere in the scene no

@@ -110,7 +110,7 @@ export function checkTheme(tokens: Record<string, string>): ThemeCheck {
   const raw = new Map(Object.entries(tokens).map(([k, v]) => [tokenName(k), String(v ?? "").trim()]));
   // a value that names another token is followed, and so is its fallback; a loop resolves to nothing
   const resolve = (value: string, seen: ReadonlySet<string>): string => {
-    const ref = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.*))?\)$/s.exec(value);
+    const ref = /^var\(\s*(--[\w-]+)\s*(?:,\s*([\s\S]*))?\)$/.exec(value);
     if (!ref) return value;
     const [, name, fallback = ""] = ref;
     const found = seen.has(name) ? "" : resolve(raw.get(name) ?? "", new Set([...seen, name]));

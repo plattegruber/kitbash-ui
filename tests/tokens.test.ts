@@ -121,8 +121,8 @@ describe("checkTheme on an app's theme", () => {
     });
     expect(result.unreadable).toEqual(["--bl-critter-line", "--bl-critter-shade"]);
     expect(result.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-paper")?.ok).toBe(true);
-    // a fallback may itself name a token
-    const nested = checkTheme({ ...highContrast, edge: "var(--bl-nope, var(--bl-ink-3))" });
+    // a fallback may itself name a token and span several lines
+    const nested = checkTheme({ ...highContrast, edge: "var(--bl-nope, var(\n  --bl-ink-3\n))" });
     expect(nested.unreadable).toEqual([]);
     expect(nested.contrast.find((c) => c.fg === "--bl-edge" && c.bg === "--bl-surface")?.ratio).toBeCloseTo(
       contrastRatio("#333333", "#ffffff")!,
